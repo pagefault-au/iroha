@@ -1,0 +1,962 @@
+enum opcode_0f_role  escape pop_cs invalid nec
+enum cyrix_emmi_map  standard disabled enabled
+enum bitness         16 32 64
+enum space           legacy evex vex xop 3dnow mvex nec8080 drex
+enum segment         none cs ds es fs gs ss
+
+enum tuple
+  none full half quarter fullmem halfmem quartermem eighthmem
+  one tuple2 tuple4 tuple8 tuple1_4x mem128 movddup
+  cacheline mvex2 mvex4 mvex8 mvex16 mvex32
+
+enum modrm         no yes ignore_mod
+enum default_size  std o32 no66 f64 d64 nw ctl near_branch
+enum payload       none apx scc
+enum hint_prefix   none branch notrack
+enum vsib          none xmm ymm zmm
+enum round         none rc sae
+enum broadcast     none 1to8 4to8 1to16 4to16
+enum convert       none float16 sint8 uint8 sint16 uint16
+enum kind          reg imm mem agen ptr rel dfv abs
+
+enum bank
+  none gpr gpr8 xmm ymm zmm mmx mask x87 bnd tmm cr dr seg
+  ip flags test branch_ip ip32_or_64
+
+enum hint  standard
+
+enum special        none nonzero norsp merge
+enum immediate      none u s
+enum overridable    false true
+enum memory_access  none read
+
+enum category
+  arithmetic multiply divide logic shift bit compare conditional move convert address load store atomic stack
+  string io branch jump cfi fence cache hint wait system system_register configuration flags crypto
+  fixed_point permute reduce mask fp_arithmetic fp_compare fp_convert fp_move fp_sign fp_classify fp_load
+  fp_store
+
+field aaa                                 => evex.2[2:0] | mvex.2[2:0]
+field b                                   => rex[0] | rex2[0] | ~vex3.1[5] | ~evex.0[5] | ~mvex.0[5] | drex[0]
+field drex_dest                           => drex[7:4]
+field oc0                                 => drex[3]
+field b4                                  => rex2[4] | evex.0[3]
+field evex_b                              => evex.2[4]
+field mvex_sss                            => mvex.2[6:4]
+field imm8_high      match=no             => imm0[7]
+field nesting_level  match=no             => imm1[4:0]
+field mvex_eh                             => mvex.2[7]
+field mod                                 => modrm[7:6]
+field nd                                  => apx[4]
+field nf                                  => apx[2]
+field pp             error=unallocated    => vex2.1[1:0] | vex3.2[1:0] | evex.1[1:0] | mvex.1[1:0]
+field r                                   => rex[2] | rex2[2] | ~vex2.1[7] | ~vex3.1[7] | ~evex.0[7] | ~mvex.0[7] | drex[2]
+field r4                                  => rex2[6] | ~evex.0[4] | ~mvex.0[4]
+field reg                                 => modrm[5:3]
+field rm                                  => modrm[2:0]
+field scc                                 => scc[3:0]
+field opcode                              => opcode[7:0]
+field srm                                 => opcode[2:0]
+field u                                   => evex.1[2] | mvex.1[2]
+field v4                                  => ~evex.2[3] | ~mvex.2[3]
+field vl                                  => vex2.1[2] | vex3.2[2] | evex.2[6:5]
+field vvvv                                => ~vex2.1[6:3] | ~vex3.2[6:3] | ~evex.1[6:3] | ~mvex.1[6:3]
+field w                                   => rex[3] | rex2[3] | vex3.2[7] | evex.1[7] | mvex.1[7]
+field z                                   => evex.2[7]
+field x                                   => rex[1] | rex2[1] | ~vex3.1[6] | ~evex.0[6] | ~mvex.0[6] | drex[1]
+field map            error=map  match=no  => rex2[7] | vex3.1[4:0] | evex.0[2:0] | mvex.0[3:0]
+field x4             match=no             => rex2[5] | ~evex.1[2]  when memory.form == 1
+
+field asz          bits=1  error=prefix
+field lock         bits=1  error=lock
+field osz          bits=1  error=unallocated
+field rep          bits=3  error=unallocated
+field rex2         bits=1  error=prefix
+field rex          bits=1  error=rex_prefix
+field space                error=unallocated  enum=space
+field segment      match=no  enum=segment
+field hle_prefix   bits=2                     match=no
+field prefix_3e    bits=1                     match=no
+field ice286       bits=1  error=prefix
+field ds2_prefix   bits=1  error=prefix
+field ds3_prefix   bits=1  error=prefix
+field iram_prefix  bits=1  error=prefix
+
+field easz           of=address_size   error=mode  enum=bitness
+field memory.form    of=memory.form    match=no
+                                       bits=1
+field opsize_prefix  of=opsize_prefix  match=no
+                                       bits=1
+field ssz            of=stack_size     error=mode  enum=bitness
+field base           of=base           match=no
+field sib.base       of=sib.base       match=no
+field sib.index      of=sib.index      match=no
+
+field bitness        of=caller          error=mode  enum=bitness
+field stack_segment  of=caller          enum=bitness
+field emulation8080  of=caller  bits=1  error=mode
+field unaligned      of=caller  bits=1
+field beyond_limit   of=caller  bits=1
+field port_denied    of=caller  bits=1
+
+field modrm         of=encoding  enum=modrm
+field tuple         of=encoding  enum=tuple
+field element       of=encoding  bits=7
+field vector        of=encoding  bits=10
+field default_size  of=encoding  enum=default_size
+field payload       of=encoding  enum=payload
+field hint_prefix   of=encoding  enum=hint_prefix
+field vsib          of=encoding  enum=vsib
+field round         of=encoding  enum=round
+field broadcast     of=encoding  enum=broadcast
+field convert       of=encoding  enum=convert
+
+field kind           of=operand  enum=kind
+field bank           of=operand  enum=bank
+field count          of=operand  bits=6
+field group          of=operand  bits=3
+field special        of=operand  enum=special
+field immediate      of=operand  enum=immediate
+field fixed_segment  of=operand  enum=segment
+field overridable    of=operand  enum=overridable
+field check_access   of=operand  enum=memory_access
+field width_source   of=operand
+field bit_offset     of=operand
+field bit_length     of=operand
+
+field register_number  of=slot  bits=5
+
+field feature.3dnow                    bits=1  error=feature  initial=1
+field feature.3dnowext                 bits=1  error=feature  initial=1
+field feature.cet                      bits=1  error=feature  initial=1
+field feature.cldemote                 bits=1  error=feature  initial=1
+field feature.ibt                      bits=1  error=feature  initial=1
+field feature.i386                     bits=1  error=feature  initial=1
+field feature.i286real                 bits=1  error=feature  initial=1
+field feature.ibhf                     bits=1  error=feature  initial=1
+field feature.doitm_instructions       bits=1  error=feature  initial=0
+field feature.lzcnt                    bits=1  error=feature  initial=1
+field feature.mpx                      bits=1  error=feature
+field feature.cyrix_smm                bits=1  error=feature  initial=0
+field feature.geode_dmm                bits=1  error=feature  initial=0
+field feature.umov                     bits=1  error=feature  initial=0
+field feature.i486_a_cmpxchg           bits=1  error=feature  initial=0
+field feature.loadall286               bits=1  error=feature  initial=0
+field feature.loadall386               bits=1  error=feature  initial=0
+field feature.cr4_register             bits=1  error=feature  initial=1
+field feature.pause                    bits=1  error=feature  initial=1
+field feature.icache_prefetch          bits=1  error=feature  initial=1
+field feature.movrs                    bits=1  error=feature  initial=1
+field feature.bmi1                     bits=1  error=feature  initial=1
+field feature.wbnoinvd                 bits=1  error=feature  initial=1
+field feature.apx_f                    bits=1  error=feature  initial=1
+field feature.evex                     bits=1  error=feature  initial=1
+field feature.vex                      bits=1  error=feature  initial=1
+field feature.xop                      bits=1  error=feature  initial=1
+field feature.lwp                      bits=1  error=feature  initial=1
+field feature.tbm                      bits=1  error=feature  initial=1
+field feature.knc                      bits=1  error=feature
+field feature.rmpchkd                  bits=1  error=feature  initial=0
+field feature.rmpopt                   bits=1  error=feature  initial=0
+field feature.rmpquery                 bits=1  error=feature  initial=0
+field feature.rmpread                  bits=1  error=feature  initial=0
+field feature.sev_es                   bits=1  error=feature  initial=0
+field feature.fpu_irq_mask             bits=1  error=feature
+field feature.fpu_setpm                bits=1  error=feature
+field feature.fpu_rstpm                bits=1  error=feature
+field feature.test_tlb_registers       bits=1  error=feature
+field feature.test_cache_registers     bits=1  error=feature
+field feature.test_register_mod_alias  bits=1  error=feature
+field feature.nec_v20                  bits=1  error=feature  initial=0
+field feature.nec_v55                  bits=1  error=feature  initial=0
+field feature.cmov                     bits=1  error=feature  initial=1
+field feature.fpu_387_ops              bits=1  error=feature  initial=1
+field feature.fpu_status_ax            bits=1  error=feature  initial=1
+field feature.sse3                     bits=1  error=feature  initial=1
+field feature.nec_op63                 bits=1  error=feature  initial=0
+field feature.nec_software_guard       bits=1  error=feature  initial=0
+field feature.ibts_xbts                bits=1  error=feature  initial=0
+field feature.fpu_387sl                bits=1  error=feature  initial=0
+field feature.cyrix_fpu                bits=1  error=feature  initial=0
+field feature.iit_fpu                  bits=1  error=feature  initial=0
+field feature.iit_fsbp3                bits=1  error=feature  initial=0
+field feature.cyrix_smint              bits=1  error=feature  initial=0
+field feature.cyrix_smint_7e           bits=1  error=feature  initial=0
+field feature.cyrix_smhr               bits=1  error=feature  initial=0
+field feature.mediagx                  bits=1  error=feature  initial=0
+field feature.geode_3dnow              bits=1  error=feature  initial=0
+field feature.via_ais                  bits=1  error=feature  initial=0
+field feature.cl1invmb                 bits=1  error=feature  initial=0
+field feature.ia64_jmpe                bits=1  error=feature  initial=0
+field feature.altmovcr8                bits=1  error=feature  initial=0
+field feature.sse5                     bits=1  error=feature  initial=0
+field feature.udbg                     bits=1  error=feature  initial=0
+field feature.ct_superstate            bits=1  error=feature  initial=0
+field feature.ct_superstate_r          bits=1  error=feature  initial=0
+field feature.ali_hsm                  bits=1  error=feature  initial=0
+field feature.nexgen_hypercode         bits=1  error=feature  initial=0
+field feature.ibm_slc                  bits=1  error=feature  initial=0
+field feature.k6_3dnow_undocumented    bits=1  error=feature  initial=0
+field feature.vblendv_ignores_w        bits=1  error=feature  initial=0
+
+field opcode_0f_role               error=unallocated  enum=opcode_0f_role  => 0
+field i86_aliases          bits=1  error=unallocated                       => 0
+field modrm_reg_partial    bits=1  error=unallocated                       => 0
+field vector_escape_probe  bits=1  error=feature                           => 1
+field cyrix_emmi_map               error=feature      enum=cyrix_emmi_map
+field pentium_rep_loop     bits=1  error=feature                           => 0
+field ud0_short            bits=1  error=feature      initial=1            => 0
+field amd_branch           bits=1  error=feature                           => 0
+field first_rep_prefix     bits=1  error=feature                           => 0
+field sev_es_guest         bits=1  error=mode         initial=1            => 0
+field prefixes_66_f0_only  bits=1  error=feature                           => 0
+
+stage prefix  repeat  twice=prefix  limit=length.limit
+  unit rex  bits=8
+  prefix f2           first=first_rep_prefix    => rep=3 hle_prefix=3      when emulation8080 == 0 & prefixes_66_f0_only == 0
+  prefix f3           first=first_rep_prefix    => rep=2 hle_prefix=2      when emulation8080 == 0 & prefixes_66_f0_only == 0
+  prefix 66           once=prefixes_66_f0_only  => osz=1                   when feature.i386 == 1
+  prefix 67                                     => asz=1                   when feature.i386 == 1 & prefixes_66_f0_only == 0
+  prefix f0           once=prefixes_66_f0_only  => lock=1                  when emulation8080 == 0
+  prefix f1                                     => lock=1                  when i86_aliases == 1
+  prefix f1                                     => ice286=1                when feature.loadall286 == 1
+  prefix 64                                     => segment=fs              when feature.i386 == 1 & prefixes_66_f0_only == 0
+  prefix 65                                     => segment=gs              when feature.i386 == 1 & prefixes_66_f0_only == 0
+  prefix 64                                     => rep=4                   when feature.nec_v20 == 1 & emulation8080 == 0
+  prefix 65                                     => rep=5                   when feature.nec_v20 == 1 & emulation8080 == 0
+  prefix 63                                     => ds2_prefix=1            when feature.nec_v55 == 1
+  prefix d6                                     => ds3_prefix=1            when feature.nec_v55 == 1
+  prefix f1                                     => iram_prefix=1           when feature.nec_v55 == 1
+  prefix 2e           weak=64                   => segment=cs              when emulation8080 == 0 & prefixes_66_f0_only == 0
+  prefix 3e           weak=64                   => segment=ds prefix_3e=1  when emulation8080 == 0 & prefixes_66_f0_only == 0
+  prefix 26           weak=64                   => segment=es              when emulation8080 == 0 & prefixes_66_f0_only == 0
+  prefix 36           weak=64                   => segment=ss              when emulation8080 == 0 & prefixes_66_f0_only == 0
+  prefix 40-4f  last  bitness=64  unit=rex      => rex=1
+
+stage escape  order=longest  tie=unallocated
+  unit rex2    bits=8
+  unit vex2.1  bits=8
+  unit vex3.1  bits=8
+  unit vex3.2  bits=8
+  unit evex.0  bits=8
+  unit evex.1  bits=8
+  unit evex.2  bits=8
+  unit mvex.0  bits=8
+  unit mvex.1  bits=8
+  unit mvex.2  bits=8
+  escape map1                 bytes=0f                                => map=1   when opcode_0f_role == escape
+  escape map2                 bytes=0f,38                             => map=2   when opcode_0f_role == escape & feature.cyrix_smint == 0
+  escape map3                 bytes=0f,3a                             => map=3   when opcode_0f_role == escape & feature.geode_dmm == 0 &
+                                                                                      feature.mediagx == 0
+  escape 3dnow                bytes=0f,0f  space=3dnow  opcode=last              when opcode_0f_role == escape & feature.udbg == 0
+  escape nec                  bytes=0f                                => map=11  when opcode_0f_role == nec & emulation8080 == 0
+  escape nec8080     implied  bytes=-      space=nec8080  bitness=16             when emulation8080 == 1
+  escape nec8080_ed  implied  bytes=ed     space=nec8080  bitness=16  => map=1   when emulation8080 == 1
+  escape drex24               bytes=0f,24  space=drex                 => map=4   when opcode_0f_role == escape & feature.sse5 == 1
+  escape drex25               bytes=0f,25  space=drex                 => map=5   when opcode_0f_role == escape & feature.sse5 == 1
+  escape sse5_7a              bytes=0f,7a                             => map=12  when opcode_0f_role == escape & feature.sse5 == 1
+  escape sse5_7b              bytes=0f,7b                             => map=13  when opcode_0f_role == escape & feature.sse5 == 1
+
+  escape rex2           bytes=d5  units=rex2                                       bitness=64    => rex2=1
+  escape vex2           bytes=c5  units=vex2.1                space=vex   next=c0  unchecked=64  => map=1 w=0 x=0 b=0
+                                                                                                 when vector_escape_probe == 1 | feature.vex == 1
+  escape vex3           bytes=c4  units=vex3.1,vex3.2         space=vex   next=c0  unchecked=64  when vector_escape_probe == 1 | feature.vex == 1
+  escape xop            bytes=8f  units=vex3.1,vex3.2         space=xop   next=08  mask=1f       when vector_escape_probe == 1 | feature.xop == 1 |
+                                                                                                      feature.lwp == 1 | feature.tbm == 1
+  escape evex           bytes=62  units=evex.0,evex.1,evex.2  space=evex  next=c0  unchecked=64  when (vector_escape_probe == 1 | feature.evex == 1) &
+                                                                                                      i86_aliases == 0 & (not64 | feature.knc == 0)
+  escape mvex  implied  bytes=62  units=mvex.0,mvex.1,mvex.2  space=mvex           bitness=64    when feature.knc == 1
+
+stage opcode  order=stream
+  unit opcode  bits=8
+
+stage modrm
+  unit modrm  bits=8  by=modrm  mixed=bare_first
+
+stage sib
+  unit sib   bytes=sib.bytes
+  unit drex  bits=8  when space == drex
+
+stage chosen  chosen  empty=unallocated  tie=unallocated  mismatch=reserved
+  diagnose operand.reg   fields=reg,r,r4  error=register  when bank in {bnd,cr,dr,mask,mmx,seg,tmm,x87}
+  diagnose operand.rm    fields=rm,b,b4   error=register  when bank in {bnd,cr,dr,mask,mmx,seg,tmm,x87}
+  diagnose operand.vvvv  fields=vvvv,v4   error=register  when bank in {bnd,cr,dr,mask,mmx,seg,tmm,x87}
+  unit apx  bits=8  over=evex.2  => evex_b=0  when payload in {apx,scc}
+  unit scc  bits=8  over=evex.2  => v4=0      when payload == scc
+
+stage displacement  order=stream
+  unit disp   bytes=displacement.bytes
+  unit moffs  by=moffs  width=asz
+
+stage immediate  order=stream
+  unit relative  by=relative
+  unit imm0      by=immediates
+  unit imm1      by=immediates
+
+stage operands  operand=operand  register=register
+
+map -       spaces=legacy                id=0
+map MAP0    spaces=vex                   id=0
+map 0F      spaces=legacy,vex,evex,mvex  id=1
+map 0F38    spaces=legacy,vex,evex,mvex  id=2
+map 0F3A    spaces=legacy,vex,evex,mvex  id=3
+map 0F0F    spaces=3dnow                 id=0
+map MAP4    spaces=evex                  id=4
+map MAP5    spaces=vex,evex              id=5
+map MAP6    spaces=evex                  id=6
+map MAP7    spaces=vex,evex              id=7
+map MAP8    spaces=xop                   id=8
+map MAP9    spaces=xop                   id=9
+map MAP10   spaces=xop                   id=10
+map NEC0F   spaces=legacy                id=11
+map 8080    spaces=nec8080               id=0
+map 8080ED  spaces=nec8080               id=1
+map 0F24    spaces=drex                  id=4
+map 0F25    spaces=drex                  id=5
+map 0F7A    spaces=legacy                id=12
+map 0F7B    spaces=legacy                id=13
+
+head VEX   space=vex   ud=real,v8086
+head EVEX  space=evex  ud=real,v8086
+head XOP   space=xop   ud=real,v8086
+head MVEX  space=mvex  ud=real,v8086
+
+identity reg  rm rep nd nf
+
+refining NP  66 F3 F2
+
+token NP     spaces=legacy,3dnow  => osz == 0 & rep == 0
+token 66     spaces=legacy,3dnow  => osz == 1 & rep == 0
+token F3     spaces=legacy,3dnow  => rep == 2
+token F2     spaces=legacy,3dnow  => rep == 3
+token 64     spaces=legacy        => rep == 4
+token 65     spaces=legacy        => rep == 5
+token NFx    spaces=legacy,3dnow  => rep == 0
+token REX.W  spaces=legacy        => w == 1
+token o16    spaces=legacy        => operand_size == 16
+token o32    spaces=legacy        => operand_size == 32
+token o64    spaces=legacy        => operand_size == 64
+
+token NP  spaces=vex,evex,xop,mvex  => pp == 0
+token 66  spaces=vex,evex,xop,mvex  => pp == 1
+token F3  spaces=vex,evex,xop,mvex  => pp == 2
+token F2  spaces=vex,evex,xop,mvex  => pp == 3
+
+token 128  spaces=vex,evex,xop  => vl == 0
+token 256  spaces=vex,evex,xop  => vl == 1
+token 512  spaces=evex          => vl == 2
+token L0   spaces=vex,evex,xop  => vl == 0
+token L1   spaces=vex,evex,xop  => vl == 1
+token L2   spaces=evex          => vl == 2
+token LIG  spaces=vex,evex,xop,mvex
+
+token W0      spaces=legacy,vex,evex,xop,mvex  => w == 0
+token W1      spaces=vex,evex,xop,mvex         => w == 1
+token WIG     spaces=vex,evex,xop,mvex
+token W0in64  spaces=vex,evex,xop,mvex         => bitness != 64 | w == 0
+
+token ND0  spaces=evex  payload=apx  => nd == 0
+token ND1  spaces=evex  payload=apx  => nd == 1
+token NF0  spaces=evex  payload=apx  => nf == 0
+token NF1  spaces=evex  payload=apx  => nf == 1
+
+each n=0..15
+  token SCC{n}  spaces=evex  payload=scc  => scc == {n}
+
+token /r
+
+each n=0..7
+  token /{n}  => reg == {n}
+
+token /drex0  => oc0 == 0
+token /drex1  => oc0 == 1
+
+default mod   if=rm.reg   unless=modrm.ignore_mod  => mod == 3
+default mod   if=rm.mem   unless=modrm.ignore_mod  => mod != 3
+default mod   if=rm.agen  unless=modrm.ignore_mod  => mod != 3
+default rm    if=vsib                              => rm == 4
+default easz  if=vsib
+              spaces=vex,evex                      => easz in {32,64}
+
+default vvvv  spaces=vex,evex,xop,mvex  unless=vvvv       => vvvv == 0
+default v4    spaces=evex,mvex          unless=vvvv,vsib  => v4 == 0
+default r     spaces=vex,evex,mvex      if=reg.mask       => r == 0
+default r     spaces=vex,evex,mvex      if=reg.tmm        => r == 0
+default b     spaces=vex,evex           if=rm.tmm         => b == 0
+default vvvv  spaces=vex,mvex           if=vvvv.mask      => bitness != 64 | vvvv < 8
+default vvvv  spaces=vex,mvex           if=vvvv.tmm       => bitness != 64 | vvvv < 8
+default r4    spaces=evex               if=reg.mask       => bitness != 64 | r4 == 0
+default r4    spaces=evex               if=reg.tmm        => bitness != 64 | r4 == 0
+default v4    spaces=mvex               if=vvvv.mask      => v4 == 0
+default u     spaces=evex               if=rm.reg         => u == 1
+
+default aaa     spaces=evex  unless=aaa,payload          => aaa == 0
+default z       spaces=evex  unless=aaa,payload          => z == 0
+default z       spaces=evex  if=merge                    => z == 0
+default evex_b  spaces=evex  if=round                    => evex_b == 1
+default evex_b  spaces=evex  unless=round,rm.vl,payload  => evex_b == 0
+
+default z        spaces=evex  if=payload  => z == 0
+default bitness  spaces=evex  if=payload  => bitness == 64
+
+relation operand.implicit  kinds=imm,mem,agen,rel,abs,ptr  segment=implicit.segment
+  ip          file=ip       values=2,1,0           => lut{bitness}
+    when bank == ip
+  ip32_or_64  file=ip       values=1,1,0           => lut{bitness}
+    when bank == ip32_or_64
+  branch.ip   file=ip       values=16=2,32=1,64=0  => lut{operand_size}
+    when bank == branch_ip
+  one                                              => 0b1
+    when kind == imm
+  relative    signed=yes                           => relative
+    when kind == rel
+  absolute                                         => relative
+    when kind in {abs,ptr}
+  fixed       file=operand                         => register_number
+    when kind == reg
+
+relation address_size
+  mode32_64  values=32,32,64           attribute=address32_or_64  => lut{bitness}
+  mpx64      extension=mpx                                        => 64
+    when mode64
+  default    values=16,32,32,16,64,32                             => lut{bitness, asz}
+
+relation stack_size
+  long     => 64
+    when mode64
+  segment  => stack_segment
+    when stack_segment in {16,32}
+  code     => bitness
+
+relation length.limit
+  i286  error=too_long  short=truncated  => 0b1010
+    when feature.i386 == 0 & feature.i286real == 1
+  i386  error=too_long  short=truncated  => 0b1111
+    when feature.i386 == 1
+  none                  short=truncated  => 0b0
+
+relation memory.form
+  yes  => 0b1
+    when mod != 3
+  no   => 0b0
+
+relation layout.vector
+  fixed    => vector
+    when vector != 0
+  mvex     => 512
+    when space == mvex
+  encoded  => 128 << vl
+    when space in {vex,evex,xop} & vl != 3
+  default  => 0
+
+relation layout.length
+  half     => layout.vector >> 1
+    when tuple == half
+  quarter  => layout.vector >> 2
+    when tuple == quarter
+  full     => layout.vector
+
+relation layout.broadcast
+  mvex  => 0b1
+    when space == mvex & broadcast != none
+  yes   => 0b1
+    when space == evex & mod != 3 & evex_b == 1
+  no    => 0b0
+
+relation opsize_prefix
+  apx      => 1
+    when space == evex & map == 4 & pp == 1
+  default  => osz
+
+relation operand_size
+  std   values=16,16,32,32,32,32,16,16,32,64,16,64  error=operand  => lut{bitness, opsize_prefix, w}
+    when default_size == std
+  o32   values=32,32,32,32,32,32,32,32,32,64,32,64  error=operand  => lut{bitness, opsize_prefix, w}
+    when default_size == o32
+  no66  values=16,16,16,16,32,32,32,32,32,64,32,64  error=operand  => lut{bitness, opsize_prefix, w}
+    when default_size == no66
+  f64   values=16,16,32,32,32,32,16,16,64,64,64,64  error=operand  => lut{bitness, opsize_prefix, w}
+    when default_size == f64 | default_size == near_branch & amd_branch == 0
+  d64   values=16,16,32,32,32,32,16,16,64,64,16,64  error=operand  => lut{bitness, opsize_prefix, w}
+    when default_size == d64 | default_size == near_branch & amd_branch == 1
+  nw    values=16,16,32,32,32,32,16,16,32,32,16,32  error=operand  => lut{bitness, opsize_prefix, w}
+    when default_size == nw
+  ctl   values=32,32,32,32,32,32,32,32,64,64,64,64  error=operand  => lut{bitness, opsize_prefix, w}
+    when default_size == ctl
+
+relation operand.reg
+  bound             file=operand                             => reg
+    when bank == bnd & r4 == 0 & r == 0 & reg <= 3
+  bound.invalid                     error=register  fatal=no
+    when bank == bnd
+  high              file=gpr8.high  error=operand            => reg
+    when bank == gpr8 & rex == 0 & rex2 == 0 & space == legacy & reg >= 4
+  pair              file=operand    error=register  align=2  => reg
+    when group == 2
+  four              file=operand    error=register           => reg[1:0]
+    when count == 4
+  segment.extended  file=operand    error=register           => reg
+    when bank == seg & feature.nec_v55 == 1
+  segment.partial   file=operand    error=register           => reg[1:0]
+    when bank == seg & modrm_reg_partial == 1
+  control.lock      file=operand    error=register           => {0b1, reg}
+    when bank == cr & lock == 1 & feature.altmovcr8 == 1
+  narrow            file=operand    error=register           => reg
+    when not64 | count == 8
+  rex2_vector       file=operand    error=register           => {r, reg}
+    when rex2 == 1 & bank in {xmm,ymm,zmm}
+  wide              file=operand    error=register           => {r4, r, reg}
+
+relation operand.rm  kinds=mem,agen  base=base  index=index  scale=scale  displacement=displacement  segment=memory.segment  address=address_size
+                     length=layout.length  broadcast=layout.broadcast
+  bound             file=operand                    => rm
+    when bank == bnd & b4 == 0 & b == 0 & rm <= 3
+  bound.invalid                     error=register  fatal=no
+    when bank == bnd
+  no_stack_pointer                  error=register
+    when special == norsp & rm == 4 & b == 0 & b4 == 0
+  high              file=gpr8.high  error=operand   => rm
+    when bank == gpr8 & rex == 0 & rex2 == 0 & space == legacy & rm >= 4
+  four              file=operand    error=register  => rm[1:0]
+    when count == 4
+  narrow            file=operand    error=register  => rm
+    when not64 | count == 8
+  vector            file=operand    error=register  => {x, b, rm}
+    when space in {evex,mvex} & bank in {xmm,ymm,zmm}
+  rex2_vector       file=operand    error=register  => {b, rm}
+    when rex2 == 1 & bank in {xmm,ymm,zmm}
+  wide              file=operand    error=register  => {b4, b, rm}
+
+relation operand.vvvv  kinds=dfv
+  no_stack_pointer                error=register
+    when special == norsp & vvvv == 4 & v4 == 0
+  flags                                                    => 15 - vvvv
+    when kind == dfv
+  block.narrow      file=operand  error=register  align=4  => vvvv[2:0]
+    when group == 4 & not64
+  block             file=operand  error=register  align=4  => {v4, vvvv}
+    when group == 4
+  narrow            file=operand  error=register           => vvvv[2:0]
+    when not64 | count == 8
+  wide              file=operand  error=register           => {v4, vvvv}
+
+relation operand.opcode
+  i8080.high  file=gpr8.high  error=operand   values=0=5,2=6,4=7      => lut{srm}
+    when space == nec8080 & srm in {0,2,4}
+  i8080.low   file=gpr8       error=operand   values=1=1,3=2,5=3,7=0  => lut{srm}
+    when space == nec8080 & srm[0] == 1
+  high        file=gpr8.high  error=operand                           => srm
+    when bank == gpr8 & rex == 0 & rex2 == 0 & space == legacy & srm >= 4
+  narrow      file=operand    error=register                          => srm
+    when not64 | count == 8
+  wide        file=operand    error=register                          => {b4, b, srm}
+
+relation operand.drex
+  narrow  file=operand  error=register  => drex_dest[2:0]
+    when not64
+  wide    file=operand  error=register  => drex_dest
+
+relation operand.aaa
+  default  file=operand  error=register  => aaa
+
+relation operand.is4
+  narrow  file=operand  error=register  => imm0[6:4]
+    when not64
+  wide    file=operand  error=register  => imm0[7:4]
+
+relation operand.is4.low  kinds=imm
+  default  => imm0[3:0]
+
+relation operand.imm  kinds=imm
+  default  => imm0
+
+relation operand.imm1  kinds=imm
+  default  => imm1
+
+relation operand.moffs  kinds=mem  displacement=operand.moffs  segment=memory.segment  address=address_size
+  default  => moffs
+
+relation branch_hint  result=name
+  default  names=1=not_taken,2=taken  => segment
+    when hint_prefix == branch
+
+relation no_track  result=name
+  long     names=2=notrack  => 2
+    when feature.ibt == 1 & hint_prefix == notrack & mode64 & prefix_3e == 1 & segment in {none,cs,ds,es,ss}
+  legacy   names=2=notrack  => 2
+    when feature.ibt == 1 & hint_prefix == notrack & not64 & segment == ds
+  default                   => 0
+
+relation reg.ignored
+  yes  => 0b1
+    when modrm_reg_partial == 1 & reg != 0
+  no   => 0b0
+
+relation sib.index
+  default  => sib[5:3]
+
+relation sib.base
+  default  => sib[2:0]
+
+relation base
+  16.bx       file=gpr16                 => 0b011
+    when easz == 16 & rm in {0,1,7}
+  16.bp       file=gpr16                 => 0b101
+    when easz == 16 & rm[2:1] == 1 | easz == 16 & mod in {1,2} & rm == 6
+  16.si       file=gpr16                 => 0b110
+    when easz == 16 & rm == 4
+  16.di       file=gpr16                 => 0b111
+    when easz == 16 & rm == 5
+  16.none                                => -
+    when easz == 16
+  rip         file=ip                    => 0b0
+    when easz == 64 & mode64 & mod == 0 & rm == 5
+  eip         file=ip                    => 0b1
+    when easz == 32 & mode64 & mod == 0 & rm == 5
+  none                                   => -
+    when mod == 0 & rm == 5 | mod == 0 & rm == 4 & sib.base == 5
+  sib.narrow  file=gpr32  error=operand  => sib[2:0]
+    when not64 & rm == 4
+  sib.32      file=gpr32  error=operand  => {b4, b, sib[2:0]}
+    when easz == 32 & rm == 4
+  sib.64      file=gpr64  error=operand  => {b4, b, sib[2:0]}
+    when rm == 4
+  rm.narrow   file=gpr32  error=operand  => rm
+    when not64
+  rm.32       file=gpr32  error=operand  => {b4, b, rm}
+    when easz == 32
+  rm.64       file=gpr64  error=operand  => {b4, b, rm}
+
+relation index
+  xmm     file=xmm    error=register  => {v4, x, sib[5:3]}
+    when vsib == xmm
+  ymm     file=ymm    error=register  => {v4, x, sib[5:3]}
+    when vsib == ymm
+  zmm     file=zmm    error=register  => {v4, x, sib[5:3]}
+    when vsib == zmm
+  16.si   file=gpr16                  => 0b110
+    when easz == 16 & rm[2] == 0 & rm[0] == 0
+  16.di   file=gpr16                  => 0b111
+    when easz == 16 & rm[2] == 0 & rm[0] == 1
+  none                                => -
+    when easz == 16 | rm != 4 | not64 & sib.index == 4 | x4 == 0 & x == 0 & sib.index == 4
+  narrow  file=gpr32  error=operand   => sib[5:3]
+    when not64
+  sib.32  file=gpr32  error=operand   => {x4, x, sib[5:3]}
+    when easz == 32
+  sib.64  file=gpr64  error=operand   => {x4, x, sib[5:3]}
+
+relation scale
+  16.none                 => -
+    when easz == 16
+  sib      error=operand  => 1 << sib[7:6]
+    when easz in {32,64} & rm == 4
+  one                     => 0b1
+
+relation sib.bytes
+  one   => 0b1
+    when modrm == yes & easz in {32,64} & mod != 3 & rm == 4
+  none  => 0b0
+
+relation displacement.bytes
+  ignored  => 0b0
+    when modrm != yes
+  byte     => 0b1
+    when mod == 1
+  word     => 0b10
+    when easz == 16 & mod == 2 | easz == 16 & mod == 0 & rm == 6
+  dword    => 0b100
+    when easz in {32,64} & mod == 2 | easz in {32,64} & mod == 0 & rm == 5 | easz in {32,64} & mod == 0 & rm == 4 & sib.base == 5
+  none     => 0b0
+
+relation disp8.scale
+  mvex2                                    => 0b10
+    when tuple == mvex2
+  mvex4                                    => 0b100
+    when tuple == mvex4
+  mvex8                                    => 0b1000
+    when tuple == mvex8
+  mvex16                                   => 0b10000
+    when tuple == mvex16
+  mvex32                                   => 0b100000
+    when tuple == mvex32
+  cacheline                                => 0b1000000
+    when tuple == cacheline
+  none                                     => 0b1
+    when tuple == none
+  full        values=128=16,256=32,512=64  => lut{layout.vector}
+    when tuple == full & evex_b == 0 & layout.vector != 0
+  half        values=128=8,256=16,512=32   => lut{layout.vector}
+    when tuple == half & evex_b == 0 & layout.vector != 0
+  quarter     values=128=4,256=8,512=16    => lut{layout.vector}
+    when tuple == quarter & evex_b == 0 & layout.vector != 0
+  broadcast   values=16=2,32=4,64=8        => lut{element}
+    when tuple in {full,half,quarter} & evex_b == 1 & element in {16,32,64}
+  fullmem     values=128=16,256=32,512=64  => lut{layout.vector}
+    when tuple == fullmem & layout.vector != 0
+  halfmem     values=128=8,256=16,512=32   => lut{layout.vector}
+    when tuple == halfmem & layout.vector != 0
+  quartermem  values=128=4,256=8,512=16    => lut{layout.vector}
+    when tuple == quartermem & layout.vector != 0
+  eighthmem   values=128=2,256=4,512=8     => lut{layout.vector}
+    when tuple == eighthmem & layout.vector != 0
+  one         values=8=1,16=2,32=4,64=8    => lut{element}
+    when tuple == one & element in {8,16,32,64}
+  tuple2      values=32=8,64=16            => lut{element}
+    when tuple == tuple2 & element in {32,64}
+  tuple4      values=32=16,64=32           => lut{element}
+    when tuple == tuple4 & element in {32,64}
+  tuple8                                   => 32
+    when tuple == tuple8 & element == 32
+  sixteen                                  => 0b10000
+    when tuple in {tuple1_4x,mem128}
+  movddup     values=128=8,256=32,512=64   => lut{layout.vector}
+    when tuple == movddup & layout.vector != 0
+  reserved    error=reserved
+
+relation displacement
+  byte.scaled  signed=yes  scale=disp8.scale  => disp
+    when mod == 1 & space in {evex,mvex}
+  stated       signed=yes                     => disp
+
+relation implicit.segment
+  ds3       given=prefix   file=seg                                            => 0b110
+    when ds3_prefix == 1 & fixed_segment == es
+  ds2       given=prefix   file=seg                                            => 0b111
+    when ds2_prefix == 1 & overridable == true
+  override  given=prefix   file=seg  values=1=1,2=3,3=0,4=4,5=5,6=2            => lut{segment}
+    when overridable == true & segment in {fs,gs} | overridable == true & not64 & segment in {cs,ds,es,ss}
+  fixed     given=operand            values=1=1,2=3,3=0,4=4,5=5,6=2  file=seg  => lut{fixed_segment}
+    when overridable == false & fixed_segment in {cs,ds,es,fs,gs,ss}
+  default                            values=1=1,2=3,3=0,4=4,5=5,6=2  file=seg  => lut{fixed_segment}
+    when fixed_segment in {cs,ds,es,fs,gs,ss}
+
+relation memory.segment
+  ds2       given=prefix  file=seg                                  => 0b111
+    when ds2_prefix == 1
+  ds3       given=prefix  file=seg                                  => 0b110
+    when ds3_prefix == 1
+  override  given=prefix  file=seg  values=1=1,2=3,3=0,4=4,5=5,6=2  => lut{segment}
+    when segment in {fs,gs} | not64 & segment in {cs,ds,es,ss}
+  stack.16                file=seg                                  => 0b010
+    when easz == 16 & rm[2:1] == 1 | easz == 16 & mod in {1,2} & rm == 6
+  stack                   file=seg                                  => 0b010
+    when easz in {32,64} & base in {4,5}
+  data                    file=seg                                  => 0b011
+
+relation register_file  result=flag
+  enabled  => 1
+    when iram_prefix == 1
+  default  => 0
+
+relation hle.acquire  result=flag
+  enabled  attribute=hle_acq_able  => 1
+    when hle_prefix == 3
+  default                          => 0
+
+relation hle.release  result=flag
+  enabled  attribute=hle_rel_able  => 1
+    when hle_prefix == 2
+  default                          => 0
+
+relation mvex.swizzle  result=name
+  default  attribute=mvex_swizzle  names=0=dcba,1=cdab,2=badc,3=dacb,4=aaaa,5=bbbb,6=cccc,7=dddd  => mvex_sss
+    when mvex_eh == 0
+
+relation mvex.broadcast  result=name
+  default  names=1=1to8,2=4to8,3=1to16,4=4to16  => broadcast
+
+relation mvex.conversion  result=name
+  default  names=1=float16,2=sint8,3=uint8,4=sint16,5=uint16  => convert
+
+relation mvex.eviction_hint  result=flag
+  default  attribute=mvex_evict  => mvex_eh
+
+relation mvex.sae  result=flag
+  default  attribute=mvex_sae  => mvex_sss[2]
+    when mvex_eh == 1
+
+relation mvex.immediate_rounding  result=name
+  default  attribute=mvex_imm_round  names=0=rn,1=rd,2=ru,3=rz  => imm0[1:0]
+
+relation rounding.control  result=name
+  mvex      names=1=rn,2=rd,3=ru,4=rz,5=rn,6=rd,7=ru,8=rz  values=5,6,7,8,1,2,3,4  => lut{mvex_sss}
+    when round == rc & space == mvex & mvex_eh == 1 & mod == 3
+  embedded  names=1=rn,2=rd,3=ru,4=rz                                              => vl + 1
+    when round == rc & space == evex & evex_b == 1 & mod == 3
+  default                                                                          => 0
+
+relation zeroing  result=flag
+  default  => z
+    when space == evex & payload == none
+
+relation no_flags  result=flag
+  default  => nf
+    when payload == apx
+
+relation sae  result=flag
+  default  => 1
+    when round == sae
+
+prefer length order defaults bytes  space=legacy,vex,evex,xop,3dnow,mvex,nec8080,drex  r=0  x=0  b=0  vvvv=0  r4=0  x4=0  b4=0  v4=0
+
+emit segment ds2_prefix ds3_prefix asz? osz? rep lock ice286 iram_prefix
+
+error none           "No failure."
+error truncated      "The bytes end before the instruction does."
+error unallocated    weak "No instruction has this opcode or bit pattern."
+error reserved       "A field has a value that the instruction does not allow."
+error register       "A register number that the register class does not have."
+error feature        "The selected processor does not have the instruction."
+error operand        encodes "An operand that no encoding of the instruction can take."
+error same_register  "Two registers that must differ are the same register."
+error too_long       "The instruction is longer than 15 bytes."
+error mode           weak "The instruction does not exist in this mode, code size or instruction set."
+error prefix         "A prefix that the instruction does not allow."
+error legacy_prefix  "An operand-size or repeat prefix before a VEX, XOP or EVEX prefix."
+error rex_prefix     "A REX prefix before a VEX, XOP, EVEX or REX2 prefix."
+error lock           "A LOCK prefix on an instruction or an operand that does not allow it."
+error evex_z         "EVEX zeroing without a mask register."
+error evex_v         "EVEX.V' set outside 64-bit mode."
+error evex_ll        "EVEX vector length 3 where it is not a rounding control."
+error map            "A VEX, XOP or EVEX map that has no instructions."
+
+reject map_outside_opcode_range               error=unallocated    after=escape                             when map >= 16
+reject rex2_without_apx                       error=feature        after=opcode                             when rex2 == 1 & feature.apx_f == 0
+reject rex_before_rex2                        error=rex_prefix     after=opcode                             when rex == 1 & rex2 == 1
+reject rex2_reserved_row                      error=unallocated    after=opcode                             when rex2 == 1 &
+                                                                                                                 (map == 0 &
+                                                                                                                    opcode[7:4] in {4,7,10,14} &
+                                                                                                                    opcode != 0xa1 |
+                                                                                                                  map == 1 & opcode[7:4] in {3,8})
+reject knc_exponent_reserved        attached  error=reserved       after=immediate                          when imm8_high == 1
+reject mvex_format                            error=reserved       after=escape                             when space == mvex & u == 1
+reject evex_without_evex                      error=feature        after=opcode                             when space == evex &
+                                                                                                                 (feature.evex == 0 |
+                                                                                                                  feature.knc == 1)
+reject vex_without_vex                        error=feature        after=opcode                             when space == vex & feature.vex == 0
+reject xop_without_extension                  error=feature        after=opcode                             when space == xop & feature.xop == 0 &
+                                                                                                                 feature.lwp == 0 & feature.tbm == 0
+reject rex_before_drex                        error=rex_prefix     after=opcode                             when space == drex & rex == 1
+reject operand_size_before_vex                error=legacy_prefix  after=opcode                             when space in {evex,mvex,vex,xop} &
+                                                                                                                 osz == 1
+reject repeat_before_vex                      error=legacy_prefix  after=opcode                             when space in {evex,mvex,vex,xop} &
+                                                                                                                 rep[2:1] == 1
+reject lock_before_vex                        error=lock           after=opcode                             when space in {evex,mvex,vex,xop} &
+                                                                                                                 lock == 1
+reject rex_before_vex                         error=rex_prefix     after=opcode                             when space in {evex,mvex,vex,xop} &
+                                                                                                                 rex == 1
+reject zeroing_without_mask                   error=evex_z         after=opcode                             when space == evex & map != 4 & z == 1 &
+                                                                                                                 aaa == 0
+reject evex_v_outside_64                      error=evex_v         after=opcode                             when space == evex & v4 == 1 & not64
+reject evex_b4_outside_64                     error=reserved       after=opcode                             when space == evex & b4 == 1 & not64
+reject evex_extensions_without_apx            error=reserved       after=modrm                              when space == evex & feature.apx_f == 0 &
+                                                                                                                 (b4 == 1 | x4 == 1)
+reject evex_x4_outside_64                     error=reserved       after=modrm                              when space == evex & x4 == 1 & not64
+reject evex_length_memory                     error=evex_ll        after=modrm                              when space == evex & vl == 3 & mod != 3
+reject evex_length_register                   error=evex_ll        after=modrm                              when space == evex & vl == 3 & mod == 3 &
+                                                                                                                 evex_b == 0
+reject lock_not_allowed                       error=lock           after=chosen     unless=lockable,locked  when lock == 1 & feature.i386 == 1
+reject apx_low_bits                           error=reserved       after=chosen                             when payload == apx & aaa[1:0] != 0
+
+reject evex_gpr_r4_without_apx  attached  error=register  when r4 == 1 & feature.apx_f == 0
+reject control_r4               attached  error=register  when r4 == 1
+
+reject gather_mask  error=register  special=nonzero  when aaa == 0
+
+reject rip_relative  attached  error=operand  when mode64 & mod == 0 & rm == 5
+
+reject gather_vex             attached  error=same_register  differ=operand.reg,index,operand.vvvv
+reject gather_evex            attached  error=same_register  differ=operand.reg,index
+reject tile_registers         attached  error=same_register  differ=operand.reg,operand.rm,operand.vvvv
+reject same_destinations      attached  error=same_register  differ=operand.vvvv,operand.rm
+reject complex_first_source   attached  error=same_register  differ=operand.reg,operand.vvvv
+reject complex_second_source  attached  error=same_register  differ=operand.reg,operand.rm
+
+reject undefined_segment  attached  error=register  when reg >= 6 & modrm_reg_partial == 0 & feature.nec_v55 == 0
+reject absent_fs_gs       attached  error=register  when reg[2:1] == 2 & (feature.nec_v55 == 1 | feature.i386 == 0 & modrm_reg_partial == 0)
+reject cs_destination     attached  error=register  when reg == 1 & modrm_reg_partial == 0
+reject absent_cr4         attached  error=register  when reg == 4 & feature.cr4_register == 0
+reject cr1                attached  error=register  when reg == 1
+reject cr5_7              attached  error=register  when reg >= 5
+reject cr9_15             attached  error=register  when reg >= 1
+reject dr8_15             attached  error=register  when r == 1
+
+reject test_register_memory  attached  error=register  when mod != 3 & feature.test_register_mod_alias == 0
+
+tag address32_or_64
+tag atomic
+tag att_operand_order_exception
+tag byteop
+tag default_flags
+tag double_wide_memop
+tag double_wide_output
+tag dword_indices
+tag exception_br
+tag far_xfer
+tag fixed_base0
+tag fixed_base1
+tag fixed_rounding_rne
+tag flush_input_denorm
+tag flush_output_denorm
+tag gather
+tag half_wide_output
+tag hle_acq_able
+tag hle_rel_able
+tag ignores_osfxsr
+tag index_reg_is_pointer
+tag indirect_branch
+tag lockable
+tag locked
+tag mask_as_control
+tag mask_variable_memop
+tag memory_fault_suppression
+tag mmx_except
+tag mpx_prefix_able
+tag multidest2
+tag multisource4
+tag mvex_evict
+tag mvex_imm_round
+tag mvex_sae
+tag mvex_swizzle
+tag no_reg_match
+tag no_rip_rel
+tag no_src_dest_match
+tag nontemporal
+tag nop
+tag notsx
+tag notsx_cond
+tag prefetch
+tag qword_indices
+tag rep
+tag requires_alignment
+tag requires_alignment_4b
+tag requires_alignment_8b
+tag scalable
+tag scatter
+tag simd_scalar
+tag skiplow32
+tag skiplow64
+tag special_agen_required
+tag stackpop0
+tag stackpop1
+tag stackpush0
+tag stackpush1
+tag undocumented
+tag variable_memory_extent
+tag x87_control
+tag x87_mmx_state_cw
+tag x87_mmx_state_r
+tag x87_mmx_state_w
+tag x87_nowait
+tag xmm_state_cw
+tag xmm_state_r
+tag xmm_state_w
+
+each conditions  negate=N  cc=O,B,Z,BE,S,P,L,LE
+
+condition mode64        => bitness == 64
+condition not64         => bitness in {16,32}
+condition standard_map  => cyrix_emmi_map == standard | bitness == 64
+condition knc64         => feature.knc == 1 & bitness == 64
+condition merge_masked  => aaa != 0 & z == 0

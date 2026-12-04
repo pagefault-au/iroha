@@ -1,0 +1,85 @@
+instruction CSRRW  category=system_register  requires=zicsr
+
+  form
+    operand   w   gpr:xlen  rd
+    operand   rw  csr:xlen  csr
+      when rd == 0 -> w
+    operand   r   gpr:xlen  rs1
+    encoding  csr rs1 001 rd 1110011
+    alias unimp  when csr == 0xc00 & rd == 0 & rs1 == 0
+    alias fscsr  when csr == 0x003 & rd == 0
+    alias fsrm  when csr == 0x002 & rd == 0
+    alias fsflags  when csr == 0x001 & rd == 0
+    alias csrw  when rd == 0
+    alias fsflags  when csr == 0x001
+    alias fsrm  when csr == 0x002
+    alias fscsr  when csr == 0x003
+
+
+instruction CSRRS  category=system_register  requires=zicsr
+
+  form
+    operand   w   gpr:xlen  rd
+    operand   rw  csr:xlen  csr
+      when rs1 == 0 -> r
+    operand   r   gpr:xlen  rs1
+    encoding  csr rs1 010 rd 1110011
+    alias rdcycleh  when rs1 == 0 & csr == 0xc80 & rv32
+    alias rdtimeh  when rs1 == 0 & csr == 0xc81 & rv32
+    alias rdinstreth  when rs1 == 0 & csr == 0xc82 & rv32
+    alias rdcycle  when rs1 == 0 & csr == 0xc00
+    alias rdtime  when rs1 == 0 & csr == 0xc01
+    alias rdinstret  when rs1 == 0 & csr == 0xc02
+    alias frflags  when rs1 == 0 & csr == 0x001
+    alias frrm  when rs1 == 0 & csr == 0x002
+    alias frcsr  when rs1 == 0 & csr == 0x003
+    alias csrr  when rs1 == 0
+    alias csrs  when rd == 0
+
+
+instruction CSRRC  category=system_register  requires=zicsr
+
+  form
+    operand   w   gpr:xlen  rd
+    operand   rw  csr:xlen  csr
+      when rs1 == 0 -> r
+    operand   r   gpr:xlen  rs1
+    encoding  csr rs1 011 rd 1110011
+    alias csrc  when rd == 0
+
+
+instruction CSRRWI  category=system_register  requires=zicsr
+
+  form
+    operand   w   gpr:xlen  rd
+    operand   rw  csr:xlen  csr
+      when rd == 0 -> w
+    operand   r   imm:u5    uimm
+    encoding  csr uimm[4:0] 101 rd 1110011
+    alias fsrmi  when csr == 0x002 & rd == 0
+    alias fsflagsi  when csr == 0x001 & rd == 0
+    alias csrwi  when rd == 0
+    alias fsflagsi  when csr == 0x001
+    alias fsrmi  when csr == 0x002
+
+
+instruction CSRRSI  category=system_register  requires=zicsr
+
+  form
+    operand   w   gpr:xlen  rd
+    operand   rw  csr:xlen  csr
+      when uimm == 0 -> r
+    operand   r   imm:u5    uimm
+    encoding  csr uimm[4:0] 110 rd 1110011
+    alias csrsi  when rd == 0
+
+
+instruction CSRRCI  category=system_register  requires=zicsr
+
+  form
+    operand   w   gpr:xlen  rd
+    operand   rw  csr:xlen  csr
+      when uimm == 0 -> r
+    operand   r   imm:u5    uimm
+    encoding  csr uimm[4:0] 111 rd 1110011
+    alias csrci  when rd == 0

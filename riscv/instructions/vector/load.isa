@@ -1,0 +1,355 @@
+instruction VLM.V  category=load  requires=zve32x  group=load,vector
+
+  form
+    operand   w?  vr:[vl]b1   rd
+    operand   r?  mem:[vl]b1  rs1
+    encoding  000 0 00 1 01011 rs1 000 rd 0000111
+    accept vle1.v
+
+
+instruction VLE8.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vlseg{segment.fields}e8.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u8     rd
+    operand   r?    mem:[vl]u8    rs1
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 00 vm 00000 rs1 000 rd 0000111  rules=masked_into_v0
+
+
+instruction VLE16.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vlseg{segment.fields}e16.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u16    rd
+    operand   r?    mem:[vl]u16   rs1
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 00 vm 00000 rs1 101 rd 0000111  rules=masked_into_v0
+
+
+instruction VLE32.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vlseg{segment.fields}e32.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u32    rd
+    operand   r?    mem:[vl]u32   rs1
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 00 vm 00000 rs1 110 rd 0000111  rules=masked_into_v0
+
+
+instruction VLE64.V  category=load  requires=zve64x
+  syntax gnu=vlseg{segment.fields}e64.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u64    rd
+    operand   r?    mem:[vl]u64   rs1
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 00 vm 00000 rs1 111 rd 0000111  rules=masked_into_v0
+
+
+instruction VLUXEI8.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vluxseg{segment.fields}ei8.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r?    mem:[vl]usew  rs1  index=reg1
+    operand   r     vr:[vl]u8     rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 01 vm rs2 rs1 000 rd 0000111  rules=masked_into_v0
+
+
+instruction VLUXEI16.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vluxseg{segment.fields}ei16.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r?    mem:[vl]usew  rs1  index=reg1
+    operand   r     vr:[vl]u16    rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 01 vm rs2 rs1 101 rd 0000111  rules=masked_into_v0
+
+
+instruction VLUXEI32.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vluxseg{segment.fields}ei32.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r?    mem:[vl]usew  rs1  index=reg1
+    operand   r     vr:[vl]u32    rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 01 vm rs2 rs1 110 rd 0000111  rules=masked_into_v0
+
+
+instruction VLUXEI64.V  category=load  requires=zve64x
+  syntax gnu=vluxseg{segment.fields}ei64.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r?    mem:[vl]usew  rs1  index=reg1
+    operand   r     vr:[vl]u64    rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 01 vm rs2 rs1 111 rd 0000111  rules=masked_into_v0  when rv64
+
+
+instruction VLSE8.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vlsseg{segment.fields}e8.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u8     rd
+    operand   r?    mem:[vl]u8    rs1
+    operand   r     gpr:xlen      rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 10 vm rs2 rs1 000 rd 0000111  rules=masked_into_v0
+
+
+instruction VLSE16.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vlsseg{segment.fields}e16.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u16    rd
+    operand   r?    mem:[vl]u16   rs1
+    operand   r     gpr:xlen      rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 10 vm rs2 rs1 101 rd 0000111  rules=masked_into_v0
+
+
+instruction VLSE32.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vlsseg{segment.fields}e32.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u32    rd
+    operand   r?    mem:[vl]u32   rs1
+    operand   r     gpr:xlen      rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 10 vm rs2 rs1 110 rd 0000111  rules=masked_into_v0
+
+
+instruction VLSE64.V  category=load  requires=zve64x
+  syntax gnu=vlsseg{segment.fields}e64.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u64    rd
+    operand   r?    mem:[vl]u64   rs1
+    operand   r     gpr:xlen      rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 10 vm rs2 rs1 111 rd 0000111  rules=masked_into_v0
+
+
+instruction VLOXEI8.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vloxseg{segment.fields}ei8.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r?    mem:[vl]usew  rs1  index=reg1
+    operand   r     vr:[vl]u8     rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 11 vm rs2 rs1 000 rd 0000111  rules=masked_into_v0
+
+
+instruction VLOXEI16.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vloxseg{segment.fields}ei16.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r?    mem:[vl]usew  rs1  index=reg1
+    operand   r     vr:[vl]u16    rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 11 vm rs2 rs1 101 rd 0000111  rules=masked_into_v0
+
+
+instruction VLOXEI32.V  category=load  requires=zve32x  group=load,vector
+  syntax gnu=vloxseg{segment.fields}ei32.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r?    mem:[vl]usew  rs1  index=reg1
+    operand   r     vr:[vl]u32    rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 11 vm rs2 rs1 110 rd 0000111  rules=masked_into_v0
+
+
+instruction VLOXEI64.V  category=load  requires=zve64x
+  syntax gnu=vloxseg{segment.fields}ei64.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r?    mem:[vl]usew  rs1  index=reg1
+    operand   r     vr:[vl]u64    rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  nf 0 11 vm rs2 rs1 111 rd 0000111  rules=masked_into_v0  when rv64
+
+
+instruction VLE8FF.V  category=load  requires=zve32x  group=load,vector_vtype
+  syntax gnu=vlseg{segment.fields}e8ff.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u8     rd
+    operand   r?    mem:[vl]u8    rs1
+    operand   mask  vr.v0:[vl]b1
+    state     rw  vl
+    encoding  nf 0 00 vm 10000 rs1 000 rd 0000111  rules=masked_into_v0
+
+
+instruction VLE16FF.V  category=load  requires=zve32x  group=load,vector_vtype
+  syntax gnu=vlseg{segment.fields}e16ff.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u16    rd
+    operand   r?    mem:[vl]u16   rs1
+    operand   mask  vr.v0:[vl]b1
+    state     rw  vl
+    encoding  nf 0 00 vm 10000 rs1 101 rd 0000111  rules=masked_into_v0
+
+
+instruction VLE32FF.V  category=load  requires=zve32x  group=load,vector_vtype
+  syntax gnu=vlseg{segment.fields}e32ff.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u32    rd
+    operand   r?    mem:[vl]u32   rs1
+    operand   mask  vr.v0:[vl]b1
+    state     rw  vl
+    encoding  nf 0 00 vm 10000 rs1 110 rd 0000111  rules=masked_into_v0
+
+
+instruction VLE64FF.V  category=load  requires=zve64x  group=load,vector_vtype
+  syntax gnu=vlseg{segment.fields}e64ff.v  when nf != 0
+
+  form
+    operand   w?    vr:[vl]u64    rd
+    operand   r?    mem:[vl]u64   rs1
+    operand   mask  vr.v0:[vl]b1
+    state     rw  vl
+    encoding  nf 0 00 vm 10000 rs1 111 rd 0000111  rules=masked_into_v0
+
+
+instruction VL1RE8.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  000 0 00 1 01000 rs1 000 rd 0000111
+    alias vl1r.v
+
+
+instruction VL1RE16.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  000 0 00 1 01000 rs1 101 rd 0000111
+
+
+instruction VL1RE32.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  000 0 00 1 01000 rs1 110 rd 0000111
+
+
+instruction VL1RE64.V  category=load  requires=zve64x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  000 0 00 1 01000 rs1 111 rd 0000111
+
+
+instruction VL2RE8.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  001 0 00 1 01000 rs1 000 rd 0000111  rules=odd_destination
+    alias vl2r.v
+
+
+instruction VL2RE16.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  001 0 00 1 01000 rs1 101 rd 0000111  rules=odd_destination
+
+
+instruction VL2RE32.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  001 0 00 1 01000 rs1 110 rd 0000111  rules=odd_destination
+
+
+instruction VL2RE64.V  category=load  requires=zve64x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  001 0 00 1 01000 rs1 111 rd 0000111  rules=odd_destination
+
+
+instruction VL4RE8.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  011 0 00 1 01000 rs1 000 rd 0000111  rules=group_of_four
+    alias vl4r.v
+
+
+instruction VL4RE16.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  011 0 00 1 01000 rs1 101 rd 0000111  rules=group_of_four
+
+
+instruction VL4RE32.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  011 0 00 1 01000 rs1 110 rd 0000111  rules=group_of_four
+
+
+instruction VL4RE64.V  category=load  requires=zve64x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  011 0 00 1 01000 rs1 111 rd 0000111  rules=group_of_four
+
+
+instruction VL8RE8.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  111 0 00 1 01000 rs1 000 rd 0000111  rules=group_of_eight
+    alias vl8r.v
+
+
+instruction VL8RE16.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  111 0 00 1 01000 rs1 101 rd 0000111  rules=group_of_eight
+
+
+instruction VL8RE32.V  category=load  requires=zve32x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  111 0 00 1 01000 rs1 110 rd 0000111  rules=group_of_eight
+
+
+instruction VL8RE64.V  category=load  requires=zve64x  group=load,vector_whole
+
+  form
+    operand   w  vr   rd
+    operand   r  mem  rs1
+    encoding  111 0 00 1 01000 rs1 111 rd 0000111  rules=group_of_eight

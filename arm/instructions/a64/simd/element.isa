@@ -1,0 +1,461 @@
+instruction SQDMULL_ADVSIMD_ELT  category=fixed_point  requires=advsimd  when size in {1,2}
+  syntax arm=sqdmull
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize2  Rd
+    operand   r  fpr:esize   Rn
+    operand   r  vec:Tq      MRm.size
+    operand   r  imm:u3      HLM.index
+    encoding  a64 01 0 1 111 1 size L M Rm:4 1011 H 0 Rn Rd  name=SQDMULL_asisdelem_L
+
+  form
+    operand   w  vec:Tq2  Rd
+    operand   r  vec:T    Rn
+    operand   r  vec:Tq   MRm.size
+    operand   r  imm:u3   HLM.index
+    encoding  a64 0 Q 0 0 111 1 size L M Rm:4 1011 H 0 Rn Rd  name=SQDMULL_asimdelem_L
+    syntax arm=sqdmull2  when Q == 1
+
+
+instruction SMLAL_ADVSIMD_ELT  category=multiply  requires=advsimd
+  syntax arm=smlal2  when Q == 1
+  syntax arm=smlal
+
+  form
+    operand   rw  vec:Tq2  Rd
+    operand   r   vec:T    Rn
+    operand   r   vec:Tq   MRm.size
+    operand   r   imm:u3   HLM.index
+    encoding  a64 0 Q 0 0 111 1 size L M Rm:4 0 0 10 H 0 Rn Rd  name=SMLAL_asimdelem_L  when size in {1,2}
+
+
+instruction SMLSL_ADVSIMD_ELT  category=multiply  requires=advsimd
+  syntax arm=smlsl2  when Q == 1
+  syntax arm=smlsl
+
+  form
+    operand   rw  vec:Tq2  Rd
+    operand   r   vec:T    Rn
+    operand   r   vec:Tq   MRm.size
+    operand   r   imm:u3   HLM.index
+    encoding  a64 0 Q 0 0 111 1 size L M Rm:4 0 1 10 H 0 Rn Rd  name=SMLSL_asimdelem_L  when size in {1,2}
+
+
+instruction MUL_ADVSIMD_ELT  category=multiply  requires=advsimd
+  syntax arm=mul
+
+  form
+    operand   w  vec:T   Rd
+    operand   r  vec:T   Rn
+    operand   r  vec:Tq  MRm.size
+    operand   r  imm:u3  HLM.index
+    encoding  a64 0 Q 0 0 111 1 size L M Rm:4 1000 H 0 Rn Rd  name=MUL_asimdelem_R  when size in {1,2}
+
+
+instruction SMULL_ADVSIMD_ELT  category=multiply  requires=advsimd
+  syntax arm=smull2  when Q == 1
+  syntax arm=smull
+
+  form
+    operand   w  vec:Tq2  Rd
+    operand   r  vec:T    Rn
+    operand   r  vec:Tq   MRm.size
+    operand   r  imm:u3   HLM.index
+    encoding  a64 0 Q 0 0 111 1 size L M Rm:4 1010 H 0 Rn Rd  name=SMULL_asimdelem_L  when size in {1,2}
+
+
+instruction SDOT_ADVSIMD_ELT  category=multiply  requires=dotprod  group=fp,nonstreaming
+  syntax arm=sdot
+
+  form
+    operand   rw  vec:T32    Rd
+    operand   r   vec:T8     Rn
+    operand   r   vec:[4]i8  MRm
+    operand   r   imm:u2     HL
+    encoding  a64 0 Q 0 0 111 1 size L M Rm:4 1110 H 0 Rn Rd  name=SDOT_asimdelem_D  when size == 2
+
+
+instruction FDOT_ADVSIMD_4WAYELEM  category=fp_arithmetic  requires=fp8dot4
+  syntax arm=fdot
+  state     r  FPCR
+
+  form
+    operand   rw  vec:fT32   Rd
+    operand   r   vec:T8     Rn
+    operand   r   vec:[4]i8  MRm
+    operand   r   imm:u2     HL
+    encoding  a64 0 Q 0 0 111 1 00 L M Rm:4 0000 H 0 Rn Rd  name=FDOT_asimdelem_D
+
+
+instruction SUDOT_ADVSIMD_ELT  category=multiply  requires=i8mm
+  syntax arm=sudot
+
+  form
+    operand   rw  vec:T32    Rd
+    operand   r   vec:T8     Rn
+    operand   r   vec:[4]i8  MRm
+    operand   r   imm:u2     HL
+    encoding  a64 0 Q 0 0 111 1 0 0 L M Rm:4 1111 H 0 Rn Rd  name=SUDOT_asimdelem_D
+
+
+instruction FDOT_ADVSIMD_2WAYELEM  category=fp_arithmetic  requires=fp8dot2
+  syntax arm=fdot
+  state     r  FPCR
+
+  form
+    operand   rw  vec:fT16   Rd
+    operand   r   vec:T8     Rn
+    operand   r   vec:[2]i8  Rm
+    operand   r   imm:u3     HLM
+    encoding  a64 0 Q 0 0 111 1 01 L M Rm:4 0000 H 0 Rn Rd  name=FDOT_asimdelem_G
+
+
+instruction FDOT_ADVSIMD_ELT_FP16FP32  category=fp_arithmetic  requires=f16f32dot
+  syntax arm=fdot
+
+  form
+    operand   rw  vec:fT32    Rd
+    operand   r   vec:fT16    Rn
+    operand   r   vec:[2]f16  MRm
+    operand   r   imm:u2      HL
+    encoding  a64 0 Q 0 0 111 1 01 L M Rm:4 1001 H 0 Rn Rd  name=FDOT_asimdelem_FP16FP32
+
+
+instruction BFDOT_ADVSIMD_ELT  category=fp_arithmetic  requires=bf16
+  syntax arm=bfdot
+  state     r  FPCR
+
+  form
+    operand   rw  vec:T32      Rd
+    operand   r   vec:bfT16    Rn
+    operand   r   vec:[2]bf16  MRm
+    operand   r   imm:u2       HL
+    encoding  a64 0 Q 0 0 111 1 01 L M Rm:4 1111 H 0 Rn Rd  name=BFDOT_asimdelem_E
+
+
+instruction FMLAL_ADVSIMD_ELT  category=fp_arithmetic  requires=fhm
+  syntax arm=fmlal
+
+  form
+    operand   rw  vec:fT32       Rd
+    operand   r   vec:fT16.half  Rn
+    operand   r   vec:[8]f16     Rm
+    operand   r   imm:u3         HLM
+    encoding  a64 0 Q 0 0 111 1 1 0 L M Rm:4 0 0 00 H 0 Rn Rd  name=FMLAL_asimdelem_LH
+
+  form
+    syntax arm=fmlal2
+    operand   rw  vec:fT32       Rd
+    operand   r   vec:fT16.half  Rn
+    operand   r   vec:[8]f16     Rm
+    operand   r   imm:u3         HLM
+    encoding  a64 0 Q 1 0 111 1 1 0 L M Rm:4 1 0 00 H 0 Rn Rd  name=FMLAL2_asimdelem_LH
+
+
+instruction FMLSL_ADVSIMD_ELT  category=fp_arithmetic  requires=fhm
+  syntax arm=fmlsl
+
+  form
+    operand   rw  vec:fT32       Rd
+    operand   r   vec:fT16.half  Rn
+    operand   r   vec:[8]f16     Rm
+    operand   r   imm:u3         HLM
+    encoding  a64 0 Q 0 0 111 1 1 0 L M Rm:4 0 1 00 H 0 Rn Rd  name=FMLSL_asimdelem_LH
+
+  form
+    syntax arm=fmlsl2
+    operand   rw  vec:fT32       Rd
+    operand   r   vec:fT16.half  Rn
+    operand   r   vec:[8]f16     Rm
+    operand   r   imm:u3         HLM
+    encoding  a64 0 Q 1 0 111 1 1 0 L M Rm:4 1 1 00 H 0 Rn Rd  name=FMLSL2_asimdelem_LH
+
+
+instruction USDOT_ADVSIMD_ELT  category=multiply  requires=i8mm
+  syntax arm=usdot
+
+  form
+    operand   rw  vec:uT32   Rd
+    operand   r   vec:uT8    Rn
+    operand   r   vec:[4]u8  MRm
+    operand   r   imm:u2     HL
+    encoding  a64 0 Q 0 0 111 1 1 0 L M Rm:4 1111 H 0 Rn Rd  name=USDOT_asimdelem_D
+
+
+instruction BFMLAL_ADVSIMD_ELT  category=fp_arithmetic  requires=bf16  group=fp.exceptions,nonstreaming
+  syntax arm=bfmlalb  when Q == 0
+  syntax arm=bfmlalt  when Q == 1
+  syntax arm=bfmlal
+
+  form
+    operand   rw  vec:[4]i32   Rd
+    operand   r   vec:[8]bf16  Rn
+    operand   r   vec:[8]bf16  Rm
+    operand   r   imm:u3       HLM
+    encoding  a64 0 Q 0 0 111 1 11 L M Rm:4 1111 H 0 Rn Rd  name=BFMLAL_asimdelem_F
+
+
+instruction MLA_ADVSIMD_ELT  category=multiply  requires=advsimd
+  syntax arm=mla
+
+  form
+    operand   rw  vec:T   Rd
+    operand   r   vec:T   Rn
+    operand   r   vec:Tq  MRm.size
+    operand   r   imm:u3  HLM.index
+    encoding  a64 0 Q 1 0 111 1 size L M Rm:4 0 0 00 H 0 Rn Rd  name=MLA_asimdelem_R  when size in {1,2}
+
+
+instruction UMLAL_ADVSIMD_ELT  category=multiply  requires=advsimd
+  syntax arm=umlal2  when Q == 1
+  syntax arm=umlal
+
+  form
+    operand   rw  vec:uTq2  Rd
+    operand   r   vec:uT    Rn
+    operand   r   vec:uTq   MRm.size
+    operand   r   imm:u3    HLM.index
+    encoding  a64 0 Q 1 0 111 1 size L M Rm:4 0 0 10 H 0 Rn Rd  name=UMLAL_asimdelem_L  when size in {1,2}
+
+
+instruction MLS_ADVSIMD_ELT  category=multiply  requires=advsimd
+  syntax arm=mls
+
+  form
+    operand   rw  vec:T   Rd
+    operand   r   vec:T   Rn
+    operand   r   vec:Tq  MRm.size
+    operand   r   imm:u3  HLM.index
+    encoding  a64 0 Q 1 0 111 1 size L M Rm:4 0 1 00 H 0 Rn Rd  name=MLS_asimdelem_R  when size in {1,2}
+
+
+instruction UMLSL_ADVSIMD_ELT  category=multiply  requires=advsimd
+  syntax arm=umlsl2  when Q == 1
+  syntax arm=umlsl
+
+  form
+    operand   rw  vec:uTq2  Rd
+    operand   r   vec:uT    Rn
+    operand   r   vec:uTq   MRm.size
+    operand   r   imm:u3    HLM.index
+    encoding  a64 0 Q 1 0 111 1 size L M Rm:4 0 1 10 H 0 Rn Rd  name=UMLSL_asimdelem_L  when size in {1,2}
+
+
+instruction UMULL_ADVSIMD_ELT  category=multiply  requires=advsimd
+  syntax arm=umull2  when Q == 1
+  syntax arm=umull
+
+  form
+    operand   w  vec:uTq2  Rd
+    operand   r  vec:uT    Rn
+    operand   r  vec:uTq   MRm.size
+    operand   r  imm:u3    HLM.index
+    encoding  a64 0 Q 1 0 111 1 size L M Rm:4 1010 H 0 Rn Rd  name=UMULL_asimdelem_L  when size in {1,2}
+
+
+instruction UDOT_ADVSIMD_ELT  category=multiply  requires=dotprod  group=fp,nonstreaming
+  syntax arm=udot
+
+  form
+    operand   rw  vec:uT32   Rd
+    operand   r   vec:uT8    Rn
+    operand   r   vec:[4]u8  MRm
+    operand   r   imm:u2     HL
+    encoding  a64 0 Q 1 0 111 1 size L M Rm:4 1110 H 0 Rn Rd  name=UDOT_asimdelem_D  when size == 2
+
+
+instruction FCMLA_ADVSIMD_ELT  category=fp_arithmetic  requires=fcma  group=fp.exceptions,nonstreaming
+  syntax arm=fcmla
+
+  form
+    operand   rw  vec:T    Rd
+    operand   r   vec:fT   Rn
+    operand   r   vec:fTq  MRm
+    operand   r   imm:u2   HL.index
+    operand   r   imm:u9   rot
+    encoding  a64 0 Q 1 0 111 1 size L M Rm:4 0 rot 1 H 0 Rn Rd  name=FCMLA_advsimd_elt  when size in {1,2} & (feature.fp16 == 1 | size != 1) & (size != 2 | L == 0 & Q == 1) & (size != 1 | H == 0 | Q == 1)
+
+
+instruction FMLALB_ADVSIMD_ELEM  category=fp_arithmetic  requires=fp8fma
+  syntax arm=fmlalb
+  state     r  FPCR
+
+  form
+    operand   rw  vec:[8]f16  Rd
+    operand   r   vec:[16]i8  Rn
+    operand   r   vec:[16]i8  Rm.low
+    operand   r   imm:u4      HLM.Rm3
+    encoding  a64 0 0 0 01111 11 L M Rm:4 0000 H 0 Rn Rd  name=FMLALB_asimdelem_H
+
+  form
+    syntax arm=fmlalt
+    operand   rw  vec:[8]f16  Rd
+    operand   r   vec:[16]i8  Rn
+    operand   r   vec:[16]i8  Rm.low
+    operand   r   imm:u4      HLM.Rm3
+    encoding  a64 0 1 0 01111 11 L M Rm:4 0000 H 0 Rn Rd  name=FMLALT_asimdelem_H
+
+
+instruction FMLALLBB_ADVSIMD_ELEM  category=fp_arithmetic  requires=fp8fma
+  syntax arm=fmlallbb
+  state     r  FPCR
+
+  form
+    operand   rw  vec:[4]f32  Rd
+    operand   r   vec:[16]i8  Rn
+    operand   r   vec:[16]i8  Rm.low
+    operand   r   imm:u4      HLM.Rm3
+    encoding  a64 0 0 1 01111 00 L M Rm:4 1000 H 0 Rn Rd  name=FMLALLBB_asimdelem_J
+
+  form
+    syntax arm=fmlallbt
+    operand   rw  vec:[4]f32  Rd
+    operand   r   vec:[16]i8  Rn
+    operand   r   vec:[16]i8  Rm.low
+    operand   r   imm:u4      HLM.Rm3
+    encoding  a64 0 0 1 01111 01 L M Rm:4 1000 H 0 Rn Rd  name=FMLALLBT_asimdelem_J
+
+  form
+    syntax arm=fmlalltb
+    operand   rw  vec:[4]f32  Rd
+    operand   r   vec:[16]i8  Rn
+    operand   r   vec:[16]i8  Rm.low
+    operand   r   imm:u4      HLM.Rm3
+    encoding  a64 0 1 1 01111 00 L M Rm:4 1000 H 0 Rn Rd  name=FMLALLTB_asimdelem_J
+
+  form
+    syntax arm=fmlalltt
+    operand   rw  vec:[4]f32  Rd
+    operand   r   vec:[16]i8  Rn
+    operand   r   vec:[16]i8  Rm.low
+    operand   r   imm:u4      HLM.Rm3
+    encoding  a64 0 1 1 01111 01 L M Rm:4 1000 H 0 Rn Rd  name=FMLALLTT_asimdelem_J
+
+
+instruction FMLA_ADVSIMD_ELT  category=fp_arithmetic  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fmla
+
+  form
+    operand   rw  fpr:16      Rd
+    operand   r   fpr:16      Rn
+    operand   r   vec:[8]f16  Rm
+    operand   r   imm:u3      HLM
+    encoding  a64 01 0 1 111 1 00 L M Rm:4 0 0 01 H 0 Rn Rd  name=FMLA_asisdelem_RH_H
+
+  form  requires=advsimd
+    operand   rw  fpr:fesize.sz  Rd
+    operand   r   fpr:fesize.sz  Rn
+    operand   r   vec:fTq.sz     MRm
+    operand   r   imm:u2         HL.index.sz
+    encoding  a64 01 0 1 111 1 1 sz L M Rm:4 0 0 01 H 0 Rn Rd  name=FMLA_asisdelem_R_SD  when sz == 0 | L == 0
+
+  form
+    operand   rw  vec:fT16    Rd
+    operand   r   vec:fT16    Rn
+    operand   r   vec:[8]f16  Rm
+    operand   r   imm:u3      HLM
+    encoding  a64 0 Q 0 0 111 1 00 L M Rm:4 0 0 01 H 0 Rn Rd  name=FMLA_asimdelem_RH_H
+
+  form  requires=advsimd
+    operand   rw  vec:fT.sz   Rd
+    operand   r   vec:fT.sz   Rn
+    operand   r   vec:fTq.sz  MRm
+    operand   r   imm:u2      HL.index.sz
+    encoding  a64 0 Q 0 0 111 1 1 sz L M Rm:4 0 0 01 H 0 Rn Rd  name=FMLA_asimdelem_R_SD  when (sz == 0 | L == 0) & (Q == 1 | sz == 0)
+
+
+instruction FMLS_ADVSIMD_ELT  category=fp_arithmetic  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fmls
+
+  form
+    operand   rw  fpr:16      Rd
+    operand   r   fpr:16      Rn
+    operand   r   vec:[8]f16  Rm
+    operand   r   imm:u3      HLM
+    encoding  a64 01 0 1 111 1 00 L M Rm:4 0 1 01 H 0 Rn Rd  name=FMLS_asisdelem_RH_H
+
+  form  requires=advsimd
+    operand   rw  fpr:fesize.sz  Rd
+    operand   r   fpr:fesize.sz  Rn
+    operand   r   vec:fTq.sz     MRm
+    operand   r   imm:u2         HL.index.sz
+    encoding  a64 01 0 1 111 1 1 sz L M Rm:4 0 1 01 H 0 Rn Rd  name=FMLS_asisdelem_R_SD  when sz == 0 | L == 0
+
+  form
+    operand   rw  vec:fT16    Rd
+    operand   r   vec:fT16    Rn
+    operand   r   vec:[8]f16  Rm
+    operand   r   imm:u3      HLM
+    encoding  a64 0 Q 0 0 111 1 00 L M Rm:4 0 1 01 H 0 Rn Rd  name=FMLS_asimdelem_RH_H
+
+  form  requires=advsimd
+    operand   rw  vec:fT.sz   Rd
+    operand   r   vec:fT.sz   Rn
+    operand   r   vec:fTq.sz  MRm
+    operand   r   imm:u2      HL.index.sz
+    encoding  a64 0 Q 0 0 111 1 1 sz L M Rm:4 0 1 01 H 0 Rn Rd  name=FMLS_asimdelem_R_SD  when (sz == 0 | L == 0) & (Q == 1 | sz == 0)
+
+
+instruction FMUL_ADVSIMD_ELT  category=fp_arithmetic  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fmul
+
+  form
+    operand   w  fpr:16      Rd
+    operand   r  fpr:16      Rn
+    operand   r  vec:[8]f16  Rm
+    operand   r  imm:u3      HLM
+    encoding  a64 01 0 1 111 1 00 L M Rm:4 1001 H 0 Rn Rd  name=FMUL_asisdelem_RH_H
+
+  form  requires=advsimd
+    operand   w  fpr:fesize.sz  Rd
+    operand   r  fpr:fesize.sz  Rn
+    operand   r  vec:fTq.sz     MRm
+    operand   r  imm:u2         HL.index.sz
+    encoding  a64 01 0 1 111 1 1 sz L M Rm:4 1001 H 0 Rn Rd  name=FMUL_asisdelem_R_SD  when sz == 0 | L == 0
+
+  form
+    operand   w  vec:fT16    Rd
+    operand   r  vec:fT16    Rn
+    operand   r  vec:[8]f16  Rm
+    operand   r  imm:u3      HLM
+    encoding  a64 0 Q 0 0 111 1 00 L M Rm:4 1001 H 0 Rn Rd  name=FMUL_asimdelem_RH_H
+
+  form  requires=advsimd
+    operand   w  vec:fT.sz   Rd
+    operand   r  vec:fT.sz   Rn
+    operand   r  vec:fTq.sz  MRm
+    operand   r  imm:u2      HL.index.sz
+    encoding  a64 0 Q 0 0 111 1 1 sz L M Rm:4 1001 H 0 Rn Rd  name=FMUL_asimdelem_R_SD  when (sz == 0 | L == 0) & (Q == 1 | sz == 0)
+
+
+instruction FMULX_ADVSIMD_ELT  category=fp_arithmetic  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fmulx
+
+  form
+    operand   w  fpr:16      Rd
+    operand   r  fpr:16      Rn
+    operand   r  vec:[8]f16  Rm
+    operand   r  imm:u3      HLM
+    encoding  a64 01 1 1 111 1 00 L M Rm:4 1001 H 0 Rn Rd  name=FMULX_asisdelem_RH_H
+
+  form  requires=advsimd
+    operand   w  fpr:fesize.sz  Rd
+    operand   r  fpr:fesize.sz  Rn
+    operand   r  vec:fTq.sz     MRm
+    operand   r  imm:u2         HL.index.sz
+    encoding  a64 01 1 1 111 1 1 sz L M Rm:4 1001 H 0 Rn Rd  name=FMULX_asisdelem_R_SD  when sz == 0 | L == 0
+
+  form
+    operand   w  vec:fT16    Rd
+    operand   r  vec:fT16    Rn
+    operand   r  vec:[8]f16  Rm
+    operand   r  imm:u3      HLM
+    encoding  a64 0 Q 1 0 111 1 00 L M Rm:4 1001 H 0 Rn Rd  name=FMULX_asimdelem_RH_H
+
+  form  requires=advsimd
+    operand   w  vec:fT.sz   Rd
+    operand   r  vec:fT.sz   Rn
+    operand   r  vec:fTq.sz  MRm
+    operand   r  imm:u2      HL.index.sz
+    encoding  a64 0 Q 1 0 111 1 1 sz L M Rm:4 1001 H 0 Rn Rd  name=FMULX_asimdelem_R_SD  when (sz == 0 | L == 0) & (Q == 1 | sz == 0)

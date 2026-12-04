@@ -1,0 +1,215 @@
+instruction CLUI  category=flags  requires=uintr
+
+  form
+    operand   w  uif:i1  hidden
+    encoding  F3 0F 01 EE
+
+
+instruction ERETS  category=system  requires=fred  group=ring0_ud,fred_only  tags=fixed_base0,notsx,stackpop0
+
+  form
+    operand   -   stackpop:[6]u64  hidden
+    operand   w   ip               hidden
+    operand   w   rsp:u64          hidden
+    operand   r   mem:[6]u64       hidden  base=reg3  fixed_segment=ss
+    operand   rw  gpr.sp:ssz       hidden
+    operand   rw  flags            hidden
+    state     rw   MSR.FRED_CONFIG MSR.S_CET NMI.BLOCKED NMI.VIRTUAL_BLOCKED PENDING_DB.SINGLE_STEP
+    state     w    SHADOW.MOV_SS SHADOW.STI
+    state     r    VMX.NMI_EXITING VMX.NONROOT VMX.VIRTUAL_NMIS cr4
+    state     rw?  ssp
+    context   r   cs ss
+    context   r?  CPUID.MAXLINADDR MSR.FRED_SSP
+    encoding  F2 0F 01 CA
+
+
+instruction ERETU  category=system  requires=fred  group=ring0_ud,fred_only,fred_csl  tags=fixed_base0,notsx,stackpop0
+
+  form
+    operand   -   stackpop:[6]u64         hidden
+    operand   w   cs:u16                  hidden
+    operand   w   ss:u16                  hidden
+    operand   w   ip                      hidden
+    operand   w   rsp:u64                 hidden
+    operand   rw  GS.BASE:u64             hidden
+    operand   rw  MSR.KERNEL_GS_BASE:u64  hidden
+    operand   r   mem:[6]u64              hidden  base=reg7  fixed_segment=ss
+    operand   rw  gpr.sp:ssz              hidden
+    operand   rw  flags                   hidden
+    state     rw    CPL CS.ATTR NMI.BLOCKED NMI.VIRTUAL_BLOCKED PENDING_DB.SINGLE_STEP
+    state     w     CS.BASE CS.LIMIT MONITOR.ARMED SS.ATTR SS.BASE SS.LIMIT
+    state     r?    gdtr LDTR.BASE LDTR.LIMIT MSR.PL3_SSP
+    state     r     LDTR.ATTR MSR.STAR MSR.U_CET VMX.NMI_EXITING VMX.NONROOT VMX.VIRTUAL_NMIS cr4
+    state     r?w?  ssp
+    context   r?  MSR.PL0_SSP MSR.S_CET
+    encoding  F3 0F 01 CA
+
+
+instruction INT  category=system  requires=i86  group=enclave_illegal  tags=notsx
+
+  form IMMb  group=enclave_illegal,interrupt
+    operand   r     imm:u8      imm
+    operand   r?w?  ip.bitness  hidden
+    operand   rw?   flags       hidden
+    state     rw?  CPL MSR.FRED_CONFIG MSR.S_CET TR.BASE TR.LIMIT cr0
+    state     r    idtr cr4
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
+    encoding  CD
+
+
+instruction INT1  category=system  requires=i386  tags=notsx
+
+  form  group=interrupt
+    operand   r?w?  ip.bitness  hidden
+    operand   rw?   flags       hidden
+    state     rw?   CPL MSR.FRED_CONFIG MSR.S_CET TR.LIMIT cr0
+    state     r?w?  TR.BASE
+    state     r     idtr cr4
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4
+    encoding  F1  when feature.nec_software_guard == 0 & feature.ali_hsm == 0
+
+
+instruction INT3  category=system  requires=i86  tags=notsx
+
+  form  group=interrupt
+    operand   r?w?  ip.bitness  hidden
+    operand   rw?   flags       hidden
+    state     rw?   CPL MSR.FRED_CONFIG MSR.S_CET TR.LIMIT cr0
+    state     r?w?  TR.BASE
+    state     r     idtr cr4
+    context   r?  VMCB.INTERCEPT_VECTOR_2 VMCS.EXCEPTION_BITMAP
+    encoding  CC
+
+
+instruction INTO  category=system  requires=i86  group=enclave_illegal  tags=notsx
+
+  form  group=enclave_illegal,interrupt
+    operand   r?w?  ip.bitness  hidden
+    operand   rw?   flags       hidden
+    state     r?w?  CPL MSR.FRED_CONFIG MSR.S_CET TR.BASE TR.LIMIT cr0
+    state     r?    cr4 idtr
+    encoding  CE  when not64
+
+
+instruction IRET  category=system  requires=i86  group=enclave_illegal  tags=fixed_base0,notsx,scalable,stackpop0
+  syntax att=iret{size}
+
+  form  group=enclave_illegal,interrupt_return
+    operand   -     stackpop:interrupt_frame  hidden
+    operand   r?w?  ip.branch                 hidden
+    operand   r?    mem:interrupt_frame       hidden  base=reg2  fixed_segment=ss
+    operand   rw?   gpr.sp:ssz                hidden
+    operand   rw?   flags                     hidden
+    state     rw?   cr0
+    state     r?    CPUID.80000008.0.EAX CPUID.MAXPHYADDR VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+    state     w?    DS.BASE DS.LIMIT ES.BASE ES.LIMIT FS.LIMIT GS.LIMIT PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH FS.BASE GS.BASE ldtr
+    state     r?w?  LDTR.ATTR LDTR.BASE LDTR.LIMIT PDPTE0 PDPTE1 PDPTE2 PDPTE3 SS.ATTR SS.BASE SS.LIMIT TLB.CLOCK TR.ATTR TR.BASE TR.LIMIT cr3 cs dr7 ds es fs gs rax rbp rbx rcx rdi rdx rsi ss tr
+    encoding  o16 CF
+
+
+instruction IRETD  category=system  requires=i386  group=enclave_illegal  tags=fixed_base0,notsx,scalable,stackpop0
+  syntax att=iret{size}
+
+  form  group=enclave_illegal,interrupt_return
+    operand   -     stackpop:interrupt_frame  hidden
+    operand   r?w?  ip.branch                 hidden
+    operand   r?    mem:interrupt_frame       hidden  base=reg2  fixed_segment=ss
+    operand   rw?   gpr.sp:ssz                hidden
+    operand   rw?   flags                     hidden
+    state     rw?   cr0
+    state     r?    CPUID.80000008.0.EAX CPUID.MAXPHYADDR VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+    state     w?    DS.BASE DS.LIMIT ES.BASE ES.LIMIT FS.LIMIT GS.LIMIT PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH FS.BASE GS.BASE ldtr
+    state     r?w?  LDTR.ATTR LDTR.BASE LDTR.LIMIT PDPTE0 PDPTE1 PDPTE2 PDPTE3 SS.ATTR SS.BASE SS.LIMIT TLB.CLOCK TR.ATTR TR.BASE TR.LIMIT cr3 cs dr7 ds es fs gs rax rbp rbx rcx rdi rdx rsi ss tr
+    encoding  o32 CF
+
+
+instruction IRETQ  category=system  requires=longmode  group=enclave_illegal  tags=fixed_base0,notsx,scalable,stackpop0
+
+  form  group=enclave_illegal,interrupt_return
+    operand   -    stackpop:interrupt_frame  hidden
+    operand   w?   ip                        hidden
+    operand   r?   mem:interrupt_frame       hidden  base=reg2  fixed_segment=ss
+    operand   rw?  gpr.sp:ssz                hidden
+    operand   rw?  flags                     hidden
+    state     w?  SS.ATTR SS.BASE SS.LIMIT cs ds es fs gs ss
+    state     r?  LDTR.ATTR LDTR.BASE LDTR.LIMIT
+    encoding  REX.W CF
+
+
+instruction SENDUIPI  category=system  requires=uintr
+
+  form GPR64u32
+    operand   r  gpr:u64  rm
+    state     r  MSR.APIC_BASE MSR.UINTR_MISC MSR.UINTR_TT
+    encoding  F3 0F C7 /6  default_size=f64
+
+
+instruction STUI  category=flags  requires=uintr
+
+  form
+    operand   w  uif:i1  hidden
+    encoding  F3 0F 01 EF
+
+
+instruction TESTUI  category=flags  requires=uintr  flags=carry_only
+
+  form
+    operand   r  uif:i1  hidden
+    encoding  F3 0F 01 ED
+
+
+instruction UD0  category=system  extension=base  tags=notsx
+
+  form
+    encoding  0F FF  when ud0_short == 1
+
+  form GPRv_GPRv
+    operand   -  gpr:v  reg
+    operand   -  gpr:v  rm
+    encoding  0F FF /r  when ud0_short == 0
+
+  form GPRv_MEMv
+    operand   -  gpr:v  reg
+    operand   -  mem:v  rm
+    encoding  0F FF /r  when ud0_short == 0
+
+
+instruction UD1  category=system  requires=ppro  tags=notsx
+  syntax att=ud1{size}
+
+  form GPRv_GPRv
+    operand   -  gpr:v  reg
+    operand   -  gpr:v  rm
+    encoding  0F B9 /r
+
+  form GPRv_MEMv
+    operand   -  gpr:v  reg
+    operand   -  mem:v  rm
+    encoding  0F B9 /r
+
+
+instruction UD2  category=system  requires=ppro  tags=notsx
+
+  form
+    context   r?  VMCB.INTERCEPT_VECTOR_2 VMCS.EXCEPTION_BITMAP
+    encoding  0F 0B
+
+
+instruction UDB  category=system  requires=i86  tags=notsx
+
+  form
+    encoding  D6  when mode64
+
+
+instruction UIRET  category=system  requires=uintr  flags=user_interrupt_return  tags=fixed_base0,stackpop0
+
+  form
+    operand   w   ip.bitness       hidden
+    operand   -   stackpop:[3]u64  hidden
+    operand   r   mem:[3]u64       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz       hidden
+    state     w     MONITOR.ARMED uif
+    state     r     CPL cr4
+    state     r?    MSR.S_CET MSR.U_CET
+    state     r?w?  ssp
+    encoding  F3 0F 01 EC

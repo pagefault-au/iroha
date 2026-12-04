@@ -1,0 +1,1308 @@
+family intel_core
+
+core nehalem         extends intel_core   class=performance
+core westmere        extends nehalem      class=performance
+core haswell         extends intel_core   class=performance
+core skylake         extends intel_core   class=performance
+core sunny_cove      extends intel_core   class=performance
+core golden_cove     extends intel_core   class=performance
+core raptor_cove     extends golden_cove  class=performance
+core cougar_cove     extends intel_core   class=performance
+core lion_cove       extends intel_core   class=performance
+core sandy_bridge    extends intel_core   class=performance
+core ivy_bridge      extends intel_core   class=performance
+core broadwell       extends intel_core   class=performance
+core cannon_lake     extends intel_core   class=performance
+core willow_cove     extends intel_core   class=performance
+core redwood_cove    extends intel_core   class=performance
+core panther_cove    extends intel_core   class=performance
+core coyote_cove     extends intel_core   class=performance
+core skylake_server  extends intel_core   class=performance
+core cascade_lake    extends intel_core   class=performance
+core cooper_lake     extends intel_core   class=performance
+core coffee_lake     extends intel_core   class=performance
+core comet_lake      extends intel_core   class=performance
+core kaby_lake       extends intel_core   class=performance
+core whiskey_lake    extends intel_core   class=performance
+core cypress_cove    extends intel_core   class=performance
+
+family intel_atom
+
+core bonnell        extends intel_atom  class=efficiency
+core saltwell       extends intel_atom  class=efficiency
+core silvermont     extends intel_atom  class=efficiency
+core crestmont      extends intel_atom  class=efficiency
+core arctic_wolf    extends intel_atom  class=efficiency
+core tremont        extends intel_atom  class=efficiency
+core gracemont      extends intel_atom  class=efficiency
+core skymont        extends intel_atom  class=efficiency
+core darkmont       extends intel_atom  class=efficiency
+core goldmont       extends intel_atom  class=efficiency
+core goldmont_plus  extends intel_atom  class=efficiency
+core airmont        extends intel_atom  class=efficiency
+
+family amd_zen
+
+core zen        extends amd_zen  class=performance
+core zen_plus   extends zen      class=performance
+core zen2       extends amd_zen  class=performance
+core zen3       extends amd_zen  class=performance
+core zen3_plus  extends zen3     class=performance
+core zen4       extends amd_zen  class=performance
+core zen5       extends amd_zen  class=performance
+core zen6       extends amd_zen  class=performance
+
+core zen4c  extends amd_zen
+core zen5c  extends amd_zen
+
+core cyrix_6x86mx
+core crusoe
+core efficeon
+
+key string                    shape=text     of=vendor                length=12
+key signature                 shape={family:9}.{model:8}/{stepping:4}
+                                             needs=cpuid_instruction  within=string
+key reset                     shape={dx:16}  needs=-cpuid_instruction
+key brand      distinguishes  shape=regex    of=processor,chip
+
+property clflush_line
+property pa_bits
+property va_bits
+property dcache_line
+property icache_line
+property l2_line
+property xsave_size
+
+processor x86_64_common  level  bitness=16,32,64  varies=ud0
+  features ?vme cr4_register i486 i486real ppro intel64 msr syscall fpu fpu_387_ops cmov cx8 fxsave mmx sse2 sse_prefetch pause cpuid_instruction smm
+           fat_nop
+  policy first_rep_prefix  0
+  policy pentium_rep_loop  0
+
+processor i86  level  varies=first_rep_prefix
+  features i86 fpu_irq_mask
+  policy opcode_0f_role       pop_cs
+  policy i86_aliases          1
+  policy vector_escape_probe  0
+  policy first_rep_prefix     1
+  policy modrm_reg_partial    1
+
+processor i186  extends i86 level
+  features i186
+  policy opcode_0f_role     invalid
+  policy i86_aliases        0
+  policy modrm_reg_partial  0
+
+processor i286  extends i186 level
+  features i286protected fpu_status_ax fpu_setpm -fpu_irq_mask
+  policy opcode_0f_role escape
+
+processor i386  extends i286 level
+  features i386 mov_special_registers test_tlb_registers ?test_register_mod_alias -fpu_setpm ?fpu_387_ops
+
+processor i486  extends i386 level
+  features ?vme i486 i486real fpu_387_ops test_cache_registers
+
+processor all  level every
+  features -ace_version -ali_hsm -altmovcr8 -amd_smm386 -amx_avx512 -amx_bf16_mirrored -amx_complex_mirrored -amx_fp16_mirrored -amx_int8_mirrored
+           -avx10_v1_aux -avx10_version -bit_scan_keeps_flags -bit_test_keeps_flags -bit_test_keeps_zf -bit_test_undefined_zf -cl1invmb
+           -cmov_without_fcomi -ct_superstate -ct_superstate_r -cyrix_emmi -cyrix_fpu -cyrix_signed_paveb -cyrix_smhr -cyrix_smint -cyrix_smint_7e
+           -cyrix_smm -cyrix_unsigned_paveb -fpu_387sl -fpu_irq_mask -fpu_rstpm -fpu_setpm -geode_3dnow -geode_dmm -i486_a_cmpxchg -ia64 -ibm_bl3
+           -ibm_slc -ibm_slc2 -ibts_xbts -iit_fpu -k6_3dnow_undocumented -knc -loadall286 -loadall386 -mediagx -nec_emulation -nec_fax -nec_idle
+           -nec_op63 -nec_upd9002 -nec_software_guard -nec_v20 -nec_v25 -nec_v55 -nec_xa -nexgen_hypercode -protected_only -skinit -svml
+           -test_register_mod_alias -udbg -umov -via_ais -via_ais_en
+  policy sev_es_guest  1
+  policy ud0_short     1
+
+alias metapc  all
+
+vendor intel  string="GenuineIntel"
+
+processor intel64  extends x86_64_common level  vendor=intel
+  features bit_scan_flags ?vmx_ept ?vmx_invept ?vmx_invvpid ?vmx_vpid
+  policy amd_branch 0
+
+processor i8086  extends i86  vendor=intel
+  features ?fpu
+
+processor i8088  extends i8086
+
+processor i80186  extends i186  vendor=intel
+  features ?fpu
+
+processor i80188  extends i80186
+
+processor i80286  extends i286  vendor=intel
+  features loadall286 ?fpu_387_ops ?fpu_rstpm ?iit_fpu ?iit_fsbp3
+
+processor i80386dx  extends i386  vendor=intel  reset=030x
+  features loadall386 umov ?cyrix_fpu ?ibts_xbts ?iit_fpu ?iit_fsbp3
+
+processor rapidcad  extends i386  vendor=intel  reset=034x
+  features fpu fpu_387_ops ?test_tlb_registers
+
+processor i80386sx  extends i80386dx  reset=230x
+  features -ibts_xbts
+
+processor i376  extends i80386sx  reset=33xx
+  features protected_only ?loadall386 ?umov
+
+processor i386sl  extends i80386sx  reset=4300-431f
+  features smm ?fpu_387sl ?loadall386
+
+processor i386cx  extends i80386sx
+  features smm ?loadall386
+
+processor i386ex  extends i386cx
+
+processor i486sx  extends i486  vendor=intel  signature=4.2
+  features umov ?cpuid_instruction ?smm -cr4_register -vme
+
+processor i486sx2  extends i486sx  signature=4.5
+
+processor i486dx  extends i486sx  signature=4.0,4.1
+  features fpu
+
+processor i486dx_a  extends i486dx  reset=0400-0401
+  features i486_a_cmpxchg -cpuid_instruction -smm
+
+processor i486dx2  extends i486dx  signature=4.3
+
+processor i486sl  extends i486dx  signature=4.4
+  features smm
+
+processor i486dx2_wb  extends i486dx2  signature=4.7
+  features cpuid_instruction smm
+
+processor i486dx4  extends i486dx2_wb  signature=4.8
+  features vme -test_register_mod_alias
+
+processor i486dx4_wb  extends i486dx4  signature=4.9
+
+processor pentium  extends i486dx  signature=5.1,5.2,5.7
+  features bit_test_undefined_zf cpuid_instruction cx8 de mce msr pse smm tsc vme -test_cache_registers -test_register_mod_alias -test_tlb_registers
+           -umov
+  policy pentium_rep_loop 1
+
+processor intel_scc  extends pentium
+  features cl1invmb -bit_test_undefined_zf
+
+processor p24t  extends pentium  signature=5.3
+  features -bit_test_undefined_zf -mce
+
+processor pentiummmx  extends pentium  signature=5.4,5.8
+  features mmx rdpmc ?apic -bit_test_undefined_zf
+
+processor quark_x1000  extends pentium  signature=5.9/0-5  pa_bits=32  va_bits=32
+  features apic nx pae pge smep ?e_pat ?pbe ?ssse3 -bit_test_undefined_zf -de -mce
+  policy pentium_rep_loop 0
+
+processor quark_d2000  extends quark_x1000  signature=5.9/6-f
+  features de -apic -e_pat -fpu -fpu_387_ops -fpu_status_ax -nx -pae -pbe -pge -pse -smep -ssse3
+
+processor quark_se  extends quark_d2000
+
+processor quark_d1000  extends i486  vendor=intel  bitness=32
+  features apic ppro protected_only -cr4_register -fpu_387_ops -fpu_status_ax -mov_special_registers -test_cache_registers -test_register_mod_alias
+           -test_tlb_registers -vme
+  policy prefixes_66_f0_only 1
+  lacks AAA AAD AAM AAS DAA DAS LAHF SAHF SALC SETP SETNP JP JNP XLAT BOUND BSF BSR CMPXCHG CMPXCHG_LOCK ENTER LEAVE SHLD SHRD XADD XADD_LOCK XCHG
+        SETB SETBE SETL SETLE SETMO SETMOC SETNB SETNBE SETNL SETNLE SETNO SETNS SETNZ SETO SETS SETZ CLD STD CMPSB CMPSW CMPSD LODSB LODSW LODSD
+        MOVSB MOVSW MOVSD SCASB SCASW SCASD STOSB STOSW STOSD REP_LODSB REP_LODSW REP_LODSD REP_MOVSB REP_MOVSW REP_MOVSD REP_STOSB REP_STOSW
+        REP_STOSD REPE_CMPSB REPE_CMPSW REPE_CMPSD REPE_SCASB REPE_SCASW REPE_SCASD REPNE_CMPSB REPNE_CMPSW REPNE_CMPSD REPNE_SCASB REPNE_SCASW
+        REPNE_SCASD IN OUT INSB INSW INSD OUTSB OUTSW OUTSD REP_INSB REP_INSW REP_INSD REP_OUTSB REP_OUTSW REP_OUTSD CALL_FAR JMP_FAR RET_FAR
+        RET_NEAR_IMMw INT1 INTO JCXZ JECXZ LOOP LOOPE LOOPNE ARPL CLTS INVD INVLPG LAR LGDT LLDT LMSW LSL LTR SGDT SLDT SMSW STR UD1 VERR VERW WBINVD
+        LDS LES LFS LGS LSS MOV_GPRv_SEG MOV_MEMw_SEG MOV_SEG_GPR16 MOV_SEG_MEMw POP_CS POP_DS POP_ES POP_FS POP_GS POP_SS PUSH_CS PUSH_DS PUSH_ES
+        PUSH_FS PUSH_GS PUSH_SS POPA POPAD PUSHA PUSHAD ADC_GPR8_IMMb_82r2 ADC_MEMb_IMMb_82r2 ADC_LOCK_MEMb_IMMb_82r2 ADD_GPR8_IMMb_82r0
+        ADD_MEMb_IMMb_82r0 ADD_LOCK_MEMb_IMMb_82r0 AND_GPR8_IMMb_82r4 AND_MEMb_IMMb_82r4 AND_LOCK_MEMb_IMMb_82r4 CMP_GPR8_IMMb_82r7 CMP_MEMb_IMMb_82r7
+        OR_GPR8_IMMb_82r1 OR_MEMb_IMMb_82r1 OR_LOCK_MEMb_IMMb_82r1 SBB_GPR8_IMMb_82r3 SBB_MEMb_IMMb_82r3 SBB_LOCK_MEMb_IMMb_82r3 SUB_GPR8_IMMb_82r5
+        SUB_MEMb_IMMb_82r5 SUB_LOCK_MEMb_IMMb_82r5 XOR_GPR8_IMMb_82r6 XOR_MEMb_IMMb_82r6 XOR_LOCK_MEMb_IMMb_82r6 CALL_NEAR_GPR16_FEr2
+        CALL_NEAR_MEMb_FEr2 JMP_GPR16_FEr4 JMP_MEMb_FEr4 PUSH_GPR8_FEr6 PUSH_MEMb_FEr6 SHL_GPR8_CL_D2r6 SHL_GPR8_IMMb_C0r6 SHL_GPR8_ONE_D0r6
+        SHL_GPRv_CL_D3r6 SHL_GPRv_IMMb_C1r6 SHL_GPRv_ONE_D1r6 SHL_MEMb_CL_D2r6 SHL_MEMb_IMMb_C0r6 SHL_MEMb_ONE_D0r6 SHL_MEMv_CL_D3r6
+        SHL_MEMv_IMMb_C1r6 SHL_MEMv_ONE_D1r6 TEST_GPR8_IMMb_F6r1 TEST_GPRv_IMMz_F7r1 TEST_MEMb_IMMb_F6r1 TEST_MEMv_IMMz_F7r1 NOP_GPRv_GPRv_0F1A
+        NOP_GPRv_GPRv_0F1B NOP_GPRv_GPRv_0F1C NOP_GPRv_GPRv_0F1E NOP_GPRv_MEM_0F1B NOP_GPRv_MEMv_0F1A NOP_MEMv_GPRv_0F1C NOP_MEMv_GPRv_0F1E
+  lacks CALL_NEAR_RELBRz CALL_NEAR_GPRv CALL_NEAR_MEMv JMP_RELBRz JMP_RELBRb JMP_GPRv JMP_MEMv PUSH_GPRv_50 PUSH_IMMb POP_GPRv_58 RET_NEAR
+        when operand_size == 16
+
+processor pentiumpro  extends pentium  varies=-  signature=6.1
+  features apic cmov fat_nop mca mtrr pae pge ppro prefetch_nop rdpmc sep -bit_test_undefined_zf
+  policy first_rep_prefix  0
+  policy pentium_rep_loop  0
+  policy ud0_short         1
+
+processor pentium2  extends pentiumpro  signature=6.3,6.5,6.6
+  features mmx ?apic ?fxsave ?pat ?pse36
+  policy ud0_short 0
+
+processor pentium3  extends pentium2  signature=6.7,6.8,6.a,6.b
+  features fxsave pse36 sse sse_prefetch ?psn
+
+processor timna  extends pentium3  signature=6.9/0-4
+  features pat -apic -pae -pse36 -psn
+
+processor banias  extends pentium3  signature=6.9/5-f  clflush_line=64
+  features acpi apic clflush ds pause pbe sse2 tm ?est ?pae ?tm2 -pse36 -psn
+
+processor dothan  extends banias  signature=6.d  pa_bits=32  va_bits=32  l2_line=64
+  features selfsnoop ?apic ?nx
+
+processor tolapai  extends dothan  signature=6.15
+  features apic pae pat ?tm -est -nx -tm2
+
+processor yonah  extends dothan  signature=6.e  dcache_line=64  icache_line=64
+  features aperf_mperf apic digital_temp monitor mwait_ext mwait_irq_break nx pae pdcm sse3 tm2 xtpr_update ?htt ?selfsnoop ~vmx
+
+processor pentium4  extends pentium3  signature=f.0,f.1,f.2  clflush_line=64
+  features acpi clflush ds htt pat pause selfsnoop sse2 tm ?cntxt_id ?pbe ?xtpr_update -psn
+
+processor p4prescott  extends pentium4  signature=f.3,f.4  pa_bits=36,40  va_bits=32,48  dcache_line=64  l2_line=64
+  features apic bit_test_keeps_zf cntxt_id dscpl dtes64 monitor pbe sse3 ?cmpxchg16b ?est ?intel64 ?lahf ?nx ?syscall ?tm2 ~vmx
+  policy vector_escape_probe 1
+
+processor cedar_mill  extends p4prescott  signature=f.6  va_bits=48
+  features cmpxchg16b intel64 lahf nx pdcm syscall xtpr_update ?aperf_mperf
+
+processor p4prescott_nolahf  extends p4prescott level
+  features -lahf
+
+processor p4prescott_vtx  extends p4prescott level
+  features vmx ?vmx_ept ?vmx_invept ?vmx_invvpid ?vmx_vpid
+
+processor merom  extends p4prescott_vtx  signature=6.f,6.16  va_bits=48  icache_line=64
+  features aperf_mperf cmpxchg16b digital_temp intel64 lahf mwait_ext mwait_irq_break pdcm ssse3 syscall tm2 xtpr_update ?dca ?dca_enabled_in_bios
+           ?htt ?selfsnoop ~smx ?turbo_boost ~vmx -cntxt_id
+
+processor penryn  extends merom  signature=6.17,6.1d  pa_bits=36,38,40  xsave_size=576
+  features nx ?acnt2 ?cmpxchg16b ?dscpl ?dtes64 ?osxsave ?pdcm ?sse4 ?xcr0_sse ?xcr0_x87 ?xsave ?xtpr_update -dca_enabled_in_bios
+  release signature=6.17/a-f  pa_bits=36
+    features acnt2 osxsave xcr0_sse xcr0_x87 xsave -smx -turbo_boost
+
+processor nehalem  extends penryn  cores=nehalem  signature=6.1a,6.1e,6.1f,6.2e  pa_bits=36,40,44
+  features bit_scan_flags cmpxchg16b constant_tsc dscpl dtes64 est htt pdcm popcnt rdtscp sse4 sse42 vmx xtpr_update ?aperf_mperf ?dca_enabled_in_bios
+           ?flush_l1d ?intel_stibp ?no_br_misses_retired ?no_reference_cycles ?spec_ctrl ?spec_ctrl_ssbd ?x2apic -acnt2 -osxsave -xcr0_sse -xcr0_x87
+           -xsave
+
+processor westmere  extends nehalem  cores=westmere  signature=6.25,6.2c,6.2f
+  features aperf_mperf lapic_timer_always_on no_reference_cycles ?aes ?energy_perf_bias ?page1gb ?pcid ?pclmulqdq ?sse4 ?sse42 ~vmx
+           -no_br_misses_retired
+
+processor sandybridge  extends westmere  cores=sandy_bridge  signature=6.2a,6.2d  pa_bits=36,46  xsave_size=576,832
+  features ecmd osxsave package_thermal pcid pclmulqdq power_limit_event sse4 sse42 tsc_deadline_timer vmx xsave ?acnt2 ?avx ?md_clear ?nx ?sdbg
+           ?xcr0_avx ?xcr0_sse ?xcr0_x87 ?xsaveopt -no_reference_cycles
+
+processor ivybridge  extends sandybridge  cores=ivy_bridge  signature=6.3a,6.3e
+  features energy_perf_bias erms nx rdwrfsgs selfsnoop smep xcr0_sse xcr0_x87 ?f16c ?rdrand -acnt2 -sdbg
+
+processor haswell  extends ivybridge  cores=haswell  signature=6.3c,6.3f,6.45,6.46  pa_bits=39,46  xsave_size=832
+  features avx avx2 bmi1 bmi2 f16c fma invpcid lzcnt movebe page1gb rdrand tsc_adjust vex vmfunc xcr0_avx zero_fcs_fds ?energy_perf_bias ~hle
+           ?l3c_qm_occupancy ?llc_qos_mon ?pqm ~rtm ?sdbg
+
+processor broadwell  extends haswell  cores=broadwell  signature=6.3d,6.47,6.4f,6.56
+  features adoxadcx aes cr3_filtering intelpt prefetchw rdseed smap topa_output x2apic xsaveopt ?cat_cdp_supported ?cat_l3 ?l3c_qm_mbm_local
+           ?l3c_qm_mbm_total ?rdt_a
+
+processor skylake  extends broadwell  cores=skylake  signature=6.4e,6.5e  pa_bits=39  xsave_size=576,1088
+  features clflushopt hwp_activity_window hwp_base_regs hwp_energy_perf_pr hwp_notify ip_filtering mtc_timing psb_cyc single_range_output
+           topa_multiple_entries xgetbv1 xsavec xsaves xss_pt ?adoxadcx ?avx ?avx2 ?bmi1 ?bmi2 ?f16c ?fma ?hdc_base_regs ?mpx ~sgx ~sgx1 ?smep
+           ?tsx_force_abort ?vex ?xcr0_avx ?xcr0_mpx_bndcsr ?xcr0_mpx_bndregs -cat_cdp_supported -cat_l3 -dca -dca_enabled_in_bios -l3c_qm_mbm_local
+           -l3c_qm_mbm_total -l3c_qm_occupancy -llc_qos_mon -pqm -rdt_a
+
+processor kaby_lake  extends skylake  cores=kaby_lake  signature=6.8e/9-a,6.9e/9  xsave_size=1088
+  features hdc_base_regs mpx sdbg smep xcr0_mpx_bndcsr xcr0_mpx_bndregs ?secs_attr_debug ?secs_attr_einittoken_key ?secs_attr_mode64bit
+           ?secs_attr_provisionkey ?srbds_ctrl ?xfrm_mpx_bndcsr ?xfrm_mpx_bndregs ?xfrm_sse ?xfrm_x87
+
+processor coffee_lake  extends kaby_lake  cores=coffee_lake  signature=6.9e/a-d
+  features ?arch_capabilities ~sgx_lc -secs_attr_debug -secs_attr_einittoken_key -secs_attr_mode64bit -secs_attr_provisionkey -xfrm_mpx_bndcsr
+           -xfrm_mpx_bndregs -xfrm_sse -xfrm_x87
+  release signature=6.9e/d
+    features -tsx_force_abort
+
+processor whiskey_lake  extends coffee_lake  cores=whiskey_lake  signature=6.8e/b-d
+  features arch_capabilities energy_perf_bias flush_l1d intel_stibp sgx sgx1 spec_ctrl spec_ctrl_ssbd ?secs_attr_debug ?secs_attr_einittoken_key
+           ?secs_attr_mode64bit ?secs_attr_provisionkey ?xfrm_avx ?xfrm_mpx_bndcsr ?xfrm_mpx_bndregs ?xfrm_sse ?xfrm_x87 -hle -rtm -sgx_lc
+  release signature=6.8e/c
+    features -tsx_force_abort
+
+processor comet_lake  extends coffee_lake  cores=comet_lake  signature=6.a5,6.a6  xsave_size=1088,2696
+  features adoxadcx arch_capabilities avx avx2 bmi1 bmi2 f16c flush_l1d fma intel_stibp md_clear sgx sgx1 spec_ctrl spec_ctrl_ssbd turbo_boost vex
+           xcr0_avx ?ospku ?pku ?xcr0_pkru -hle -rtm -srbds_ctrl -tsx_force_abort
+
+processor cannonlake  extends skylake  cores=cannon_lake  signature=6.66  xsave_size=2696
+  features adoxadcx avx avx2 avx512bw avx512cd avx512dq avx512f avx512ifma avx512vbmi avx512vl bmi1 bmi2 energy_perf_bias f16c fdp_excptn_only
+           flush_l1d fma hdc_base_regs hwp_package_req intel_stibp mpx ospku pku sdbg sha smep spec_ctrl spec_ctrl_ssbd turbo_boost umip vex xcr0_avx
+           xcr0_avx512_hi16_zmm xcr0_avx512_opmask xcr0_avx512_zmm_hi256 xcr0_mpx_bndcsr xcr0_mpx_bndregs xcr0_pkru -md_clear -tsx_force_abort
+
+processor ice_lake  extends cannonlake  cores=sunny_cove  signature=6.7d,6.7e
+  features anythread_deprecation arch_capabilities avx512_bitalg avx512_vbmi2 avx512_vnni avx512_vpopcntdq fsrm gfni hwp_capabilities hwp_flexible
+           hwp_peci_override md_clear rdp sgx sgx1 sgx_lc vaes vpclmulqdq xss_hdc ~enclv ?hwp_fast ?hwp_notify ?miscselect_exinfo ?secs_attr_debug
+           ?secs_attr_einittoken_key ?secs_attr_kss ?secs_attr_mode64bit ?secs_attr_provisionkey ~sgx2 ~sgx_oversub ?turbo_boost ?xfrm_avx
+           ?xfrm_avx512_hi16_zmm ?xfrm_avx512_opmask ?xfrm_avx512_zmm_hi256 ?xfrm_pkru ?xfrm_sse ?xfrm_x87 -mpx -xcr0_mpx_bndcsr -xcr0_mpx_bndregs
+
+processor rocket_lake  extends ice_lake  cores=cypress_cove  signature=6.a7
+  features hwp_notify mpx turbo_boost_3_0 xcr0_mpx_bndcsr xcr0_mpx_bndregs ?energy_perf_bias ?intel_psfd ~sgx ~sgx1 ~sgx_lc -enclv -hle -hwp_fast
+           -miscselect_exinfo -rtm -secs_attr_debug -secs_attr_einittoken_key -secs_attr_kss -secs_attr_mode64bit -secs_attr_provisionkey -sgx2
+           -sgx_oversub -xfrm_avx -xfrm_avx512_hi16_zmm -xfrm_avx512_opmask -xfrm_avx512_zmm_hi256 -xfrm_pkru -xfrm_sse -xfrm_x87
+
+processor tiger_lake  extends ice_lake  cores=willow_cove  signature=6.8c,6.8d
+  features avx512_vp2intersect cat_l2 cdp_l2 cet_ss clwb core_capabilities hwp_fast hwp_notify ibt iwkey_rand kl_cpl0_only kl_msr_iwkey kl_no_decrypt
+           kl_no_encrypt klenabled klsupported klwide loadiwkey_no_backup movdir64b movdiri psb_pmi_preserve rdt_a turbo_boost turbo_boost_3_0
+           xss_cet_s xss_cet_u ?hwp_ignore_idle ~pconfig ~sgx ~sgx1 -enclv -hle -miscselect_exinfo -secs_attr_debug -secs_attr_einittoken_key
+           -secs_attr_kss -secs_attr_mode64bit -secs_attr_provisionkey -sgx2 -sgx_lc -sgx_oversub -xfrm_avx -xfrm_avx512_hi16_zmm -xfrm_avx512_opmask
+           -xfrm_avx512_zmm_hi256 -xfrm_pkru -xfrm_sse -xfrm_x87
+
+processor alder_lake  extends tiger_lake  cores=golden_cove,gracemont  signature=6.97,6.9a  pa_bits=39,46
+  features arch_lbr encap_reporting hreset_thread_director hw_feedback hwp_ctl hwp_ignore_idle lbr_branch_filter lbr_branch_type lbr_call_stack
+           lbr_cpl lbr_deep_c_reset lbr_depth_16 lbr_depth_32 lbr_depth_8 lbr_mispredict lbr_timed_lbr perfcap_reporting pks ptwrite serialize
+           thread_director waitpkg xss_hwp xss_lbr ?avx512_bitalg ?avx512_fp16 ?avx512_vbmi2 ?avx512_vnni ?avx512_vp2intersect ?avx512_vpopcntdq
+           ?avx512bw ?avx512cd ?avx512dq ?avx512f ?avx512ifma ?avx512vbmi ?avx512vl ?avx_vnni ?bf16 ?bhi_ctrl ?cat_l2 ?cet_sss ?energy_perf_bias ?evex
+           ?fsrc ?fsrs ?fzrm ?hreset ?hybrid_cpu ?intel_psfd ?ipred_ctrl ?iwkey_rand ?kl_cpl0_only ?kl_msr_iwkey ?kl_no_decrypt ?kl_no_encrypt
+           ~klenabled ~klsupported ~klwide ?loadiwkey_no_backup ?monitor_mitg_no ?rdt_a ?rrsba_ctrl ?tme ?turbo_boost ?turbo_boost_3_0
+           ?xcr0_avx512_hi16_zmm ?xcr0_avx512_opmask ?xcr0_avx512_zmm_hi256 -cdp_l2 -hdc_base_regs -rtm -sgx -sgx1 -xss_hdc
+  policy ud0_short 1
+  core gracemont
+    features ip_payloads_lip lbr_ip_is_lip
+
+processor alder_lake_n  extends alder_lake  cores=gracemont  signature=6.be  pa_bits=39
+  features avx_vnni bhi_ctrl cat_l2 energy_perf_bias event_trace fsrs intel_psfd ip_payloads_lip ipred_ctrl iwkey_rand kl_cpl0_only kl_msr_iwkey
+           kl_no_decrypt kl_no_encrypt klenabled klsupported klwide lbr_ip_is_lip loadiwkey_no_backup mcdt_no power_event_trace rdt_a rrsba_ctrl
+           tnt_disable turbo_boost -avx512_bitalg -avx512_fp16 -avx512_vbmi2 -avx512_vnni -avx512_vp2intersect -avx512_vpopcntdq -avx512bw -avx512cd
+           -avx512dq -avx512f -avx512ifma -avx512vbmi -avx512vl -bf16 -encap_reporting -evex -fsrc -fzrm -hreset -hreset_thread_director -hw_feedback
+           -hybrid_cpu -monitor_mitg_no -pconfig -perfcap_reporting -thread_director -tme -turbo_boost_3_0 -xcr0_avx512_hi16_zmm -xcr0_avx512_opmask
+           -xcr0_avx512_zmm_hi256
+
+processor raptor_lake  extends alder_lake  cores=raptor_cove,gracemont  signature=6.b7,6.ba,6.bf
+  features avx_vnni bhi_ctrl energy_perf_bias fsrs hreset intel_psfd ipred_ctrl iwkey_rand kl_cpl0_only kl_msr_iwkey kl_no_decrypt kl_no_encrypt
+           klenabled klsupported klwide loadiwkey_no_backup rrsba_ctrl turbo_boost ?cldemote ?ddp_ctrl ?hwp_notify -avx512_bitalg -avx512_fp16
+           -avx512_vbmi2 -avx512_vnni -avx512_vp2intersect -avx512_vpopcntdq -avx512bw -avx512cd -avx512dq -avx512f -avx512ifma -avx512vbmi -avx512vl
+           -bf16 -cat_l2 -evex -rdt_a -xcr0_avx512_hi16_zmm -xcr0_avx512_opmask -xcr0_avx512_zmm_hi256
+  core gracemont
+    features ip_payloads_lip lbr_ip_is_lip
+
+processor bartlett_lake  extends raptor_lake  cores=raptor_cove  signature=6.d7  pa_bits=46
+  features cet_sss cldemote ddp_ctrl fsrc fzrm hwp_notify monitor_mitg_no pconfig smx tme turbo_boost_3_0 -hybrid_cpu
+
+processor meteor_lake  extends raptor_lake  cores=redwood_cove,crestmont  signature=6.aa,6.ac  pa_bits=46
+  features arch_perfmon_ext br_insn_ret_evt br_mispr_evt bus_lock_detect cet_sss core_cycles_evt counters_subleaf ddp_ctrl events_subleaf hwp_notify
+           hybrid_cpu insn_retired_evt intel_ppin llc_misses_evt llc_refs_evt mcdt_no no_invd ref_cycles_evt smx subleaf_0 -cldemote -fsrc -fzrm
+           -iwkey_rand -kl_cpl0_only -kl_msr_iwkey -kl_no_decrypt -kl_no_encrypt -klenabled -klsupported -klwide -loadiwkey_no_backup -monitor_mitg_no
+           -pconfig -tme
+  core redwood_cove
+    features td_backend_bound_evt td_frontend_bound_evt td_retiring_evt td_slots_evt
+  core crestmont
+    features ip_payloads_lip lbr_ip_is_lip
+
+processor arrow_lake_u  extends meteor_lake  cores=redwood_cove,crestmont  signature=6.b5
+  features monitor_mitg_no ~pconfig ?tme -turbo_boost_3_0
+  core crestmont
+    features ip_payloads_lip lbr_ip_is_lip
+
+processor arrow_lake  extends meteor_lake  cores=lion_cove,skymont  signature=6.c6  pa_bits=42,46
+  features avx_ifma avx_ne_convert avx_vnni_int16 avx_vnni_int8 cmpccxadd eq lam lass monitor_mitg_no no_bad_speculation no_topdown_slots
+           pmu_event_lbr_inserts rdt_a resource_priority rp_package_enable rp_thread_enable sha512 sm3 sm4 td_backend_bound_evt td_frontend_bound_evt
+           td_retiring_evt tnt_disable uintr unitmask2 wbnoinvd xss_uintr ?energy_perf_bias ?hwp_activity_window ?hwp_base_regs ?hwp_capabilities
+           ?hwp_ctl ?hwp_energy_perf_pr ?hwp_fast ?hwp_flexible ?hwp_ignore_idle ?hwp_notify ?hwp_package_req ?hwp_peci_override ~klenabled
+           ~klsupported ~klwide ~pconfig ?tme ?turbo_boost ?xss_hwp
+  core lion_cove
+    features td_slots_evt
+  core skymont
+    features acr_subleaf ip_payloads_lip lbr_ip_is_lip td_bad_spec_evt
+
+processor arrow_lake_h  extends arrow_lake  cores=lion_cove,skymont,crestmont  signature=6.c5  pa_bits=46
+  features energy_perf_bias hwp_activity_window hwp_base_regs hwp_capabilities hwp_ctl hwp_energy_perf_pr hwp_fast hwp_flexible hwp_ignore_idle
+           hwp_notify hwp_package_req hwp_peci_override pconfig tme turbo_boost xss_hwp -avx_vnni_int16 -eq -klenabled -klsupported -klwide
+           -no_bad_speculation -no_topdown_slots -pmu_event_lbr_inserts -rdt_a -resource_priority -rp_package_enable -rp_thread_enable -sha512 -sm3
+           -sm4 -td_backend_bound_evt -td_frontend_bound_evt -td_retiring_evt -tnt_disable -turbo_boost_3_0 -unitmask2 -wbnoinvd
+  core lion_cove
+    features eq pmu_event_lbr_inserts td_backend_bound_evt td_frontend_bound_evt td_retiring_evt td_slots_evt unitmask2 wbnoinvd
+
+processor lunar_lake  extends arrow_lake  cores=lion_cove,skymont  signature=6.bd  pa_bits=42
+  features energy_perf_bias hwp_activity_window hwp_base_regs hwp_capabilities hwp_ctl hwp_energy_perf_pr hwp_fast hwp_flexible hwp_ignore_idle
+           hwp_notify hwp_package_req hwp_peci_override pbndkb pconfig tme turbo_boost turbo_boost_3_0 xss_hwp
+  core lion_cove
+    features td_slots_evt
+  core skymont
+    features acr_subleaf ip_payloads_lip lbr_ip_is_lip td_bad_spec_evt
+
+processor panther_lake  extends arrow_lake  cores=cougar_cove,darkmont  signature=6.cc,6.e5  pa_bits=46
+  features allow_in_record aux counters_fixed counters_gp energy_perf_bias fred gpr hwp_activity_window hwp_base_regs hwp_capabilities hwp_ctl
+           hwp_energy_perf_pr hwp_fast hwp_flexible hwp_ignore_idle hwp_notify hwp_package_req hwp_peci_override lkgs msrlist pebs_caps_subleaf
+           pebs_subleaf pmu_xer_xmm pmu_xer_ymmh rdt_a_asym rdt_asym_resource_priority rdt_asym_rp_package_enable rdt_asym_rp_thread_enable
+           turbo_boost turbo_boost_3_0 wrmsrns xss_hwp ?acr_subleaf ?cat_l2 ?cat_l2_noncontig ?cdp_l2 ?counters_metrics ?nmi_src ?pbndkb
+           ?sec_tee_attestation ?td_slots_evt
+           pebs_lbr=3
+  core darkmont
+    features ip_payloads_lip lbr_ip_is_lip td_bad_spec_evt
+
+processor wildcat_lake  extends panther_lake  cores=cougar_cove,darkmont  signature=6.d5
+  features -acr_subleaf -cat_l2 -cat_l2_noncontig -cdp_l2 -counters_metrics -klenabled -klsupported -klwide -nmi_src -pbndkb -pconfig
+           -sec_tee_attestation -td_slots_evt -tme
+  core cougar_cove
+    features counters_metrics td_slots_evt
+  core darkmont
+    features acr_subleaf ip_payloads_lip lbr_ip_is_lip td_bad_spec_evt
+
+processor nova_lake  extends panther_lake  cores=coyote_cove,arctic_wolf  signature=12.1,12.3
+  features apx_f apx_f_nci_ndd_nf avx10_128 avx10_256 avx10_512 avx10_enabled avx10_v1_aux avx512_bitalg avx512_fp16 avx512_vbmi2 avx512_vnni
+           avx512_vpopcntdq avx512bw avx512cd avx512dq avx512f avx512ifma avx512vbmi avx512vl bf16 cat_l2 cat_l2_noncontig cdp_l2 dca enqcmd fsrc fzrm
+           iwkey_rand kl_cpl0_only kl_msr_iwkey kl_no_decrypt kl_no_encrypt klenabled klsupported klwide loadiwkey_no_backup movrs pbndkb pconfig
+           td_slots_evt tme user_msr xcr0_apx xcr0_avx512_hi16_zmm xcr0_avx512_opmask xcr0_avx512_zmm_hi256
+           avx10_version=2
+
+processor skylake_server  extends skylake  cores=skylake_server  signature=6.55/0-4  pa_bits=46  xsave_size=2688,2696
+  features adoxadcx avx avx2 avx512bw avx512cd avx512dq avx512f avx512vl bmi1 bmi2 cat_cdp_supported cat_l3 clwb dca energy_perf_bias f16c
+           fdp_excptn_only fma hle l3c_qm_mbm_local l3c_qm_mbm_total l3c_qm_occupancy llc_qos_mon mba mba_delay_linear mpx pqm rdt_a rtm sdbg smep vex
+           xcr0_avx xcr0_avx512_hi16_zmm xcr0_avx512_opmask xcr0_avx512_zmm_hi256 xcr0_mpx_bndcsr xcr0_mpx_bndregs ?arch_capabilities ?cdp_l2
+           ?hwp_activity_window ?hwp_base_regs ?hwp_energy_perf_pr ?hwp_package_req ?monitor ?mwait_ext ?mwait_irq_break ?ospku ?pku ?xcr0_pkru
+           -hdc_base_regs -hwp_notify
+
+processor cascade_lake  extends skylake_server  cores=cascade_lake  signature=6.55/5-7
+  features arch_capabilities avx512_vnni flush_l1d intel_stibp md_clear monitor mwait_ext mwait_irq_break spec_ctrl spec_ctrl_ssbd ~hle ~rtm -cdp_l2
+           -tsx_force_abort
+
+processor cooper_lake  extends cascade_lake  cores=cooper_lake  signature=6.55/a-b  xsave_size=2696
+  features bf16 hle hwp_activity_window hwp_base_regs hwp_energy_perf_pr hwp_package_req ospku pku rtm smx turbo_boost xcr0_pkru
+
+processor ice_lake_server  extends ice_lake  cores=sunny_cove  signature=6.6a,6.6c  pa_bits=46,52  va_bits=57
+  features cat_l3 clwb dca hle l3c_qm_mbm_local l3c_qm_mbm_total la57 llc_qos_mon mba mba_delay_linear pqm rdt_a rtm sgx_keys smx tme turbo_boost
+           wbnoinvd ?cat_cdp_supported ?encap_reporting ?hw_feedback ?hwp_activity_window ?hwp_base_regs ?hwp_energy_perf_pr ?hwp_package_req
+           ?hwp_peci_override ?l3c_qm_occupancy ?md_clear ?mpx ~pconfig ?perfcap_reporting -enclv -hdc_base_regs -hwp_capabilities -hwp_fast
+           -hwp_flexible -hwp_notify -miscselect_exinfo -secs_attr_debug -secs_attr_einittoken_key -secs_attr_kss -secs_attr_mode64bit
+           -secs_attr_provisionkey -sgx2 -sgx_oversub -xfrm_avx -xfrm_avx512_hi16_zmm -xfrm_avx512_opmask -xfrm_avx512_zmm_hi256 -xfrm_pkru -xfrm_sse
+           -xfrm_x87 -xss_hdc
+  release signature=6.6a/0  pa_bits=52
+    features mpx
+  release signature=6.6a/6
+    features -mpx
+
+processor sapphire_rapids  extends ice_lake_server  cores=golden_cove  signature=6.8f  xsave_size=2696,11008
+  features arch_lbr avx512_fp16 avx_vnni bf16 bhi_ctrl bus_lock_detect cat_cdp_supported cat_l2 cdp_l2 cet_ss cldemote core_capabilities enqcmd fsrc
+           fsrs fzrm ibt intel_psfd ipred_ctrl l3c_qm_occupancy lbr_branch_filter lbr_branch_type lbr_call_stack lbr_cpl lbr_deep_c_reset lbr_depth_16
+           lbr_depth_32 lbr_depth_8 lbr_mispredict lbr_timed_lbr md_clear movdir64b movdiri pconfig pks psb_pmi_preserve ptwrite rrsba_ctrl serialize
+           tsx_ldtrk uintr waitpkg xss_cet_s xss_cet_u xss_lbr xss_pasid xss_uintr ?amx_bf16 ?amx_int8 ?amx_tile ?cet_sss ~hle ?hwp_capabilities
+           ?hwp_ctl ?hwp_fast ?monitor ?mwait_ext ?mwait_irq_break ~rtm ~sgx ~sgx1 ?sgx_keys ~sgx_lc ?turbo_boost_3_0 ?xcr0_tileconfig ?xcr0_tiledata
+           ?xfd -encap_reporting -hw_feedback -mpx -perfcap_reporting
+
+processor emerald_rapids  extends sapphire_rapids  cores=raptor_cove  signature=6.cf  xsave_size=11008
+  features amx_bf16 amx_int8 amx_tile cet_sss ddp_ctrl monitor mwait_ext mwait_irq_break sgx sgx1 sgx_keys sgx_lc tdx xcr0_tileconfig xcr0_tiledata
+           xfd ?hw_feedback ?perfcap_reporting -hwp_capabilities -turbo_boost_3_0
+
+processor granite_rapids  extends emerald_rapids  cores=redwood_cove  signature=6.ad  pa_bits=52
+  features amx_fp16 arch_perfmon_ext avx10_128 avx10_256 avx10_512 avx10_enabled br_insn_ret_evt br_mispr_evt cat_l2_noncontig cat_sparse_1s
+           core_cycles_evt counters_subleaf events_subleaf hwp_activity_window hwp_base_regs hwp_capabilities hwp_ctl hwp_energy_perf_pr hwp_fast
+           hwp_package_req hwp_peci_override icache_prefetch insn_retired_evt intel_ppin io_rdt_cmt io_rdt_mbm l3_cat_cos_infreq_updates
+           llc_misses_evt llc_refs_evt mba_per_thread mcdt_no no_invd ref_cycles_evt subleaf_0 td_backend_bound_evt td_frontend_bound_evt
+           td_retiring_evt td_slots_evt uiret_uif xss_hwp ?amx_bf16_mirrored ?amx_fp16_mirrored ?amx_int8_mirrored ?energy_perf_bias ~sgx ~sgx1
+           ?sgx_keys ~sgx_lc ?turbo_boost_3_0 ?xcr0_mpx_bndcsr ?xcr0_mpx_bndregs -hw_feedback -perfcap_reporting
+           avx10_version=1
+  policy ud0_short 1
+
+processor granite_rapids_d  extends granite_rapids  cores=redwood_cove  signature=6.ae
+  features amx_complex ?amx_complex_mirrored
+
+processor diamond_rapids  extends granite_rapids  cores=panther_cove  signature=13.1
+  features amx_avx512 amx_bf16_mirrored amx_complex amx_complex_mirrored amx_fp16_mirrored amx_fp8 amx_int8_mirrored amx_movrs apx_f apx_f_nci_ndd_nf
+           avx10_v1_aux avx_ifma avx_ne_convert avx_vnni_int16 avx_vnni_int8 cmpccxadd encap_reporting energy_perf_bias fred hreset hw_feedback lkgs
+           movrs msrlist perfcap_reporting rtm sgx sgx1 sgx_keys sgx_lc sha512 sm3 sm4 user_msr wrmsrns xcr0_apx -bhi_ctrl -hle
+           avx10_version=2
+
+processor coral_rapids  extends diamond_rapids  signature=13.8
+  features avx10_vpmldsabflydq
+
+processor future  extends diamond_rapids level
+  features bhi_ctrl hle klenabled klsupported klwide msr_imm pbndkb rao_int slsm
+
+processor future_ag  extends future level
+  features ace avx10_v2_aux  ace_version=1
+
+processor bonnell  extends merom  cores=bonnell  signature=6.1c,6.26  pa_bits=32,36  va_bits=32,48
+  features htt movebe nx selfsnoop ?cmpxchg16b ?intel64 ?pse36 ?syscall -dca -dca_enabled_in_bios -smx -turbo_boost
+  policy ud0_short 1
+
+processor saltwell  extends bonnell  cores=saltwell  signature=6.27,6.35,6.36
+  features constant_tsc lapic_timer_always_on ?acnt2
+
+processor silvermont  extends saltwell  cores=silvermont  signature=6.37,6.4a,6.4d,6.5a,6.5d  va_bits=48
+  features bit_scan_flags cmpxchg16b erms intel64 pclmulqdq popcnt prefetchw rdtscp smep sse4 sse42 syscall tsc_adjust vmfunc zero_fcs_fds ?acpi ?aes
+           ?aperf_mperf ?constant_tsc ?digital_temp ?ds ?dscpl ?dtes64 ?energy_perf_bias ?intel_stibp ?lapic_timer_always_on ?md_clear ?pbe ?rdrand
+           ?spec_ctrl ?tm ?tm2 ?tsc_deadline_timer ?turbo_boost -acnt2
+
+processor airmont  extends silvermont  cores=airmont  signature=6.4c,6.75  pa_bits=36
+  features aes constant_tsc lapic_timer_always_on pse36 tsc_deadline_timer -intel_stibp -md_clear -spec_ctrl
+
+processor goldmont  extends silvermont  cores=goldmont  signature=6.5c,6.5f  pa_bits=39  xsave_size=1088
+  features acpi aes aperf_mperf cat_l2 clflushopt constant_tsc cr3_filtering digital_temp ds dscpl dtes64 est intelpt ip_filtering ip_payloads_lip
+           lapic_timer_always_on mpx mtc_timing osxsave package_thermal page1gb pbe power_limit_event psb_cyc pse36 rdrand rdseed rdt_a rdwrfsgs sdbg
+           sha single_range_output smap tm tm2 topa_multiple_entries topa_output tsc_deadline_timer vmx x2apic xcr0_mpx_bndcsr xcr0_mpx_bndregs
+           xcr0_sse xcr0_x87 xgetbv1 xsave xsavec xsaveopt xsaves xss_pt ?arch_capabilities ?monitor ?mwait_ext ?mwait_irq_break ~smx ?spec_ctrl_ssbd
+           ?udbg
+
+processor goldmont_plus  extends goldmont  cores=goldmont_plus  signature=6.7a
+  features anythread_deprecation arch_capabilities intel_stibp monitor mwait_ext mwait_irq_break power_event_trace ptwrite rdp sgx sgx1 sgx_lc
+           spec_ctrl turbo_boost umip ?cdp_l2 -energy_perf_bias -udbg
+
+processor tremont  extends goldmont_plus  cores=tremont  signature=6.96,6.9c  xsave_size=576
+  features cdp_l2 clwb core_capabilities ecmd energy_perf_bias fdp_excptn_only flush_l1d gfni hwp_activity_window hwp_base_regs hwp_capabilities
+           hwp_energy_perf_pr hwp_fast hwp_flexible hwp_ignore_idle hwp_notify hwp_package_req hwp_peci_override md_clear movdir64b movdiri
+           psb_pmi_preserve spec_ctrl_ssbd waitpkg -mpx -page1gb -sgx -sgx1 -sgx_lc -xcr0_mpx_bndcsr -xcr0_mpx_bndregs
+
+processor snow_ridge  extends tremont  cores=tremont  signature=6.86  pa_bits=42
+  features cat_cdp_supported cat_l3 cldemote l3c_qm_mbm_local l3c_qm_mbm_total l3c_qm_occupancy llc_qos_mon mba mba_delay_linear pqm smx ?dca
+           ?dca_enabled_in_bios ?no_reference_cycles ?page1gb ?pcid ?turbo_boost ?xcr0_mpx_bndcsr ?xcr0_mpx_bndregs -hwp_activity_window
+           -hwp_base_regs -hwp_capabilities -hwp_energy_perf_pr -hwp_fast -hwp_flexible -hwp_ignore_idle -hwp_notify -hwp_package_req
+           -hwp_peci_override
+
+processor lakefield  extends tremont  cores=sunny_cove,tremont  signature=6.8a
+  features encap_reporting hw_feedback hybrid_cpu no_reference_cycles perfcap_reporting -cat_l2 -cdp_l2 -core_capabilities -energy_perf_bias
+           -ip_payloads_lip -movdir64b -movdiri -power_event_trace -psb_pmi_preserve -ptwrite -rdt_a -smx -waitpkg -x2apic
+  policy ud0_short 0
+  core tremont
+    features energy_perf_bias ip_payloads_lip
+
+processor sierra_forest  extends snow_ridge  cores=crestmont  signature=6.af  pa_bits=52  xsave_size=2696
+  features adoxadcx arch_lbr arch_perfmon_ext avx2 avx_ifma avx_ne_convert avx_vnni avx_vnni_int8 bhi_ctrl bmi1 bmi2 br_insn_ret_evt br_mispr_evt
+           bus_lock_detect cat_l2_noncontig cat_sparse_1s cba cet_ss cet_sss cmpccxadd core_cycles_evt counters_subleaf dca enqcmd event_trace
+           events_subleaf f16c fma fsrm fsrs ibt insn_retired_evt intel_ppin intel_psfd invpcid io_rdt_cmt io_rdt_mbm ipred_ctrl
+           l3_cat_cos_infreq_updates lam lass lbr_branch_filter lbr_branch_type lbr_call_stack lbr_cpl lbr_deep_c_reset lbr_depth_16 lbr_depth_32
+           lbr_depth_8 lbr_ip_is_lip lbr_mispredict lbr_timed_lbr llc_misses_evt llc_refs_evt lzcnt mba_per_thread mcdt_no msrlist no_invd ospku
+           page1gb pcid pconfig pks pku ref_cycles_evt rrsba_ctrl serialize sgx sgx1 sgx_keys sgx_lc slsm subleaf_0 tme tnt_disable turbo_boost
+           uclock_disable uintr uiret_uif vaes vpclmulqdq wbnoinvd wrmsrns xcr0_avx xcr0_pkru xss_cet_s xss_cet_u xss_lbr xss_pasid xss_uintr
+           ?hwp_activity_window ?hwp_base_regs ?hwp_capabilities ?hwp_ctl ?hwp_energy_perf_pr ?hwp_fast ?hwp_package_req ?hwp_peci_override ~klenabled
+           ~klsupported ~klwide
+
+processor grand_ridge  extends sierra_forest  cores=crestmont  signature=6.b6
+
+processor clearwater_forest  extends sierra_forest  cores=darkmont  signature=6.dd
+  features avx_vnni_int16 dca_enabled_in_bios hreset icache_prefetch klenabled klsupported klwide msr_imm no_reference_cycles sha512 sm3 sm4 user_msr
+           xcr0_mpx_bndcsr xcr0_mpx_bndregs -bhi_ctrl -ibt -prefetchw -sgx -sgx1
+
+processor knc  extends pentium  varies=-  signature=b.1  pa_bits=40  va_bits=48  dcache_line=64  icache_line=64  l2_line=64
+  features apic bit_scan_flags fxsave htt intel64 knc lahf mtrr nx pae pat rdpmc syscall -bit_test_undefined_zf -mce
+  policy vector_escape_probe  1
+  policy first_rep_prefix     0
+  policy pentium_rep_loop     0
+
+processor knl  extends silvermont  signature=6.57  pa_bits=46  xsave_size=2688
+  features acpi adoxadcx aes aperf_mperf avx512cd avx512er avx512f avx512pf bmi1 bmi2 constant_tsc digital_temp ds dscpl dtes64 ecmd energy_perf_bias
+           est f16c fma lapic_timer_always_on lzcnt osxsave package_thermal page1gb pbe power_limit_event prefetchwt1 pse36 rdrand rdseed rdwrfsgs tm
+           tm2 tsc_deadline_timer x2apic xcr0_avx xcr0_avx512_hi16_zmm xcr0_avx512_opmask xcr0_avx512_zmm_hi256 xcr0_sse xcr0_x87 xsave xsaveopt
+           -intel_stibp -md_clear -vmfunc
+  policy ud0_short 0
+
+processor knm  extends knl  signature=6.85
+  features avx512_4fmaps avx512_4vnniw avx512_vpopcntdq vmfunc
+
+chip intel_core_i9_12900k  vendor=intel  brand="^12th Gen Intel\(R\) Core\(TM\) i9-12900K$"
+  core alder_lake  type=golden_cove  count=8
+  core alder_lake  type=gracemont    count=8
+
+chip intel_core_i7_12800hx  vendor=intel  brand="^12th Gen Intel\(R\) Core\(TM\) i7-12800HX$"
+  core alder_lake  type=golden_cove  count=8
+  core alder_lake  type=gracemont    count=8
+
+chip intel_core_i7_12700h  vendor=intel  brand="^12th Gen Intel\(R\) Core\(TM\) i7-12700H$"
+  core alder_lake  type=golden_cove  count=6
+  core alder_lake  type=gracemont    count=8
+
+chip intel_core_i9_12900hk  vendor=intel  brand="^12th Gen Intel\(R\) Core\(TM\) i9-12900HK$"
+  core alder_lake  type=golden_cove  count=6
+  core alder_lake  type=gracemont    count=8
+
+chip intel_core_i9_12900h  vendor=intel  brand="^12th Gen Intel\(R\) Core\(TM\) i9-12900H$"
+  core alder_lake  type=golden_cove  count=6
+  core alder_lake  type=gracemont    count=8
+
+chip intel_core_i3_1220p  vendor=intel  brand="^12th Gen Intel\(R\) Core\(TM\) i3-1220P$"
+  core alder_lake  type=golden_cove  count=2
+  core alder_lake  type=gracemont    count=8
+
+chip intel_pentium_gold_8505  vendor=intel  brand="^Intel\(R\) Pentium\(R\) Gold 8505$"
+  core alder_lake  type=golden_cove  count=1
+  core alder_lake  type=gracemont    count=4
+
+chip intel_core_i9_13900k  vendor=intel  brand="^13th Gen Intel\(R\) Core\(TM\) i9-13900KF?$"
+  core raptor_lake  type=raptor_cove  count=8
+  core raptor_lake  type=gracemont    count=16
+
+chip intel_core_i5_13600k  vendor=intel  brand="^13th Gen Intel\(R\) Core\(TM\) i5-13600K$"
+  core raptor_lake  type=raptor_cove  count=6
+  core raptor_lake  type=gracemont    count=8
+
+chip intel_core_i7_13700k  vendor=intel  brand="^13th Gen Intel\(R\) Core\(TM\) i7-13700K$"
+  core raptor_lake  type=raptor_cove  count=8
+  core raptor_lake  type=gracemont    count=8
+
+chip intel_core_i7_14700k  vendor=intel  brand="^Intel\(R\) Core\(TM\) i7-14700K$"
+  core raptor_lake  type=raptor_cove  count=8
+  core raptor_lake  type=gracemont    count=12
+
+chip intel_core_i5_14600k  vendor=intel  brand="^Intel\(R\) Core\(TM\) i5-14600K$"
+  core raptor_lake  type=raptor_cove  count=6
+  core raptor_lake  type=gracemont    count=8
+
+chip intel_core_i9_14900k  vendor=intel  brand="^Intel\(R\) Core\(TM\) i9-14900K$"
+  core raptor_lake  type=raptor_cove  count=8
+  core raptor_lake  type=gracemont    count=16
+
+chip intel_core_7_251te  vendor=intel  brand="^Intel\(R\) Core\(TM\) 7 251TE$"
+  core raptor_lake  type=raptor_cove  count=8
+  core raptor_lake  type=gracemont    count=16
+
+chip intel_core_i9_13900h  vendor=intel  brand="^13th Gen Intel\(R\) Core\(TM\) i9-13900H$"
+  core raptor_lake  type=raptor_cove  count=6
+  core raptor_lake  type=gracemont    count=8
+
+chip intel_core_i5_13500  vendor=intel  brand="^13th Gen Intel\(R\) Core\(TM\) i5-13500$"
+  core raptor_lake  type=raptor_cove  count=6
+  core raptor_lake  type=gracemont    count=8
+
+chip intel_core_i7_1370p  vendor=intel  brand="^13th Gen Intel\(R\) Core(\(TM\)|T) i7-1370P$"
+  core raptor_lake  type=raptor_cove  count=6
+  core raptor_lake  type=gracemont    count=8
+
+chip intel_core_ultra_5_125h  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 5 125H$"
+  core meteor_lake  type=redwood_cove  count=4
+  core meteor_lake  type=crestmont     count=10
+
+chip intel_core_ultra_7_155u  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 7 155U$"
+  core meteor_lake  type=redwood_cove  count=2
+  core meteor_lake  type=crestmont     count=10
+
+chip intel_core_ultra_7_155h  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 7 155H$"
+  core meteor_lake  type=redwood_cove  count=6
+  core meteor_lake  type=crestmont     count=10
+
+chip intel_core_ultra_7_265u  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 7 265U$"
+  core arrow_lake_u  type=redwood_cove  count=2
+  core arrow_lake_u  type=crestmont     count=10
+
+chip intel_core_ultra_5_225u  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 5 225U$"
+  core arrow_lake_u  type=redwood_cove  count=2
+  core arrow_lake_u  type=crestmont     count=10
+
+chip intel_core_ultra_9_275hx  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 9 275HX$"
+  core arrow_lake  type=lion_cove  count=8
+  core arrow_lake  type=skymont    count=16
+
+chip intel_core_ultra_7_270k_plus  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 7 270K Plus$"
+  core arrow_lake  type=lion_cove  count=8
+  core arrow_lake  type=skymont    count=16
+
+chip intel_core_ultra_9_290hx_plus  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 9 290HX Plus$"
+  core arrow_lake  type=lion_cove  count=8
+  core arrow_lake  type=skymont    count=16
+
+chip intel_core_ultra_5_245k  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 5 245K$"
+  core arrow_lake  type=lion_cove  count=6
+  core arrow_lake  type=skymont    count=8
+
+chip intel_core_ultra_7_265k  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 7 265K$"
+  core arrow_lake  type=lion_cove  count=8
+  core arrow_lake  type=skymont    count=12
+
+chip intel_core_ultra_9_285h  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 9 285H$"
+  core arrow_lake_h  type=lion_cove  count=6
+  core arrow_lake_h  type=skymont    count=8
+  core arrow_lake_h  type=crestmont  count=2
+
+chip intel_core_ultra_9_288v  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 9 288V$"
+  core lunar_lake  type=lion_cove  count=4
+  core lunar_lake  type=skymont    count=4
+
+chip intel_core_ultra_7_355  vendor=intel  brand="^Intel\(R\) Core\(TM\) Ultra 7 355$"
+  core panther_lake  type=cougar_cove  count=4
+  core panther_lake  type=darkmont     count=4
+
+chip intel_core_7_350  vendor=intel  brand="^Intel\(R\) Core\(TM\) 7 350$"
+  core wildcat_lake  type=cougar_cove  count=2
+  core wildcat_lake  type=darkmont     count=4
+
+chip intel_core_5_320  vendor=intel  brand="^Intel\(R\) Core\(TM\) 5 320$"
+  core wildcat_lake  type=cougar_cove  count=2
+  core wildcat_lake  type=darkmont     count=4
+
+chip intel_core_i5_l16g7  vendor=intel  brand="^Intel\(R\) Core\(TM\) i5-L16G7 CPU @ 1\.40GHz$"
+  core lakefield  type=sunny_cove  count=1
+  core lakefield  type=tremont     count=4
+
+vendor amd  string="AuthenticAMD"
+
+processor amd64  extends x86_64_common level  vendor=amd  varies=-
+  features legacy_syscall
+  policy amd_branch  1
+  policy ud0_short   1
+
+processor amd_am386  extends i386  vendor=amd
+  features ?cyrix_fpu ?iit_fpu ?iit_fsbp3 -test_register_mod_alias
+
+processor amd_am386dxlv  extends amd_am386
+  features amd_smm386
+
+processor amd_elan_sc300  extends amd_am386dxlv
+  features -cyrix_fpu -fpu -fpu_387_ops -iit_fpu -iit_fsbp3
+
+processor amd_am486  extends i486  vendor=amd
+  features ?fpu -cr4_register -test_register_mod_alias -vme
+
+processor amd_am486_enhanced  extends amd_am486  signature=4.3,4.7,4.8,4.9
+  features cpuid_instruction smm
+
+processor amd_am5x86  extends amd_am486_enhanced  signature=4.e,4.f
+  features fpu
+
+processor amd_elan_sc400  extends amd_am486  signature=4.a/4-f
+  features cpuid_instruction smm -fpu
+
+processor amd_elan_sc520  extends amd_am5x86
+
+processor amd  extends i486 level  vendor=amd  varies=first_rep_prefix
+  features cpuid_instruction smm -test_cache_registers -test_register_mod_alias -test_tlb_registers
+  policy ud0_short 1
+
+processor amd_ssa5  extends amd  signature=5.0
+  features apic cr4_register cx8 de fpu mce msr pse tsc vme
+
+processor amd_k5  extends amd_ssa5  signature=5.1,5.2,5.3  dcache_line=32  icache_line=32
+  features e_cx8 e_de e_fpu e_mce e_msr e_pge e_pse e_tsc e_vme pge -apic
+
+processor amd_k6  extends amd_k5  signature=5.6,5.7
+  features e_mmx mmx -e_pge -pge
+
+processor amd_k6_2  extends amd_k6  signature=5.8
+  features 3dnow k6_3dnow_undocumented legacy_syscall syscall ?e_pge ?pge
+
+processor amd_k6_3  extends amd_k6_2  signature=5.9  l2_line=32
+  features e_pge pge
+
+processor amd_k6_plus  extends amd_k6_3  signature=5.d
+  features 3dnowext powernow_freq_id powernow_volt_id ts -k6_3dnow_undocumented
+
+processor amd_geode_lx  extends amd_k6_2  signature=5.a  clflush_line=32  l2_line=32
+  features 3dnowext clflush cmov cyrix_smint cyrix_smm e_cmov e_pge geode_3dnow geode_dmm mmxext pge sep sse_prefetch -e_mce -e_vme
+           -k6_3dnow_undocumented -legacy_syscall -mce -syscall -vme
+
+processor amd_k7  extends amd_k6_2  signature=6.1,6.2,6.3,6.4  dcache_line=64  icache_line=64  l2_line=64
+  features 3dnowext cmov e_cmov e_mca e_mtrr e_pae e_pat e_pge mca mmxext mtrr pae pat pge rdpmc sep sse_prefetch ?e_fxsr ?e_pse36 ?fxsave ?pse36
+           -k6_3dnow_undocumented
+
+processor amd_palomino  extends amd_k7  signature=6.6,6.7,6.8,6.a  pa_bits=34  va_bits=32
+  features e_fxsr e_pse36 fxsave pse36 sse ts ?apic ?e_apic ?obsolete_mp_bit ?powernow_freq_id ?powernow_volt_id
+
+processor amd_k8  extends amd_palomino  varies=-  signature=f.4,f.5,f.7,f.8,f.b,f.c,f.e,f.f,f.14,f.15,f.17,f.18,f.1b,f.1c,f.1f  clflush_line=64
+                                        pa_bits=40  va_bits=32,48
+  features apic clflush e_apic fat_nop nx pause ppro sse2 thermal_trip ?fxsr_opt ?intel64 ?lahf -obsolete_mp_bit
+  policy vector_escape_probe  1
+  policy first_rep_prefix     0
+  policy amd_branch           1
+
+processor amd_k8_venice  extends amd_k8  signature=f.21,f.23,f.24,f.25,f.27,f.2b,f.2c,f.2f,f.37,f.3f  va_bits=48
+  features fxsr_opt lahf sse3 ?cmp_legacy ?htt ?hw_thermal_control ?sw_thermal_control
+
+processor amd_k8_windsor  extends amd_k8_venice  signature=f.41,f.43,f.48,f.4b,f.4c,f.4f,f.5d,f.5f,f.68,f.6b,f.6c,f.6f,f.7c,f.7f,f.c1
+  features altmovcr8 cmpxchg16b extapic hw_thermal_control intel64 powernow_freq_id powernow_volt_id rdtscp sw_thermal_control ?100mhz_steps ?lbr_virt
+           ?prefetchw ?svm
+
+processor amd_griffin  extends amd_k8_windsor  signature=11.3
+  features 100mhz_steps cmp_legacy constant_tsc htt hw_pstate lbr_virt nrip_save osvw prefetchw skinit svm svml -powernow_freq_id -powernow_volt_id
+
+processor amd_k10  extends amd_k8_windsor  signature=10.2,10.4,10.5,10.6,10.8,10.9,10.a  pa_bits=48
+  features 100mhz_steps constant_tsc hw_pstate ibs lbr_virt lzcnt monitor mwait_ext mwait_irq_break nested_pt osvw page1gb popcnt prefetchw sse4a svm
+           svml ?aperf_mperf ?core_perf_boost ?fp_128 ?ibs_fetch_sampling ?ibs_flags ?ibs_op_count ?ibs_op_sampling ?ibs_rdwr_op_counter
+           ?misaligned_sse ?movu_preferred ?nodeid_msr ?nrip_save ?nx ?pause_filter ?skinit ?wdt -powernow_freq_id -powernow_volt_id
+
+processor amd_llano  extends amd_k10  signature=12.1  pa_bits=40
+  features aperf_mperf cmp_legacy fp_128 htt ibs_branch_target ibs_fetch_sampling ibs_flags ibs_op_count ibs_op_counters_ext ibs_op_sampling
+           ibs_rdwr_op_counter ibs_rip_invalid_chk misaligned_sse movu_preferred nrip_save nx pause_filter skinit wdt -nodeid_msr
+
+processor amd_bobcat  extends amd_k10  signature=14.0,14.1,14.2  pa_bits=36
+  features aperf_mperf cmp_legacy htt ibs_branch_target ibs_fetch_sampling ibs_flags ibs_op_count ibs_op_counters_ext ibs_op_sampling
+           ibs_rdwr_op_counter ibs_rip_invalid_chk misaligned_sse nrip_save nx pause_filter skinit ssse3 ssse3_sse5_dis wdt -3dnow -3dnowext
+           -core_perf_boost -fp_128 -movu_preferred -nodeid_msr -osvw
+
+processor amd_jaguar  extends amd_bobcat  signature=16.0,16.26  pa_bits=40  xsave_size=832
+  features aes bmi1 data_bp_ext decode_assists f16c flush_by_asid fp_128 mca_overflow_recovery movebe movu_preferred osvw osxsave pclmulqdq perfctr_nb
+           pf_threshold proc_feedback sse4 sse42 topoext tsc_rate_msr vblendv_ignores_w xcr0_avx xcr0_sse xcr0_x87 xsave ?core_perf_boost
+           ?hw_thermal_control ?nodeid_msr ?perfctr_llc ?xsaveopt -ssse3_sse5_dis -sw_thermal_control
+
+processor amd_puma  extends amd_jaguar  signature=16.30
+  features connected_standby hw_thermal_control perf_tsc proc_power_reporting rdrand xsaveopt -nodeid_msr -proc_feedback
+
+processor amd_bulldozer  extends amd_k10  signature=15.0,15.1  xsave_size=960
+  features aes aperf_mperf cmp_legacy core_perf_boost decode_assists flush_by_asid fma4 fp_128 htt hw_lwp_avail hw_lwp_bre hw_lwp_int hw_lwp_ire
+           hw_lwpval ibs_branch_target ibs_fetch_sampling ibs_flags ibs_op_count ibs_op_counters_ext ibs_op_sampling ibs_rdwr_op_counter
+           ibs_rip_invalid_chk misaligned_sse movu_preferred nodeid_msr nrip_save nx osxsave pause_filter pclmulqdq perfctr_core perfctr_nb
+           pf_threshold skinit sse4 sse42 ssse3 topoext tsc_rate_msr vblendv_ignores_w vmcb_clean wdt xcr0_avx xcr0_lwp xcr0_sse xcr0_x87 xop xsave
+           ?lwp -3dnow -3dnowext -sw_thermal_control
+
+processor amd_piledriver  extends amd_bulldozer  signature=15.2,15.10,15.12,15.13
+  features eff_freq_ro f16c fma tbm tce ?bmi1 ?ibpb ?nodeid_msr ?os_lwp_avail ?topoext
+
+processor amd_steamroller  extends amd_piledriver  signature=15.30,15.38
+  features bmi1 connected_standby data_bp_ext hw_lwp_cont hw_lwp_ptsc ibs_op_branch_fuse lwp mca_overflow_recovery nodeid_msr rdwrfsgs xsaveopt
+           ?perf_tsc -os_lwp_avail
+
+processor amd_excavator  extends amd_steamroller  signature=15.60,15.65,15.70
+  features avic avx2 bmi2 hw_assert ibs_fetch_ctl_ext ibs_op_data_4 lapic_timer_always_on monitorx movebe proc_power_reporting smep v_gif ?rdrand
+           ?v_vmsave_vmload
+
+processor amd_zen  extends amd_excavator  cores=zen  signature=17.0,17.1,17.11,17.20,17.50  xsave_size=832
+  features adoxadcx clflushopt clzero insn_retired_perf rapl_interface rdrand rdseed scalable_mca sev sha smap sme succor topoext v_vmsave_vmload
+           vm_page_flush xgetbv1 xsave_err_ptr xsavec xsaves ?core_perf_boost ?ibs ?monitorx ?perfctr_llc ?sev_es ?stibp ?stibp_always_on
+           -100mhz_steps -fma4 -hw_assert -hw_lwp_avail -hw_lwp_bre -hw_lwp_cont -hw_lwp_int -hw_lwp_ire -hw_lwp_ptsc -hw_lwpval -ibs_op_data_4 -lwp
+           -nodeid_msr -perf_tsc -proc_power_reporting -tbm -xcr0_lwp -xop
+  release signature=17.1/2
+    features core_perf_boost
+
+processor amd_zenplus  extends amd_zen  cores=zen_plus  signature=17.8,17.18
+  features monitorx sev_es -stibp -stibp_always_on
+
+processor amd_zen2  extends amd_zenplus  cores=zen2  signature=17.31,17.47,17.60,17.68,17.71,17.84,17.90,17.91,17.98,17.a0  xsave_size=896,1024
+  features addr_mask_ext amd_mba amd_ssbd cat_cdp_supported cat_l3 clwb fp_256 gmet ibpb ibs l3c_qm_mbm_local l3c_qm_mbm_total l3c_qm_occupancy
+           llc_qos_mon pqm rdp rdpru rdt_a umip v_spec_ctrl virt_transparent_enc wbinvd_int wbnoinvd xcr0_pkru ?amd_invlpgb ?amd_ppin ?cppc
+           ?hw_lwp_avail ?hw_lwp_bre ?hw_lwp_cont ?hw_lwp_dme ?hw_lwp_int ?hw_lwp_ire ?hw_lwp_ptsc ?hw_lwpval ?ibrs ?ibrs_fast ?ibrs_same_mode ?lwp
+           ?lwp_branch_predict ?lwp_cache_latency ?lwp_cache_levels ?lwp_data_addr ?mcommit ?monitorx ?pqe_mba ?stibp ?stibp_always_on ?x2apic
+           ?xcr0_lwp -fp_128
+
+processor amd_zen3  extends amd_zen2  cores=zen3  signature=19.1,19.8,19.21,19.30,19.50  xsave_size=2440
+  features alternate_injection amd_psfd cet_ss debug_swap ibrs ibrs_fast ibrs_same_mode invpcid lfence_serializing monitorx no_efer_lmsle
+           no_nested_data_bp ospku perfctr_llc pku req_64bit_hypervisor restricted_injection smm_page_cfg_lock sss_check stibp stibp_always_on vaes
+           vpclmulqdq xss_cet_s xss_cet_u ?avic ?branch_sampling ?disallow_host_ibs ?erms ?fsrm ?h_mce_override ?ibs_fetch_sampling ?null_sel_clr_base
+           ?pcid ?prefetch_ctl_msr ?secure_tsc ?sme_coherent ?snp ?svme_addr_chk ?tlb_flush_nested ?tlbsync_int ?vm_permission_levels
+           ?vmsa_reg_protection -hw_lwp_avail -hw_lwp_bre -hw_lwp_cont -hw_lwp_dme -hw_lwp_int -hw_lwp_ire -hw_lwp_ptsc -hw_lwpval -lwp
+           -lwp_branch_predict -lwp_cache_latency -lwp_cache_levels -lwp_data_addr -xcr0_lwp
+
+processor amd_zen3plus  extends amd_zen3  cores=zen3_plus  signature=19.44
+  features avic core_perf_boost cppc null_sel_clr_base pqe_mba svme_addr_chk x2apic -amd_invlpgb -amd_ppin -branch_sampling -disallow_host_ibs
+           -h_mce_override -ibs_fetch_sampling -mcommit -pcid -prefetch_ctl_msr -secure_tsc -sme_coherent -snp -tlb_flush_nested -tlbsync_int
+           -vm_permission_levels -vmsa_reg_protection
+
+processor amd_future  extends amd_zen3 level
+  features -cet_ss -invpcid -ospku -pku -vaes -vpclmulqdq
+
+processor amd_zen4  extends amd_zen3  cores=zen4,zen4c  signature=19.11,19.18,19.61,19.74,19.75,19.78,19.7c,19.80,19.90,19.a0  pa_bits=48,52
+                                      va_bits=48,57
+  features amd_fsrc amd_fsrs auto_ibrs avx512_bitalg avx512_vbmi2 avx512_vnni avx512_vpopcntdq avx512bw avx512cd avx512dq avx512f avx512ifma
+           avx512vbmi avx512vl bf16 bmec core_perf_boost cppc epsf erms ext_lvt_off_chg flush_l1d fsgs_non_serializing gfni h_mce_override
+           ibs_fetch_sampling ibs_l3_miss_filter ibs_virt l3rr lbr_v2 nmi_virt no_smm_ctl_msr null_sel_clr_base perfmon_v2 pqe_mba prefetch_ctl_msr
+           ro_gpt smba svme_addr_chk upper_addr_ignore user_cpuid_disable x2avic xcr0_avx512_hi16_zmm xcr0_avx512_opmask xcr0_avx512_zmm_hi256
+           ?alternate_injection ?amd_fast_cppc ?bmec_all_dirty_victims ?bmec_local_nontemp_wr ?bmec_local_reads ?bmec_local_slow_mem_rd
+           ?bmec_remote_nontemp_wr ?bmec_remote_reads ?bmec_remote_slow_mem_rd ?btc_no ?debug_swap ?ibpb_ret ?la57 ?lbr_pmc_freeze ?mem_hmk_mode
+           ?req_64bit_hypervisor ?restricted_injection ?rmpquery ?sev ?sev_es ?smt_protection ?virt_ibs ?virt_tom_msr ?virt_transparent_enc
+           ?virt_tsc_aux ?vmgexit_parameter ?vmpl_sss -branch_sampling -mcommit -vm_page_flush
+
+processor amd_zen5  extends amd_zen4  cores=zen5,zen5c  signature=1a.2,1a.8,1a.10,1a.11,1a.24,1a.44,1a.60,1a.68,1a.70,1a.d0
+  features abmc abmc_cos_bandwidth amd_prefetchi avx512_vp2intersect avx_vnni bmec_all_dirty_victims bmec_local_nontemp_wr bmec_local_reads
+           bmec_local_slow_mem_rd bmec_remote_nontemp_wr bmec_remote_reads bmec_remote_slow_mem_rd btc_no bus_lock_detect bus_lock_threshold eraps
+           fp512_downgrade_fp256 fsrm fsrsc ibpb_brtype ibpb_ret ibs_dtlb_simplified ibs_load_lat_filter idle_hlt l2_tlb_size_x32 lbr_pmc_freeze
+           movdir64b movdiri opcode_reclaim sbpb sdciae srso_uk_no svm_exitinfo1_shutdown svm_pmc_virt tsc_adjust ?allowed_sev_features ?amd_erms
+           ?core_perf_boost ?fp_256 ?fp_512 ?hv_inuse_wr_allowed ?ibpb_on_entry ?perfevtsel2_precise_retire ?rmp_segments_reduced ?rmpread
+           ?secure_avic ?segmented_rmp ?sev_guest_intercept_ctl ?sev_pmc_virt ?srso_msr_fix ?wl_feedback ?x2avic ?x2avic_ext -amd_fast_cppc
+
+processor amd_zen6  extends amd_zen5  cores=zen6  signature=1a.50,1a.80,1a.88,1a.90,1a.a0,1a.a8,1a.b0,1a.c0,1a.d8,1a.e0
+  features avx512_bmm avx512_fp16 avx_ifma avx_ne_convert avx_vnni_int8 ?abmc ?abmc_cos_bandwidth ?addr_mask_ext ?amd_fsrc ?amd_fsrs ?amd_mba
+           ?amd_prefetchi ?amd_psfd ?amd_ssbd ?aperf_mperf ?apic ?auto_ibrs ?bmec ?bmec_all_dirty_victims ?bmec_local_nontemp_wr ?bmec_local_reads
+           ?bmec_local_slow_mem_rd ?bmec_remote_nontemp_wr ?bmec_remote_reads ?bmec_remote_slow_mem_rd ?btc_no ?bus_lock_detect ?bus_lock_threshold
+           ?cat_cdp_supported ?cat_l3 ?cmp_legacy ?connected_standby ?constant_tsc ?cppc ?data_bp_ext ?de ?decode_assists ?e_apic ?e_cmov ?e_cx8 ?e_de
+           ?e_fpu ?e_fxsr ?e_mca ?e_mce ?e_mmx ?e_msr ?e_mtrr ?e_pae ?e_pat ?e_pge ?e_pse ?e_pse36 ?e_tsc ?e_vme ?eff_freq_ro ?epsf ?eraps ?erms
+           ?ext_lvt_off_chg ?extapic ?flush_by_asid ?flush_l1d ?fp512_downgrade_fp256 ?fsgs_non_serializing ?fsrm ?fsrsc ?fxsr_opt ?gmet
+           ?h_mce_override ?htt ?hw_pstate ?hw_thermal_control ?ibpb ?ibpb_brtype ?ibpb_ret ?ibrs ?ibrs_fast ?ibrs_same_mode ?ibs ?ibs_branch_target
+           ?ibs_dtlb_simplified ?ibs_fetch_ctl_ext ?ibs_fetch_sampling ?ibs_flags ?ibs_l3_miss_filter ?ibs_load_lat_filter ?ibs_op_branch_fuse
+           ?ibs_op_count ?ibs_op_counters_ext ?ibs_op_sampling ?ibs_rdwr_op_counter ?ibs_rip_invalid_chk ?ibs_virt ?idle_hlt ?insn_retired_perf
+           ?l2_tlb_size_x32 ?l3c_qm_mbm_local ?l3c_qm_mbm_total ?l3c_qm_occupancy ?l3rr ?lapic_timer_always_on ?lbr_pmc_freeze ?lbr_v2 ?lbr_virt
+           ?lfence_serializing ?llc_qos_mon ?mca ?mca_overflow_recovery ?mce ?misaligned_sse ?movu_preferred ?mtrr ?mwait_ext ?mwait_irq_break
+           ?nested_pt ?nmi_virt ?no_efer_lmsle ?no_nested_data_bp ?no_smm_ctl_msr ?nrip_save ?null_sel_clr_base ?nx ?opcode_reclaim ?osvw ?pae
+           ?page1gb ?pat ?pause_filter ?perfctr_core ?perfctr_llc ?perfctr_nb ?perfmon_v2 ?pf_threshold ?pge ?pqe_mba ?pqm ?prefetch_ctl_msr ?pse
+           ?pse36 ?rapl_interface ?rdt_a ?ro_gpt ?sbpb ?scalable_mca ?sdciae ?smba ?sme ?smep ?smm_page_cfg_lock ?srso_uk_no ?sss_check ?stibp
+           ?stibp_always_on ?succor ?svm_exitinfo1_shutdown ?svm_pmc_virt ?svme_addr_chk ?tce ?thermal_trip ?topoext ?ts ?tsc_adjust ?umip
+           ?upper_addr_ignore ?user_cpuid_disable ?v_gif ?v_spec_ctrl ?v_vmsave_vmload ?vmcb_clean ?wbinvd_int ?wdt ?xcr0_avx ?xcr0_avx512_hi16_zmm
+           ?xcr0_avx512_opmask ?xcr0_avx512_zmm_hi256 ?xcr0_pkru ?xcr0_sse ?xcr0_x87 ?xgetbv1 ?xsave_err_ptr ?xss_cet_s ?xss_cet_u
+
+chip amd_ryzen_z1  vendor=amd  brand="^AMD Ryzen Z1$"
+  core amd_zen4  type=zen4   count=2
+  core amd_zen4  type=zen4c  count=4
+
+chip amd_ryzen_5_pro_215  vendor=amd  brand="^AMD Ryzen 5 PRO 215 w/ Radeon 740M Graphics$"
+  core amd_zen4  type=zen4   count=2
+  core amd_zen4  type=zen4c  count=4
+
+chip amd_ryzen_ai_9_465  vendor=amd  brand="^AMD Ryzen AI 9 465 w/ Radeon 880M$"
+  core amd_zen5  type=zen5   count=4
+  core amd_zen5  type=zen5c  count=6
+
+chip amd_ryzen_ai_9_hx_370  vendor=amd  brand="^AMD Ryzen AI 9 HX 370 w/ Radeon 890M$"
+  core amd_zen5  type=zen5   count=4
+  core amd_zen5  type=zen5c  count=8
+
+chip amd_ryzen_ai_7_pro_360  vendor=amd  brand="^AMD Ryzen AI 7 PRO 360 w/ Radeon 880M$"
+  core amd_zen5  type=zen5   count=3
+  core amd_zen5  type=zen5c  count=5
+
+chip amd_ryzen_ai_7_450  vendor=amd  brand="^AMD Ryzen AI 7 450 w/ Radeon 860M$"
+  core amd_zen5  type=zen5   count=4
+  core amd_zen5  type=zen5c  count=4
+
+chip amd_ryzen_ai_7_pro_350  vendor=amd  brand="^AMD Ryzen AI 7 PRO 350 w/ Radeon 860M$"
+  core amd_zen5  type=zen5   count=4
+  core amd_zen5  type=zen5c  count=4
+
+chip amd_ryzen_ai_5_430  vendor=amd  brand="^AMD Ryzen AI 5 430 w/ Radeon 840M$"
+  core amd_zen5  type=zen5   count=1
+  core amd_zen5  type=zen5c  count=3
+
+vendor hygon  string="HygonGenuine"
+
+processor hygon_dhyana  extends amd_zen  vendor=hygon  varies=ud0,first_rep_prefix  cores=zen  signature=18.0
+  features monitorx perfctr_llc ?rdrand ?rdseed -aes -core_perf_boost -ibs -pclmulqdq -sev -sev_es -sha -sme -stibp -stibp_always_on -vm_page_flush
+
+processor hygon_dhyana2  extends hygon_dhyana  cores=zen  signature=18.1,18.2
+  features aes ibpb pclmulqdq rdrand rdseed sev sev_es sha sme vm_page_flush ?core_perf_boost
+
+processor hygon_c86_4g  extends hygon_dhyana2  cores=zen  signature=18.4,18.6
+  features core_perf_boost v_spec_ctrl -ibpb -vm_page_flush -xsavec -xsaveopt ?hygon_sm3 ?hygon_sm4
+
+processor hygon_c86_4g_m7  extends hygon_c86_4g  cores=zen  signature=18.7
+  features avx512bw avx512cd avx512dq avx512f avx512ifma avx512vbmi avx512vl avx512_bitalg avx512_vbmi2 avx512_vnni avx512_vpopcntdq avx_vnni bf16
+           clwb gfni vaes vpclmulqdq wbnoinvd xcr0_avx512_hi16_zmm xcr0_avx512_opmask xcr0_avx512_zmm_hi256 ?avx512_vp2intersect
+
+processor hygon_c86_4g_m8  extends hygon_c86_4g_m7  cores=zen  signature=18.8
+  features ?cet_ss
+
+processor hygon_dhyana_m10  extends hygon_dhyana2  cores=zen  signature=18.10
+  features amd_ssbd core_perf_boost fp_256 ibrs ibrs_always_on ibrs_fast stibp stibp_always_on umip v_spec_ctrl -e_pat -fp_128 -sev -sev_es -sme
+           -vm_page_flush
+
+vendor idt  string="CentaurHauls"
+
+processor idt  extends i486 level  vendor=idt  varies=ud0,first_rep_prefix
+  features cpuid_instruction smm -test_cache_registers -test_register_mod_alias -test_tlb_registers
+
+processor idt_winchip_c6  extends idt  signature=5.4
+  features cr4_register de fpu mce mmx msr tsc ?cx8 -vme
+
+processor idt_winchip2  extends idt_winchip_c6  signature=5.8  dcache_line=32  icache_line=32
+  features 3dnow e_de e_fpu e_mce e_mmx e_msr e_tsc ?e_cx8
+
+processor idt_winchip3  extends idt_winchip2  signature=5.9
+
+vendor via  string="CentaurHauls"
+
+processor via  extends i486 level  vendor=via  varies=ud0,first_rep_prefix
+  features cpuid_instruction cr4_register smm -test_cache_registers -test_register_mod_alias -test_tlb_registers
+
+processor via_c3_samuel  extends via  signature=6.6  dcache_line=32  icache_line=32
+  features 3dnow cx8 de e_cx8 e_de e_fpu e_mce e_mmx e_msr e_mtrr e_pge e_tsc fpu mce mmx msr mtrr pge rdpmc tsc -vme
+
+processor via_c3_samuel2  extends via_c3_samuel  signature=6.7/0-7  l2_line=32
+  features -e_mce -mce
+
+processor via_c3_ezra  extends via_c3_samuel2  signature=6.7/8-f
+
+processor via_c3_ezra_t  extends via_c3_ezra  signature=6.8
+
+processor via_c3_nehemiah  extends via_c3_ezra_t level
+  features cmov fxsave sse sse_prefetch ?e_cmov ?e_cx8 ?e_de ?e_fpu ?e_fxsr ?e_mmx ?e_msr ?e_mtrr ?e_pge ?e_tsc ?fxsr_opt ?pat ?pse ?sep ?via_ais
+           ?via_ais_en ?via_femms ?via_longhaul ?via_padlock_aes ?via_padlock_aes_en ?via_padlock_rng ?via_padlock_rng_en ?vme -3dnow
+
+processor via_c3_nehemiah_s0_2  extends via_c3_nehemiah  signature=6.9/0-2  pa_bits=32  va_bits=32
+  features e_cmov e_cx8 e_de e_fpu e_fxsr e_mmx e_msr e_mtrr e_pge e_tsc fxsr_opt -pat -pse -sep -via_ais -via_ais_en -via_femms -via_longhaul
+           -via_padlock_aes -via_padlock_aes_en -via_padlock_rng -via_padlock_rng_en -vme
+
+processor via_c3_nehemiah_s3_7  extends via_c3_nehemiah  signature=6.9/3-7
+  features pse -e_cmov -e_cx8 -e_de -e_fpu -e_fxsr -e_mmx -e_msr -e_mtrr -e_pge -e_tsc -fxsr_opt -pat -sep -via_padlock_aes -via_padlock_aes_en -vme
+
+processor via_c3_nehemiah_s8_f  extends via_c3_nehemiah  signature=6.9/8-f
+  features pat pse sep via_ais via_longhaul via_padlock_aes via_padlock_aes_en via_padlock_rng via_padlock_rng_en vme -e_cmov -e_cx8 -e_de -e_fpu
+           -e_fxsr -e_mmx -e_msr -e_mtrr -e_pge -e_tsc -fxsr_opt -via_femms
+
+processor via_c7_esther  extends via_c3_nehemiah_s8_f  signature=6.a,6.d  clflush_line=64  dcache_line=64  icache_line=64  l2_line=64
+  features acpi apic clflush mce nx pae pause sse2 tm via_padlock_aes2 via_padlock_aes2_en via_padlock_pmm via_padlock_pmm_en via_padlock_sha
+           via_padlock_sha_en ?est ?pbe ?sse3 ?tm2 ?xtpr_update -via_ais -via_ais_en -via_longhaul
+
+processor via_nano  extends via_c7_esther  varies=ud0,first_rep_prefix,near_branch_66  signature=6.f/0-7  pa_bits=40  va_bits=48
+  features cmpxchg16b est fat_nop intel64 lahf mca monitor mwait_irq_break pbe selfsnoop sse3 ssse3 syscall tm2 xtpr_update ?fxsr_opt ?mwait_ext
+           ?parallax ?parallax_en ?rdtscp ~vmx -via_padlock_aes2_en -via_padlock_pmm -via_padlock_pmm_en
+  policy vector_escape_probe 1
+  release signature=6.f/1
+    features -fxsr_opt -mwait_ext -parallax -parallax_en -rdtscp
+  release signature=6.f/2
+    features fxsr_opt mwait_ext parallax parallax_en rdtscp
+
+processor via_nano_cnb  extends via_nano  signature=6.f/8-b  pa_bits=36
+  features mwait_ext parallax popcnt sse4 via_padlock_pmm via_padlock_pmm_en vmx zhaoxin_phe2 zhaoxin_phe2_en zhaoxin_rng2 zhaoxin_rng2_en
+           zhaoxin_xmodx zhaoxin_xmodx_en ?turbo_boost -fxsr_opt -rdtscp
+
+processor via_nano_cnq  extends via_nano_cnb  signature=6.f/c-d  brand="^VIA"
+  features htt turbo_boost ?parallax ?pbe
+
+processor via_cnr  extends via_nano_cnq  signature=6.f/e-f  brand="^VIA"  xsave_size=832
+  features adoxadcx aes avx2 bmi1 bmi2 digital_temp f16c fxsr_opt invpcid lzcnt movebe osxsave page1gb parallax parallax_en pbe pcid pclmulqdq
+           prefetchw pse36 rdrand rdseed rdtscp rdwrfsgs smep sse42 tsc_adjust x2apic xcr0_avx xcr0_sse xcr0_x87 xsave xsaveopt zero_fcs_fds
+
+processor via_cns  extends via_cnr  signature=6.47  pa_bits=46  xsave_size=2696
+  features arch_capabilities avx512bw avx512cd avx512dq avx512f avx512ifma avx512vbmi avx512vl clflushopt clwb constant_tsc erms flush_l1d fma mpx
+           no_llc_misses no_llc_reference ospku pku prefetchwt1 rdp sha smap spec_ctrl spec_ctrl_ssbd tsc_deadline_timer umip xcr0_avx512_hi16_zmm
+           xcr0_avx512_opmask xcr0_avx512_zmm_hi256 xcr0_mpx_bndcsr xcr0_mpx_bndregs xcr0_pkru xgetbv1 xsavec xsaves -fxsr_opt -parallax -parallax_en
+           -x2apic
+
+processor via_padlock_all  extends via level
+  features via_padlock_aes via_padlock_aes2 via_padlock_aes2_en via_padlock_aes_en via_padlock_pmm via_padlock_pmm_en via_padlock_rng
+           via_padlock_rng_en via_padlock_sha via_padlock_sha_en
+
+vendor zhaoxin  string="CentaurHauls","  Shanghai  "
+
+processor zhaoxin  extends x86_64_common level  vendor=zhaoxin  varies=ud0,first_rep_prefix,near_branch_66
+
+processor zhaoxin_zx_a  extends via_nano_cnq  vendor=zhaoxin  signature=6.f/c-d  brand="ZHAOXIN|ZX-"
+
+processor zhaoxin_zx_c  extends via_cnr  vendor=zhaoxin  signature=6.f/e-f,6.19  brand="ZHAOXIN|ZX-"
+  features zhaoxin_ccs zhaoxin_ccs_en ?constant_tsc -fxsr_opt -x2apic
+
+processor zhaoxin_zx_d  extends zhaoxin  signature=6.1f  clflush_line=64  pa_bits=40  va_bits=48  dcache_line=64  icache_line=64  l2_line=64
+                                         xsave_size=832
+  features acpi adoxadcx aes apic bmi1 bmi2 clflush cmpxchg16b constant_tsc de digital_temp est f16c htt invpcid lahf lzcnt mca mce monitor movebe
+           mtrr mwait_ext mwait_irq_break nx osxsave pae page1gb pat pbe pcid pclmulqdq pge popcnt prefetchw pse pse36 rdrand rdseed rdtscp rdwrfsgs
+           selfsnoop sep smep smx sse3 sse4 sse42 ssse3 tm tm2 tsc tsc_adjust tsc_deadline_timer turbo_boost vme vmx xcr0_avx xcr0_sse xcr0_x87 xsave
+           xsaveopt xtpr_update zero_fcs_fds
+
+processor zhaoxin_kx5000  extends zhaoxin_zx_d  signature=7.1b,7.b,7.1f
+  features arch_capabilities parallax parallax_en spec_ctrl via_padlock_aes via_padlock_aes2 via_padlock_aes_en via_padlock_pmm via_padlock_pmm_en
+           via_padlock_rng via_padlock_rng_en via_padlock_sha via_padlock_sha_en zhaoxin_ccs zhaoxin_ccs_en zhaoxin_phe2 zhaoxin_phe2_en zhaoxin_rng2
+           zhaoxin_rng2_en zhaoxin_xmodx zhaoxin_xmodx_en -tsc_deadline_timer
+
+processor zhaoxin_kx6000  extends zhaoxin_kx5000  signature=7.3b  xsave_size=832,2696
+  features sha tsc_deadline_timer umip ?aperf_mperf ?hwp_activity_window ?hwp_base_regs ?hwp_energy_perf_pr ?hwp_package_req ?ospku ?parallax
+           ?parallax_en ?pku ?rdp ?smap ?turbo_boost ?xcr0_pkru ?zhaoxin_sm2 ?zhaoxin_sm2_en
+  release signature=7.3b/0-1  xsave_size=832
+    features parallax turbo_boost -aperf_mperf -hwp_activity_window -hwp_base_regs -hwp_energy_perf_pr -hwp_package_req -pku -rdp -smap -xcr0_pkru
+             -zhaoxin_sm2 -zhaoxin_sm2_en
+  release signature=7.3b/2    xsave_size=2696
+    features aperf_mperf hwp_activity_window hwp_base_regs hwp_energy_perf_pr hwp_package_req pku rdp smap xcr0_pkru zhaoxin_sm2 zhaoxin_sm2_en
+             -parallax -parallax_en -turbo_boost
+
+processor zhaoxin_kh40000  extends zhaoxin_kx6000  signature=7.5b  pa_bits=46  xsave_size=2696
+  features aperf_mperf avx2 fma ospku parallax parallax_en pku prefetchwt1 rdp smap x2apic xcr0_pkru zhaoxin_sm2 zhaoxin_sm2_en -hwp_activity_window
+           -hwp_base_regs -hwp_energy_perf_pr -hwp_package_req -monitor -mwait_ext -mwait_irq_break -turbo_boost
+
+processor zhaoxin_kx7000  extends zhaoxin_kh40000  signature=7.6b
+  features hwp_activity_window hwp_base_regs hwp_energy_perf_pr hwp_package_req monitor mwait_ext mwait_irq_break xgetbv1 xsavec xsaves xss_hwp
+           -parallax -parallax_en -smap
+
+vendor cyrix  string="CyrixInstead"
+vendor ti
+
+processor cyrix  extends i386 level  vendor=cyrix  varies=ud0,first_rep_prefix,cyrix_emmi_map
+  features -test_register_mod_alias
+
+processor cyrix_cx486slc  extends cyrix
+  features i486 i486real test_cache_registers ?cyrix_fpu ?cyrix_smm ?iit_fpu ?iit_fsbp3 ?smm
+
+processor ti486  extends cyrix_cx486slc  vendor=ti
+
+processor cyrix_cx486s  extends cyrix_cx486slc
+  features cyrix_smint_7e cyrix_smm smm -cyrix_fpu -fpu -iit_fpu -iit_fsbp3
+
+processor cyrix_cx486dx  extends cyrix_cx486s
+  features fpu fpu_387_ops
+
+processor cyrix_5x86  extends cyrix_cx486dx  signature=4.9
+  features ?cpuid_instruction
+
+processor cyrix_gx  extends cyrix_5x86  signature=4.4
+  features cpuid_instruction cyrix_smint mediagx -cyrix_smint_7e
+
+processor cyrix_6x86  extends cyrix  signature=5.2,5.3
+  features cpuid_instruction cyrix_smint_7e cyrix_smm fpu fpu_387_ops i486 i486real smm test_cache_registers ?cx8 ?de
+
+processor cyrix_mediagx  extends cyrix  signature=5.4  dcache_line=128
+  features cmov cpuid_instruction cr4_register cx8 cyrix_emmi cyrix_smint cyrix_smm e_cmov e_cx8 e_fpu e_mmx e_msr e_pat e_tsc fpu fpu_387_ops i486
+           i486real mediagx mmx msr smm test_cache_registers tsc
+
+processor cyrix_6x86mx  extends cyrix_6x86  cores=cyrix_6x86mx  signature=6.0
+  features bit_scan_keeps_flags bit_test_keeps_flags cmov cr4_register cx8 cyrix_emmi cyrix_smhr cyrix_smint de mmx msr pge rdpmc tsc -cyrix_smint_7e
+
+processor cyrix_m2_pre_1_3  extends cyrix_6x86mx  cores=cyrix_6x86mx
+  features cyrix_signed_paveb
+
+processor cyrix_m2_from_1_3  extends cyrix_6x86mx  cores=cyrix_6x86mx
+  features cyrix_unsigned_paveb
+
+processor cyrix_joshua  extends cyrix_6x86mx  cores=cyrix_6x86mx  signature=6.5
+  features 3dnow
+
+vendor nsc  string="Geode by NSC"
+
+processor nsc  extends i486 level  vendor=nsc  varies=ud0,first_rep_prefix
+  features cpuid_instruction smm -test_register_mod_alias
+
+processor geode_gx1  extends nsc  signature=5.4  dcache_line=128
+  features cmov cr4_register cx8 cyrix_emmi cyrix_smint cyrix_smm e_cmov e_cx8 e_fpu e_mmx e_msr e_pat e_tsc fpu mediagx mmx msr tsc -vme
+
+processor geode_gx2  extends geode_gx1  signature=5.5  dcache_line=32  icache_line=32
+  features 3dnowext de e_de e_pge e_pse geode_3dnow mmxext pge pse sse_prefetch ?legacy_syscall ?sep ?syscall -cyrix_emmi -e_pat -mediagx
+
+vendor transmeta  string="GenuineTMx86"
+
+processor transmeta  extends i486 level  vendor=transmeta  varies=ud0,first_rep_prefix
+  features cpuid_instruction cr4_register smm -test_cache_registers -test_register_mod_alias -test_tlb_registers
+
+processor crusoe_tm3200  extends transmeta  cores=crusoe  signature=5.4/2
+  features cmov fpu mmx msr tsc vme ?cx8
+
+processor crusoe_tm5800  extends crusoe_tm3200  cores=crusoe  signature=5.4/3  dcache_line=32  icache_line=64  l2_line=128
+  features de e_cmov e_cx8 e_de e_fpu e_mmx e_msr e_pat e_pse e_tsc e_vme longrun lrti pse psn ptt1 ptt2 ?sep
+
+processor efficeon_tm8600  extends transmeta  cores=efficeon  signature=f.2,f.3  clflush_line=128  pa_bits=32  va_bits=32  dcache_line=32
+                                              icache_line=64  l2_line=128
+  features acpi clflush cmov cx8 de e_cmov e_cx8 e_de e_fpu e_fxsr e_mca e_mce e_mmx e_msr e_mtrr e_pae e_pat e_pge e_pse e_pse36 e_tsc e_vme fpu
+           fxsave longrun lrti mca mce mmxext msr mtrr pae pat pause pbe_transmeta pge pse pse36 psn selfsnoop sep sse2 sse_prefetch tm tsc vme
+
+vendor rise  string="RiseRiseRise"
+
+processor rise  extends i486 level  vendor=rise  varies=ud0,first_rep_prefix
+  features cpuid_instruction smm -test_cache_registers -test_register_mod_alias -test_tlb_registers
+
+processor rise_mp6  extends rise  signature=5.0,5.2
+  features cr4_register fpu mmx tsc -vme
+
+processor rise_mp6ii  extends rise_mp6  signature=5.8,5.9
+
+vendor sis  string="SiS SiS SiS "
+
+processor sis  extends i486 level  vendor=sis  varies=ud0,first_rep_prefix
+  features cpuid_instruction smm -test_cache_registers -test_register_mod_alias -test_tlb_registers
+
+processor sis550  extends sis  signature=5.0
+  features cr4_register cx8 fpu mmx tsc -vme
+
+vendor dmp  string="Vortex86 SoC"
+
+processor dmp  extends i486 level  vendor=dmp  varies=ud0,first_rep_prefix
+  features -cr4_register -test_cache_registers -test_register_mod_alias -test_tlb_registers -vme
+
+processor vortex86sx  extends dmp
+
+processor vortex86dx  extends vortex86sx  signature=5.2
+  features cpuid_instruction cr4_register cx8 fpu tsc
+
+processor vortex86mx  extends vortex86dx  signature=5.8
+  features ?mmx
+
+processor vortex86dx2  extends vortex86mx
+  features mmx
+
+processor vortex86ex  extends dmp  signature=6.0
+  features cpuid_instruction fpu
+
+processor vortex86dx3  extends vortex86mx  signature=6.1
+  features apic cmov fxsave mmx msr pge pse sep sse sse_prefetch
+
+processor dmp_m6117d  extends i386  vendor=dmp  varies=ud0,first_rep_prefix
+  features ali_hsm -test_register_mod_alias -test_tlb_registers ?fpu
+
+vendor rdc  string="Genuine  RDC"
+
+processor rdc  extends i486 level  vendor=rdc  varies=ud0,first_rep_prefix
+  features cpuid_instruction -test_cache_registers -test_register_mod_alias -test_tlb_registers
+
+processor rdc_soc  extends rdc  signature=5.8
+  features cr4_register cx8 fpu mmx tsc -vme
+
+vendor nec
+
+processor nec  extends i186 level  vendor=nec
+  features nec_v20 ?fpu
+  policy opcode_0f_role     nec
+  policy modrm_reg_partial  1
+
+processor nec_v20  extends nec
+  features nec_emulation nec_op63
+
+processor nec_v30  extends nec
+  features nec_emulation ?nec_op63
+
+processor nec_v40  extends nec_v20
+
+processor nec_v50  extends nec_v30
+
+processor nec_upd9002  extends nec_v50
+  features nec_upd9002 -nec_emulation -nec_op63
+
+processor nec_v30mx  extends nec_v30
+  features nec_xa
+
+processor nec_v33a  extends nec
+  features nec_xa -fpu
+
+processor nec_v53a  extends nec_v33a
+
+processor nec_v25  extends nec
+  features nec_v25 -fpu
+
+processor nec_v35  extends nec_v25
+
+processor nec_v33  extends nec
+  features nec_xa -fpu
+
+processor nec_v53  extends nec_v33
+
+processor nec_v25plus  extends nec_v25
+
+processor nec_v35plus  extends nec_v35
+
+processor nec_v25_software_guard  extends nec_v25
+  features nec_software_guard
+
+processor nec_v35_software_guard  extends nec_v35
+  features nec_software_guard
+
+processor nec_v55pi  extends nec_v25
+  features nec_fax
+
+processor nec_v55sc  extends nec_v25
+  features nec_idle
+
+vendor umc  string="UMC UMC UMC "
+
+processor umc  extends i486 level  vendor=umc  varies=ud0,first_rep_prefix
+  features -cr4_register -test_register_mod_alias -vme ?test_cache_registers ?test_tlb_registers
+
+processor umc_u5s  extends umc  signature=4.2
+  features cpuid_instruction smm ?amd_smm386
+
+processor umc_u5d  extends umc_u5s  signature=4.1
+  features ?fpu ?fpu_387_ops
+
+vendor chips
+
+processor chips  extends i386 level  vendor=chips  varies=ud0,first_rep_prefix
+  features -test_register_mod_alias -test_tlb_registers ?fpu
+
+processor chips_super386  extends chips
+  features ct_superstate
+
+processor chips_f8680  extends i186  vendor=chips
+  features ct_superstate_r
+
+vendor nexgen  string="NexGenDriven"
+
+processor nexgen  extends i386 level  vendor=nexgen  varies=ud0,first_rep_prefix
+  features -test_register_mod_alias
+
+processor nexgen_nx586  extends nexgen  signature=5.0
+  features nexgen_hypercode ?cpuid_instruction ?fpu
+
+vendor ibm
+
+processor ibm  extends i386 level  vendor=ibm  varies=ud0,first_rep_prefix
+  features -test_register_mod_alias
+
+processor ibm_386slc  extends ibm
+  features ibm_slc msr ?fpu
+
+processor ibm_486slc  extends ibm_386slc
+  features i486 i486real
+
+processor ibm_486slc2  extends ibm_486slc
+  features ibm_slc2
+
+processor ibm_486bl3  extends ibm_486slc  reset=8439
+  features ibm_bl3 ?ibm_slc

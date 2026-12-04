@@ -1,0 +1,284 @@
+instruction CLEVICT0  category=cache  requires=knc
+
+  form MEM8_KNC_VEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  VEX.L0.F2.0F.WIG AE /7  when knc64
+
+  form MEM8_KNC_MVEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  MVEX.F2.0F.WIG AE /7  tuple=cacheline  when mvex_sss == 0
+
+
+instruction CLEVICT1  category=cache  requires=knc
+
+  form MEM8_KNC_VEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  VEX.L0.F3.0F.WIG AE /7  when knc64
+
+  form MEM8_KNC_MVEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  MVEX.F3.0F.WIG AE /7  tuple=cacheline  when mvex_sss == 0
+
+
+instruction VGATHERPF0HINTDPD  category=hint  requires=knc  tags=mvex_evict,prefetch
+
+  form MVT_K1_MEM0_KNC
+    operand   -  mem:f64      rm  value_kind=address
+    operand   r  mask:[16]i1  aaa
+    encoding  MVEX.66.0F38.W1 C6 /0  tuple=mvex8  vsib=zmm  when aaa != 0 & mvex_sss == 0
+
+
+instruction VGATHERPF0HINTDPS  category=hint  requires=knc  tags=mvex_evict,prefetch
+
+  form MVT_K1_MEM_KNC
+    operand   -  mem:mvex.element.f32  rm  value_kind=address
+    operand   r  mask:[16]i1           aaa
+    encoding  MVEX.66.0F38.W0 C6 /0  vsib=zmm  when aaa != 0
+
+
+instruction VLOADUNPACKHD  category=load  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form ZMM_K1_MT_MEM_KNC
+    operand   w?    zmm:[16]i32          reg
+    operand   mask  mask:[16]i1          aaa
+    operand   r?    mem:mvex.packed.i32  rm
+    encoding  MVEX.NP.0F38.W0 D4 /r
+
+
+instruction VLOADUNPACKHPD  category=load  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form ZMM_K1_MT_MEM0_KNC
+    operand   w?    zmm:[8]f64   reg
+    operand   mask  mask:[16]i1  aaa
+    operand   r?    mem:[8]f64   rm
+    encoding  MVEX.NP.0F38.W1 D5 /r  tuple=mvex8  when mvex_sss == 0
+
+
+instruction VLOADUNPACKHPS  category=load  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form ZMM_K1_MT_MEM_KNC
+    operand   w?    zmm:[16]f32          reg
+    operand   mask  mask:[16]i1          aaa
+    operand   r?    mem:mvex.packed.f32  rm
+    encoding  MVEX.NP.0F38.W0 D5 /r
+
+
+instruction VLOADUNPACKHQ  category=load  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form ZMM_K1_MT_MEM0_KNC
+    operand   w?    zmm:[8]i64   reg
+    operand   mask  mask:[16]i1  aaa
+    operand   r?    mem:[8]i64   rm
+    encoding  MVEX.NP.0F38.W1 D4 /r  tuple=mvex8  when mvex_sss == 0
+
+
+instruction VLOADUNPACKLD  category=load  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form ZMM_K1_MT_MEM_KNC
+    operand   w?    zmm:[16]i32          reg
+    operand   mask  mask:[16]i1          aaa
+    operand   r?    mem:mvex.packed.i32  rm
+    encoding  MVEX.NP.0F38.W0 D0 /r
+
+
+instruction VLOADUNPACKLPD  category=load  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form ZMM_K1_MT_MEM0_KNC
+    operand   w?    zmm:[8]f64   reg
+    operand   mask  mask:[16]i1  aaa
+    operand   r?    mem:[8]f64   rm
+    encoding  MVEX.NP.0F38.W1 D1 /r  tuple=mvex8  when mvex_sss == 0
+
+
+instruction VLOADUNPACKLPS  category=load  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form ZMM_K1_MT_MEM_KNC
+    operand   w?    zmm:[16]f32          reg
+    operand   mask  mask:[16]i1          aaa
+    operand   r?    mem:mvex.packed.f32  rm
+    encoding  MVEX.NP.0F38.W0 D1 /r
+
+
+instruction VLOADUNPACKLQ  category=load  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form ZMM_K1_MT_MEM0_KNC
+    operand   w?    zmm:[8]i64   reg
+    operand   mask  mask:[16]i1  aaa
+    operand   r?    mem:[8]i64   rm
+    encoding  MVEX.NP.0F38.W1 D0 /r  tuple=mvex8  when mvex_sss == 0
+
+
+instruction VPACKSTOREHD  category=store  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form MT_K1_ZMM_MEM_KNC
+    operand   w?    mem:mvex.packed.i32  rm
+    operand   mask  mask:[16]i1          aaa
+    operand   r?    zmm:[16]i32          reg
+    encoding  MVEX.66.0F38.W0 D4 /r
+
+
+instruction VPACKSTOREHPD  category=store  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form MT_K1_ZMM_MEM0_KNC
+    operand   w?    mem:[8]f64   rm
+    operand   mask  mask:[16]i1  aaa
+    operand   r?    zmm:[8]f64   reg
+    encoding  MVEX.66.0F38.W1 D5 /r  tuple=mvex8  when mvex_sss == 0
+
+
+instruction VPACKSTOREHPS  category=store  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form MT_K1_ZMM_MEM_KNC
+    operand   w?    mem:mvex.packed.f32  rm
+    operand   mask  mask:[16]i1          aaa
+    operand   r?    zmm:[16]f32          reg
+    encoding  MVEX.66.0F38.W0 D5 /r
+
+
+instruction VPACKSTOREHQ  category=store  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form MT_K1_ZMM_MEM0_KNC
+    operand   w?    mem:[8]i64   rm
+    operand   mask  mask:[16]i1  aaa
+    operand   r?    zmm:[8]i64   reg
+    encoding  MVEX.66.0F38.W1 D4 /r  tuple=mvex8  when mvex_sss == 0
+
+
+instruction VPACKSTORELD  category=store  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form MT_K1_ZMM_MEM_KNC
+    operand   w?    mem:mvex.packed.i32  rm
+    operand   mask  mask:[16]i1          aaa
+    operand   r?    zmm:[16]i32          reg
+    encoding  MVEX.66.0F38.W0 D0 /r
+
+
+instruction VPACKSTORELPD  category=store  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form MT_K1_ZMM_MEM0_KNC
+    operand   w?    mem:[8]f64   rm
+    operand   mask  mask:[16]i1  aaa
+    operand   r?    zmm:[8]f64   reg
+    encoding  MVEX.66.0F38.W1 D1 /r  tuple=mvex8  when mvex_sss == 0
+
+
+instruction VPACKSTORELPS  category=store  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form MT_K1_ZMM_MEM_KNC
+    operand   w?    mem:mvex.packed.f32  rm
+    operand   mask  mask:[16]i1          aaa
+    operand   r?    zmm:[16]f32          reg
+    encoding  MVEX.66.0F38.W0 D1 /r
+
+
+instruction VPACKSTORELQ  category=store  requires=knc  tags=memory_fault_suppression,mvex_evict,variable_memory_extent
+
+  form MT_K1_ZMM_MEM0_KNC
+    operand   w?    mem:[8]i64   rm
+    operand   mask  mask:[16]i1  aaa
+    operand   r?    zmm:[8]i64   reg
+    encoding  MVEX.66.0F38.W1 D0 /r  tuple=mvex8  when mvex_sss == 0
+
+
+instruction VPREFETCH0  category=hint  requires=knc  tags=prefetch
+
+  form M_MEM0_KNC  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  MVEX.NP.0F.WIG 18 /1  tuple=cacheline  when mvex_sss == 0
+
+  form M_MEM0_KNC_VEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  VEX.L0.NP.0F.WIG 18 /1  when knc64
+
+
+instruction VPREFETCH1  category=hint  requires=knc  tags=prefetch
+
+  form M_MEM0_KNC  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  MVEX.NP.0F.WIG 18 /2  tuple=cacheline  when mvex_sss == 0
+
+  form M_MEM0_KNC_VEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  VEX.L0.NP.0F.WIG 18 /2  when knc64
+
+
+instruction VPREFETCH2  category=hint  requires=knc  tags=prefetch
+
+  form M_MEM0_KNC  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  MVEX.NP.0F.WIG 18 /3  tuple=cacheline  when mvex_sss == 0
+
+  form M_MEM0_KNC_VEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  VEX.L0.NP.0F.WIG 18 /3  when knc64
+
+
+instruction VPREFETCHE0  category=hint  requires=knc  tags=prefetch
+
+  form M_MEM0_KNC  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  MVEX.NP.0F.WIG 18 /5  tuple=cacheline  when mvex_sss == 0
+
+  form M_MEM0_KNC_VEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  VEX.L0.NP.0F.WIG 18 /5  when knc64
+
+
+instruction VPREFETCHE1  category=hint  requires=knc  tags=prefetch
+
+  form M_MEM0_KNC  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  MVEX.NP.0F.WIG 18 /6  tuple=cacheline  when mvex_sss == 0
+
+  form M_MEM0_KNC_VEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  VEX.L0.NP.0F.WIG 18 /6  when knc64
+
+
+instruction VPREFETCHE2  category=hint  requires=knc  tags=prefetch
+
+  form M_MEM0_KNC  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  MVEX.NP.0F.WIG 18 /7  tuple=cacheline  when mvex_sss == 0
+
+  form M_MEM0_KNC_VEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  VEX.L0.NP.0F.WIG 18 /7  when knc64
+
+
+instruction VPREFETCHENTA  category=hint  requires=knc  tags=prefetch
+
+  form M_MEM0_KNC  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  MVEX.NP.0F.WIG 18 /4  tuple=cacheline  when mvex_sss == 0
+
+  form M_MEM0_KNC_VEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  VEX.L0.NP.0F.WIG 18 /4  when knc64
+
+
+instruction VPREFETCHNTA  category=hint  requires=knc  tags=prefetch
+
+  form M_MEM0_KNC  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  MVEX.NP.0F.WIG 18 /0  tuple=cacheline  when mvex_sss == 0
+
+  form M_MEM0_KNC_VEX  group=-
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  VEX.L0.NP.0F.WIG 18 /0  when knc64
+
+
+instruction VSCATTERPF0HINTDPD  category=hint  requires=knc  tags=mvex_evict,prefetch
+
+  form MVT_K1_MEM0_KNC
+    operand   -  mem:f64      rm  value_kind=address
+    operand   r  mask:[16]i1  aaa
+    encoding  MVEX.66.0F38.W1 C6 /4  tuple=mvex8  vsib=zmm  when aaa != 0 & mvex_sss == 0
+
+
+instruction VSCATTERPF0HINTDPS  category=hint  requires=knc  tags=mvex_evict,prefetch
+
+  form MVT_K1_MEM_KNC
+    operand   -  mem:mvex.element.f32  rm  value_kind=address
+    operand   r  mask:[16]i1           aaa
+    encoding  MVEX.66.0F38.W0 C6 /4  vsib=zmm  when aaa != 0

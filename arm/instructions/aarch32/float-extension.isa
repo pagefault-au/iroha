@@ -1,0 +1,678 @@
+instruction VCADD  category=fp_arithmetic  requires=fcma  extension=fpsimd
+
+  form  when S == 1 | feature.fp16 == 1
+    operand   w  dreg:fTd.S  Dd
+    operand   r  dreg:fTd.S  Dn
+    operand   r  dreg:fTd.S  Dm
+    operand   r  imm:u9      rot.quarter
+    encoding  a32 1111110 rot:1 1 D 0 S Vn Vd 1 0 0 0 N 0 M 0 Vm  name=VCADD_A1_D
+    encoding  t32 1111110 rot:1 1 D 0 S Vn Vd 1 0 0 0 N 0 M 0 Vm  name=VCADD_T1_D  rules=in_it_block
+
+  form  when (S == 1 | feature.fp16 == 1)
+    operand   w  qreg:fTq.S  Qd
+    operand   r  qreg:fTq.S  Qn
+    operand   r  qreg:fTq.S  Qm
+    operand   r  imm:u9      rot.quarter
+    encoding  a32 1111110 rot:1 1 D 0 S Vn Vd 1 0 0 0 N 1 M 0 Vm  name=VCADD_A1_Q
+    encoding  t32 1111110 rot:1 1 D 0 S Vn Vd 1 0 0 0 N 1 M 0 Vm  name=VCADD_T1_Q  rules=in_it_block
+
+
+instruction VMMLA  category=fp_arithmetic  requires=aa32bf16
+
+  form
+    operand   rw  qreg  Qd
+    operand   r   qreg  Qn
+    operand   r   qreg  Qm
+    encoding  a32 1111 11 0 00 D 00 Vn Vd 1 1 0 0 N 1 M 0 Vm   name=VMMLA_A1_Q
+    encoding  t32 111 1 11 0 00 D 00 Vn Vd 1 1 0 0 N 1 M 0 Vm  name=VMMLA_T1_Q  rules=in_it_block
+
+
+instruction VDOT  category=fp_arithmetic  requires=aa32bf16  group=simd32
+  state     r  aarch32.FPSCR
+
+  form
+    operand   rw  dreg  Dd
+    operand   r   dreg  Dn
+    operand   r   dreg  Dm
+    encoding  a32 1111110 00 D 00 Vn Vd 1 1 0 1 N 0 M 0 Vm  name=VDOT_A1_D
+    encoding  t32 1111110 00 D 00 Vn Vd 1 1 0 1 N 0 M 0 Vm  name=VDOT_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg  Qd
+    operand   r   qreg  Qn
+    operand   r   qreg  Qm
+    encoding  a32 1111110 00 D 00 Vn Vd 1 1 0 1 N 1 M 0 Vm  name=VDOT_A1_Q
+    encoding  t32 1111110 00 D 00 Vn Vd 1 1 0 1 N 1 M 0 Vm  name=VDOT_T1_Q  rules=in_it_block
+
+
+instruction VFMAL  category=fp_arithmetic  requires=fhm  extension=fpsimd  group=simd32.exceptions
+
+  form
+    operand   rw  dreg  Dd
+    operand   r   sreg  Sn
+    operand   r   sreg  Sm
+    encoding  a32 11111100 0 D 10 Vn Vd 1 0 0 0 N 0 M 1 Vm  name=VFMAL_A1_D
+    encoding  t32 11111100 0 D 10 Vn Vd 1 0 0 0 N 0 M 1 Vm  name=VFMAL_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg  Qd
+    operand   r   dreg  Dn
+    operand   r   dreg  Dm
+    encoding  a32 11111100 0 D 10 Vn Vd 1 0 0 0 N 1 M 1 Vm  name=VFMAL_A1_Q
+    encoding  t32 11111100 0 D 10 Vn Vd 1 0 0 0 N 1 M 1 Vm  name=VFMAL_T1_Q  rules=in_it_block
+
+
+instruction VSMMLA  category=multiply  requires=aa32i8mm
+
+  form
+    operand   rw  qreg  Qd
+    operand   r   qreg  Qn
+    operand   r   qreg  Qm
+    encoding  a32 1111 11 0 0 0 D 10 Vn Vd 1 1 0 0 N 1 M 0 Vm   name=VSMMLA_A1_Q
+    encoding  t32 111 1 11 0 0 0 D 10 Vn Vd 1 1 0 0 N 1 M 0 Vm  name=VSMMLA_T1_Q  rules=in_it_block
+
+
+instruction VUMMLA  category=multiply  requires=aa32i8mm
+
+  form
+    operand   rw  qreg  Qd
+    operand   r   qreg  Qn
+    operand   r   qreg  Qm
+    encoding  a32 1111 11 0 0 0 D 10 Vn Vd 1 1 0 0 N 1 M 1 Vm   name=VUMMLA_A1_Q
+    encoding  t32 111 1 11 0 0 0 D 10 Vn Vd 1 1 0 0 N 1 M 1 Vm  name=VUMMLA_T1_Q  rules=in_it_block
+
+
+instruction VSDOT  category=multiply  requires=dotprod  extension=fpsimd
+
+  form
+    operand   rw  dreg  Dd
+    operand   r   dreg  Dn
+    operand   r   dreg  Dm
+    encoding  a32 1111110 00 D 10 Vn Vd 1 1 0 1 N 0 M 0 Vm  name=VSDOT_A1_D
+    encoding  t32 1111110 00 D 10 Vn Vd 1 1 0 1 N 0 M 0 Vm  name=VSDOT_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg  Qd
+    operand   r   qreg  Qn
+    operand   r   qreg  Qm
+    encoding  a32 1111110 00 D 10 Vn Vd 1 1 0 1 N 1 M 0 Vm  name=VSDOT_A1_Q
+    encoding  t32 1111110 00 D 10 Vn Vd 1 1 0 1 N 1 M 0 Vm  name=VSDOT_T1_Q  rules=in_it_block
+
+
+instruction VUDOT  category=multiply  requires=dotprod  extension=fpsimd
+
+  form
+    operand   rw  dreg  Dd
+    operand   r   dreg  Dn
+    operand   r   dreg  Dm
+    encoding  a32 1111110 00 D 10 Vn Vd 1 1 0 1 N 0 M 1 Vm  name=VUDOT_A1_D
+    encoding  t32 1111110 00 D 10 Vn Vd 1 1 0 1 N 0 M 1 Vm  name=VUDOT_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg  Qd
+    operand   r   qreg  Qn
+    operand   r   qreg  Qm
+    encoding  a32 1111110 00 D 10 Vn Vd 1 1 0 1 N 1 M 1 Vm  name=VUDOT_A1_Q
+    encoding  t32 1111110 00 D 10 Vn Vd 1 1 0 1 N 1 M 1 Vm  name=VUDOT_T1_Q  rules=in_it_block
+
+
+instruction VFMA_BF  category=fp_arithmetic  requires=aa32bf16
+  syntax arm=vfmab  when Q == 0
+  syntax arm=vfmat  when Q == 1
+  syntax arm=vfma
+
+  form
+    operand   rw  qreg  Qd
+    operand   r   qreg  Qn
+    operand   r   qreg  Qm
+    encoding  a32 1111 11 0 00 D 11 Vn Vd 1 0 0 0 N Q M 1 Vm   name=VFMA_bf_A1_Q
+    encoding  t32 111 1 11 0 00 D 11 Vn Vd 1 0 0 0 N Q M 1 Vm  name=VFMA_bf_T1_Q  rules=in_it_block
+
+
+instruction VFMSL  category=fp_arithmetic  requires=fhm  extension=fpsimd  group=simd32.exceptions
+
+  form
+    operand   rw  dreg  Dd
+    operand   r   sreg  Sn
+    operand   r   sreg  Sm
+    encoding  a32 11111100 1 D 10 Vn Vd 1 0 0 0 N 0 M 1 Vm  name=VFMSL_A1_D
+    encoding  t32 11111100 1 D 10 Vn Vd 1 0 0 0 N 0 M 1 Vm  name=VFMSL_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg  Qd
+    operand   r   dreg  Dn
+    operand   r   dreg  Dm
+    encoding  a32 11111100 1 D 10 Vn Vd 1 0 0 0 N 1 M 1 Vm  name=VFMSL_A1_Q
+    encoding  t32 11111100 1 D 10 Vn Vd 1 0 0 0 N 1 M 1 Vm  name=VFMSL_T1_Q  rules=in_it_block
+
+
+instruction VUSMMLA  category=multiply  requires=aa32i8mm
+
+  form
+    operand   rw  qreg  Qd
+    operand   r   qreg  Qn
+    operand   r   qreg  Qm
+    encoding  a32 1111 11 0 0 1 D 10 Vn Vd 1 1 0 0 N 1 M 0 Vm   name=VUSMMLA_A1_Q
+    encoding  t32 111 1 11 0 0 1 D 10 Vn Vd 1 1 0 0 N 1 M 0 Vm  name=VUSMMLA_T1_Q  rules=in_it_block
+
+
+instruction VUSDOT  category=multiply  requires=aa32i8mm
+
+  form
+    operand   rw  dreg  Dd
+    operand   r   dreg  Dn
+    operand   r   dreg  Dm
+    encoding  a32 1111110 01 D 10 Vn Vd 1 1 0 1 N 0 M 0 Vm  name=VUSDOT_A1_D
+    encoding  t32 1111110 01 D 10 Vn Vd 1 1 0 1 N 0 M 0 Vm  name=VUSDOT_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg  Qd
+    operand   r   qreg  Qn
+    operand   r   qreg  Qm
+    encoding  a32 1111110 01 D 10 Vn Vd 1 1 0 1 N 1 M 0 Vm  name=VUSDOT_A1_Q
+    encoding  t32 1111110 01 D 10 Vn Vd 1 1 0 1 N 1 M 0 Vm  name=VUSDOT_T1_Q  rules=in_it_block
+
+
+instruction VCMLA  category=fp_arithmetic  requires=fcma  extension=fpsimd
+
+  form  when feature.fp16 == 1 | S == 1
+    operand   rw  dreg:fTd.S  Dd
+    operand   r   dreg:fTd.S  Dn
+    operand   r   dreg:fTd.S  Dm
+    operand   r   imm:u9      rot
+    encoding  a32 1111110 rot D 1 S Vn Vd 1 0 0 0 N 0 M 0 Vm  name=VCMLA_A1_D
+    encoding  t32 1111110 rot D 1 S Vn Vd 1 0 0 0 N 0 M 0 Vm  name=VCMLA_T1_D  rules=in_it_block
+
+  form  when (feature.fp16 == 1 | S == 1)
+    operand   rw  qreg:fTq.S  Qd
+    operand   r   qreg:fTq.S  Qn
+    operand   r   qreg:fTq.S  Qm
+    operand   r   imm:u9      rot
+    encoding  a32 1111110 rot D 1 S Vn Vd 1 0 0 0 N 1 M 0 Vm  name=VCMLA_A1_Q
+    encoding  t32 1111110 rot D 1 S Vn Vd 1 0 0 0 N 1 M 0 Vm  name=VCMLA_T1_Q  rules=in_it_block
+
+
+instruction VSEL  category=conditional  requires=aa32  extension=fpsimd  group=fp32  flags=test_nzcv
+  syntax arm=vseleq
+
+  form  requires=fp16
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111100 D 00 Vn Vd 10 01 N 0 M 0 Vm  name=VSELEQ_A1_H
+    encoding  t32 111111100 D 00 Vn Vd 10 01 N 0 M 0 Vm  name=VSELEQ_T1_H  rules=in_it_block
+
+  form
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111100 D 00 Vn Vd 10 10 N 0 M 0 Vm  name=VSELEQ_A1_S
+    encoding  t32 111111100 D 00 Vn Vd 10 10 N 0 M 0 Vm  name=VSELEQ_T1_S  rules=in_it_block
+
+  form
+    operand   w  dreg  Dd
+    operand   r  dreg  Dn
+    operand   r  dreg  Dm
+    encoding  a32 111111100 D 00 Vn Vd 10 11 N 0 M 0 Vm  name=VSELEQ_A1_D
+    encoding  t32 111111100 D 00 Vn Vd 10 11 N 0 M 0 Vm  name=VSELEQ_T1_D  rules=in_it_block
+
+  form  requires=fp16
+    syntax arm=vselge
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111100 D 10 Vn Vd 10 01 N 0 M 0 Vm  name=VSELGE_A1_H
+    encoding  t32 111111100 D 10 Vn Vd 10 01 N 0 M 0 Vm  name=VSELGE_T1_H  rules=in_it_block
+
+  form
+    syntax arm=vselge
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111100 D 10 Vn Vd 10 10 N 0 M 0 Vm  name=VSELGE_A1_S
+    encoding  t32 111111100 D 10 Vn Vd 10 10 N 0 M 0 Vm  name=VSELGE_T1_S  rules=in_it_block
+
+  form
+    syntax arm=vselge
+    operand   w  dreg  Dd
+    operand   r  dreg  Dn
+    operand   r  dreg  Dm
+    encoding  a32 111111100 D 10 Vn Vd 10 11 N 0 M 0 Vm  name=VSELGE_A1_D
+    encoding  t32 111111100 D 10 Vn Vd 10 11 N 0 M 0 Vm  name=VSELGE_T1_D  rules=in_it_block
+
+  form  requires=fp16
+    syntax arm=vselgt
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111100 D 11 Vn Vd 10 01 N 0 M 0 Vm  name=VSELGT_A1_H
+    encoding  t32 111111100 D 11 Vn Vd 10 01 N 0 M 0 Vm  name=VSELGT_T1_H  rules=in_it_block
+
+  form
+    syntax arm=vselgt
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111100 D 11 Vn Vd 10 10 N 0 M 0 Vm  name=VSELGT_A1_S
+    encoding  t32 111111100 D 11 Vn Vd 10 10 N 0 M 0 Vm  name=VSELGT_T1_S  rules=in_it_block
+
+  form
+    syntax arm=vselgt
+    operand   w  dreg  Dd
+    operand   r  dreg  Dn
+    operand   r  dreg  Dm
+    encoding  a32 111111100 D 11 Vn Vd 10 11 N 0 M 0 Vm  name=VSELGT_A1_D
+    encoding  t32 111111100 D 11 Vn Vd 10 11 N 0 M 0 Vm  name=VSELGT_T1_D  rules=in_it_block
+
+  form  requires=fp16
+    syntax arm=vselvs
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111100 D 01 Vn Vd 10 01 N 0 M 0 Vm  name=VSELVS_A1_H
+    encoding  t32 111111100 D 01 Vn Vd 10 01 N 0 M 0 Vm  name=VSELVS_T1_H  rules=in_it_block
+
+  form
+    syntax arm=vselvs
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111100 D 01 Vn Vd 10 10 N 0 M 0 Vm  name=VSELVS_A1_S
+    encoding  t32 111111100 D 01 Vn Vd 10 10 N 0 M 0 Vm  name=VSELVS_T1_S  rules=in_it_block
+
+  form
+    syntax arm=vselvs
+    operand   w  dreg  Dd
+    operand   r  dreg  Dn
+    operand   r  dreg  Dm
+    encoding  a32 111111100 D 01 Vn Vd 10 11 N 0 M 0 Vm  name=VSELVS_A1_D
+    encoding  t32 111111100 D 01 Vn Vd 10 11 N 0 M 0 Vm  name=VSELVS_T1_D  rules=in_it_block
+
+
+instruction VMOVX  category=fp_move  requires=fp16  group=fp32
+  state     r  aarch32.FPSCR
+
+  form
+    operand   w  sreg  Sd
+    operand   r  sreg  Sm
+    encoding  a32 1111 11 101 D 110000 Vd 1 0 10 0 1 M 0 Vm   name=VMOVX_A1
+    encoding  t32 111 1 11 101 D 110000 Vd 1 0 10 0 1 M 0 Vm  name=VMOVX_T1  rules=in_it_block
+
+
+instruction VINS  category=fp_move  requires=fp16  group=fp32
+  state     r  aarch32.FPSCR
+
+  form
+    operand   rw  sreg  Sd
+    operand   r   sreg  Sm
+    encoding  a32 1111 11 101 D 110000 Vd 1 0 10 1 1 M 0 Vm   name=VINS_A1
+    encoding  t32 111 1 11 101 D 110000 Vd 1 0 10 1 1 M 0 Vm  name=VINS_T1  rules=in_it_block
+
+
+instruction VRINTA_VFP  category=fp_convert  requires=aa32  extension=fpsimd  group=fp32.exceptions
+  syntax arm=vrinta
+
+  form  requires=fp16
+    operand   w  sreg  Sd
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 111 0 00 Vd 10 01 0 1 M 0 Vm  name=VRINTA_vfp_A1_H
+    encoding  t32 111111101 D 111 0 00 Vd 10 01 0 1 M 0 Vm  name=VRINTA_vfp_T1_H  rules=in_it_block
+
+  form
+    operand   w  sreg  Sd
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 111 0 00 Vd 10 10 0 1 M 0 Vm  name=VRINTA_vfp_A1_S
+    encoding  t32 111111101 D 111 0 00 Vd 10 10 0 1 M 0 Vm  name=VRINTA_vfp_T1_S  rules=in_it_block
+
+  form
+    operand   w  dreg  Dd
+    operand   r  dreg  Dm
+    encoding  a32 111111101 D 111 0 00 Vd 10 11 0 1 M 0 Vm  name=VRINTA_vfp_A1_D
+    encoding  t32 111111101 D 111 0 00 Vd 10 11 0 1 M 0 Vm  name=VRINTA_vfp_T1_D  rules=in_it_block
+
+
+instruction VRINTN_VFP  category=fp_convert  requires=aa32  extension=fpsimd  group=fp32.exceptions
+  syntax arm=vrintn
+
+  form  requires=fp16
+    operand   w  sreg  Sd
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 111 0 01 Vd 10 01 0 1 M 0 Vm  name=VRINTN_vfp_A1_H
+    encoding  t32 111111101 D 111 0 01 Vd 10 01 0 1 M 0 Vm  name=VRINTN_vfp_T1_H  rules=in_it_block
+
+  form
+    operand   w  sreg  Sd
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 111 0 01 Vd 10 10 0 1 M 0 Vm  name=VRINTN_vfp_A1_S
+    encoding  t32 111111101 D 111 0 01 Vd 10 10 0 1 M 0 Vm  name=VRINTN_vfp_T1_S  rules=in_it_block
+
+  form
+    operand   w  dreg  Dd
+    operand   r  dreg  Dm
+    encoding  a32 111111101 D 111 0 01 Vd 10 11 0 1 M 0 Vm  name=VRINTN_vfp_A1_D
+    encoding  t32 111111101 D 111 0 01 Vd 10 11 0 1 M 0 Vm  name=VRINTN_vfp_T1_D  rules=in_it_block
+
+
+instruction VRINTP_VFP  category=fp_convert  requires=aa32  extension=fpsimd  group=fp32.exceptions
+  syntax arm=vrintp
+
+  form  requires=fp16
+    operand   w  sreg  Sd
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 111 0 10 Vd 10 01 0 1 M 0 Vm  name=VRINTP_vfp_A1_H
+    encoding  t32 111111101 D 111 0 10 Vd 10 01 0 1 M 0 Vm  name=VRINTP_vfp_T1_H  rules=in_it_block
+
+  form
+    operand   w  sreg  Sd
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 111 0 10 Vd 10 10 0 1 M 0 Vm  name=VRINTP_vfp_A1_S
+    encoding  t32 111111101 D 111 0 10 Vd 10 10 0 1 M 0 Vm  name=VRINTP_vfp_T1_S  rules=in_it_block
+
+  form
+    operand   w  dreg  Dd
+    operand   r  dreg  Dm
+    encoding  a32 111111101 D 111 0 10 Vd 10 11 0 1 M 0 Vm  name=VRINTP_vfp_A1_D
+    encoding  t32 111111101 D 111 0 10 Vd 10 11 0 1 M 0 Vm  name=VRINTP_vfp_T1_D  rules=in_it_block
+
+
+instruction VRINTM_VFP  category=fp_convert  requires=aa32  extension=fpsimd  group=fp32.exceptions
+  syntax arm=vrintm
+
+  form  requires=fp16
+    operand   w  sreg  Sd
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 111 0 11 Vd 10 01 0 1 M 0 Vm  name=VRINTM_vfp_A1_H
+    encoding  t32 111111101 D 111 0 11 Vd 10 01 0 1 M 0 Vm  name=VRINTM_vfp_T1_H  rules=in_it_block
+
+  form
+    operand   w  sreg  Sd
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 111 0 11 Vd 10 10 0 1 M 0 Vm  name=VRINTM_vfp_A1_S
+    encoding  t32 111111101 D 111 0 11 Vd 10 10 0 1 M 0 Vm  name=VRINTM_vfp_T1_S  rules=in_it_block
+
+  form
+    operand   w  dreg  Dd
+    operand   r  dreg  Dm
+    encoding  a32 111111101 D 111 0 11 Vd 10 11 0 1 M 0 Vm  name=VRINTM_vfp_A1_D
+    encoding  t32 111111101 D 111 0 11 Vd 10 11 0 1 M 0 Vm  name=VRINTM_vfp_T1_D  rules=in_it_block
+
+
+instruction VCVTA_VFP  category=fp_convert  requires=aa32  extension=fpsimd  group=fp32.exceptions
+  syntax arm=vcvta
+
+  form  requires=fp16
+    operand   w  sreg:int32.op  Sd
+    operand   r  sreg:f16       Sm
+    encoding  a32 111111101 D 111 1 00 Vd 10 01 op 1 M 0 Vm  name=VCVTA_vfp_A1_H
+    encoding  t32 111111101 D 111 1 00 Vd 10 01 op 1 M 0 Vm  name=VCVTA_vfp_T1_H  rules=in_it_block
+
+  form
+    operand   w  sreg:int32.op  Sd
+    operand   r  sreg:f32       Sm
+    encoding  a32 111111101 D 111 1 00 Vd 10 10 op 1 M 0 Vm  name=VCVTA_vfp_A1_S
+    encoding  t32 111111101 D 111 1 00 Vd 10 10 op 1 M 0 Vm  name=VCVTA_vfp_T1_S  rules=in_it_block
+
+  form
+    operand   w  sreg:int32.op  Sd
+    operand   r  dreg:f64       Dm
+    encoding  a32 111111101 D 111 1 00 Vd 10 11 op 1 M 0 Vm  name=VCVTA_vfp_A1_D
+    encoding  t32 111111101 D 111 1 00 Vd 10 11 op 1 M 0 Vm  name=VCVTA_vfp_T1_D  rules=in_it_block
+
+
+instruction VCVTN_VFP  category=fp_convert  requires=aa32  extension=fpsimd  group=fp32.exceptions
+  syntax arm=vcvtn
+
+  form  requires=fp16
+    operand   w  sreg:int32.op  Sd
+    operand   r  sreg:f16       Sm
+    encoding  a32 111111101 D 111 1 01 Vd 10 01 op 1 M 0 Vm  name=VCVTN_vfp_A1_H
+    encoding  t32 111111101 D 111 1 01 Vd 10 01 op 1 M 0 Vm  name=VCVTN_vfp_T1_H  rules=in_it_block
+
+  form
+    operand   w  sreg:int32.op  Sd
+    operand   r  sreg:f32       Sm
+    encoding  a32 111111101 D 111 1 01 Vd 10 10 op 1 M 0 Vm  name=VCVTN_vfp_A1_S
+    encoding  t32 111111101 D 111 1 01 Vd 10 10 op 1 M 0 Vm  name=VCVTN_vfp_T1_S  rules=in_it_block
+
+  form
+    operand   w  sreg:int32.op  Sd
+    operand   r  dreg:f64       Dm
+    encoding  a32 111111101 D 111 1 01 Vd 10 11 op 1 M 0 Vm  name=VCVTN_vfp_A1_D
+    encoding  t32 111111101 D 111 1 01 Vd 10 11 op 1 M 0 Vm  name=VCVTN_vfp_T1_D  rules=in_it_block
+
+
+instruction VCVTP_VFP  category=fp_convert  requires=aa32  extension=fpsimd  group=fp32.exceptions
+  syntax arm=vcvtp
+
+  form  requires=fp16
+    operand   w  sreg:int32.op  Sd
+    operand   r  sreg:f16       Sm
+    encoding  a32 111111101 D 111 1 10 Vd 10 01 op 1 M 0 Vm  name=VCVTP_vfp_A1_H
+    encoding  t32 111111101 D 111 1 10 Vd 10 01 op 1 M 0 Vm  name=VCVTP_vfp_T1_H  rules=in_it_block
+
+  form
+    operand   w  sreg:int32.op  Sd
+    operand   r  sreg:f32       Sm
+    encoding  a32 111111101 D 111 1 10 Vd 10 10 op 1 M 0 Vm  name=VCVTP_vfp_A1_S
+    encoding  t32 111111101 D 111 1 10 Vd 10 10 op 1 M 0 Vm  name=VCVTP_vfp_T1_S  rules=in_it_block
+
+  form
+    operand   w  sreg:int32.op  Sd
+    operand   r  dreg:f64       Dm
+    encoding  a32 111111101 D 111 1 10 Vd 10 11 op 1 M 0 Vm  name=VCVTP_vfp_A1_D
+    encoding  t32 111111101 D 111 1 10 Vd 10 11 op 1 M 0 Vm  name=VCVTP_vfp_T1_D  rules=in_it_block
+
+
+instruction VCVTM_VFP  category=fp_convert  requires=aa32  extension=fpsimd  group=fp32.exceptions
+  syntax arm=vcvtm
+
+  form  requires=fp16
+    operand   w  sreg:int32.op  Sd
+    operand   r  sreg:f16       Sm
+    encoding  a32 111111101 D 111 1 11 Vd 10 01 op 1 M 0 Vm  name=VCVTM_vfp_A1_H
+    encoding  t32 111111101 D 111 1 11 Vd 10 01 op 1 M 0 Vm  name=VCVTM_vfp_T1_H  rules=in_it_block
+
+  form
+    operand   w  sreg:int32.op  Sd
+    operand   r  sreg:f32       Sm
+    encoding  a32 111111101 D 111 1 11 Vd 10 10 op 1 M 0 Vm  name=VCVTM_vfp_A1_S
+    encoding  t32 111111101 D 111 1 11 Vd 10 10 op 1 M 0 Vm  name=VCVTM_vfp_T1_S  rules=in_it_block
+
+  form
+    operand   w  sreg:int32.op  Sd
+    operand   r  dreg:f64       Dm
+    encoding  a32 111111101 D 111 1 11 Vd 10 11 op 1 M 0 Vm  name=VCVTM_vfp_A1_D
+    encoding  t32 111111101 D 111 1 11 Vd 10 11 op 1 M 0 Vm  name=VCVTM_vfp_T1_D  rules=in_it_block
+
+
+instruction VCMLA_S  category=fp_arithmetic  requires=fcma_fp16  extension=fpsimd
+  syntax arm=vcmla
+
+  form
+    operand   rw  dreg    Dd
+    operand   r   dreg    Dn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    operand   r   imm:u9  rot
+    encoding  a32 11111110 0 D rot Vn Vd 1000 N 0 M 0 Vm  name=VCMLA_s_A1_DH
+    encoding  t32 11111110 0 D rot Vn Vd 1000 N 0 M 0 Vm  name=VCMLA_s_T1_DH  rules=in_it_block
+
+  form  requires=fcma
+    operand   rw  dreg    Dd
+    operand   r   dreg    Dn
+    operand   r   dreg    Dm
+    operand   r   imm:u9  rot
+    encoding  a32 11111110 1 D rot Vn Vd 1000 N 0 M 0 Vm  name=VCMLA_s_A1_DS
+    encoding  t32 11111110 1 D rot Vn Vd 1000 N 0 M 0 Vm  name=VCMLA_s_T1_DS  rules=in_it_block
+
+  form
+    operand   rw  qreg    Qd
+    operand   r   qreg    Qn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    operand   r   imm:u9  rot
+    encoding  a32 11111110 0 D rot Vn Vd 1000 N 1 M 0 Vm  name=VCMLA_s_A1_QH
+    encoding  t32 11111110 0 D rot Vn Vd 1000 N 1 M 0 Vm  name=VCMLA_s_T1_QH  rules=in_it_block
+
+  form  requires=fcma
+    operand   rw  qreg    Qd
+    operand   r   qreg    Qn
+    operand   r   dreg    Dm
+    operand   r   imm:u9  rot
+    encoding  a32 11111110 1 D rot Vn Vd 1000 N 1 M 0 Vm  name=VCMLA_s_A1_QS
+    encoding  t32 11111110 1 D rot Vn Vd 1000 N 1 M 0 Vm  name=VCMLA_s_T1_QS  rules=in_it_block
+
+
+instruction VFMAL_S  category=fp_arithmetic  requires=fhm  extension=fpsimd  group=simd32.exceptions
+  syntax arm=vfmal
+
+  form
+    operand   rw  dreg    Dd
+    operand   r   sreg    Sn
+    operand   r   sreg    Sm.low
+    operand   r   imm:u1  Vm.top
+    encoding  a32 11111110 0 D 0 0 Vn Vd 1000 N 0 M 1 Vm  name=VFMAL_s_A1_D
+    encoding  t32 11111110 0 D 0 0 Vn Vd 1000 N 0 M 1 Vm  name=VFMAL_s_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg    Qd
+    operand   r   dreg    Dn
+    operand   r   dreg    Dm.low
+    operand   r   imm:u2  MVm.top
+    encoding  a32 11111110 0 D 0 0 Vn Vd 1000 N 1 M 1 Vm  name=VFMAL_s_A1_Q
+    encoding  t32 11111110 0 D 0 0 Vn Vd 1000 N 1 M 1 Vm  name=VFMAL_s_T1_Q  rules=in_it_block
+
+
+instruction VFMSL_S  category=fp_arithmetic  requires=fhm  extension=fpsimd  group=simd32.exceptions
+  syntax arm=vfmsl
+
+  form
+    operand   rw  dreg    Dd
+    operand   r   sreg    Sn
+    operand   r   sreg    Sm.low
+    operand   r   imm:u1  Vm.top
+    encoding  a32 11111110 0 D 0 1 Vn Vd 1000 N 0 M 1 Vm  name=VFMSL_s_A1_D
+    encoding  t32 11111110 0 D 0 1 Vn Vd 1000 N 0 M 1 Vm  name=VFMSL_s_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg    Qd
+    operand   r   dreg    Dn
+    operand   r   dreg    Dm.low
+    operand   r   imm:u2  MVm.top
+    encoding  a32 11111110 0 D 0 1 Vn Vd 1000 N 1 M 1 Vm  name=VFMSL_s_A1_Q
+    encoding  t32 11111110 0 D 0 1 Vn Vd 1000 N 1 M 1 Vm  name=VFMSL_s_T1_Q  rules=in_it_block
+
+
+instruction VFMA_BFS  category=fp_arithmetic  requires=aa32bf16
+  syntax arm=vfmab  when Q == 0
+  syntax arm=vfmat  when Q == 1
+  syntax arm=vfma
+
+  form
+    operand   rw  qreg    Qd
+    operand   r   qreg    Qn
+    operand   r   dreg    Dm.low
+    operand   r   imm:u2  MVm.top
+    encoding  a32 1111 11 10 0 D 11 Vn Vd 1 0 00 N Q M 1 Vm   name=VFMA_bfs_A1_Q
+    encoding  t32 111 1 11 10 0 D 11 Vn Vd 1 0 00 N Q M 1 Vm  name=VFMA_bfs_T1_Q  rules=in_it_block
+
+
+instruction VDOT_S  category=fp_arithmetic  requires=aa32bf16  group=simd32
+  syntax arm=vdot
+  state     r  aarch32.FPSCR
+
+  form
+    operand   rw  dreg    Dd
+    operand   r   dreg    Dn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    encoding  a32 11111110 0 D 00 Vn Vd 110 1 N 0 M 0 Vm  name=VDOT_s_A1_D
+    encoding  t32 11111110 0 D 00 Vn Vd 110 1 N 0 M 0 Vm  name=VDOT_s_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg    Qd
+    operand   r   qreg    Qn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    encoding  a32 11111110 0 D 00 Vn Vd 110 1 N 1 M 0 Vm  name=VDOT_s_A1_Q
+    encoding  t32 11111110 0 D 00 Vn Vd 110 1 N 1 M 0 Vm  name=VDOT_s_T1_Q  rules=in_it_block
+
+
+instruction VSDOT_S  category=multiply  requires=dotprod  extension=fpsimd
+  syntax arm=vsdot
+
+  form
+    operand   rw  dreg    Dd
+    operand   r   dreg    Dn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    encoding  a32 11111110 0 D 10 Vn Vd 110 1 N 0 M 0 Vm  name=VSDOT_s_A1_D
+    encoding  t32 11111110 0 D 10 Vn Vd 110 1 N 0 M 0 Vm  name=VSDOT_s_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg    Qd
+    operand   r   qreg    Qn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    encoding  a32 11111110 0 D 10 Vn Vd 110 1 N 1 M 0 Vm  name=VSDOT_s_A1_Q
+    encoding  t32 11111110 0 D 10 Vn Vd 110 1 N 1 M 0 Vm  name=VSDOT_s_T1_Q  rules=in_it_block
+
+
+instruction VUDOT_S  category=multiply  requires=dotprod  extension=fpsimd
+  syntax arm=vudot
+
+  form
+    operand   rw  dreg    Dd
+    operand   r   dreg    Dn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    encoding  a32 11111110 0 D 10 Vn Vd 110 1 N 0 M 1 Vm  name=VUDOT_s_A1_D
+    encoding  t32 11111110 0 D 10 Vn Vd 110 1 N 0 M 1 Vm  name=VUDOT_s_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg    Qd
+    operand   r   qreg    Qn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    encoding  a32 11111110 0 D 10 Vn Vd 110 1 N 1 M 1 Vm  name=VUDOT_s_A1_Q
+    encoding  t32 11111110 0 D 10 Vn Vd 110 1 N 1 M 1 Vm  name=VUDOT_s_T1_Q  rules=in_it_block
+
+
+instruction VUSDOT_S  category=multiply  requires=aa32i8mm
+  syntax arm=vusdot
+
+  form
+    operand   rw  dreg    Dd
+    operand   r   dreg    Dn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    encoding  a32 11111110 1 D 00 Vn Vd 110 1 N 0 M 0 Vm  name=VUSDOT_s_A1_D
+    encoding  t32 11111110 1 D 00 Vn Vd 110 1 N 0 M 0 Vm  name=VUSDOT_s_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg    Qd
+    operand   r   qreg    Qn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    encoding  a32 11111110 1 D 00 Vn Vd 110 1 N 1 M 0 Vm  name=VUSDOT_s_A1_Q
+    encoding  t32 11111110 1 D 00 Vn Vd 110 1 N 1 M 0 Vm  name=VUSDOT_s_T1_Q  rules=in_it_block
+
+
+instruction VSUDOT_S  category=multiply  requires=aa32i8mm
+  syntax arm=vsudot
+
+  form
+    operand   rw  dreg    Dd
+    operand   r   dreg    Dn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    encoding  a32 11111110 1 D 00 Vn Vd 110 1 N 0 M 1 Vm  name=VSUDOT_s_A1_D
+    encoding  t32 11111110 1 D 00 Vn Vd 110 1 N 0 M 1 Vm  name=VSUDOT_s_T1_D  rules=in_it_block
+
+  form
+    operand   rw  qreg    Qd
+    operand   r   qreg    Qn
+    operand   r   dreg    Vm
+    operand   r   imm:u1  M
+    encoding  a32 11111110 1 D 00 Vn Vd 110 1 N 1 M 1 Vm  name=VSUDOT_s_A1_Q
+    encoding  t32 11111110 1 D 00 Vn Vd 110 1 N 1 M 1 Vm  name=VSUDOT_s_T1_Q  rules=in_it_block

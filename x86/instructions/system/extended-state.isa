@@ -1,0 +1,251 @@
+instruction EMMS  category=configuration  requires=pentiummmx  group=em,ts,x87_pending  tags=notsx,x87_mmx_state_w
+
+  form
+    state     w  FSW FTW
+    encoding  NP 0F 77
+
+
+instruction FXRSTOR  category=configuration  requires=fxsave  tags=notsx,requires_alignment,x87_control,x87_mmx_state_w,x87_nowait,xmm_state_w
+
+  form MEMmfpxenv
+    operand   r  mem:fxsave  rm
+    state     w   FCW FDP FIP FOP FSW FTW mxcsr
+    state     r?  CPL EFER
+    state     w?  FPU.CS FPU.DS FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7
+    state     w?  xmm8 xmm9 xmm10 xmm11 xmm12 xmm13 xmm14 xmm15
+    context   r  MXCSR_MASK
+    encoding  NP W0 0F AE /1
+
+
+instruction FXRSTOR64  category=configuration  requires=fxsave64  tags=notsx,requires_alignment,x87_control,x87_mmx_state_w,x87_nowait,xmm_state_w
+
+  form MEMmfpxenv
+    operand   r  mem:fxsave64  rm
+    state     w   FCW FDP FIP FOP FSW FTW mxcsr
+    state     r   CPL EFER
+    state     w?  FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9
+    state     w?  xmm10 xmm11 xmm12 xmm13 xmm14 xmm15
+    context   r  MXCSR_MASK
+    encoding  NP REX.W 0F AE /1
+
+
+instruction FXSAVE  category=configuration  requires=fxsave  tags=notsx,requires_alignment,x87_control,x87_mmx_state_r,x87_nowait,xmm_state_r
+
+  form MEMmfpxenv
+    operand   w  mem:fxsave  rm
+    state     r   CPU.X87.DEPRECATED_SELECTORS FCW FDP FIP FOP FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 FSW FTW
+    state     r   MXCSR_MASK mxcsr
+    state     r?  CPL EFER FPU.CS FPU.DS xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9 xmm10 xmm11 xmm12 xmm13 xmm14 xmm15
+    encoding  NP W0 0F AE /0
+
+
+instruction FXSAVE64  category=configuration  requires=fxsave64  tags=notsx,requires_alignment,x87_control,x87_mmx_state_r,x87_nowait,xmm_state_r
+
+  form MEMmfpxenv
+    operand   w  mem:fxsave64  rm
+    state     r   CPL EFER FCW FDP FIP FOP FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 FSW FTW MXCSR_MASK mxcsr
+    state     r?  xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9 xmm10 xmm11 xmm12 xmm13 xmm14 xmm15
+    encoding  NP REX.W 0F AE /0
+
+
+instruction LDMXCSR  category=configuration  requires=ssemxcsr
+
+  form MEMd
+    operand   r  mem:i32  rm
+    operand   w  mxcsr    hidden
+    context   r  MXCSR_MASK
+    encoding  NP 0F AE /2
+
+
+instruction STMXCSR  category=configuration  requires=ssemxcsr
+
+  form MEMd
+    operand   w  mem:i32  rm
+    operand   r  mxcsr    hidden
+    encoding  NP 0F AE /3
+
+
+instruction VLDMXCSR  category=configuration  requires=avx  group=avx_type_5l
+
+  form MEMd
+    operand   r  mem:i32  rm
+    operand   w  mxcsr    hidden
+    context   r  MXCSR_MASK
+    encoding  VEX.L0.NP.0F.WIG AE /2
+
+
+instruction VSTMXCSR  category=configuration  requires=avx  group=avx_type_5
+
+  form MEMd
+    operand   w  mem:i32  rm
+    operand   r  mxcsr    hidden
+    encoding  VEX.L0.NP.0F.WIG AE /3
+
+
+instruction VZEROALL  category=move  requires=avx  group=avx_type_8  tags=xmm_state_w
+
+  form
+    state     w  zmm0 zmm1 zmm2 zmm3 zmm4 zmm5 zmm6 zmm7 zmm8 zmm9 zmm10 zmm11 zmm12 zmm13 zmm14 zmm15
+    encoding  VEX.L1.NP.0F.WIG 77
+
+
+instruction VZEROUPPER  category=move  requires=avx  group=avx_type_8  tags=notsx,xmm_state_w
+
+  form
+    state     rw  zmm0 zmm1 zmm2 zmm3 zmm4 zmm5 zmm6 zmm7 zmm8 zmm9 zmm10 zmm11 zmm12 zmm13 zmm14 zmm15
+    encoding  VEX.L0.NP.0F.WIG 77
+
+
+instruction XGETBV  category=system_register  requires=xsave  group=osxsave
+  on -xgetbv1  group=osxsave,xgetbv_ecx1
+
+  form
+    operand   r   ecx   hidden
+    operand   w   edx   hidden
+    operand   w   eax   hidden
+    operand   r?  xcr0  hidden
+    state     r?  XINUSE
+    encoding  NP 0F 01 D0
+
+
+instruction XRSTOR  category=configuration  requires=xsave  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_cw,xmm_state_cw
+
+  form MEMmxsave
+    operand   r  mem:xsave_prefix  rm
+    operand   r  edx               hidden
+    operand   r  eax               hidden
+    operand   r  xcr0              hidden
+    state     w?  FPU.CS FPU.DS
+    encoding  NP W0 0F AE /5  when rex2 == 0
+
+
+instruction XRSTOR64  category=configuration  requires=xsave  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_cw,xmm_state_cw
+
+  form MEMmxsave
+    operand   r  mem:xsave_prefix64  rm
+    operand   r  edx                 hidden
+    operand   r  eax                 hidden
+    operand   r  xcr0                hidden
+    encoding  NP REX.W 0F AE /5  when rex2 == 0
+
+
+instruction XRSTORS  category=configuration  requires=xsaves  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_w,xmm_state_w
+
+  form MEMmxsave
+    operand   r  mem:xsave_prefix  rm
+    operand   r  edx               hidden
+    operand   r  eax               hidden
+    operand   r  xcr0              hidden
+    state     w?  FPU.CS FPU.DS
+    encoding  NP W0 0F C7 /3  when rex2 == 0
+
+
+instruction XRSTORS64  category=configuration  requires=xsaves  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_w,xmm_state_w
+
+  form MEMmxsave
+    operand   r  mem:xsave_prefix64  rm
+    operand   r  edx                 hidden
+    operand   r  eax                 hidden
+    operand   r  xcr0                hidden
+    encoding  NP REX.W 0F C7 /3  when rex2 == 0
+
+
+instruction XSAVE  category=configuration  requires=xsave  group=xsave_save  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+
+  form MEMmxsave
+    operand   rw?  mem:xsave_prefix  rm
+    operand   r    edx               hidden
+    operand   r    eax               hidden
+    operand   r    xcr0              hidden
+    state     r?  CPU.X87.DEPRECATED_SELECTORS FPU.CS FPU.DS
+    encoding  NP W0 0F AE /4  when rex2 == 0
+
+
+instruction XSAVE64  category=configuration  requires=xsave  group=xsave_save  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+
+  form MEMmxsave
+    operand   rw?  mem:xsave_prefix64  rm
+    operand   r    edx                 hidden
+    operand   r    eax                 hidden
+    operand   r    xcr0                hidden
+    encoding  NP REX.W 0F AE /4  when rex2 == 0
+
+
+instruction XSAVEC  category=configuration  requires=xsavec  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+
+  form MEMmxsave
+    operand   w  mem:xsave_prefix  rm
+    operand   r  edx               hidden
+    operand   r  eax               hidden
+    operand   r  xcr0              hidden
+    state     r?  CPU.X87.DEPRECATED_SELECTORS FPU.CS FPU.DS
+    encoding  NP W0 0F C7 /4  when rex2 == 0
+
+
+instruction XSAVEC64  category=configuration  requires=xsavec  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+
+  form MEMmxsave
+    operand   w  mem:xsave_prefix64  rm
+    operand   r  edx                 hidden
+    operand   r  eax                 hidden
+    operand   r  xcr0                hidden
+    encoding  NP REX.W 0F C7 /4  when rex2 == 0
+
+
+instruction XSAVEOPT  category=configuration  requires=xsaveopt  tags=notsx,requires_alignment,x87_mmx_state_r,xmm_state_r
+
+  form MEMmxsave
+    operand   rw?  mem:xsave_prefix  rm
+    operand   r    edx               hidden
+    operand   r    eax               hidden
+    operand   r    xcr0              hidden
+    state     r   XSAVEOPT.TRACKED
+    state     r?  CPU.X87.DEPRECATED_SELECTORS FPU.CS FPU.DS XMODIFIED
+    encoding  NP W0 0F AE /6  when rex2 == 0
+
+
+instruction XSAVEOPT64  category=configuration  requires=xsaveopt  tags=notsx,requires_alignment,x87_mmx_state_r,xmm_state_r
+
+  form MEMmxsave
+    operand   rw?  mem:xsave_prefix64  rm
+    operand   r    edx                 hidden
+    operand   r    eax                 hidden
+    operand   r    xcr0                hidden
+    state     r   XSAVEOPT.TRACKED
+    state     r?  XMODIFIED
+    encoding  NP REX.W 0F AE /6  when rex2 == 0
+
+
+instruction XSAVES  category=configuration  requires=xsaves  group=xsave_save,supervisor_xsave  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+
+  form MEMmxsave
+    operand   w  mem:xsave_prefix  rm
+    operand   r  edx               hidden
+    operand   r  eax               hidden
+    operand   r  xcr0              hidden
+    state     r   XSAVES.TRACKED
+    state     r?  CPU.X87.DEPRECATED_SELECTORS FPU.CS FPU.DS XMODIFIED
+    encoding  NP W0 0F C7 /5  when rex2 == 0
+
+
+instruction XSAVES64  category=configuration  requires=xsaves  group=xsave_save,supervisor_xsave  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+
+  form MEMmxsave
+    operand   w  mem:xsave_prefix64  rm
+    operand   r  edx                 hidden
+    operand   r  eax                 hidden
+    operand   r  xcr0                hidden
+    state     r   XSAVES.TRACKED
+    state     r?  XMODIFIED
+    encoding  NP REX.W 0F C7 /5  when rex2 == 0
+
+
+instruction XSETBV  category=system_register  requires=xsave  group=ring0,osxsave  tags=notsx
+
+  form
+    operand   r  ecx   hidden
+    operand   r  edx   hidden
+    operand   r  eax   hidden
+    operand   w  xcr0  hidden
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4 VMX.NONROOT XCR0.SUPPORTED
+    encoding  NP 0F 01 D1

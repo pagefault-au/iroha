@@ -1,0 +1,33 @@
+instruction VSETIVLI  category=configuration  requires=zve32x  group=vector_enabled
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  imm:u5    uimm
+    operand   r  imm:u10   zimm  parts=vtype.sew,vtype.lmul,vtype.tail,vtype.mask
+    state     w  vtype vstart
+    state     w  vl
+    encoding  11 zimm[9:0] uimm[4:0] 111 rd 1010111
+
+
+instruction VSETVLI  category=configuration  requires=zve32x  group=vector_enabled
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u11   zimm  parts=vtype.sew,vtype.lmul,vtype.tail,vtype.mask
+    state     w  vtype vstart
+    state     w  vl
+      when rd == 0 & rs1 == 0 -> rw
+    encoding  0 zimm[10:0] rs1 111 rd 1010111
+
+
+instruction VSETVL  category=configuration  requires=zve32x  group=vector_enabled
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    state     w  vtype vstart
+    state     w  vl
+      when rd == 0 & rs1 == 0 -> rw
+    encoding  100000 0 rs2 rs1 111 rd 1010111

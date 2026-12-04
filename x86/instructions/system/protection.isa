@@ -1,0 +1,220 @@
+instruction BNDCL  category=compare  requires=mpx  tags=exception_br
+  state     w?  bndstatus
+
+  form BND_AGEN
+    operand   r  bnd:bnd  reg
+    operand   -  agen     rm
+    encoding  F3 0F 1A /r  when easz == 32
+    encoding  F3 0F 1A /r  when mode64
+
+  form BND_GPR32
+    operand   r  bnd:bnd  reg
+    operand   r  gpr:i32  rm
+    encoding  F3 0F 1A /r  when not64 & easz == 32
+
+  form BND_GPR64
+    operand   r  bnd:bnd  reg
+    operand   r  gpr:i64  rm
+    encoding  F3 0F 1A /r  when mode64
+
+
+instruction BNDCN  category=compare  requires=mpx  tags=exception_br
+  state     w?  bndstatus
+
+  form BND_AGEN
+    operand   r  bnd:bnd  reg
+    operand   -  agen     rm
+    encoding  F2 0F 1B /r  when easz == 32
+    encoding  F2 0F 1B /r  when mode64
+
+  form BND_GPR32
+    operand   r  bnd:bnd  reg
+    operand   r  gpr:i32  rm
+    encoding  F2 0F 1B /r  when not64 & easz == 32
+
+  form BND_GPR64
+    operand   r  bnd:bnd  reg
+    operand   r  gpr:i64  rm
+    encoding  F2 0F 1B /r  when mode64
+
+
+instruction BNDCU  category=compare  requires=mpx  tags=exception_br
+  state     w?  bndstatus
+
+  form BND_AGEN
+    operand   r  bnd:bnd  reg
+    operand   -  agen     rm
+    encoding  F2 0F 1A /r  when easz == 32
+    encoding  F2 0F 1A /r  when mode64
+
+  form BND_GPR32
+    operand   r  bnd:bnd  reg
+    operand   r  gpr:i32  rm
+    encoding  F2 0F 1A /r  when not64 & easz == 32
+
+  form BND_GPR64
+    operand   r  bnd:bnd  reg
+    operand   r  gpr:i64  rm
+    encoding  F2 0F 1A /r  when mode64
+
+
+instruction BNDLDX  category=load  requires=mpx  tags=exception_br,index_reg_is_pointer,no_rip_rel,special_agen_required
+  state     w?  bndstatus
+
+  form BND_MEMbnd32
+    operand   w?  bnd:bnd     reg
+    operand   -   mem:[3]u32  rm
+    state     r?  DS.BASE
+    encoding  NP 0F 1A /r  when easz == 32
+
+  form BND_MEMbnd64
+    operand   w?  bnd:bnd     reg
+    operand   -   mem:[3]u64  rm
+    state     r?  CPUID.7.0.ECX
+    encoding  NP 0F 1A /r  rules=rip_relative  when mode64
+
+
+instruction BNDMK  category=system  requires=mpx  tags=no_rip_rel
+
+  form BND_AGEN
+    operand   w?  bnd:bnd  reg
+    operand   -   agen     rm
+    encoding  F3 0F 1B /r  when easz == 32
+    encoding  F3 0F 1B /r  rules=rip_relative  when mode64
+
+
+instruction BNDMOV  category=move  requires=mpx
+
+  form BND_BND_1A
+    operand   w?  bnd:bnd  reg
+    operand   r?  bnd:bnd  rm
+    encoding  66 0F 1A /r  when not64 & easz == 32
+    encoding  66 0F 1A /r  when mode64
+
+  form BND_BND_1B
+    operand   w?  bnd:bnd  rm
+    operand   r?  bnd:bnd  reg
+    encoding  66 0F 1B /r  when not64 & easz == 32
+    encoding  66 0F 1B /r  when mode64
+
+  form BND_MEMdq
+    operand   w?  bnd:bnd     reg
+    operand   r?  mem:[2]u64  rm
+    encoding  66 0F 1A /r  when mode64
+
+  form BND_MEMq  when easz == 32
+    operand   w?  bnd:bnd     reg
+    operand   r?  mem:[2]u32  rm
+    encoding  66 0F 1A /r  when bitness == 16
+    encoding  66 0F 1A /r  when bitness == 32
+
+  form MEMdq_BND
+    operand   w?  mem:[2]u64  rm
+    operand   r?  bnd:bnd     reg
+    encoding  66 0F 1B /r  when mode64
+
+  form MEMq_BND  when easz == 32
+    operand   w?  mem:[2]u32  rm
+    operand   r?  bnd:bnd     reg
+    encoding  66 0F 1B /r  when bitness == 16
+    encoding  66 0F 1B /r  when bitness == 32
+
+
+instruction BNDSTX  category=store  requires=mpx  tags=exception_br,index_reg_is_pointer,no_rip_rel,special_agen_required
+  state     w?  bndstatus
+
+  form MEMbnd32_BND
+    operand   -   mem:[3]u32  rm
+    operand   r?  bnd:bnd     reg
+    state     r?  DS.BASE
+    encoding  NP 0F 1B /r  when easz == 32
+
+  form MEMbnd64_BND
+    operand   -   mem:[3]u64  rm
+    operand   r?  bnd:bnd     reg
+    state     r?  CPUID.7.0.ECX
+    encoding  NP 0F 1B /r  rules=rip_relative  when mode64
+
+
+instruction BOUND  category=compare  requires=i186  tags=exception_br
+
+  form GPR16_MEMa16
+    operand   r  gpr:i16     reg
+    operand   r  mem:[2]i16  rm
+    encoding  o16 62 /r  when not64
+    syntax mem=-
+    syntax att=bound operands=mem0,reg0
+
+  form GPR32_MEMa32
+    operand   r  gpr:i32     reg
+    operand   r  mem:[2]i32  rm
+    encoding  o32 62 /r  when not64
+    syntax mem=-
+    syntax att=bound operands=mem0,reg0
+
+
+instruction CLAC  category=flags  requires=smap  flags=clear_alignment
+
+  form
+    encoding  NP 0F 01 CA
+
+
+instruction PBNDKB  category=crypto  requires=pbndkb  flags=zero_only  group=ring0_ud
+
+  form
+    operand   w  rax:u64  hidden
+    operand   r  rbx:u64  hidden
+    operand   r  rcx:u64  hidden
+    state     r?  PBNDKB.ENCRYPTED_DATA PBNDKB.IV PBNDKB.MAC
+    state     r   PBNDKB.ENTROPY_ERROR
+    context   r  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+    encoding  NP 0F 01 C7  when mode64
+
+
+instruction PCONFIG  category=system  requires=pconfig  flags=zero_only
+  state     r   msrs PCONFIG.KEY_TABLE_BUSY PCONFIG.UNWRAP_FAILURE
+  state     r?  PCONFIG.ENTROPY_ERROR PCONFIG.RANDOM_DATA_KEY PCONFIG.RANDOM_TWEAK_KEY PCONFIG.UNWRAPPED_KEYS
+  context   r?  TDX.SEAM_ROOT TDX.TD_GUEST
+  context   r   VMCS.PCONFIG_EXITING_BITMAP VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+  context   r   VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+
+  form
+    operand   rw  eax:u32  hidden
+    operand   r?  ebx:u32  hidden
+    operand   r?  ecx:u32  hidden
+    operand   r?  edx:u32  hidden
+    state     r  DS.BASE
+    encoding  NP 0F 01 C5  when not64
+
+  form  id=PCONFIG64
+    operand   rw  eax:u32  hidden
+    operand   r?  rbx:u64  hidden
+    operand   r?  rcx:u64  hidden
+    operand   r?  rdx:u64  hidden
+    encoding  NP 0F 01 C5  when mode64
+
+
+instruction RDPKRU  category=system_register  requires=pku
+
+  form
+    operand   w  edx  hidden
+    operand   w  eax  hidden
+    operand   r  ecx  hidden
+    state     r  PKRU
+    encoding  NP 0F 01 EE
+
+
+instruction STAC  category=flags  requires=smap  flags=set_alignment
+
+  form
+    encoding  NP 0F 01 CB
+
+
+instruction WRPKRU  category=system_register  requires=pku
+
+  form
+    operand   r  edx  hidden
+    operand   r  eax  hidden
+    operand   r  ecx  hidden
+    state     w  PKRU
+    encoding  NP 0F 01 EF

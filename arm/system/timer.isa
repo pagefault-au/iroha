@@ -1,0 +1,637 @@
+register CNTFRQ_EL0  bits=64  file=sysreg  number=0xdf00  kind=system  access=rw
+  raise system_trap     access=r  mode=EL0
+                                  to=EL1    when CNTKCTL_EL1.EL0PCTEN == 0 & CNTKCTL_EL1.EL0VCTEN == 0 & !in_host
+  raise system_trap     access=r  mode=EL0
+                                  to=EL2    when in_host & CNTHCTL_EL2.EL0PCTEN == 0 & CNTHCTL_EL2.EL0VCTEN == 0
+  raise unknown_reason  access=w  mode=EL0
+  raise unknown_reason  access=w  mode=EL1  => el3 & el2 == 0
+  raise unknown_reason  access=w  mode=EL1  => el3 == 0 & el2
+  raise unknown_reason  access=w  mode=EL1  => el3 & el2
+  raise unknown_reason  access=w  mode=EL2  => el3
+
+register CNTFRQ_EL0.ClockFreq  bits=32  at=CNTFRQ_EL0@0
+
+register CNTHCTL_EL2  bits=64  file=sysreg  number=0xe708  kind=system  access=rw
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register CNTHCTL_EL2.CNTPMASK       bits=1  at=CNTHCTL_EL2@19  => rme
+register CNTHCTL_EL2.CNTVMASK       bits=1  at=CNTHCTL_EL2@18  => rme
+register CNTHCTL_EL2.EVNTIS         bits=1  at=CNTHCTL_EL2@17  => ecv
+register CNTHCTL_EL2.EL1NVVCT       bits=1  at=CNTHCTL_EL2@16  => ecv
+register CNTHCTL_EL2.EL1NVPCT       bits=1  at=CNTHCTL_EL2@15  => ecv
+register CNTHCTL_EL2.EL1TVCT        bits=1  at=CNTHCTL_EL2@14  => ecv
+register CNTHCTL_EL2.EL1TVT         bits=1  at=CNTHCTL_EL2@13  => ecv
+register CNTHCTL_EL2.ECV            bits=1  at=CNTHCTL_EL2@12  => ecv_poff
+register CNTHCTL_EL2.EL1PTEN        bits=1  at=CNTHCTL_EL2@11
+register CNTHCTL_EL2.E2H1.EL1PCTEN  bits=1  at=CNTHCTL_EL2@10
+register CNTHCTL_EL2.EL0PTEN        bits=1  at=CNTHCTL_EL2@9
+register CNTHCTL_EL2.EL0VTEN        bits=1  at=CNTHCTL_EL2@8
+register CNTHCTL_EL2.EVNTI          bits=4  at=CNTHCTL_EL2@4
+register CNTHCTL_EL2.EVNTDIR        bits=1  at=CNTHCTL_EL2@3
+register CNTHCTL_EL2.EVNTEN         bits=1  at=CNTHCTL_EL2@2
+register CNTHCTL_EL2.EL0VCTEN       bits=1  at=CNTHCTL_EL2@1
+register CNTHCTL_EL2.EL1PCEN        bits=1  at=CNTHCTL_EL2@1
+register CNTHCTL_EL2.EL0PCTEN       bits=1  at=CNTHCTL_EL2@0
+register CNTHCTL_EL2.E2H0.EL1PCTEN  bits=1  at=CNTHCTL_EL2@0
+
+register CNTHP_CTL_EL2  bits=64  file=sysreg  number=0xe711  kind=system  access=rw
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register CNTHP_CTL_EL2.ISTATUS  bits=1  at=CNTHP_CTL_EL2@2
+register CNTHP_CTL_EL2.IMASK    bits=1  at=CNTHP_CTL_EL2@1
+register CNTHP_CTL_EL2.ENABLE   bits=1  at=CNTHP_CTL_EL2@0
+
+register CNTHP_CVAL_EL2  bits=64  file=sysreg  number=0xe712  kind=system  access=rw
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register CNTHP_CVAL_EL2.CompareValue  bits=64  at=CNTHP_CVAL_EL2@0
+
+register CNTHP_TVAL_EL2  bits=64  file=sysreg  number=0xe710  kind=system  access=rw
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register CNTHP_TVAL_EL2.TimerValue  bits=32  at=CNTHP_TVAL_EL2@0
+
+register CNTHPS_CTL_EL2  bits=64  file=sysreg  number=0xe729  kind=system  access=rw  => sel2
+  raise unknown_reason  mode=EL1,EL2  when SCR_EL3.NS == 1
+  raise system_trap     mode=EL1
+                        to=EL2        when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3      when SCR_EL3.EEL2 == 0
+
+register CNTHPS_CTL_EL2.ISTATUS  bits=1  at=CNTHPS_CTL_EL2@2
+register CNTHPS_CTL_EL2.IMASK    bits=1  at=CNTHPS_CTL_EL2@1
+register CNTHPS_CTL_EL2.ENABLE   bits=1  at=CNTHPS_CTL_EL2@0
+
+register CNTHPS_CVAL_EL2  bits=64  file=sysreg  number=0xe72a  kind=system  access=rw
+  raise unknown_reason  => sel2 == 0
+  raise unknown_reason  mode=EL1,EL2  when SCR_EL3.NS == 1
+  raise system_trap     mode=EL1
+                        to=EL2        when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3      when SCR_EL3.EEL2 == 0
+
+register CNTHPS_CVAL_EL2.CompareValue  bits=64  at=CNTHPS_CVAL_EL2@0
+
+register CNTHPS_TVAL_EL2  bits=64  file=sysreg  number=0xe728  kind=system  access=rw
+  raise unknown_reason  => sel2 == 0
+  raise unknown_reason  mode=EL1,EL2  when SCR_EL3.NS == 1
+  raise system_trap     mode=EL1
+                        to=EL2        when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3      when SCR_EL3.EEL2 == 0
+
+register CNTHPS_TVAL_EL2.TimerValue  bits=32  at=CNTHPS_TVAL_EL2@0
+
+register CNTHV_CTL_EL2  bits=64  file=sysreg  number=0xe719  kind=system  access=rw
+  raise unknown_reason  => vhe == 0 & sel2 == 0
+  raise unknown_reason  => vhe == 0 & sel2
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register CNTHV_CTL_EL2.ISTATUS  bits=1  at=CNTHV_CTL_EL2@2
+register CNTHV_CTL_EL2.IMASK    bits=1  at=CNTHV_CTL_EL2@1
+register CNTHV_CTL_EL2.ENABLE   bits=1  at=CNTHV_CTL_EL2@0
+
+register CNTHV_CVAL_EL2  bits=64  file=sysreg  number=0xe71a  kind=system  access=rw
+  raise unknown_reason  => vhe == 0 & sel2 == 0
+  raise unknown_reason  => vhe == 0 & sel2
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register CNTHV_CVAL_EL2.CompareValue  bits=64  at=CNTHV_CVAL_EL2@0
+
+register CNTHV_TVAL_EL2  bits=64  file=sysreg  number=0xe718  kind=system  access=rw
+  raise unknown_reason  => vhe == 0 & sel2 == 0
+  raise unknown_reason  => vhe == 0 & sel2
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register CNTHV_TVAL_EL2.TimerValue  bits=32  at=CNTHV_TVAL_EL2@0
+
+register CNTHVS_CTL_EL2  bits=64  file=sysreg  number=0xe721  kind=system  access=rw  => sel2 & vhe
+  raise unknown_reason  mode=EL1,EL2  when SCR_EL3.NS == 1
+  raise system_trap     mode=EL1
+                        to=EL2        when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3      when SCR_EL3.EEL2 == 0
+
+register CNTHVS_CTL_EL2.ISTATUS  bits=1  at=CNTHVS_CTL_EL2@2
+register CNTHVS_CTL_EL2.IMASK    bits=1  at=CNTHVS_CTL_EL2@1
+register CNTHVS_CTL_EL2.ENABLE   bits=1  at=CNTHVS_CTL_EL2@0
+
+register CNTHVS_CVAL_EL2  bits=64  file=sysreg  number=0xe722  kind=system  access=rw  => sel2 & vhe
+  raise unknown_reason  mode=EL1,EL2  when SCR_EL3.NS == 1
+  raise system_trap     mode=EL1
+                        to=EL2        when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3      when SCR_EL3.EEL2 == 0
+
+register CNTHVS_CVAL_EL2.CompareValue  bits=64  at=CNTHVS_CVAL_EL2@0
+
+register CNTHVS_TVAL_EL2  bits=64  file=sysreg  number=0xe720  kind=system  access=rw  => sel2 & vhe
+  raise unknown_reason  mode=EL1,EL2  when SCR_EL3.NS == 1
+  raise system_trap     mode=EL1
+                        to=EL2        when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3      when SCR_EL3.EEL2 == 0
+
+register CNTHVS_TVAL_EL2.TimerValue  bits=32  at=CNTHVS_TVAL_EL2@0
+
+register CNTKCTL_EL1  bits=64  file=sysreg  number=0xc708  kind=system  access=rw
+  raise unknown_reason  mode=EL0
+
+register CNTKCTL_EL1.CNTPMASK  bits=1  at=CNTKCTL_EL1@19  => rme & nv2p1
+register CNTKCTL_EL1.CNTVMASK  bits=1  at=CNTKCTL_EL1@18  => rme & nv2p1
+register CNTKCTL_EL1.EVNTIS    bits=1  at=CNTKCTL_EL1@17  => ecv
+register CNTKCTL_EL1.EL1NVVCT  bits=1  at=CNTKCTL_EL1@16  => ecv & nv2p1
+register CNTKCTL_EL1.EL1NVPCT  bits=1  at=CNTKCTL_EL1@15  => ecv & nv2p1
+register CNTKCTL_EL1.EL1TVCT   bits=1  at=CNTKCTL_EL1@14  => ecv & nv2p1
+register CNTKCTL_EL1.EL1TVT    bits=1  at=CNTKCTL_EL1@13  => ecv & nv2p1
+register CNTKCTL_EL1.ECV       bits=1  at=CNTKCTL_EL1@12  => ecv & nv2p1
+register CNTKCTL_EL1.EL1PTEN   bits=1  at=CNTKCTL_EL1@11  => nv2p1
+register CNTKCTL_EL1.EL1PCTEN  bits=1  at=CNTKCTL_EL1@10  => nv2p1
+register CNTKCTL_EL1.EL0PTEN   bits=1  at=CNTKCTL_EL1@9
+register CNTKCTL_EL1.EL0VTEN   bits=1  at=CNTKCTL_EL1@8
+register CNTKCTL_EL1.EVNTI     bits=4  at=CNTKCTL_EL1@4
+register CNTKCTL_EL1.EVNTDIR   bits=1  at=CNTKCTL_EL1@3
+register CNTKCTL_EL1.EVNTEN    bits=1  at=CNTKCTL_EL1@2
+register CNTKCTL_EL1.EL0VCTEN  bits=1  at=CNTKCTL_EL1@1
+register CNTKCTL_EL1.EL0PCTEN  bits=1  at=CNTKCTL_EL1@0
+
+register CNTP_CTL_EL0  bits=64  file=sysreg  number=0xdf11  kind=system  access=rw
+  raise system_trap            to=EL1  mode=EL0                      when CNTKCTL_EL1.EL0PTEN == 0 & !in_host
+  raise system_trap  access=r  to=EL2  mode=EL0,EL1                  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0
+  raise system_trap  access=w  to=EL2  mode=EL0                      when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0
+  raise system_trap            to=EL2  mode=EL0                      when in_host & CNTHCTL_EL2.EL0PTEN == 0
+  raise system_trap  access=r  to=EL2  mode=EL1                      when HCR_EL2.E2H == 1 & CNTHCTL_EL2.EL1PTEN == 0
+  raise system_trap  access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0
+  raise system_trap  access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0 &
+                                                                          (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap  access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.E2H == 1 & CNTHCTL_EL2.EL1PTEN == 0
+  raise system_trap  access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.E2H == 1 & CNTHCTL_EL2.EL1PTEN == 0 &
+                                                                          (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+
+register CNTP_CTL_EL0.ISTATUS  bits=1  at=CNTP_CTL_EL0@2
+register CNTP_CTL_EL0.IMASK    bits=1  at=CNTP_CTL_EL0@1
+register CNTP_CTL_EL0.ENABLE   bits=1  at=CNTP_CTL_EL0@0
+
+register CNTP_CVAL_EL0  bits=64  file=sysreg  number=0xdf12  kind=system  access=rw
+  raise system_trap            to=EL1  mode=EL0                      when CNTKCTL_EL1.EL0PTEN == 0 & !in_host
+  raise system_trap  access=r  to=EL2  mode=EL0,EL1                  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0
+  raise system_trap  access=w  to=EL2  mode=EL0                      when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0
+  raise system_trap            to=EL2  mode=EL0                      when in_host & CNTHCTL_EL2.EL0PTEN == 0
+  raise system_trap  access=r  to=EL2  mode=EL1                      when HCR_EL2.E2H == 1 & CNTHCTL_EL2.EL1PTEN == 0
+  raise system_trap  access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0
+  raise system_trap  access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0 &
+                                                                          (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap  access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.E2H == 1 & CNTHCTL_EL2.EL1PTEN == 0
+  raise system_trap  access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.E2H == 1 & CNTHCTL_EL2.EL1PTEN == 0 &
+                                                                          (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+
+register CNTP_CVAL_EL0.CompareValue  bits=64  at=CNTP_CVAL_EL0@0
+
+register CNTP_TVAL_EL0  bits=64  file=sysreg  number=0xdf10  kind=system  access=rw
+  raise system_trap  to=EL1  mode=EL0      when CNTKCTL_EL1.EL0PTEN == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0,EL1  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0
+  raise system_trap  to=EL2  mode=EL0      when in_host & CNTHCTL_EL2.EL0PTEN == 0
+  raise system_trap  to=EL2  mode=EL1      when HCR_EL2.E2H == 1 & CNTHCTL_EL2.EL1PTEN == 0
+
+register CNTP_TVAL_EL0.TimerValue  bits=32  at=CNTP_TVAL_EL0@0
+
+register CNTPCT_EL0  bits=64  file=sysreg  number=0xdf01  kind=system  access=ro
+  raise system_trap  to=EL1  mode=EL0      when CNTKCTL_EL1.EL0PCTEN == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0,EL1  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.E2H0.EL1PCTEN == 0
+  raise system_trap  to=EL2  mode=EL0      when in_host & CNTHCTL_EL2.EL0PCTEN == 0
+  raise system_trap  to=EL2  mode=EL1      when HCR_EL2.E2H == 1 & CNTHCTL_EL2.E2H1.EL1PCTEN == 0
+
+register CNTPCT_EL0.PhysicalCount  bits=64  at=CNTPCT_EL0@0
+
+register CNTPCTSS_EL0  bits=64  file=sysreg  number=0xdf05  kind=system  access=ro  => ecv
+  raise system_trap  to=EL1  mode=EL0      when CNTKCTL_EL1.EL0PCTEN == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0,EL1  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.E2H0.EL1PCTEN == 0
+  raise system_trap  to=EL2  mode=EL0      when in_host & CNTHCTL_EL2.EL0PCTEN == 0
+  raise system_trap  to=EL2  mode=EL1      when HCR_EL2.E2H == 1 & CNTHCTL_EL2.E2H1.EL1PCTEN == 0
+
+register CNTPCTSS_EL0.SSPhysicalCount  bits=64  at=CNTPCTSS_EL0@0
+
+register CNTPOFF_EL2  bits=64  file=sysreg  number=0xe706  kind=system  access=rw  => ecv_poff
+  raise unknown_reason                    mode=EL0
+  raise system_trap     access=r  to=EL2  mode=EL1                  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
+  raise unknown_reason  access=r          mode=EL1                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise system_trap     access=r  to=EL3  mode=EL2                  when SCR_EL3.ECVEn == 0
+  raise system_trap     access=w  to=EL2  mode=EL1  => s1poe2 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
+  raise system_trap     access=w  to=EL2  mode=EL1  => s1poe2       when HCR_EL2.NV == 1 & FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason  access=w          mode=EL1  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason  access=w          mode=EL1  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise system_trap     access=w  to=EL3  mode=EL2  => s1poe2 == 0  when SCR_EL3.ECVEn == 0
+  raise system_trap     access=w  to=EL3  mode=EL2  => s1poe2       when FGDTState.nH == 0 & SCR_EL3.ECVEn == 0
+
+register CNTPOFF_EL2.PO  bits=64  at=CNTPOFF_EL2@0
+
+register CNTPS_CTL_EL1  bits=64  file=sysreg  number=0xff11  kind=system  access=rw
+  raise unknown_reason  mode=EL0,EL2
+  raise unknown_reason  mode=EL1  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 1
+  raise system_trap     mode=EL1
+                        to=EL3    when SCR_EL3.NS == 0 & SCR_EL3.ST == 0
+  raise unknown_reason  mode=EL1  when SCR_EL3.NS == 1
+
+register CNTPS_CTL_EL1.ISTATUS  bits=1  at=CNTPS_CTL_EL1@2
+register CNTPS_CTL_EL1.IMASK    bits=1  at=CNTPS_CTL_EL1@1
+register CNTPS_CTL_EL1.ENABLE   bits=1  at=CNTPS_CTL_EL1@0
+
+register CNTPS_CVAL_EL1  bits=64  file=sysreg  number=0xff12  kind=system  access=rw
+  raise unknown_reason  mode=EL0,EL2
+  raise unknown_reason  mode=EL1  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 1
+  raise system_trap     mode=EL1
+                        to=EL3    when SCR_EL3.NS == 0 & SCR_EL3.ST == 0
+  raise unknown_reason  mode=EL1  when SCR_EL3.NS == 1
+
+register CNTPS_CVAL_EL1.CompareValue  bits=64  at=CNTPS_CVAL_EL1@0
+
+register CNTPS_TVAL_EL1  bits=64  file=sysreg  number=0xff10  kind=system  access=rw
+  raise unknown_reason  mode=EL0,EL2
+  raise unknown_reason  mode=EL1  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 1
+  raise system_trap     mode=EL1
+                        to=EL3    when SCR_EL3.NS == 0 & SCR_EL3.ST == 0
+  raise unknown_reason  mode=EL1  when SCR_EL3.NS == 1
+
+register CNTPS_TVAL_EL1.TimerValue  bits=32  at=CNTPS_TVAL_EL1@0
+
+register CNTV_CTL_EL0  bits=64  file=sysreg  number=0xdf19  kind=system  access=rw
+  raise system_trap            to=EL1  mode=EL0                  when CNTKCTL_EL1.EL0VTEN == 0 & !in_host
+  raise system_trap            to=EL2  mode=EL0                  when CNTHCTL_EL2.EL1TVT == 1 & !in_host
+  raise system_trap            to=EL2  mode=EL0                  when in_host & CNTHCTL_EL2.EL0VTEN == 0
+  raise system_trap  access=r  to=EL2  mode=EL1                  when CNTHCTL_EL2.EL1TVT == 1
+  raise system_trap  access=w  to=EL2  mode=EL1  => s1poe2 == 0  when CNTHCTL_EL2.EL1TVT == 1
+  raise system_trap  access=w  to=EL2  mode=EL1  => s1poe2       when CNTHCTL_EL2.EL1TVT == 1 &
+                                                                      (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+
+register CNTV_CTL_EL0.ISTATUS  bits=1  at=CNTV_CTL_EL0@2
+register CNTV_CTL_EL0.IMASK    bits=1  at=CNTV_CTL_EL0@1
+register CNTV_CTL_EL0.ENABLE   bits=1  at=CNTV_CTL_EL0@0
+
+register CNTV_CVAL_EL0  bits=64  file=sysreg  number=0xdf1a  kind=system  access=rw
+  raise system_trap            to=EL1  mode=EL0                  when CNTKCTL_EL1.EL0VTEN == 0 & !in_host
+  raise system_trap            to=EL2  mode=EL0                  when CNTHCTL_EL2.EL1TVT == 1 & !in_host
+  raise system_trap            to=EL2  mode=EL0                  when in_host & CNTHCTL_EL2.EL0VTEN == 0
+  raise system_trap  access=r  to=EL2  mode=EL1                  when CNTHCTL_EL2.EL1TVT == 1
+  raise system_trap  access=w  to=EL2  mode=EL1  => s1poe2 == 0  when CNTHCTL_EL2.EL1TVT == 1
+  raise system_trap  access=w  to=EL2  mode=EL1  => s1poe2       when CNTHCTL_EL2.EL1TVT == 1 &
+                                                                      (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+
+register CNTV_CVAL_EL0.CompareValue  bits=64  at=CNTV_CVAL_EL0@0
+
+register CNTV_TVAL_EL0  bits=64  file=sysreg  number=0xdf18  kind=system  access=rw
+  raise system_trap  to=EL1  mode=EL0  when CNTKCTL_EL1.EL0VTEN == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  when CNTHCTL_EL2.EL1TVT == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL0  when in_host & CNTHCTL_EL2.EL0VTEN == 0
+  raise system_trap  to=EL2  mode=EL1  when CNTHCTL_EL2.EL1TVT == 1
+
+register CNTV_TVAL_EL0.TimerValue  bits=32  at=CNTV_TVAL_EL0@0
+
+register CNTVCT_EL0  bits=64  file=sysreg  number=0xdf02  kind=system  access=ro
+  raise system_trap  to=EL1  mode=EL0  when CNTKCTL_EL1.EL0VCTEN == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  when in_host & CNTHCTL_EL2.EL0VCTEN == 0
+  raise system_trap  to=EL2  mode=EL0  when CNTHCTL_EL2.EL1TVCT == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL1  when CNTHCTL_EL2.EL1TVCT == 1
+
+register CNTVCT_EL0.VirtualCount  bits=64  at=CNTVCT_EL0@0
+
+register CNTVCTSS_EL0  bits=64  file=sysreg  number=0xdf06  kind=system  access=ro  => ecv
+  raise system_trap  to=EL1  mode=EL0  when CNTKCTL_EL1.EL0VCTEN == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  when in_host & CNTHCTL_EL2.EL0VCTEN == 0
+  raise system_trap  to=EL2  mode=EL0  when CNTHCTL_EL2.EL1TVCT == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL1  when CNTHCTL_EL2.EL1TVCT == 1
+
+register CNTVCTSS_EL0.SSVirtualCount  bits=64  at=CNTVCTSS_EL0@0
+
+register CNTVOFF_EL2  bits=64  file=sysreg  number=0xe703  kind=system  access=rw
+  raise unknown_reason            mode=EL0
+  raise system_trap     access=r  mode=EL1
+                                  to=EL2                    when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
+  raise unknown_reason  access=r  mode=EL1                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise system_trap     access=w  mode=EL1
+                                  to=EL2    => s1poe2 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
+  raise system_trap     access=w  mode=EL1
+                                  to=EL2    => s1poe2       when HCR_EL2.NV == 1 & FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason  access=w  mode=EL1  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason  access=w  mode=EL1  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+
+register CNTVOFF_EL2.VOffset  bits=64  at=CNTVOFF_EL2@0
+
+register CNTKCTL_EL12  bits=64  at=CNTKCTL_EL1@0  file=sysreg  number=0xef08  kind=system  access=rw
+  raise system_trap     to=EL2  mode=EL1                 when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system_trap     to=EL3  mode=EL3      => s1poe2  when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason          mode=EL2,EL3             when HCR_EL2.E2H == 0
+
+register CNTKCTL_EL12.CNTPMASK  bits=1  at=CNTKCTL_EL12@19  => rme & nv2p1
+register CNTKCTL_EL12.CNTVMASK  bits=1  at=CNTKCTL_EL12@18  => rme & nv2p1
+register CNTKCTL_EL12.EVNTIS    bits=1  at=CNTKCTL_EL12@17  => ecv
+register CNTKCTL_EL12.EL1NVVCT  bits=1  at=CNTKCTL_EL12@16  => ecv & nv2p1
+register CNTKCTL_EL12.EL1NVPCT  bits=1  at=CNTKCTL_EL12@15  => ecv & nv2p1
+register CNTKCTL_EL12.EL1TVCT   bits=1  at=CNTKCTL_EL12@14  => ecv & nv2p1
+register CNTKCTL_EL12.EL1TVT    bits=1  at=CNTKCTL_EL12@13  => ecv & nv2p1
+register CNTKCTL_EL12.ECV       bits=1  at=CNTKCTL_EL12@12  => ecv & nv2p1
+register CNTKCTL_EL12.EL1PTEN   bits=1  at=CNTKCTL_EL12@11  => nv2p1
+register CNTKCTL_EL12.EL1PCTEN  bits=1  at=CNTKCTL_EL12@10  => nv2p1
+register CNTKCTL_EL12.EL0PTEN   bits=1  at=CNTKCTL_EL12@9
+register CNTKCTL_EL12.EL0VTEN   bits=1  at=CNTKCTL_EL12@8
+register CNTKCTL_EL12.EVNTI     bits=4  at=CNTKCTL_EL12@4
+register CNTKCTL_EL12.EVNTDIR   bits=1  at=CNTKCTL_EL12@3
+register CNTKCTL_EL12.EVNTEN    bits=1  at=CNTKCTL_EL12@2
+register CNTKCTL_EL12.EL0VCTEN  bits=1  at=CNTKCTL_EL12@1
+register CNTKCTL_EL12.EL0PCTEN  bits=1  at=CNTKCTL_EL12@0
+
+register CNTP_CTL_EL02  bits=64  at=CNTP_CTL_EL0@0  file=sysreg  number=0xef11  kind=system  access=rw
+  raise unknown_reason                    mode=EL0
+  raise system_trap     access=r  to=EL2  mode=EL1                      when HCR_EL2.NV2 == 1 & HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 &
+                                                                             CNTHCTL_EL2.EL1NVPCT == 1 & !in_host
+  raise system_trap     access=r  to=EL2  mode=EL1                      when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason  access=r          mode=EL1                      when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.NV2 == 1 & HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 &
+                                                                             CNTHCTL_EL2.EL1NVPCT == 1 & !in_host
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 & FGDTState.nH == 0 &
+                                                                             HCR_EL2.NV2 == 1 & CNTHCTL_EL2.EL1NVPCT == 1 & !in_host
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.NV == 1 &
+                                                                             (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason  access=w          mode=EL1      => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason  access=w          mode=EL1      => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap               to=EL3  mode=EL3      => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason                    mode=EL2,EL3                  when HCR_EL2.E2H == 0
+
+register CNTP_CTL_EL02.ISTATUS  bits=1  at=CNTP_CTL_EL02@2
+register CNTP_CTL_EL02.IMASK    bits=1  at=CNTP_CTL_EL02@1
+register CNTP_CTL_EL02.ENABLE   bits=1  at=CNTP_CTL_EL02@0
+
+register CNTP_CVAL_EL02  bits=64  at=CNTP_CVAL_EL0@0  file=sysreg  number=0xef12  kind=system  access=rw
+  raise unknown_reason                    mode=EL0
+  raise system_trap     access=r  to=EL2  mode=EL1                      when HCR_EL2.NV2 == 1 & HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 &
+                                                                             CNTHCTL_EL2.EL1NVPCT == 1 & !in_host
+  raise system_trap     access=r  to=EL2  mode=EL1                      when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason  access=r          mode=EL1                      when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.NV2 == 1 & HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 &
+                                                                             CNTHCTL_EL2.EL1NVPCT == 1 & !in_host
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 & FGDTState.nH == 0 &
+                                                                             HCR_EL2.NV2 == 1 & CNTHCTL_EL2.EL1NVPCT == 1 & !in_host
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.NV == 1 &
+                                                                             (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason  access=w          mode=EL1      => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason  access=w          mode=EL1      => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap               to=EL3  mode=EL3      => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason                    mode=EL2,EL3                  when HCR_EL2.E2H == 0
+
+register CNTP_CVAL_EL02.CompareValue  bits=64  at=CNTP_CVAL_EL02@0
+
+register CNTP_TVAL_EL02  bits=64  at=CNTP_TVAL_EL0@0  file=sysreg  number=0xef10  kind=system  access=rw
+  raise system_trap     to=EL2  mode=EL1                 when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system_trap     to=EL3  mode=EL3      => s1poe2  when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason          mode=EL2,EL3             when HCR_EL2.E2H == 0
+
+register CNTP_TVAL_EL02.TimerValue  bits=32  at=CNTP_TVAL_EL02@0
+
+register CNTV_CTL_EL02  bits=64  at=CNTV_CTL_EL0@0  file=sysreg  number=0xef19  kind=system  access=rw
+  raise unknown_reason                    mode=EL0
+  raise system_trap     access=r  to=EL2  mode=EL1                      when HCR_EL2.NV2 == 1 & HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 &
+                                                                             CNTHCTL_EL2.EL1NVVCT == 1 & !in_host
+  raise system_trap     access=r  to=EL2  mode=EL1                      when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason  access=r          mode=EL1                      when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.NV2 == 1 & HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 &
+                                                                             CNTHCTL_EL2.EL1NVVCT == 1 & !in_host
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 & FGDTState.nH == 0 &
+                                                                             HCR_EL2.NV2 == 1 & CNTHCTL_EL2.EL1NVVCT == 1 & !in_host
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.NV == 1 &
+                                                                             (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason  access=w          mode=EL1      => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason  access=w          mode=EL1      => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap               to=EL3  mode=EL3      => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason                    mode=EL2,EL3                  when HCR_EL2.E2H == 0
+
+register CNTV_CTL_EL02.ISTATUS  bits=1  at=CNTV_CTL_EL02@2
+register CNTV_CTL_EL02.IMASK    bits=1  at=CNTV_CTL_EL02@1
+register CNTV_CTL_EL02.ENABLE   bits=1  at=CNTV_CTL_EL02@0
+
+register CNTV_CVAL_EL02  bits=64  at=CNTV_CVAL_EL0@0  file=sysreg  number=0xef1a  kind=system  access=rw
+  raise unknown_reason                    mode=EL0
+  raise system_trap     access=r  to=EL2  mode=EL1                      when HCR_EL2.NV2 == 1 & HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 &
+                                                                             CNTHCTL_EL2.EL1NVVCT == 1 & !in_host
+  raise system_trap     access=r  to=EL2  mode=EL1                      when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason  access=r          mode=EL1                      when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.NV2 == 1 & HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 &
+                                                                             CNTHCTL_EL2.EL1NVVCT == 1 & !in_host
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.NV1 == 0 & HCR_EL2.NV == 1 & FGDTState.nH == 0 &
+                                                                             HCR_EL2.NV2 == 1 & CNTHCTL_EL2.EL1NVVCT == 1 & !in_host
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     access=w  to=EL2  mode=EL1      => s1poe2       when HCR_EL2.NV == 1 &
+                                                                             (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason  access=w          mode=EL1      => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason  access=w          mode=EL1      => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap               to=EL3  mode=EL3      => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason                    mode=EL2,EL3                  when HCR_EL2.E2H == 0
+
+register CNTV_CVAL_EL02.CompareValue  bits=64  at=CNTV_CVAL_EL02@0
+
+register CNTV_TVAL_EL02  bits=64  at=CNTV_TVAL_EL0@0  file=sysreg  number=0xef18  kind=system  access=rw
+  raise system_trap     to=EL2  mode=EL1                 when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system_trap     to=EL3  mode=EL3      => s1poe2  when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason          mode=EL2,EL3             when HCR_EL2.E2H == 0
+
+register CNTV_TVAL_EL02.TimerValue  bits=32  at=CNTV_TVAL_EL02@0
+
+register aarch32.CNTFRQ  bits=32  file=cp15  number=0x700  kind=system  access=rw  => aa32
+  raise cp15_trap       access=r  mode=EL0
+                                  to=EL1    when CNTKCTL_EL1.EL0PCTEN == 0 & CNTKCTL_EL1.EL0VCTEN == 0 & !in_host
+  raise cp15_trap       access=r  mode=EL0
+                                  to=EL2    when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PCTEN == 0 & aarch32.CNTKCTL.PL0VCTEN == 0 & HCR_EL2.TGE == 1
+  raise unknown_reason  access=r  mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PCTEN == 0 & aarch32.CNTKCTL.PL0VCTEN == 0 &
+                                                 aarch32.HCR.TGE == 1
+  raise unknown_reason  access=r  mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PCTEN == 0 & aarch32.CNTKCTL.PL0VCTEN == 0
+  raise cp15_trap       access=r  mode=EL0
+                                  to=EL2    when in_host & CNTHCTL_EL2.EL0PCTEN == 0 & CNTHCTL_EL2.EL0VCTEN == 0
+  raise unknown_reason  access=w  mode=EL0
+  raise unknown_reason  access=w  mode=EL1  => el3 & el2 == 0
+  raise unknown_reason  access=w  mode=EL1  => el3 == 0 & el2
+  raise unknown_reason  access=w  mode=EL1  => el3 & el2
+  raise unknown_reason  access=w  mode=EL2  => el3
+
+register aarch32.CNTFRQ.ClockFreq  bits=32  at=aarch32.CNTFRQ@0
+
+register aarch32.CNTHCTL  bits=32  file=cp15  number=0x2708  kind=system  access=rw  => aa32el2
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when aarch32.SCR.NS == 0
+
+register aarch32.CNTHCTL.EVNTIS    bits=1  at=aarch32.CNTHCTL@17  => ecv
+register aarch32.CNTHCTL.EVNTI     bits=4  at=aarch32.CNTHCTL@4
+register aarch32.CNTHCTL.EVNTDIR   bits=1  at=aarch32.CNTHCTL@3
+register aarch32.CNTHCTL.EVNTEN    bits=1  at=aarch32.CNTHCTL@2
+register aarch32.CNTHCTL.PL1PCEN   bits=1  at=aarch32.CNTHCTL@1
+register aarch32.CNTHCTL.PL1PCTEN  bits=1  at=aarch32.CNTHCTL@0
+
+register aarch32.CNTHP_CTL  bits=32  file=cp15  number=0x2711  kind=system  access=rw  => aa32
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when aarch32.SCR.NS == 0
+
+register aarch32.CNTHP_CTL.ISTATUS  bits=1  at=aarch32.CNTHP_CTL@2
+register aarch32.CNTHP_CTL.IMASK    bits=1  at=aarch32.CNTHP_CTL@1
+register aarch32.CNTHP_CTL.ENABLE   bits=1  at=aarch32.CNTHP_CTL@0
+
+register aarch32.CNTHP_CVAL  bits=64  file=cp15.64  number=0x6e  kind=system  access=rw  => aa32
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when aarch32.SCR.NS == 0
+
+register aarch32.CNTHP_CVAL.CompareValue  bits=64  at=aarch32.CNTHP_CVAL@0
+
+register aarch32.CNTHP_TVAL  bits=32  file=cp15  number=0x2710  kind=system  access=rw  => aa32
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when aarch32.SCR.NS == 0
+
+register aarch32.CNTHP_TVAL.TimerValue  bits=32  at=aarch32.CNTHP_TVAL@0
+
+register aarch32.CNTKCTL  bits=32  file=cp15  number=0x708  kind=system  access=rw  => aa32el1
+  raise unknown_reason  mode=EL0
+
+register aarch32.CNTKCTL.EVNTIS    bits=1  at=aarch32.CNTKCTL@17  => ecv
+register aarch32.CNTKCTL.PL0PTEN   bits=1  at=aarch32.CNTKCTL@9
+register aarch32.CNTKCTL.PL0VTEN   bits=1  at=aarch32.CNTKCTL@8
+register aarch32.CNTKCTL.EVNTI     bits=4  at=aarch32.CNTKCTL@4
+register aarch32.CNTKCTL.EVNTDIR   bits=1  at=aarch32.CNTKCTL@3
+register aarch32.CNTKCTL.EVNTEN    bits=1  at=aarch32.CNTKCTL@2
+register aarch32.CNTKCTL.PL0VCTEN  bits=1  at=aarch32.CNTKCTL@1
+register aarch32.CNTKCTL.PL0PCTEN  bits=1  at=aarch32.CNTKCTL@0
+
+register aarch32.CNTP_CTL  bits=32  file=cp15  number=0x711  kind=system  access=rw  => aa32
+  raise cp15_trap       to=EL1  mode=EL0      when CNTKCTL_EL1.EL0PTEN == 0 & !in_host
+  raise cp15_trap       to=EL2  mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PTEN == 0 & HCR_EL2.TGE == 1
+  raise unknown_reason          mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PTEN == 0 & aarch32.HCR.TGE == 1
+  raise unknown_reason          mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PTEN == 0
+  raise cp15_trap       to=EL2  mode=EL0,EL1  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0
+  raise cp15_trap       to=EL2  mode=EL0      when in_host & CNTHCTL_EL2.EL0PTEN == 0
+  raise cp15_trap       to=EL2  mode=EL1      when HCR_EL2.E2H == 1 & CNTHCTL_EL2.EL1PTEN == 0
+  raise cp15_trap       to=hyp  mode=EL0,EL1  when aarch32.CNTHCTL.PL1PCEN == 0
+
+register aarch32.CNTP_CTL.ISTATUS  bits=1  at=aarch32.CNTP_CTL@2
+register aarch32.CNTP_CTL.IMASK    bits=1  at=aarch32.CNTP_CTL@1
+register aarch32.CNTP_CTL.ENABLE   bits=1  at=aarch32.CNTP_CTL@0
+
+register aarch32.CNTP_CVAL  bits=64  file=cp15.64  number=0x2e  kind=system  access=rw  => aa32
+  raise cp15_trap64     to=EL1  mode=EL0      when CNTKCTL_EL1.EL0PTEN == 0 & !in_host
+  raise cp15_trap64     to=EL2  mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PTEN == 0 & HCR_EL2.TGE == 1
+  raise unknown_reason          mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PTEN == 0 & aarch32.HCR.TGE == 1
+  raise unknown_reason          mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0,EL1  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0      when in_host & CNTHCTL_EL2.EL0PTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL1      when HCR_EL2.E2H == 1 & CNTHCTL_EL2.EL1PTEN == 0
+  raise cp15_trap64     to=hyp  mode=EL0,EL1  when aarch32.CNTHCTL.PL1PCEN == 0
+
+register aarch32.CNTP_CVAL.CompareValue  bits=64  at=aarch32.CNTP_CVAL@0
+
+register aarch32.CNTP_TVAL  bits=32  file=cp15  number=0x710  kind=system  access=rw  => aa32
+  raise cp15_trap       to=EL1  mode=EL0      when CNTKCTL_EL1.EL0PTEN == 0 & !in_host
+  raise cp15_trap       to=EL2  mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PTEN == 0 & HCR_EL2.TGE == 1
+  raise unknown_reason          mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PTEN == 0 & aarch32.HCR.TGE == 1
+  raise unknown_reason          mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PTEN == 0
+  raise cp15_trap       to=EL2  mode=EL0,EL1  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.EL1PCEN == 0
+  raise cp15_trap       to=EL2  mode=EL0      when in_host & CNTHCTL_EL2.EL0PTEN == 0
+  raise cp15_trap       to=EL2  mode=EL1      when HCR_EL2.E2H == 1 & CNTHCTL_EL2.EL1PTEN == 0
+  raise cp15_trap       to=hyp  mode=EL0,EL1  when aarch32.CNTHCTL.PL1PCEN == 0
+
+register aarch32.CNTP_TVAL.TimerValue  bits=32  at=aarch32.CNTP_TVAL@0
+
+register aarch32.CNTPCT  bits=64  file=cp15.64  number=0xe  kind=system  access=ro  => aa32
+  raise cp15_trap64     to=EL1  mode=EL0      when CNTKCTL_EL1.EL0PCTEN == 0 & !in_host
+  raise cp15_trap64     to=EL2  mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PCTEN == 0 & HCR_EL2.TGE == 1
+  raise unknown_reason          mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PCTEN == 0 & aarch32.HCR.TGE == 1
+  raise unknown_reason          mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PCTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0,EL1  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.E2H0.EL1PCTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0      when in_host & CNTHCTL_EL2.EL0PCTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL1      when HCR_EL2.E2H == 1 & CNTHCTL_EL2.E2H1.EL1PCTEN == 0
+  raise cp15_trap64     to=hyp  mode=EL0,EL1  when aarch32.CNTHCTL.PL1PCTEN == 0
+
+register aarch32.CNTPCT.PhysicalCount  bits=64  at=aarch32.CNTPCT@0
+
+register aarch32.CNTPCTSS  bits=64  file=cp15.64  number=0x8e  kind=system  access=ro  => aa32 & ecv
+  raise cp15_trap64     to=EL1  mode=EL0      when CNTKCTL_EL1.EL0PCTEN == 0 & !in_host
+  raise cp15_trap64     to=EL2  mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PCTEN == 0 & HCR_EL2.TGE == 1
+  raise unknown_reason          mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PCTEN == 0 & aarch32.HCR.TGE == 1
+  raise unknown_reason          mode=EL0      when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0PCTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0,EL1  when HCR_EL2.E2H == 0 & CNTHCTL_EL2.E2H0.EL1PCTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0      when in_host & CNTHCTL_EL2.EL0PCTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL1      when HCR_EL2.E2H == 1 & CNTHCTL_EL2.E2H1.EL1PCTEN == 0
+  raise cp15_trap64     to=hyp  mode=EL0,EL1  when aarch32.CNTHCTL.PL1PCTEN == 0
+
+register aarch32.CNTPCTSS.SSPhysicalCount  bits=64  at=aarch32.CNTPCTSS@0
+
+register aarch32.CNTV_CTL  bits=32  file=cp15  number=0x719  kind=system  access=rw  => aa32
+  raise cp15_trap       to=EL1  mode=EL0  when CNTKCTL_EL1.EL0VTEN == 0 & !in_host
+  raise cp15_trap       to=EL2  mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VTEN == 0 & HCR_EL2.TGE == 1
+  raise unknown_reason          mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VTEN == 0 & aarch32.HCR.TGE == 1
+  raise unknown_reason          mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VTEN == 0
+  raise cp15_trap       to=EL2  mode=EL0  when in_host & CNTHCTL_EL2.EL0VTEN == 0
+  raise cp15_trap       to=EL2  mode=EL0  when CNTHCTL_EL2.EL1TVT == 1 & !in_host
+  raise cp15_trap       to=EL2  mode=EL1  when CNTHCTL_EL2.EL1TVT == 1
+
+register aarch32.CNTV_CTL.ISTATUS  bits=1  at=aarch32.CNTV_CTL@2
+register aarch32.CNTV_CTL.IMASK    bits=1  at=aarch32.CNTV_CTL@1
+register aarch32.CNTV_CTL.ENABLE   bits=1  at=aarch32.CNTV_CTL@0
+
+register aarch32.CNTV_CVAL  bits=64  file=cp15.64  number=0x3e  kind=system  access=rw  => aa32
+  raise cp15_trap64     to=EL1  mode=EL0  when CNTKCTL_EL1.EL0VTEN == 0 & !in_host
+  raise cp15_trap64     to=EL2  mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VTEN == 0 & HCR_EL2.TGE == 1
+  raise unknown_reason          mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VTEN == 0 & aarch32.HCR.TGE == 1
+  raise unknown_reason          mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0  when in_host & CNTHCTL_EL2.EL0VTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0  when CNTHCTL_EL2.EL1TVT == 1 & !in_host
+  raise cp15_trap64     to=EL2  mode=EL1  when CNTHCTL_EL2.EL1TVT == 1
+
+register aarch32.CNTV_CVAL.CompareValue  bits=64  at=aarch32.CNTV_CVAL@0
+
+register aarch32.CNTV_TVAL  bits=32  file=cp15  number=0x718  kind=system  access=rw  => aa32
+  raise cp15_trap       to=EL1  mode=EL0  when CNTKCTL_EL1.EL0VTEN == 0 & !in_host
+  raise cp15_trap       to=EL2  mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VTEN == 0 & HCR_EL2.TGE == 1
+  raise unknown_reason          mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VTEN == 0 & aarch32.HCR.TGE == 1
+  raise unknown_reason          mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VTEN == 0
+  raise cp15_trap       to=EL2  mode=EL0  when in_host & CNTHCTL_EL2.EL0VTEN == 0
+  raise cp15_trap       to=EL2  mode=EL0  when CNTHCTL_EL2.EL1TVT == 1 & !in_host
+  raise cp15_trap       to=EL2  mode=EL1  when CNTHCTL_EL2.EL1TVT == 1
+
+register aarch32.CNTV_TVAL.TimerValue  bits=32  at=aarch32.CNTV_TVAL@0
+
+register aarch32.CNTVCT  bits=64  file=cp15.64  number=0x1e  kind=system  access=ro  => aa32
+  raise cp15_trap64     to=EL1  mode=EL0  when CNTKCTL_EL1.EL0VCTEN == 0 & !in_host
+  raise cp15_trap64     to=EL2  mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VCTEN == 0 & HCR_EL2.TGE == 1
+  raise unknown_reason          mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VCTEN == 0 & aarch32.HCR.TGE == 1
+  raise unknown_reason          mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VCTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0  when in_host & CNTHCTL_EL2.EL0VCTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0  when CNTHCTL_EL2.EL1TVCT == 1 & !in_host
+  raise cp15_trap64     to=EL2  mode=EL1  when CNTHCTL_EL2.EL1TVCT == 1
+
+register aarch32.CNTVCT.VirtualCount  bits=64  at=aarch32.CNTVCT@0
+
+register aarch32.CNTVCTSS  bits=64  file=cp15.64  number=0x9e  kind=system  access=ro  => aa32 & ecv
+  raise cp15_trap64     to=EL1  mode=EL0  when CNTKCTL_EL1.EL0VCTEN == 0 & !in_host
+  raise cp15_trap64     to=EL2  mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VCTEN == 0 & HCR_EL2.TGE == 1
+  raise unknown_reason          mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VCTEN == 0 & aarch32.HCR.TGE == 1
+  raise unknown_reason          mode=EL0  when EL1.aarch32 == 1 & aarch32.CNTKCTL.PL0VCTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0  when in_host & CNTHCTL_EL2.EL0VCTEN == 0
+  raise cp15_trap64     to=EL2  mode=EL0  when CNTHCTL_EL2.EL1TVCT == 1 & !in_host
+  raise cp15_trap64     to=EL2  mode=EL1  when CNTHCTL_EL2.EL1TVCT == 1
+
+register aarch32.CNTVCTSS.SSVirtualCount  bits=64  at=aarch32.CNTVCTSS@0
+
+register aarch32.CNTVOFF  bits=64  file=cp15.64  number=0x4e  kind=system  access=rw  => aa32el2
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when aarch32.SCR.NS == 0
+
+register aarch32.CNTVOFF.VOffset  bits=64  at=aarch32.CNTVOFF@0

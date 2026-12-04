@@ -1,0 +1,148 @@
+instruction INSB  category=io  requires=port_string_io  flags=test_direction  tags=byteop,fixed_base0,notsx
+  syntax operands=mem0,reg1
+
+  form
+    operand   w   mem:u8      hidden  base=reg0  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    operand   r   dx          hidden  value_kind=address
+    encoding  NFx 6C
+
+
+instruction INSD  category=io  requires=port_string_io32  flags=test_direction  tags=fixed_base0,notsx
+  syntax att=insl
+  syntax operands=mem0,reg1
+
+  form
+    operand   w   mem:i32     hidden  base=reg0  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    operand   r   dx          hidden  value_kind=address
+    encoding  o32 NFx 6D  default_size=nw
+
+
+instruction INSW  category=io  requires=port_string_io  flags=test_direction  tags=fixed_base0,notsx
+  syntax operands=mem0,reg1
+
+  form
+    operand   w   mem:i16     hidden  base=reg0  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    operand   r   dx          hidden  value_kind=address
+    encoding  o16 NFx 6D
+
+
+instruction OUTSB  category=io  requires=port_string_io  flags=test_direction  tags=byteop,fixed_base0,notsx
+  syntax operands=reg0,mem0
+
+  form
+    operand   r   dx          hidden  value_kind=address
+    operand   r   mem:u8      hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    encoding  NFx 6E
+
+
+instruction OUTSD  category=io  requires=port_string_io32  flags=test_direction  tags=fixed_base0,notsx
+  syntax att=outsl
+  syntax operands=reg0,mem0
+
+  form
+    operand   r   dx          hidden  value_kind=address
+    operand   r   mem:i32     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    encoding  o32 NFx 6F  default_size=nw
+
+
+instruction OUTSW  category=io  requires=port_string_io  flags=test_direction  tags=fixed_base0,notsx
+  syntax operands=reg0,mem0
+
+  form
+    operand   r   dx          hidden  value_kind=address
+    operand   r   mem:i16     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    encoding  o16 NFx 6F
+
+
+instruction REP_INSB  category=io  requires=port_string_io  flags=repeat_test_direction  tags=byteop,fixed_base0,notsx,rep
+  syntax operands=mem0,reg1 prefix=repeats
+  syntax intel=insb
+
+  form
+    operand   w?    mem:u8      hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   r?    dx          hidden  value_kind=address
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  6C     when rep[2:1] == 1
+    encoding  64 6C  alternate
+    encoding  65 6C  alternate
+
+
+instruction REP_INSD  category=io  requires=port_string_io32  flags=repeat_test_direction  tags=fixed_base0,notsx,rep
+  syntax att=insl
+  syntax operands=mem0,reg1 prefix=repeats
+  syntax intel=insd
+
+  form
+    operand   w?    mem:i32     hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   r?    dx          hidden  value_kind=address
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o32 6D  default_size=nw  when rep[2:1] == 1
+
+
+instruction REP_INSW  category=io  requires=port_string_io  flags=repeat_test_direction  tags=fixed_base0,notsx,rep
+  syntax operands=mem0,reg1 prefix=repeats
+  syntax intel=insw
+
+  form
+    operand   w?    mem:i16     hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   r?    dx          hidden  value_kind=address
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o16 6D  when rep[2:1] == 1
+    encoding  64 6D   alternate  when bitness == 16 & osz == 0
+    encoding  65 6D   alternate  when bitness == 16 & osz == 0
+
+
+instruction REP_OUTSB  category=io  requires=port_string_io  flags=repeat_test_direction  tags=byteop,fixed_base0,notsx,rep
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=outsb
+
+  form
+    operand   r?    dx          hidden  value_kind=address
+    operand   r?    mem:u8      hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  6E     when rep[2:1] == 1
+    encoding  64 6E  alternate
+    encoding  65 6E  alternate
+
+
+instruction REP_OUTSD  category=io  requires=port_string_io32  flags=repeat_test_direction  tags=fixed_base0,notsx,rep
+  syntax att=outsl
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=outsd
+
+  form
+    operand   r?    dx          hidden  value_kind=address
+    operand   r?    mem:i32     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o32 6F  default_size=nw  when rep[2:1] == 1
+
+
+instruction REP_OUTSW  category=io  requires=port_string_io  flags=repeat_test_direction  tags=fixed_base0,notsx,rep
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=outsw
+
+  form
+    operand   r?    dx          hidden  value_kind=address
+    operand   r?    mem:i16     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o16 6F  when rep[2:1] == 1
+    encoding  64 6F   alternate  when bitness == 16 & osz == 0
+    encoding  65 6F   alternate  when bitness == 16 & osz == 0

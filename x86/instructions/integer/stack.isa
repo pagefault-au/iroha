@@ -1,0 +1,408 @@
+instruction ENTER  category=stack  requires=i186  tags=att_operand_order_exception,fixed_base0,scalable,stackpush0
+  syntax att=enter operands=imm1,imm0
+
+  form IMMw_IMMb
+    operand   r   imm:u16      imm
+    operand   r   imm:u8       imm1
+    operand   -   stackpush:v  hidden
+    operand   rw  gpr.bp:v     hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    operand   -   gpr.bp:ssz   hidden
+      when nesting_level > 1 -> r
+    operand   -   mem:v        hidden  base=reg3  fixed_segment=ss
+      when nesting_level > 1 -> r
+    encoding  C8  default_size=d64
+
+
+instruction LEAVE  category=stack  requires=i186  tags=fixed_base0,scalable
+
+  form
+    operand   r  mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   w  gpr.bp:v    hidden
+    operand   w  gpr.sp:ssz  hidden
+    operand   r  gpr.bp:ssz  hidden
+    encoding  C9  default_size=d64
+
+
+instruction POP  category=stack  requires=i86  tags=fixed_base0,notsx,scalable,stackpop0
+  syntax att=pop{size}
+
+  form CS  tags=fixed_base0,stackpop0
+    operand   w   cs       implicit
+    operand   r   mem:i16  hidden  base=reg1  fixed_segment=ss
+    operand   rw  sp       hidden
+    encoding  0F  when opcode_0f_role == pop_cs
+
+  form DS  group=descriptor_read,enclave_illegal
+    operand   w   ds          implicit
+    operand   -   stackpop:v  hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    state     w  DS.ATTR DS.BASE DS.LIMIT
+    encoding  1F  when not64
+
+  form ES  group=descriptor_read,enclave_illegal
+    operand   w   es          implicit
+    operand   -   stackpop:v  hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    state     w  ES.ATTR ES.BASE ES.LIMIT
+    encoding  07  when not64
+
+  form FS  group=descriptor_read,enclave_illegal
+    operand   w   fs          implicit
+    operand   -   stackpop:v  hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    state     w  FS.ATTR FS.LIMIT FS.BASE
+    encoding  0F A1  default_size=d64
+
+  form GPRv_58  tags=fixed_base0,scalable,stackpop0
+    operand   w   gpr:v       opcode
+    operand   -   stackpop:v  hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    encoding  58+r     default_size=d64  when rex2 == 0
+    encoding  W0 58+r  default_size=d64  when rex2 == 1
+
+  form GPRv_8F  tags=fixed_base0,scalable,stackpop0
+    operand   w   gpr:v       rm
+    operand   -   stackpop:v  hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    encoding  8F /0  default_size=d64
+    encoding  8F /r  alternate  default_size=d64  when i86_aliases == 1 & reg >= 1
+
+  form GS  group=descriptor_read,enclave_illegal
+    operand   w   gs          implicit
+    operand   -   stackpop:v  hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    state     w  GS.ATTR GS.LIMIT GS.BASE
+    encoding  0F A9  default_size=d64
+
+  form MEMv  tags=fixed_base1,scalable,stackpop1
+    operand   w   mem:v       rm
+    operand   -   stackpop:v  hidden
+    operand   r   mem:v       hidden  base=reg1  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    encoding  8F /0  default_size=d64
+    encoding  8F /r  alternate  default_size=d64  when i86_aliases == 1 & reg >= 1
+
+  form SS  group=descriptor_read,enclave_illegal
+    operand   w   ss          implicit
+    operand   -   stackpop:v  hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    state     w  SHADOW.MOV_SS SHADOW.STI SS.ATTR SS.BASE SS.LIMIT
+    encoding  17  when not64
+
+
+instruction POP2  category=stack  requires=apx_f_n3  tags=fixed_base0,no_reg_match,scalable,stackpop0
+
+  form GPR64u64_GPR64u64_APX_N3
+    operand   w   gpr:u64        vvvv  norsp
+    operand   w   gpr:u64        rm  norsp
+    operand   -   stackpop:pair  hidden
+    operand   r   mem:pair       hidden  base=reg3  fixed_segment=ss
+    operand   rw  gpr.sp:ssz     hidden
+    encoding  EVEX.L0.NP.MAP4.W0.ND1.NF0 8F /0  default_size=f64  rules=same_destinations
+
+
+instruction POP2P  category=stack  requires=apx_f_n3  tags=fixed_base0,no_reg_match,scalable,stackpop0
+
+  form GPR64u64_GPR64u64_APX_N3
+    operand   w   gpr:u64        vvvv  norsp
+    operand   w   gpr:u64        rm  norsp
+    operand   -   stackpop:pair  hidden
+    operand   r   mem:pair       hidden  base=reg3  fixed_segment=ss
+    operand   rw  gpr.sp:ssz     hidden
+    encoding  EVEX.L0.NP.MAP4.W1.ND1.NF0 8F /0  default_size=f64  rules=same_destinations
+
+
+instruction POPA  category=stack  requires=i186  tags=fixed_base0,scalable,stackpop0
+  syntax intel=popaw  when bitness == 32
+
+  form
+    operand   -   stackpop:general_registers  hidden
+    operand   w   ax                          hidden
+    operand   w   cx                          hidden
+    operand   w   dx                          hidden
+    operand   w   bx                          hidden
+    operand   w   bp                          hidden
+    operand   w   si                          hidden
+    operand   w   di                          hidden
+    operand   r   mem:general_registers       hidden  base=reg8  fixed_segment=ss
+    operand   rw  gpr.sp:ssz                  hidden
+    encoding  o16 61  when not64
+
+
+instruction POPAD  category=stack  requires=i386  tags=fixed_base0,scalable,stackpop0
+  syntax att=popal
+
+  form
+    operand   -   stackpop:general_registers  hidden
+    operand   w   eax                         hidden
+    operand   w   ecx                         hidden
+    operand   w   edx                         hidden
+    operand   w   ebx                         hidden
+    operand   w   ebp                         hidden
+    operand   w   esi                         hidden
+    operand   w   edi                         hidden
+    operand   r   mem:general_registers       hidden  base=reg8  fixed_segment=ss
+    operand   rw  gpr.sp:ssz                  hidden
+    encoding  o32 61  when not64
+
+
+instruction POPF  category=stack  requires=i86  tags=fixed_base0,notsx,stackpop0
+  syntax att=popf{size}
+
+  form
+    operand   -   stackpop:i16  hidden
+    operand   rw  flags:u16     hidden
+    operand   r   mem:i16       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz    hidden
+    state     r?  CPL cr4
+    context   r   SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
+    context   r?  VIP
+    encoding  o16 9D
+
+
+instruction POPFD  category=stack  requires=i386  tags=fixed_base0,notsx,stackpop0
+  syntax att=popf{size}
+
+  form
+    operand   -   stackpop:i32  hidden
+    operand   rw  eflags:u32    hidden
+    operand   r   mem:i32       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz    hidden
+    state     r?  CPL
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
+    encoding  o32 9D  when not64
+
+
+instruction POPFQ  category=stack  requires=longmode  tags=fixed_base0,notsx,stackpop0
+
+  form
+    operand   -   stackpop:i64  hidden
+    operand   rw  flags:u64     hidden
+    operand   r   mem:i64       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz    hidden
+    state     r  CPL
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
+    encoding  o64 9D  default_size=d64
+
+
+instruction POPP  category=stack  requires=apx_f  extension=apxlegacy  tags=fixed_base0,scalable,stackpop0  ud=-
+
+  form GPR64
+    operand   w   gpr:i64     opcode
+    operand   -   stackpop:v  hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    encoding  REX.W 58+r  when rex2 == 1
+
+
+instruction PUSH  category=stack  requires=i86  tags=fixed_base0,scalable,stackpush0
+  syntax att=push{size}
+
+  form CS
+    operand   r   cs           implicit
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  0E  when not64
+
+  form DS
+    operand   r   ds           implicit
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  1E  when not64
+
+  form ES
+    operand   r   es           implicit
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  06  when not64
+
+  form FS
+    operand   r   fs           implicit
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  0F A0  default_size=d64
+
+  form GPRv_50
+    operand   r   gpr:v        opcode
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  50+r     default_size=d64  when rex2 == 0
+    encoding  W0 50+r  default_size=d64  when rex2 == 1
+
+  form GPRv_FFr6
+    operand   r   gpr:v        rm
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  FF /6  default_size=d64
+    encoding  FF /7  alternate  when modrm_reg_partial == 1
+
+  form GS
+    operand   r   gs           implicit
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  0F A8  default_size=d64
+
+  form IMMb  requires=i186
+    operand   r   imm:i8       imm
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg1  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  6A  default_size=d64
+
+  form IMMz  requires=i186
+    operand   r   imm:z        imm
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg1  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  68  default_size=d64
+
+  form GPR8_FEr6  tags=byteop,undocumented  when i86_aliases == 1
+    operand   r   gpr:u8        rm
+    operand   -   stackpush:16  hidden
+    operand   w   mem:u8        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz    hidden
+    encoding  FE /6
+    encoding  FE /7  alternate
+
+  form MEMb_FEr6  tags=byteop,undocumented  when i86_aliases == 1
+    operand   r   mem:u8        rm
+    operand   -   stackpush:16  hidden
+    operand   w   mem:u8        hidden  base=reg1  fixed_segment=ss
+    operand   rw  gpr.sp:ssz    hidden
+    encoding  FE /6
+    encoding  FE /7  alternate
+
+  form MEMv  tags=fixed_base1,scalable,stackpush1
+    operand   r   mem:v        rm
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg1  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  FF /6  default_size=d64
+    encoding  FF /7  alternate  when modrm_reg_partial == 1
+
+  form SS
+    operand   r   ss           implicit
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  16  when not64
+
+
+instruction PUSH2  category=stack  requires=apx_f_n3  tags=fixed_base0,scalable,stackpush0
+
+  form GPR64u64_GPR64u64_APX_N3
+    operand   r   gpr:u64         vvvv  norsp
+    operand   r   gpr:u64         rm  norsp
+    operand   -   stackpush:pair  hidden
+    operand   w   mem:pair        hidden  base=reg3  fixed_segment=ss
+    operand   rw  gpr.sp:ssz      hidden
+    encoding  EVEX.L0.NP.MAP4.W0.ND1.NF0 FF /6  default_size=f64
+
+
+instruction PUSH2P  category=stack  requires=apx_f_n3  tags=fixed_base0,scalable,stackpush0
+
+  form GPR64u64_GPR64u64_APX_N3
+    operand   r   gpr:u64         vvvv  norsp
+    operand   r   gpr:u64         rm  norsp
+    operand   -   stackpush:pair  hidden
+    operand   w   mem:pair        hidden  base=reg3  fixed_segment=ss
+    operand   rw  gpr.sp:ssz      hidden
+    encoding  EVEX.L0.NP.MAP4.W1.ND1.NF0 FF /6  default_size=f64
+
+
+instruction PUSHA  category=stack  requires=i186  tags=fixed_base0,scalable,stackpush0
+  syntax intel=pushaw  when bitness == 32
+
+  form
+    operand   -   stackpush:general_registers  hidden
+    operand   r   ax                           hidden
+    operand   r   cx                           hidden
+    operand   r   dx                           hidden
+    operand   r   bx                           hidden
+    operand   r   sp                           hidden
+    operand   r   bp                           hidden
+    operand   r   si                           hidden
+    operand   r   di                           hidden
+    operand   w   mem:general_registers        hidden  base=reg9  fixed_segment=ss
+    operand   rw  gpr.sp:ssz                   hidden
+    encoding  o16 60  when not64
+
+
+instruction PUSHAD  category=stack  requires=i386  tags=fixed_base0,scalable,stackpush0
+  syntax att=pushal
+
+  form
+    operand   -   stackpush:general_registers  hidden
+    operand   r   eax                          hidden
+    operand   r   ecx                          hidden
+    operand   r   edx                          hidden
+    operand   r   ebx                          hidden
+    operand   r   esp                          hidden
+    operand   r   ebp                          hidden
+    operand   r   esi                          hidden
+    operand   r   edi                          hidden
+    operand   w   mem:general_registers        hidden  base=reg9  fixed_segment=ss
+    operand   rw  gpr.sp:ssz                   hidden
+    encoding  o32 60  when not64
+
+
+instruction PUSHF  category=stack  requires=i86  tags=fixed_base0,stackpush0
+  syntax att=pushf{size}
+
+  form
+    operand   -   stackpush:i16  hidden
+    operand   r   flags:u16      hidden
+    operand   w   mem:i16        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz     hidden
+    state     r?  cr4
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
+    encoding  o16 9C
+
+
+instruction PUSHFD  category=stack  requires=i386  tags=fixed_base0,stackpush0
+  syntax att=pushf{size}
+
+  form
+    operand   -   stackpush:i32  hidden
+    operand   r   eflags:u32     hidden
+    operand   w   mem:i32        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz     hidden
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
+    encoding  o32 9C  when not64
+
+
+instruction PUSHFQ  category=stack  requires=longmode  tags=fixed_base0,stackpush0
+
+  form
+    operand   -   stackpush:i64  hidden
+    operand   r   flags:u64      hidden
+    operand   w   mem:i64        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz     hidden
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
+    encoding  o64 9C  default_size=d64
+
+
+instruction PUSHP  category=stack  requires=apx_f  extension=apxlegacy  tags=fixed_base0,scalable,stackpush0  ud=-
+
+  form GPR64
+    operand   r   gpr:i64      opcode
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  REX.W 50+r  when rex2 == 1

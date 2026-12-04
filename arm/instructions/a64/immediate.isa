@@ -1,0 +1,412 @@
+instruction AUTIASPPC_IMM  category=cfi  requires=pauth_lr
+  syntax arm=autiasppc
+
+  form
+    operand   r  rel:i19  imm16.x4.neg
+    operand   r  pc       hidden
+    encoding  a64 1 11 100 111 00 imm16 11111  name=AUTIASPPC_only_dp_1src_imm
+
+
+instruction AUTIBSPPC_IMM  category=cfi  requires=pauth_lr  group=pac.ib
+  syntax arm=autibsppc
+
+  form
+    operand   r  rel:i19  imm16.x4.neg
+    operand   r  pc       hidden
+    encoding  a64 1 11 100 111 01 imm16 11111  name=AUTIBSPPC_only_dp_1src_imm
+
+
+instruction EXTR  category=shift  requires=aa64
+
+  form
+    operand   w  gpr:32  Rd
+    operand   r  gpr:32  Rn
+    operand   r  gpr:32  Rm
+    operand   r  imm:u5  imms.w
+    encoding  a64 0 00 100111 0 0 Rm imms Rn Rd  name=EXTR_32_extract  when imms < 32
+    alias ror  when Rn == Rm
+
+  form
+    operand   w  gpr:64  Rd
+    operand   r  gpr:64  Rn
+    operand   r  gpr:64  Rm
+    operand   r  imm:u6  imms
+    encoding  a64 1 00 100111 1 0 Rm imms Rn Rd  name=EXTR_64_extract
+    alias ror  when Rn == Rm
+
+
+instruction ADR  category=address  requires=aa64
+
+  form
+    operand   w  gpr:64   Rd
+    operand   r  rel:i21  immhi.immlo
+    operand   r  pc       hidden
+    encoding  a64 0 immlo 100 00 immhi Rd  name=ADR_only_pcreladdr
+
+
+instruction ADRP  category=address  requires=aa64
+
+  form
+    operand   w  gpr:64   Rd
+    operand   r  rel:i33  immhi.immlo.x4096
+    operand   r  pc       hidden
+    encoding  a64 1 immlo 100 00 immhi Rd  name=ADRP_only_pcreladdr
+
+
+instruction ADD_ADDSUB_IMM  category=arithmetic  requires=aa64
+  syntax arm=add
+
+  form
+    operand   w  gprsp:32  Rd
+    operand   r  gprsp:32  Rn
+    operand   r  imm:u12   imm12
+    operand   r  imm:u1    sh.x12
+    encoding  a64 0 0 0 100010 sh imm12 Rn Rd  name=ADD_32_addsub_imm
+    alias mov  when sh == 0 & imm12 == 0 & (Rd == 31 | Rn == 31)
+
+  form
+    operand   w  gprsp:64  Rd
+    operand   r  gprsp:64  Rn
+    operand   r  imm:u12   imm12
+    operand   r  imm:u1    sh.x12
+    encoding  a64 1 0 0 100010 sh imm12 Rn Rd  name=ADD_64_addsub_imm
+    alias mov  when sh == 0 & imm12 == 0 & (Rd == 31 | Rn == 31)
+
+
+instruction ADDS_ADDSUB_IMM  category=arithmetic  requires=aa64  flags=write_nzcv
+  syntax arm=adds
+
+  form
+    operand   w  gpr:32    Rd
+    operand   r  gprsp:32  Rn
+    operand   r  imm:u12   imm12
+    operand   r  imm:u1    sh.x12
+    encoding  a64 0 0 1 100010 sh imm12 Rn Rd  name=ADDS_32S_addsub_imm
+    alias cmn  when Rd == 31
+
+  form
+    operand   w  gpr:64    Rd
+    operand   r  gprsp:64  Rn
+    operand   r  imm:u12   imm12
+    operand   r  imm:u1    sh.x12
+    encoding  a64 1 0 1 100010 sh imm12 Rn Rd  name=ADDS_64S_addsub_imm
+    alias cmn  when Rd == 31
+
+
+instruction SUB_ADDSUB_IMM  category=arithmetic  requires=aa64
+  syntax arm=sub
+
+  form
+    operand   w  gprsp:32  Rd
+    operand   r  gprsp:32  Rn
+    operand   r  imm:u12   imm12
+    operand   r  imm:u1    sh.x12
+    encoding  a64 0 1 0 100010 sh imm12 Rn Rd  name=SUB_32_addsub_imm
+
+  form
+    operand   w  gprsp:64  Rd
+    operand   r  gprsp:64  Rn
+    operand   r  imm:u12   imm12
+    operand   r  imm:u1    sh.x12
+    encoding  a64 1 1 0 100010 sh imm12 Rn Rd  name=SUB_64_addsub_imm
+
+
+instruction SUBS_ADDSUB_IMM  category=arithmetic  requires=aa64  flags=write_nzcv
+  syntax arm=subs
+
+  form
+    operand   w  gpr:32    Rd
+    operand   r  gprsp:32  Rn
+    operand   r  imm:u12   imm12
+    operand   r  imm:u1    sh.x12
+    encoding  a64 0 1 1 100010 sh imm12 Rn Rd  name=SUBS_32S_addsub_imm
+    alias cmp  when Rd == 31
+
+  form
+    operand   w  gpr:64    Rd
+    operand   r  gprsp:64  Rn
+    operand   r  imm:u12   imm12
+    operand   r  imm:u1    sh.x12
+    encoding  a64 1 1 1 100010 sh imm12 Rn Rd  name=SUBS_64S_addsub_imm
+    alias cmp  when Rd == 31
+
+
+instruction ADDG  category=arithmetic  requires=mte
+
+  form  group=-
+    operand   w  gprsp:64  Rd
+    operand   r  gprsp:64  Rn
+    operand   r  imm:u10   imm6.x16
+    operand   r  imm:u4    imm4
+    state     r  GCR_EL1
+    encoding  a64 1 0 0 100 0110 imm6 (0)(0) imm4 Rn Rd  name=ADDG_64_addsub_immtags
+
+
+instruction SUBG  category=arithmetic  requires=mte
+
+  form  group=-
+    operand   w  gprsp:64  Rd
+    operand   r  gprsp:64  Rn
+    operand   r  imm:u10   imm6.x16
+    operand   r  imm:u4    imm4
+    state     r  GCR_EL1
+    encoding  a64 1 1 0 100 0110 imm6 (0)(0) imm4 Rn Rd  name=SUBG_64_addsub_immtags
+
+
+instruction SMAX_IMM  category=compare  requires=cssc
+  syntax arm=smax
+
+  form
+    operand   w  gpr:32  Rd
+    operand   r  gpr:32  Rn
+    operand   r  imm:i8  imm8
+    encoding  a64 0 0 0 1000111 0000 imm8 Rn Rd  name=SMAX_32_minmax_imm
+
+  form
+    operand   w  gpr:64  Rd
+    operand   r  gpr:64  Rn
+    operand   r  imm:i8  imm8
+    encoding  a64 1 0 0 1000111 0000 imm8 Rn Rd  name=SMAX_64_minmax_imm
+
+
+instruction UMAX_IMM  category=compare  requires=cssc
+  syntax arm=umax
+
+  form
+    operand   w  gpr:32  Rd
+    operand   r  gpr:32  Rn
+    operand   r  imm:u8  imm8
+    encoding  a64 0 0 0 1000111 0001 imm8 Rn Rd  name=UMAX_32U_minmax_imm
+
+  form
+    operand   w  gpr:64  Rd
+    operand   r  gpr:64  Rn
+    operand   r  imm:u8  imm8
+    encoding  a64 1 0 0 1000111 0001 imm8 Rn Rd  name=UMAX_64U_minmax_imm
+
+
+instruction SMIN_IMM  category=compare  requires=cssc
+  syntax arm=smin
+
+  form
+    operand   w  gpr:32  Rd
+    operand   r  gpr:32  Rn
+    operand   r  imm:i8  imm8
+    encoding  a64 0 0 0 1000111 0010 imm8 Rn Rd  name=SMIN_32_minmax_imm
+
+  form
+    operand   w  gpr:64  Rd
+    operand   r  gpr:64  Rn
+    operand   r  imm:i8  imm8
+    encoding  a64 1 0 0 1000111 0010 imm8 Rn Rd  name=SMIN_64_minmax_imm
+
+
+instruction UMIN_IMM  category=compare  requires=cssc
+  syntax arm=umin
+
+  form
+    operand   w  gpr:32  Rd
+    operand   r  gpr:32  Rn
+    operand   r  imm:u8  imm8
+    encoding  a64 0 0 0 1000111 0011 imm8 Rn Rd  name=UMIN_32U_minmax_imm
+
+  form
+    operand   w  gpr:64  Rd
+    operand   r  gpr:64  Rn
+    operand   r  imm:u8  imm8
+    encoding  a64 1 0 0 1000111 0011 imm8 Rn Rd  name=UMIN_64U_minmax_imm
+
+
+instruction AND_LOG_IMM  category=logic  requires=aa64
+  syntax arm=and
+
+  form
+    operand   w  gprsp:32       Rd
+    operand   r  gpr:32         Rn
+    operand   r  imm:bitmask32  bitmask
+    encoding  a64 0 00 100100 0 immr imms Rn Rd  name=AND_32_log_imm  when imms not in {31,47,55,59,61,62,63}
+
+  form
+    operand   w  gprsp:64       Rd
+    operand   r  gpr:64         Rn
+    operand   r  imm:bitmask64  bitmask.N
+    encoding  a64 1 00 100100 N immr imms Rn Rd  name=AND_64_log_imm  when imms != 63 & (imms not in {31,47,55,59,61,62} | N == 1)
+
+
+instruction ORR_LOG_IMM  category=logic  requires=aa64
+  syntax arm=orr
+
+  form
+    operand   w  gprsp:32       Rd
+    operand   r  gpr:32         Rn
+    operand   r  imm:bitmask32  bitmask
+    encoding  a64 0 01 100100 0 immr imms Rn Rd  name=ORR_32_log_imm  when imms not in {31,47,55,59,61,62,63}
+    alias mov  when Rn == 31 & (imms >= 32 | imms == 16 | imms < 16 & (64 - immr) % 16 > 15 - imms | imms >= 17 & immr % 16 >= imms % 16)
+
+  form
+    operand   w  gprsp:64       Rd
+    operand   r  gpr:64         Rn
+    operand   r  imm:bitmask64  bitmask.N
+    encoding  a64 1 01 100100 N immr imms Rn Rd  name=ORR_64_log_imm  when imms != 63 & (imms not in {31,47,55,59,61,62} | N == 1)
+    alias mov  when Rn == 31 & (N == 0 | imms >= 16 & imms < 49 | imms < 16 & (64 - immr) % 16 > 15 - imms | imms >= 49 & immr % 16 >= imms % 16)
+
+
+instruction EOR_LOG_IMM  category=logic  requires=aa64
+  syntax arm=eor
+
+  form
+    operand   w  gprsp:32       Rd
+    operand   r  gpr:32         Rn
+    operand   r  imm:bitmask32  bitmask
+    encoding  a64 0 10 100100 0 immr imms Rn Rd  name=EOR_32_log_imm  when imms not in {31,47,55,59,61,62,63}
+
+  form
+    operand   w  gprsp:64       Rd
+    operand   r  gpr:64         Rn
+    operand   r  imm:bitmask64  bitmask.N
+    encoding  a64 1 10 100100 N immr imms Rn Rd  name=EOR_64_log_imm  when imms != 63 & (imms not in {31,47,55,59,61,62} | N == 1)
+
+
+instruction ANDS_LOG_IMM  category=logic  requires=aa64  flags=write_nzcv
+  syntax arm=ands
+
+  form
+    operand   w  gpr:32         Rd
+    operand   r  gpr:32         Rn
+    operand   r  imm:bitmask32  bitmask
+    encoding  a64 0 11 100100 0 immr imms Rn Rd  name=ANDS_32S_log_imm  when imms not in {31,47,55,59,61,62,63}
+    alias tst  when Rd == 31
+
+  form
+    operand   w  gpr:64         Rd
+    operand   r  gpr:64         Rn
+    operand   r  imm:bitmask64  bitmask.N
+    encoding  a64 1 11 100100 N immr imms Rn Rd  name=ANDS_64S_log_imm  when imms != 63 & (imms not in {31,47,55,59,61,62} | N == 1)
+    alias tst  when Rd == 31
+
+
+instruction MOVN  category=move  requires=aa64
+
+  form
+    operand   w  gpr:32   Rd
+    operand   r  imm:u16  imm16
+    operand   r  imm:u5   hw.w
+    encoding  a64 0 00 100101 hw imm16 Rd  name=MOVN_32_movewide  when hw < 2
+    alias mov  when (imm16 != 0 | hw == 0) & imm16 != 65535
+
+  form
+    operand   w  gpr:64   Rd
+    operand   r  imm:u16  imm16
+    operand   r  imm:u6   hw
+    encoding  a64 1 00 100101 hw imm16 Rd  name=MOVN_64_movewide
+    alias mov  when imm16 != 0 | hw == 0
+
+
+instruction MOVZ  category=move  requires=aa64
+
+  form
+    operand   w  gpr:32   Rd
+    operand   r  imm:u16  imm16
+    operand   r  imm:u5   hw.w
+    encoding  a64 0 10 100101 hw imm16 Rd  name=MOVZ_32_movewide  when hw < 2
+    alias mov  when imm16 != 0 | hw == 0
+
+  form
+    operand   w  gpr:64   Rd
+    operand   r  imm:u16  imm16
+    operand   r  imm:u6   hw
+    encoding  a64 1 10 100101 hw imm16 Rd  name=MOVZ_64_movewide
+    alias mov  when imm16 != 0 | hw == 0
+
+
+instruction MOVK  category=move  requires=aa64
+
+  form
+    operand   rw  gpr:32   Rd
+    operand   r   imm:u16  imm16
+    operand   r   imm:u5   hw.w
+    encoding  a64 0 11 100101 hw imm16 Rd  name=MOVK_32_movewide  when hw < 2
+
+  form
+    operand   rw  gpr:64   Rd
+    operand   r   imm:u16  imm16
+    operand   r   imm:u6   hw
+    encoding  a64 1 11 100101 hw imm16 Rd  name=MOVK_64_movewide
+
+
+instruction SBFM  category=bit  requires=aa64
+
+  form
+    operand   w  gpr:32  Rd
+    operand   r  gpr:32  Rn
+    operand   r  imm:u6  immr
+    operand   r  imm:u6  imms
+    encoding  a64 0 00 100110 0 immr imms Rn Rd  name=SBFM_32M_bitfield  when immr[5] == 0 & imms[5] == 0
+    alias sxtb  when immr == 0 & imms == 7
+    alias sxth  when immr == 0 & imms == 15
+    alias asr  when imms == 31
+    alias sbfiz  when imms < immr
+    alias sbfx
+
+  form
+    operand   w  gpr:64  Rd
+    operand   r  gpr:64  Rn
+    operand   r  imm:u6  immr
+    operand   r  imm:u6  imms
+    encoding  a64 1 00 100110 1 immr imms Rn Rd  name=SBFM_64M_bitfield
+    alias sxtb  when immr == 0 & imms == 7
+    alias sxth  when immr == 0 & imms == 15
+    alias sxtw  when immr == 0 & imms == 31
+    alias asr  when imms == 63
+    alias sbfiz  when imms < immr
+    alias sbfx
+
+
+instruction BFM  category=bit  requires=aa64
+
+  form
+    operand   rw  gpr:32  Rd
+    operand   r   gpr:32  Rn
+    operand   r   imm:u6  immr
+    operand   r   imm:u6  imms
+    encoding  a64 0 01 100110 0 immr imms Rn Rd  name=BFM_32M_bitfield  when immr[5] == 0 & imms[5] == 0
+    alias bfc  when Rn == 31 & imms < immr
+    alias bfi  when Rn != 31 & imms < immr
+    alias bfxil  when imms >= immr
+
+  form
+    operand   rw  gpr:64  Rd
+    operand   r   gpr:64  Rn
+    operand   r   imm:u6  immr
+    operand   r   imm:u6  imms
+    encoding  a64 1 01 100110 1 immr imms Rn Rd  name=BFM_64M_bitfield
+    alias bfc  when Rn == 31 & imms < immr
+    alias bfi  when Rn != 31 & imms < immr
+    alias bfxil  when imms >= immr
+
+
+instruction UBFM  category=bit  requires=aa64
+
+  form
+    operand   w  gpr:32  Rd
+    operand   r  gpr:32  Rn
+    operand   r  imm:u6  immr
+    operand   r  imm:u6  imms
+    encoding  a64 0 10 100110 0 immr imms Rn Rd  name=UBFM_32M_bitfield  when immr[5] == 0 & imms[5] == 0
+    alias uxtb  when immr == 0 & imms == 7
+    alias uxth  when immr == 0 & imms == 15
+    alias lsr  when imms == 31
+    alias lsl  when imms != 31 & immr == imms + 1
+    alias ubfiz  when imms < immr
+    alias ubfx
+
+  form
+    operand   w  gpr:64  Rd
+    operand   r  gpr:64  Rn
+    operand   r  imm:u6  immr
+    operand   r  imm:u6  imms
+    encoding  a64 1 10 100110 1 immr imms Rn Rd  name=UBFM_64M_bitfield
+    alias lsr  when imms == 63
+    alias lsl  when imms != 63 & immr == imms + 1
+    alias ubfiz  when imms < immr
+    alias ubfx

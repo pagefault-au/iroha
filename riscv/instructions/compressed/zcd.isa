@@ -1,0 +1,32 @@
+instruction C.FLD  category=fp_load  requires=zcd
+
+  form
+    operand   w  fpr:f64  rd_p
+    operand   r  mem:f64  rs1_p  displacement=uimm
+    encoding  001 uimm[5:3] rs1_p uimm[7:6] rd_p 00
+
+
+instruction C.FSD  category=fp_store  requires=zcd  group=store,fp
+
+  form
+    operand   r  fpr:f64  rs2_p
+    operand   w  mem:f64  rs1_p  displacement=uimm
+    encoding  101 uimm[5:3] rs1_p uimm[7:6] rs2_p 00
+
+
+instruction C.FLDSP  category=fp_load  requires=zcd
+
+  form
+    operand   w  fpr:f64      rd
+    operand   r  mem:f64      base=reg1  displacement=uimm
+    operand   r  gpr.sp:xlen  hidden
+    encoding  001 uimm[5] rd uimm[4:3|8:6] 10
+
+
+instruction C.FSDSP  category=fp_store  requires=zcd  group=store,fp
+
+  form
+    operand   r  fpr:f64      rs2
+    operand   w  mem:f64      base=reg1  displacement=uimm
+    operand   r  gpr.sp:xlen  hidden
+    encoding  101 uimm[5:3|8:6] rs2 10  when feature.zcd == 1

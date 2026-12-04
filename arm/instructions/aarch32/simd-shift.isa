@@ -1,0 +1,403 @@
+instruction VSHR  category=shift  requires=aa32  extension=fpsimd  group=simd32  when (L == 1 | imm6 >= 8)
+
+  form
+    operand   w  dreg:Td.imm6.L  Dd
+    operand   r  dreg:Td.imm6.L  Dm
+    operand   r  imm:u7          rshift.L
+    encoding  a32 1111001 U 1 D imm6 Vd 0000 L 0 M 1 Vm  name=VSHR_A1_D
+
+  form
+    operand   w  qreg:Tq.imm6.L  Qd
+    operand   r  qreg:Tq.imm6.L  Qm
+    operand   r  imm:u7          rshift.L
+    encoding  a32 1111001 U 1 D imm6 Vd 0000 L 1 M 1 Vm  name=VSHR_A1_Q
+
+  form  flags=test_nzcv
+    operand   w  dreg:Td.imm6.L  Dd
+    operand   r  dreg:Td.imm6.L  Dm
+    operand   r  imm:u7          rshift.L
+    encoding  t32 111 U 11111 D imm6 Vd 0000 L 0 M 1 Vm  name=VSHR_T1_D
+
+  form  flags=test_nzcv
+    operand   w  qreg:Tq.imm6.L  Qd
+    operand   r  qreg:Tq.imm6.L  Qm
+    operand   r  imm:u7          rshift.L
+    encoding  t32 111 U 11111 D imm6 Vd 0000 L 1 M 1 Vm  name=VSHR_T1_Q
+
+
+instruction VSRA  category=shift  requires=aa32  extension=fpsimd  group=simd32  when (L == 1 | imm6 >= 8)
+
+  form
+    operand   rw  dreg:Td.imm6.L  Dd
+    operand   r   dreg:Td.imm6.L  Dm
+    operand   r   imm:u7          rshift.L
+    encoding  a32 1111001 U 1 D imm6 Vd 0001 L 0 M 1 Vm  name=VSRA_A1_D
+
+  form
+    operand   rw  qreg:Tq.imm6.L  Qd
+    operand   r   qreg:Tq.imm6.L  Qm
+    operand   r   imm:u7          rshift.L
+    encoding  a32 1111001 U 1 D imm6 Vd 0001 L 1 M 1 Vm  name=VSRA_A1_Q
+
+  form  flags=test_nzcv
+    operand   rw  dreg:Td.imm6.L  Dd
+    operand   r   dreg:Td.imm6.L  Dm
+    operand   r   imm:u7          rshift.L
+    encoding  t32 111 U 11111 D imm6 Vd 0001 L 0 M 1 Vm  name=VSRA_T1_D
+
+  form  flags=test_nzcv
+    operand   rw  qreg:Tq.imm6.L  Qd
+    operand   r   qreg:Tq.imm6.L  Qm
+    operand   r   imm:u7          rshift.L
+    encoding  t32 111 U 11111 D imm6 Vd 0001 L 1 M 1 Vm  name=VSRA_T1_Q
+
+
+instruction VMOVL  category=convert  requires=aa32  extension=fpsimd  group=simd32  when imm3H in {1,2,4}
+
+  form
+    operand   w  qreg:Tq2.U.imm3H  Qd
+    operand   r  dreg:Td.U.imm3H   Dm
+    encoding  a32 1111 0 01 U 1 D imm3H 000 Vd 1010 0 0 M 1 Vm  name=VMOVL_A1
+
+  form  flags=test_nzcv
+    operand   w  qreg:Tq2.U.imm3H  Qd
+    operand   r  dreg:Td.U.imm3H   Dm
+    encoding  t32 111 U 11 11 1 D imm3H 000 Vd 1010 0 0 M 1 Vm  name=VMOVL_T1
+
+
+instruction VSHLL  category=shift  requires=aa32  extension=fpsimd  group=simd32
+
+  form
+    operand   w  qreg:Tq2.U.imm6  Qd
+    operand   r  dreg:Td.U.imm6   Dm
+    operand   r  imm:u5           lshift.imm6
+    encoding  a32 1111 0 01 U 1 D imm6 Vd 1010 0 0 M 1 Vm  name=VSHLL_A1  when imm6 >= 8 & imm6 not in {8,16,32}
+
+  form
+    operand   w  qreg:Tq2  Qd
+    operand   r  dreg:Td   Dm
+    operand   r  imm:u6    esize.bits
+    encoding  a32 1111 0 01 1 1 D 11 size 10 Vd 0 0110 0 M 0 Vm  name=VSHLL_A2  when size != 3
+
+  form  flags=test_nzcv
+    operand   w  qreg:Tq2.U.imm6  Qd
+    operand   r  dreg:Td.U.imm6   Dm
+    operand   r  imm:u5           lshift.imm6
+    encoding  t32 111 U 11 11 1 D imm6 Vd 1010 0 0 M 1 Vm  name=VSHLL_T1  when imm6 >= 8 & imm6 not in {8,16,32}
+
+  form  flags=test_nzcv
+    operand   w  qreg:Tq2  Qd
+    operand   r  dreg:Td   Dm
+    operand   r  imm:u6    esize.bits
+    encoding  t32 111 1 11 11 1 D 11 size 10 Vd 0 0110 0 M 0 Vm  name=VSHLL_T2  when size != 3
+
+
+instruction VRSHR  category=fixed_point  requires=aa32  extension=fpsimd  group=simd32  when (L == 1 | imm6 >= 8)
+
+  form
+    operand   w  dreg:Td.imm6.L  Dd
+    operand   r  dreg:Td.imm6.L  Dm
+    operand   r  imm:u7          rshift.L
+    encoding  a32 1111001 U 1 D imm6 Vd 0010 L 0 M 1 Vm  name=VRSHR_A1_D
+
+  form
+    operand   w  qreg:Tq.imm6.L  Qd
+    operand   r  qreg:Tq.imm6.L  Qm
+    operand   r  imm:u7          rshift.L
+    encoding  a32 1111001 U 1 D imm6 Vd 0010 L 1 M 1 Vm  name=VRSHR_A1_Q
+
+  form  flags=test_nzcv
+    operand   w  dreg:Td.imm6.L  Dd
+    operand   r  dreg:Td.imm6.L  Dm
+    operand   r  imm:u7          rshift.L
+    encoding  t32 111 U 11111 D imm6 Vd 0010 L 0 M 1 Vm  name=VRSHR_T1_D
+
+  form  flags=test_nzcv
+    operand   w  qreg:Tq.imm6.L  Qd
+    operand   r  qreg:Tq.imm6.L  Qm
+    operand   r  imm:u7          rshift.L
+    encoding  t32 111 U 11111 D imm6 Vd 0010 L 1 M 1 Vm  name=VRSHR_T1_Q
+
+
+instruction VRSRA  category=fixed_point  requires=aa32  extension=fpsimd  group=simd32  when (L == 1 | imm6 >= 8)
+
+  form
+    operand   rw  dreg:Td.imm6.L  Dd
+    operand   r   dreg:Td.imm6.L  Dm
+    operand   r   imm:u7          rshift.L
+    encoding  a32 1111001 U 1 D imm6 Vd 0011 L 0 M 1 Vm  name=VRSRA_A1_Q
+
+  form
+    operand   rw  qreg:Tq.imm6.L  Qd
+    operand   r   qreg:Tq.imm6.L  Qm
+    operand   r   imm:u7          rshift.L
+    encoding  a32 1111001 U 1 D imm6 Vd 0011 L 1 M 1 Vm  name=VRSRA_A1_D
+
+  form  flags=test_nzcv
+    operand   rw  dreg:Td.imm6.L  Dd
+    operand   r   dreg:Td.imm6.L  Dm
+    operand   r   imm:u7          rshift.L
+    encoding  t32 111 U 11111 D imm6 Vd 0011 L 0 M 1 Vm  name=VRSRA_T1_D
+
+  form  flags=test_nzcv
+    operand   rw  qreg:Tq.imm6.L  Qd
+    operand   r   qreg:Tq.imm6.L  Qm
+    operand   r   imm:u7          rshift.L
+    encoding  t32 111 U 11111 D imm6 Vd 0011 L 1 M 1 Vm  name=VRSRA_T1_Q
+
+
+instruction VQSHL_I  category=fixed_point  requires=aa32  extension=fpsimd  group=simd32  when (L == 1 | imm6 >= 8)
+  syntax arm=vqshl
+  state     w?  aarch32.FPSCR.QC
+
+  form
+    operand   w  dreg:Td.imm6.L  Dd
+    operand   r  dreg:Td.imm6.L  Dm
+    operand   r  imm:u6          lshift.L
+    encoding  a32 1111001 U 1 D imm6 Vd 011 1 L 0 M 1 Vm  name=VQSHL_i_A1_D
+
+  form
+    syntax arm=vqshlu
+    operand   w  dreg:Td.imm6.L  Dd
+    operand   r  dreg:Td.imm6.L  Dm
+    operand   r  imm:u6          lshift.L
+    encoding  a32 1111001 1 1 D imm6 Vd 011 0 L 0 M 1 Vm  name=VQSHLU_i_A1_D
+
+  form
+    operand   w  qreg:Tq.imm6.L  Qd
+    operand   r  qreg:Tq.imm6.L  Qm
+    operand   r  imm:u6          lshift.L
+    encoding  a32 1111001 U 1 D imm6 Vd 011 1 L 1 M 1 Vm  name=VQSHL_i_A1_Q
+
+  form
+    syntax arm=vqshlu
+    operand   w  qreg:Tq.imm6.L  Qd
+    operand   r  qreg:Tq.imm6.L  Qm
+    operand   r  imm:u6          lshift.L
+    encoding  a32 1111001 1 1 D imm6 Vd 011 0 L 1 M 1 Vm  name=VQSHLU_i_A1_Q
+
+  form  flags=test_nzcv
+    operand   w  dreg:Td.imm6.L  Dd
+    operand   r  dreg:Td.imm6.L  Dm
+    operand   r  imm:u6          lshift.L
+    encoding  t32 111 U 11111 D imm6 Vd 011 1 L 0 M 1 Vm  name=VQSHL_i_T1_D
+
+  form  flags=test_nzcv
+    syntax arm=vqshlu
+    operand   w  dreg:Td.imm6.L  Dd
+    operand   r  dreg:Td.imm6.L  Dm
+    operand   r  imm:u6          lshift.L
+    encoding  t32 111 1 11111 D imm6 Vd 011 0 L 0 M 1 Vm  name=VQSHLU_i_T1_D
+
+  form  flags=test_nzcv
+    operand   w  qreg:Tq.imm6.L  Qd
+    operand   r  qreg:Tq.imm6.L  Qm
+    operand   r  imm:u6          lshift.L
+    encoding  t32 111 U 11111 D imm6 Vd 011 1 L 1 M 1 Vm  name=VQSHL_i_T1_Q
+
+  form  flags=test_nzcv
+    syntax arm=vqshlu
+    operand   w  qreg:Tq.imm6.L  Qd
+    operand   r  qreg:Tq.imm6.L  Qm
+    operand   r  imm:u6          lshift.L
+    encoding  t32 111 1 11111 D imm6 Vd 011 0 L 1 M 1 Vm  name=VQSHLU_i_T1_Q
+
+
+instruction VQSHRN  category=fixed_point  requires=aa32  extension=fpsimd  group=simd32  when imm6 >= 8
+  state     w?  aarch32.FPSCR.QC
+
+  form
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  a32 1111001 U 1 D imm6 Vd 100 1 0 0 M 1 Vm  name=VQSHRN_A1
+
+  form
+    syntax arm=vqshrun
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  a32 1111001 1 1 D imm6 Vd 100 0 0 0 M 1 Vm  name=VQSHRUN_A1
+
+  form  flags=test_nzcv
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  t32 111 U 11111 D imm6 Vd 100 1 0 0 M 1 Vm  name=VQSHRN_T1
+
+  form  flags=test_nzcv
+    syntax arm=vqshrun
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  t32 111 1 11111 D imm6 Vd 100 0 0 0 M 1 Vm  name=VQSHRUN_T1
+
+
+instruction VQRSHRN  category=fixed_point  requires=aa32  extension=fpsimd  group=simd32  when imm6 >= 8
+  state     w?  aarch32.FPSCR.QC
+
+  form
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  a32 1111001 U 1 D imm6 Vd 100 1 0 1 M 1 Vm  name=VQRSHRN_A1
+
+  form
+    syntax arm=vqrshrun
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  a32 1111001 1 1 D imm6 Vd 100 0 0 1 M 1 Vm  name=VQRSHRUN_A1
+
+  form  flags=test_nzcv
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  t32 111 U 11111 D imm6 Vd 100 1 0 1 M 1 Vm  name=VQRSHRN_T1
+
+  form  flags=test_nzcv
+    syntax arm=vqrshrun
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  t32 111 1 11111 D imm6 Vd 100 0 0 1 M 1 Vm  name=VQRSHRUN_T1
+
+
+instruction VCVT_XS  category=fp_convert  requires=aa32  extension=fpsimd  group=simd32.exceptions  when imm6 >= 32 & (op[1] == 1 | feature.fp16 == 1) & (op[1] == 1 | (imm6[4] != 0 | imm6[5] != 1))
+  syntax arm=vcvt
+
+  form
+    operand   w  dreg:Td.U.op  Dd
+    operand   r  dreg:Td.U.op  Dm
+    operand   r  imm:u5        fbits.imm6
+    encoding  a32 1111001 U 1 D imm6 Vd 11 op:2 0 0 M 1 Vm  name=VCVT_xs_A1_D
+
+  form
+    operand   w  qreg:Tq.U.op  Qd
+    operand   r  qreg:Tq.U.op  Qm
+    operand   r  imm:u5        fbits.imm6
+    encoding  a32 1111001 U 1 D imm6 Vd 11 op:2 0 1 M 1 Vm  name=VCVT_xs_A1_Q
+
+  form  flags=test_nzcv
+    operand   w  dreg:Td.U.op  Dd
+    operand   r  dreg:Td.U.op  Dm
+    operand   r  imm:u5        fbits.imm6
+    encoding  t32 111 U 11111 D imm6 Vd 11 op:2 0 0 M 1 Vm  name=VCVT_xs_T1_D
+
+  form  flags=test_nzcv
+    operand   w  qreg:Tq.U.op  Qd
+    operand   r  qreg:Tq.U.op  Qm
+    operand   r  imm:u5        fbits.imm6
+    encoding  t32 111 U 11111 D imm6 Vd 11 op:2 0 1 M 1 Vm  name=VCVT_xs_T1_Q
+
+
+instruction VSHL_I  category=shift  requires=aa32  extension=fpsimd  group=simd32  when (L == 1 | imm6 >= 8)
+  syntax arm=vshl
+
+  form
+    operand   w  dreg:Td.imm6.L  Dd
+    operand   r  dreg:Td.imm6.L  Dm
+    operand   r  imm:u6          lshift.L
+    encoding  a32 1111001 0 1 D imm6 Vd 0101 L 0 M 1 Vm  name=VSHL_i_A1_D
+
+  form
+    operand   w  qreg:Tq.imm6.L  Qd
+    operand   r  qreg:Tq.imm6.L  Qm
+    operand   r  imm:u6          lshift.L
+    encoding  a32 1111001 0 1 D imm6 Vd 0101 L 1 M 1 Vm  name=VSHL_i_A1_Q
+
+  form  flags=test_nzcv
+    operand   w  dreg:Td.imm6.L  Dd
+    operand   r  dreg:Td.imm6.L  Dm
+    operand   r  imm:u6          lshift.L
+    encoding  t32 111 0 11111 D imm6 Vd 0101 L 0 M 1 Vm  name=VSHL_i_T1_D
+
+  form  flags=test_nzcv
+    operand   w  qreg:Tq.imm6.L  Qd
+    operand   r  qreg:Tq.imm6.L  Qm
+    operand   r  imm:u6          lshift.L
+    encoding  t32 111 0 11111 D imm6 Vd 0101 L 1 M 1 Vm  name=VSHL_i_T1_Q
+
+
+instruction VSHRN  category=shift  requires=aa32  extension=fpsimd  group=simd32  when imm6 >= 8
+
+  form
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  a32 1111 0 01 0 1 D imm6 Vd 1000 0 0 M 1 Vm  name=VSHRN_A1
+
+  form  flags=test_nzcv
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  t32 111 0 11 11 1 D imm6 Vd 1000 0 0 M 1 Vm  name=VSHRN_T1
+
+
+instruction VRSHRN  category=fixed_point  requires=aa32  extension=fpsimd  group=simd32  when imm6 >= 8
+
+  form
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  a32 1111 0 01 0 1 D imm6 Vd 1000 0 1 M 1 Vm  name=VRSHRN_A1
+
+  form  flags=test_nzcv
+    operand   w  dreg:Td.imm6   Dd
+    operand   r  qreg:Tq2.imm6  Qm
+    operand   r  imm:u6         rshift.imm6
+    encoding  t32 111 0 11 11 1 D imm6 Vd 1000 0 1 M 1 Vm  name=VRSHRN_T1
+
+
+instruction VSRI  category=shift  requires=aa32  extension=fpsimd  group=simd32  when (L == 1 | imm6 >= 8)
+
+  form
+    operand   rw  dreg:Td.imm6.L  Dd
+    operand   r   dreg:Td.imm6.L  Dm
+    operand   r   imm:u7          rshift.L
+    encoding  a32 1111001 1 1 D imm6 Vd 0100 L 0 M 1 Vm  name=VSRI_A1_D
+
+  form
+    operand   rw  qreg:Tq.imm6.L  Qd
+    operand   r   qreg:Tq.imm6.L  Qm
+    operand   r   imm:u7          rshift.L
+    encoding  a32 1111001 1 1 D imm6 Vd 0100 L 1 M 1 Vm  name=VSRI_A1_Q
+
+  form  flags=test_nzcv
+    operand   rw  dreg:Td.imm6.L  Dd
+    operand   r   dreg:Td.imm6.L  Dm
+    operand   r   imm:u7          rshift.L
+    encoding  t32 111 1 11111 D imm6 Vd 0100 L 0 M 1 Vm  name=VSRI_T1_D
+
+  form  flags=test_nzcv
+    operand   rw  qreg:Tq.imm6.L  Qd
+    operand   r   qreg:Tq.imm6.L  Qm
+    operand   r   imm:u7          rshift.L
+    encoding  t32 111 1 11111 D imm6 Vd 0100 L 1 M 1 Vm  name=VSRI_T1_Q
+
+
+instruction VSLI  category=shift  requires=aa32  extension=fpsimd  group=simd32  when (L == 1 | imm6 >= 8)
+
+  form
+    operand   rw  dreg:Td.imm6.L  Dd
+    operand   r   dreg:Td.imm6.L  Dm
+    operand   r   imm:u6          lshift.L
+    encoding  a32 1111001 1 1 D imm6 Vd 0101 L 0 M 1 Vm  name=VSLI_A1_D
+
+  form
+    operand   rw  qreg:Tq.imm6.L  Qd
+    operand   r   qreg:Tq.imm6.L  Qm
+    operand   r   imm:u6          lshift.L
+    encoding  a32 1111001 1 1 D imm6 Vd 0101 L 1 M 1 Vm  name=VSLI_A1_Q
+
+  form  flags=test_nzcv
+    operand   rw  dreg:Td.imm6.L  Dd
+    operand   r   dreg:Td.imm6.L  Dm
+    operand   r   imm:u6          lshift.L
+    encoding  t32 111 1 11111 D imm6 Vd 0101 L 0 M 1 Vm  name=VSLI_T1_D
+
+  form  flags=test_nzcv
+    operand   rw  qreg:Tq.imm6.L  Qd
+    operand   r   qreg:Tq.imm6.L  Qm
+    operand   r   imm:u6          lshift.L
+    encoding  t32 111 1 11111 D imm6 Vd 0101 L 1 M 1 Vm  name=VSLI_T1_Q

@@ -1,0 +1,92 @@
+instruction PSMASH  category=system  requires=snp  flags=arithmetic_preserve_cf
+
+  form RAX
+    operand   r  rax  hidden
+    operand   w  eax  hidden
+    state     r   MSR.RMP_BASE MSR.RMP_CFG SVM.GUEST_MODE
+    state     r?  MSR.RMP_END VMCB.GUEST_ASID
+    state     w?  TLB.RMP_INVALIDATE
+    context   r  MSR.SYSCFG.SECURE_NESTED_PAGING_EN
+    encoding  F3 0F 01 FF  when mode64
+
+
+instruction PVALIDATE  category=system  requires=snp  flags=arithmetic
+
+  form RAX_ECX_EDX
+    operand   r   gpr.ax:asz  hidden
+    operand   r   ecx         hidden
+    operand   r?  edx         hidden
+    operand   w   eax         hidden
+    state     r   CPL CPUID.1.0.EDX CPUID.80000001.0.EDX EFER MSR.RMP_BASE MSR.RMP_CFG MSR.SEV_STATUS PDPTE0 PDPTE1 PDPTE2 PDPTE3 SNP.VMPL
+    state     r   SVM.GUEST_MODE TLB.ALL_AT TLB.NONGLOBAL_AT cr0 cr4
+    state     r?  CPUID.80000008.0.EAX CPUID.MAXPHYADDR MSR.PKRS MSR.RMP_END PKRU VMCB.GUEST_ASID cr3
+    state     r?  DS.BASE
+    encoding  F2 0F 01 FF
+
+
+instruction RMPADJUST  category=system  requires=snp  flags=arithmetic_preserve_cf
+
+  form RAX_RCX_RDX
+    operand   r  rax  hidden
+    operand   r  rcx  hidden
+    operand   r  rdx  hidden
+    operand   w  eax  hidden
+    state     r   CPL CPUID.1.0.EDX CPUID.80000001.0.EDX EFER MSR.RMP_BASE MSR.RMP_CFG PDPTE0 PDPTE1 PDPTE2 PDPTE3 SNP.VMPL SVM.GUEST_MODE
+    state     r   TLB.ALL_AT TLB.NONGLOBAL_AT cr0 cr4
+    state     r?  CPUID.80000008.0.EAX CPUID.MAXPHYADDR MSR.PKRS MSR.RMP_END PKRU VMCB.GUEST_ASID cr3
+    context   r  MSR.SEV_STATUS.SNP_ACTIVE
+    encoding  F3 0F 01 FE  when mode64
+
+
+instruction RMPCHKD  category=system  requires=rmpchkd  flags=rmp_dirty  group=ring0
+
+  form RAX_RCX
+    operand   rw?  rax  hidden
+    operand   rw?  rcx  hidden
+    context   r  MSR.SEV_STATUS.SNP_ACTIVE
+    encoding  F3 0F 01 FC  when feature.rmpchkd == 1 & mode64
+
+
+instruction RMPOPT  category=system  requires=rmpopt  flags=write_carry  group=ring0
+
+  form RAX_RCX
+    operand   r  rax  hidden
+    operand   r  rcx  hidden
+    context   r  MSR.RMPOPT_BASE.RMPOPT_EN
+    encoding  F2 0F 01 FC  when feature.rmpopt == 1 & mode64
+
+
+instruction RMPQUERY  category=system  requires=rmpquery  flags=arithmetic_preserve_cf  group=ring0
+
+  form RAX_RCX_RDX
+    operand   r    rax  hidden
+    operand   w?   rcx  hidden
+    operand   rw?  rdx  hidden
+    operand   w    eax  hidden
+    context   r  MSR.SEV_STATUS.SNP_ACTIVE
+    encoding  F3 0F 01 FD  when mode64
+
+
+instruction RMPREAD  category=system  requires=rmpread  flags=arithmetic_preserve_cf  tags=fixed_base0  group=ring0
+
+  form RAX_RCX
+    operand   r   rax         hidden
+    operand   w?  mem:[4]u32  hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r   gpr.cx:asz  hidden
+    operand   w   eax         hidden
+    context   r  MSR.SYSCFG.SECURE_NESTED_PAGING_EN
+    encoding  F2 0F 01 FD  when mode64
+
+
+instruction RMPUPDATE  category=system  requires=snp  flags=arithmetic_preserve_cf  tags=fixed_base0
+
+  form RAX_RCX
+    operand   r   rax         hidden
+    operand   r?  mem:[4]u32  hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?  gpr.cx:asz  hidden
+    operand   w   eax         hidden
+    state     r   MSR.RMP_BASE MSR.RMP_CFG SVM.GUEST_MODE
+    state     r?  MSR.RMP_END VMCB.GUEST_ASID
+    state     w?  TLB.RMP_INVALIDATE
+    context   r  MSR.SYSCFG.SECURE_NESTED_PAGING_EN
+    encoding  F2 0F 01 FE  when mode64

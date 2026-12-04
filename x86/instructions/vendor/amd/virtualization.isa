@@ -1,0 +1,97 @@
+instruction CLGI  category=system  requires=svm
+
+  form
+    context   r  EFER SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4
+    encoding  0F 01 DD
+
+
+instruction INVLPGA  category=system  requires=svm
+  syntax operands=-
+
+  form ArAX_ECX
+    operand   r  gpr.ax:asz  implicit
+    operand   r  ecx         implicit
+    state     w  TLB.INVALIDATE
+    context   r  EFER SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
+    encoding  0F 01 DF
+
+
+instruction SKINIT  category=system  requires=svm_skinit
+  syntax operands=-
+
+  form EAX
+    operand   rw  eax  implicit
+    state     r   CPUID.1.0.EAX
+    state     w   CS.ATTR CS.BASE CS.LIMIT DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT FS.ATTR FS.LIMIT gdtr GS.ATTR GS.LIMIT idtr
+    state     w   LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.VM_CR SS.ATTR SS.BASE SS.LIMIT TR.ATTR TR.BASE TR.LIMIT cr0 cr2 cr3 cr4 cr8 cs dr0
+    state     w   dr1 dr2 dr3 dr6 dr7 ds es fs FS.BASE gs GS.BASE ldtr r10 r11 r12 r13 r14 r15 r8 r9 rbp rbx rcx rdi rdx flags ip rsi rsp
+    state     w   ss tr
+    state     rw  EFER
+    context   r  CPUID.80000001.0.ECX CPUID.8000000A.0.EDX SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4
+    encoding  0F 01 DE
+
+
+instruction STGI  category=system  requires=svm_skinit
+
+  form
+    context   r  CPUID.80000001.0.ECX CPUID.8000000A.0.EDX EFER SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4
+    encoding  0F 01 DC
+
+
+instruction VMGEXIT  category=system  requires=sev_es
+
+  form
+    operand   r  rax  hidden
+    encoding  0F 01 D9  when feature.sev_es == 1 & rep[2:1] == 1 & sev_es_guest == 1
+
+
+instruction VMLOAD  category=system  requires=svm
+  syntax operands=-
+
+  form ArAX
+    operand   r  gpr.ax:asz  implicit
+    state     w  FS.LIMIT FS.ATTR GS.LIMIT GS.ATTR LDTR.BASE LDTR.LIMIT LDTR.ATTR MSR.CSTAR MSR.FMASK MSR.KERNEL_GS_BASE MSR.LSTAR
+    state     w  MSR.STAR MSR.SYSENTER_CS MSR.SYSENTER_EIP MSR.SYSENTER_ESP TR.BASE TR.LIMIT TR.ATTR fs FS.BASE gs GS.BASE ldtr tr
+    state     r  VMCB.FS.ATTR VMCB.FS.BASE VMCB.FS.LIMIT VMCB.FS.SEL VMCB.GS.ATTR VMCB.GS.BASE VMCB.GS.LIMIT VMCB.GS.SEL
+    state     r  VMCB.LDTR.ATTR VMCB.LDTR.BASE VMCB.LDTR.LIMIT VMCB.LDTR.SEL VMCB.MSR.CSTAR VMCB.MSR.FMASK VMCB.MSR.KERNEL_GS_BASE
+    state     r  VMCB.MSR.LSTAR VMCB.MSR.STAR VMCB.MSR.SYSENTER_CS VMCB.MSR.SYSENTER_EIP VMCB.MSR.SYSENTER_ESP VMCB.TR.ATTR
+    state     r  VMCB.TR.BASE VMCB.TR.LIMIT VMCB.TR.SEL
+    context   r  CPUID.MAXPHYADDR EFER GPR0 SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4
+    encoding  0F 01 DA
+
+
+instruction VMMCALL  category=system  requires=svm  ud=-
+
+  form  group=-
+    context   r  EFER SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4
+    encoding  0F 01 D9  when (rep == 0 | feature.sev_es == 0 | sev_es_guest == 0)
+
+
+instruction VMRUN  category=system  requires=svm
+  syntax operands=-
+
+  form ArAX
+    operand   rw  gpr.ax:asz  implicit
+    state     rw  CPL EFER gdtr idtr SVM.GUEST_MODE cr0 cr3 cr4 cs ds es flags rsp ss
+    state     w   CS.BASE CS.LIMIT DS.BASE DS.LIMIT ES.BASE ES.LIMIT SS.BASE SS.LIMIT SVM.VMCB_PA cr2 dr6 dr7 ip
+    state     r   NEXT_RIP VMCB.CPL VMCB.CR0 VMCB.CR2 VMCB.CR3 VMCB.CR4 VMCB.CS.ATTR VMCB.CS.BASE VMCB.CS.LIMIT VMCB.CS.SEL VMCB.DR6
+    state     r   VMCB.DR7 VMCB.DS.ATTR VMCB.DS.BASE VMCB.DS.LIMIT VMCB.DS.SEL VMCB.EFER VMCB.ES.ATTR VMCB.ES.BASE VMCB.ES.LIMIT
+    state     r   VMCB.ES.SEL VMCB.GDTR.BASE VMCB.GDTR.LIMIT VMCB.IDTR.BASE VMCB.IDTR.LIMIT VMCB.RAX VMCB.RFLAGS VMCB.RIP VMCB.RSP
+    state     r   VMCB.SS.ATTR VMCB.SS.BASE VMCB.SS.LIMIT VMCB.SS.SEL
+    context   r  CPUID.MAXPHYADDR VMCB.INTERCEPT_VECTOR_4
+    encoding  0F 01 D8
+
+
+instruction VMSAVE  category=system  requires=svm
+  syntax operands=-
+
+  form
+    operand   r  gpr.ax:asz  implicit
+    state     r  FS.LIMIT FS.ATTR GS.LIMIT GS.ATTR LDTR.BASE LDTR.LIMIT LDTR.ATTR MSR.CSTAR MSR.FMASK MSR.KERNEL_GS_BASE MSR.LSTAR
+    state     r  MSR.STAR MSR.SYSENTER_CS MSR.SYSENTER_EIP MSR.SYSENTER_ESP TR.BASE TR.LIMIT TR.ATTR fs FS.BASE gs GS.BASE ldtr tr
+    state     w  VMCB.FS.ATTR VMCB.FS.BASE VMCB.FS.LIMIT VMCB.FS.SEL VMCB.GS.ATTR VMCB.GS.BASE VMCB.GS.LIMIT VMCB.GS.SEL
+    state     w  VMCB.LDTR.ATTR VMCB.LDTR.BASE VMCB.LDTR.LIMIT VMCB.LDTR.SEL VMCB.MSR.CSTAR VMCB.MSR.FMASK VMCB.MSR.KERNEL_GS_BASE
+    state     w  VMCB.MSR.LSTAR VMCB.MSR.STAR VMCB.MSR.SYSENTER_CS VMCB.MSR.SYSENTER_EIP VMCB.MSR.SYSENTER_ESP VMCB.TR.ATTR
+    state     w  VMCB.TR.BASE VMCB.TR.LIMIT VMCB.TR.SEL
+    context   r  CPUID.MAXPHYADDR EFER GPR0 SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4
+    encoding  0F 01 DB

@@ -1,0 +1,518 @@
+instruction STNP_FPSIMD  category=fp_store  requires=fp  extension=fpsimd  group=memory,sp,fp
+  syntax arm=stnp
+
+  form
+    operand   r  fpr:32      Rt
+    operand   r  fpr:32      Rt2
+    operand   w  mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   r  gprsp:64    Rn
+    encoding  a64 00 101 1 000 0 imm7 Rt2 Rn Rt  name=STNP_S_ldstnapair_offs
+
+  form
+    operand   r  fpr:64      Rt
+    operand   r  fpr:64      Rt2
+    operand   w  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 01 101 1 000 0 imm7 Rt2 Rn Rt  name=STNP_D_ldstnapair_offs
+
+  form
+    operand   r  fpr:128      Rt
+    operand   r  fpr:128      Rt2
+    operand   w  mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   r  gprsp:64     Rn
+    encoding  a64 10 101 1 000 0 imm7 Rt2 Rn Rt  name=STNP_Q_ldstnapair_offs
+
+
+instruction LDNP_FPSIMD  category=fp_load  requires=fp  extension=fpsimd  group=memory,sp,fp  rules=ldpoverlap
+  syntax arm=ldnp
+
+  form
+    operand   w  fpr:32      Rt
+    operand   w  fpr:32      Rt2
+    operand   r  mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   r  gprsp:64    Rn
+    encoding  a64 00 101 1 000 1 imm7 Rt2 Rn Rt  name=LDNP_S_ldstnapair_offs
+
+  form
+    operand   w  fpr:64      Rt
+    operand   w  fpr:64      Rt2
+    operand   r  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 01 101 1 000 1 imm7 Rt2 Rn Rt  name=LDNP_D_ldstnapair_offs
+
+  form
+    operand   w  fpr:128      Rt
+    operand   w  fpr:128      Rt2
+    operand   r  mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   r  gprsp:64     Rn
+    encoding  a64 10 101 1 000 1 imm7 Rt2 Rn Rt  name=LDNP_Q_ldstnapair_offs
+
+
+instruction STTNP_FPSIMD  category=fp_store  requires=fp_lsui
+  syntax arm=sttnp
+
+  form
+    operand   r  fpr:128      Rt
+    operand   r  fpr:128      Rt2
+    operand   w  mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   r  gprsp:64     Rn
+    encoding  a64 11 10 1 1 0 00 0 imm7 Rt2 Rn Rt  name=STTNP_Q_ldstnapair_offs
+
+
+instruction LDTNP_FPSIMD  category=fp_load  requires=fp_lsui
+  syntax arm=ldtnp
+
+  form
+    operand   w  fpr:128      Rt
+    operand   w  fpr:128      Rt2
+    operand   r  mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   r  gprsp:64     Rn
+    encoding  a64 11 10 1 1 0 00 1 imm7 Rt2 Rn Rt  name=LDTNP_Q_ldstnapair_offs  rules=ldpoverlap
+
+
+instruction STP_FPSIMD  category=fp_store  requires=fp  extension=fpsimd  group=memory,sp,fp
+  syntax arm=stp
+
+  form
+    operand   r   fpr:32      Rt
+    operand   r   fpr:32      Rt2
+    operand   w   mem:[2]u32  base=reg2
+    operand   rw  gprsp:64    Rn
+    operand   r   imm:i9      imm7.x4
+    encoding  a64 00 101 1 001 0 imm7 Rt2 Rn Rt  name=STP_S_ldstpair_post
+
+  form
+    operand   r   fpr:64      Rt
+    operand   r   fpr:64      Rt2
+    operand   w   mem:[2]u64  base=reg2
+    operand   rw  gprsp:64    Rn
+    operand   r   imm:i10     imm7.x8
+    encoding  a64 01 101 1 001 0 imm7 Rt2 Rn Rt  name=STP_D_ldstpair_post
+
+  form
+    operand   r   fpr:128      Rt
+    operand   r   fpr:128      Rt2
+    operand   w   mem:[2]u128  base=reg2
+    operand   rw  gprsp:64     Rn
+    operand   r   imm:i11      imm7.x16
+    encoding  a64 10 101 1 001 0 imm7 Rt2 Rn Rt  name=STP_Q_ldstpair_post
+
+  form
+    operand   r  fpr:32      Rt
+    operand   r  fpr:32      Rt2
+    operand   w  mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   r  gprsp:64    Rn
+    encoding  a64 00 101 1 010 0 imm7 Rt2 Rn Rt  name=STP_S_ldstpair_off
+
+  form
+    operand   r  fpr:64      Rt
+    operand   r  fpr:64      Rt2
+    operand   w  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 01 101 1 010 0 imm7 Rt2 Rn Rt  name=STP_D_ldstpair_off
+
+  form
+    operand   r  fpr:128      Rt
+    operand   r  fpr:128      Rt2
+    operand   w  mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   r  gprsp:64     Rn
+    encoding  a64 10 101 1 010 0 imm7 Rt2 Rn Rt  name=STP_Q_ldstpair_off
+
+  form
+    operand   r   fpr:32      Rt
+    operand   r   fpr:32      Rt2
+    operand   w   mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   rw  gprsp:64    Rn
+    encoding  a64 00 101 1 011 0 imm7 Rt2 Rn Rt  name=STP_S_ldstpair_pre
+
+  form
+    operand   r   fpr:64      Rt
+    operand   r   fpr:64      Rt2
+    operand   w   mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   rw  gprsp:64    Rn
+    encoding  a64 01 101 1 011 0 imm7 Rt2 Rn Rt  name=STP_D_ldstpair_pre
+
+  form
+    operand   r   fpr:128      Rt
+    operand   r   fpr:128      Rt2
+    operand   w   mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   rw  gprsp:64     Rn
+    encoding  a64 10 101 1 011 0 imm7 Rt2 Rn Rt  name=STP_Q_ldstpair_pre
+
+
+instruction LDP_FPSIMD  category=fp_load  requires=fp  extension=fpsimd  group=memory,sp,fp  rules=ldpoverlap
+  syntax arm=ldp
+
+  form
+    operand   w   fpr:32      Rt
+    operand   w   fpr:32      Rt2
+    operand   r   mem:[2]u32  base=reg2
+    operand   rw  gprsp:64    Rn
+    operand   r   imm:i9      imm7.x4
+    encoding  a64 00 101 1 001 1 imm7 Rt2 Rn Rt  name=LDP_S_ldstpair_post
+
+  form
+    operand   w   fpr:64      Rt
+    operand   w   fpr:64      Rt2
+    operand   r   mem:[2]u64  base=reg2
+    operand   rw  gprsp:64    Rn
+    operand   r   imm:i10     imm7.x8
+    encoding  a64 01 101 1 001 1 imm7 Rt2 Rn Rt  name=LDP_D_ldstpair_post
+
+  form
+    operand   w   fpr:128      Rt
+    operand   w   fpr:128      Rt2
+    operand   r   mem:[2]u128  base=reg2
+    operand   rw  gprsp:64     Rn
+    operand   r   imm:i11      imm7.x16
+    encoding  a64 10 101 1 001 1 imm7 Rt2 Rn Rt  name=LDP_Q_ldstpair_post
+
+  form
+    operand   w  fpr:32      Rt
+    operand   w  fpr:32      Rt2
+    operand   r  mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   r  gprsp:64    Rn
+    encoding  a64 00 101 1 010 1 imm7 Rt2 Rn Rt  name=LDP_S_ldstpair_off
+
+  form
+    operand   w  fpr:64      Rt
+    operand   w  fpr:64      Rt2
+    operand   r  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 01 101 1 010 1 imm7 Rt2 Rn Rt  name=LDP_D_ldstpair_off
+
+  form
+    operand   w  fpr:128      Rt
+    operand   w  fpr:128      Rt2
+    operand   r  mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   r  gprsp:64     Rn
+    encoding  a64 10 101 1 010 1 imm7 Rt2 Rn Rt  name=LDP_Q_ldstpair_off
+
+  form
+    operand   w   fpr:32      Rt
+    operand   w   fpr:32      Rt2
+    operand   r   mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   rw  gprsp:64    Rn
+    encoding  a64 00 101 1 011 1 imm7 Rt2 Rn Rt  name=LDP_S_ldstpair_pre
+
+  form
+    operand   w   fpr:64      Rt
+    operand   w   fpr:64      Rt2
+    operand   r   mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   rw  gprsp:64    Rn
+    encoding  a64 01 101 1 011 1 imm7 Rt2 Rn Rt  name=LDP_D_ldstpair_pre
+
+  form
+    operand   w   fpr:128      Rt
+    operand   w   fpr:128      Rt2
+    operand   r   mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   rw  gprsp:64     Rn
+    encoding  a64 10 101 1 011 1 imm7 Rt2 Rn Rt  name=LDP_Q_ldstpair_pre
+
+
+instruction STTP_FPSIMD  category=fp_store  requires=fp_lsui
+  syntax arm=sttp
+
+  form
+    operand   r   fpr:128      Rt
+    operand   r   fpr:128      Rt2
+    operand   w   mem:[2]u128  base=reg2
+    operand   rw  gprsp:64     Rn
+    operand   r   imm:i11      imm7.x16
+    encoding  a64 11 10 1 1 0 01 0 imm7 Rt2 Rn Rt  name=STTP_Q_ldstpair_post
+
+  form
+    operand   r  fpr:128      Rt
+    operand   r  fpr:128      Rt2
+    operand   w  mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   r  gprsp:64     Rn
+    encoding  a64 11 10 1 1 0 10 0 imm7 Rt2 Rn Rt  name=STTP_Q_ldstpair_off
+
+  form
+    operand   r   fpr:128      Rt
+    operand   r   fpr:128      Rt2
+    operand   w   mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   rw  gprsp:64     Rn
+    encoding  a64 11 10 1 1 0 11 0 imm7 Rt2 Rn Rt  name=STTP_Q_ldstpair_pre
+
+
+instruction LDTP_FPSIMD  category=fp_load  requires=fp_lsui  rules=ldpoverlap
+  syntax arm=ldtp
+
+  form
+    operand   w   fpr:128      Rt
+    operand   w   fpr:128      Rt2
+    operand   r   mem:[2]u128  base=reg2
+    operand   rw  gprsp:64     Rn
+    operand   r   imm:i11      imm7.x16
+    encoding  a64 11 10 1 1 0 01 1 imm7 Rt2 Rn Rt  name=LDTP_Q_ldstpair_post
+
+  form
+    operand   w  fpr:128      Rt
+    operand   w  fpr:128      Rt2
+    operand   r  mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   r  gprsp:64     Rn
+    encoding  a64 11 10 1 1 0 10 1 imm7 Rt2 Rn Rt  name=LDTP_Q_ldstpair_off
+
+  form
+    operand   w   fpr:128      Rt
+    operand   w   fpr:128      Rt2
+    operand   r   mem:[2]u128  base=reg2  displacement=imm7.x16
+    operand   rw  gprsp:64     Rn
+    encoding  a64 11 10 1 1 0 11 1 imm7 Rt2 Rn Rt  name=LDTP_Q_ldstpair_pre
+
+
+instruction STNP_GEN  category=store  requires=aa64  group=memory,sp
+  syntax arm=stnp
+
+  form
+    operand   r  gpr:32      Rt
+    operand   r  gpr:32      Rt2
+    operand   w  mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   r  gprsp:64    Rn
+    encoding  a64 00 101 0 000 0 imm7 Rt2 Rn Rt  name=STNP_32_ldstnapair_offs
+
+  form
+    operand   r  gpr:64      Rt
+    operand   r  gpr:64      Rt2
+    operand   w  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 10 101 0 000 0 imm7 Rt2 Rn Rt  name=STNP_64_ldstnapair_offs
+
+
+instruction LDNP_GEN  category=load  requires=aa64  group=memory,sp  rules=ldpoverlap
+  syntax arm=ldnp
+
+  form
+    operand   w  gpr:32      Rt
+    operand   w  gpr:32      Rt2
+    operand   r  mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   r  gprsp:64    Rn
+    encoding  a64 00 101 0 000 1 imm7 Rt2 Rn Rt  name=LDNP_32_ldstnapair_offs
+
+  form
+    operand   w  gpr:64      Rt
+    operand   w  gpr:64      Rt2
+    operand   r  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 10 101 0 000 1 imm7 Rt2 Rn Rt  name=LDNP_64_ldstnapair_offs
+
+
+instruction STTNP_GEN  category=store  requires=lsui
+  syntax arm=sttnp
+
+  form
+    operand   r  gpr:64      Rt
+    operand   r  gpr:64      Rt2
+    operand   w  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 11 10 1 0 0 00 0 imm7 Rt2 Rn Rt  name=STTNP_64_ldstnapair_offs
+
+
+instruction LDTNP_GEN  category=load  requires=lsui
+  syntax arm=ldtnp
+
+  form
+    operand   w  gpr:64      Rt
+    operand   w  gpr:64      Rt2
+    operand   r  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 11 10 1 0 0 00 1 imm7 Rt2 Rn Rt  name=LDTNP_64_ldstnapair_offs  rules=ldpoverlap
+
+
+instruction STP_GEN  category=store  requires=aa64  group=memory,sp
+  syntax arm=stp
+
+  form
+    operand   r   gpr:32      Rt
+    operand   r   gpr:32      Rt2
+    operand   w   mem:[2]u32  base=reg2
+    operand   rw  gprsp:64    Rn
+    operand   r   imm:i9      imm7.x4
+    encoding  a64 00 101 0 001 0 imm7 Rt2 Rn Rt  name=STP_32_ldstpair_post  rules=wboverlapst_pair
+
+  form
+    operand   r   gpr:64      Rt
+    operand   r   gpr:64      Rt2
+    operand   w   mem:[2]u64  base=reg2
+    operand   rw  gprsp:64    Rn
+    operand   r   imm:i10     imm7.x8
+    encoding  a64 10 101 0 001 0 imm7 Rt2 Rn Rt  name=STP_64_ldstpair_post  rules=wboverlapst_pair
+
+  form
+    operand   r  gpr:32      Rt
+    operand   r  gpr:32      Rt2
+    operand   w  mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   r  gprsp:64    Rn
+    encoding  a64 00 101 0 010 0 imm7 Rt2 Rn Rt  name=STP_32_ldstpair_off
+
+  form
+    operand   r  gpr:64      Rt
+    operand   r  gpr:64      Rt2
+    operand   w  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 10 101 0 010 0 imm7 Rt2 Rn Rt  name=STP_64_ldstpair_off
+
+  form
+    operand   r   gpr:32      Rt
+    operand   r   gpr:32      Rt2
+    operand   w   mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   rw  gprsp:64    Rn
+    encoding  a64 00 101 0 011 0 imm7 Rt2 Rn Rt  name=STP_32_ldstpair_pre  rules=wboverlapst_pair
+
+  form
+    operand   r   gpr:64      Rt
+    operand   r   gpr:64      Rt2
+    operand   w   mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   rw  gprsp:64    Rn
+    encoding  a64 10 101 0 011 0 imm7 Rt2 Rn Rt  name=STP_64_ldstpair_pre  rules=wboverlapst_pair
+
+
+instruction LDP_GEN  category=load  requires=aa64  group=memory,sp  rules=ldpoverlap
+  syntax arm=ldp
+
+  form
+    operand   w   gpr:32      Rt
+    operand   w   gpr:32      Rt2
+    operand   r   mem:[2]u32  base=reg2
+    operand   rw  gprsp:64    Rn
+    operand   r   imm:i9      imm7.x4
+    encoding  a64 00 101 0 001 1 imm7 Rt2 Rn Rt  name=LDP_32_ldstpair_post  rules=wboverlapld_pair
+
+  form
+    operand   w   gpr:64      Rt
+    operand   w   gpr:64      Rt2
+    operand   r   mem:[2]u64  base=reg2
+    operand   rw  gprsp:64    Rn
+    operand   r   imm:i10     imm7.x8
+    encoding  a64 10 101 0 001 1 imm7 Rt2 Rn Rt  name=LDP_64_ldstpair_post  rules=wboverlapld_pair
+
+  form
+    operand   w  gpr:32      Rt
+    operand   w  gpr:32      Rt2
+    operand   r  mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   r  gprsp:64    Rn
+    encoding  a64 00 101 0 010 1 imm7 Rt2 Rn Rt  name=LDP_32_ldstpair_off
+
+  form
+    operand   w  gpr:64      Rt
+    operand   w  gpr:64      Rt2
+    operand   r  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 10 101 0 010 1 imm7 Rt2 Rn Rt  name=LDP_64_ldstpair_off
+
+  form
+    operand   w   gpr:32      Rt
+    operand   w   gpr:32      Rt2
+    operand   r   mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   rw  gprsp:64    Rn
+    encoding  a64 00 101 0 011 1 imm7 Rt2 Rn Rt  name=LDP_32_ldstpair_pre  rules=wboverlapld_pair
+
+  form
+    operand   w   gpr:64      Rt
+    operand   w   gpr:64      Rt2
+    operand   r   mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   rw  gprsp:64    Rn
+    encoding  a64 10 101 0 011 1 imm7 Rt2 Rn Rt  name=LDP_64_ldstpair_pre  rules=wboverlapld_pair
+
+
+instruction STGP  category=store  requires=mte
+
+  form
+    operand   r   gpr:64    Rt
+    operand   r   gpr:64    Rt2
+    operand   w   mem:u128  base=reg2
+    operand   rw  gprsp:64  Rn
+    operand   r   imm:i11   simm7.x16
+    encoding  a64 01 10 1 0 0 01 0 simm7 Rt2 Rn Rt  name=STGP_64_ldstpair_post
+
+  form
+    operand   r  gpr:64    Rt
+    operand   r  gpr:64    Rt2
+    operand   w  mem:u128  base=reg2  displacement=simm7.x16
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 10 1 0 0 10 0 simm7 Rt2 Rn Rt  name=STGP_64_ldstpair_off
+
+  form
+    operand   r   gpr:64    Rt
+    operand   r   gpr:64    Rt2
+    operand   w   mem:u128  base=reg2  displacement=simm7.x16
+    operand   rw  gprsp:64  Rn
+    encoding  a64 01 10 1 0 0 11 0 simm7 Rt2 Rn Rt  name=STGP_64_ldstpair_pre
+
+
+instruction LDPSW  category=load  requires=aa64  group=memory,sp  rules=ldpoverlap
+
+  form
+    operand   w   gpr:64      Rt
+    operand   w   gpr:64      Rt2
+    operand   r   mem:[2]u32  base=reg2
+    operand   rw  gprsp:64    Rn
+    operand   r   imm:i9      imm7.x4
+    encoding  a64 01 10 1 0 0 01 1 imm7 Rt2 Rn Rt  name=LDPSW_64_ldstpair_post  rules=wboverlapld_pair
+
+  form
+    operand   w  gpr:64      Rt
+    operand   w  gpr:64      Rt2
+    operand   r  mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   r  gprsp:64    Rn
+    encoding  a64 01 10 1 0 0 10 1 imm7 Rt2 Rn Rt  name=LDPSW_64_ldstpair_off
+
+  form
+    operand   w   gpr:64      Rt
+    operand   w   gpr:64      Rt2
+    operand   r   mem:[2]u32  base=reg2  displacement=imm7.x4
+    operand   rw  gprsp:64    Rn
+    encoding  a64 01 10 1 0 0 11 1 imm7 Rt2 Rn Rt  name=LDPSW_64_ldstpair_pre  rules=wboverlapld_pair
+
+
+instruction STTP_GEN  category=store  requires=lsui
+  syntax arm=sttp
+
+  form
+    operand   r   gpr:64      Rt
+    operand   r   gpr:64      Rt2
+    operand   w   mem:[2]u64  base=reg2
+    operand   rw  gprsp:64    Rn
+    operand   r   imm:i10     imm7.x8
+    encoding  a64 11 10 1 0 0 01 0 imm7 Rt2 Rn Rt  name=STTP_64_ldstpair_post  rules=wboverlapst_pair
+
+  form
+    operand   r  gpr:64      Rt
+    operand   r  gpr:64      Rt2
+    operand   w  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 11 10 1 0 0 10 0 imm7 Rt2 Rn Rt  name=STTP_64_ldstpair_off
+
+  form
+    operand   r   gpr:64      Rt
+    operand   r   gpr:64      Rt2
+    operand   w   mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   rw  gprsp:64    Rn
+    encoding  a64 11 10 1 0 0 11 0 imm7 Rt2 Rn Rt  name=STTP_64_ldstpair_pre  rules=wboverlapst_pair
+
+
+instruction LDTP_GEN  category=load  requires=lsui  rules=ldpoverlap
+  syntax arm=ldtp
+
+  form
+    operand   w   gpr:64      Rt
+    operand   w   gpr:64      Rt2
+    operand   r   mem:[2]u64  base=reg2
+    operand   rw  gprsp:64    Rn
+    operand   r   imm:i10     imm7.x8
+    encoding  a64 11 10 1 0 0 01 1 imm7 Rt2 Rn Rt  name=LDTP_64_ldstpair_post  rules=wboverlapld_pair
+
+  form
+    operand   w  gpr:64      Rt
+    operand   w  gpr:64      Rt2
+    operand   r  mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   r  gprsp:64    Rn
+    encoding  a64 11 10 1 0 0 10 1 imm7 Rt2 Rn Rt  name=LDTP_64_ldstpair_off
+
+  form
+    operand   w   gpr:64      Rt
+    operand   w   gpr:64      Rt2
+    operand   r   mem:[2]u64  base=reg2  displacement=imm7.x8
+    operand   rw  gprsp:64    Rn
+    encoding  a64 11 10 1 0 0 11 1 imm7 Rt2 Rn Rt  name=LDTP_64_ldstpair_pre  rules=wboverlapld_pair

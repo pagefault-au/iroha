@@ -1,0 +1,1729 @@
+instruction BX  category=jump  requires=aa32  flags=test_nzcv
+
+  form
+    operand   r  core:32  Rm
+    operand   w  pc       hidden
+    encoding  a32 cond 00 010 01 0 (1)(1)(1)(1)(1)(1)(1)(1)(1)(1)(1)(1) 0 001 Rm  name=BX_A1
+    encoding  t16 010001 11 0 Rm:4 (0)(0)(0)                                      name=BX_T1  rules=not_last_in_it_block
+
+
+instruction BXJ  category=jump  requires=aa32  flags=test_nzcv
+
+  form
+    operand   r  core:32  Rm  nopc
+    operand   w  pc       hidden
+    encoding  a32 cond 00 010 01 0 (1)(1)(1)(1)(1)(1)(1)(1)(1)(1)(1)(1) 0 010 Rm          name=BXJ_A1
+    encoding  t32 111 10 0 1111 00 Rm 1 0 (0) 0 (1) (1)(1)(1) (0)(0) (0) (0)(0)(0)(0)(0)  name=BXJ_T1  rules=not_last_in_it_block
+
+
+instruction BLX_R  category=jump  requires=aa32  flags=test_nzcv
+  syntax arm=blx
+
+  form
+    operand   r   core:32  Rm  nopc
+    operand   rw  pc       hidden
+    operand   w   r14      hidden
+    encoding  a32 cond 00 010 01 0 (1)(1)(1)(1)(1)(1)(1)(1)(1)(1)(1)(1) 0 011 Rm  name=BLX_r_A1
+    encoding  t16 010001 11 1 Rm:4 (0)(0)(0)                                      name=BLX_r_T1  rules=not_last_in_it_block
+
+
+instruction CLZ  category=bit  requires=aa32  flags=test_nzcv
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00 010 11 0 (1)(1)(1)(1) Rd (1)(1)(1)(1) 0 001 Rm  name=CLZ_A1
+    encoding  t32 111 11010 1 011 Rn 1111 Rd 10 00 Rm                     name=CLZ_T1  rules=copies_differ
+
+
+instruction ERET_A32  category=system  requires=aa32  group=debug  flags=test_nzcv
+  syntax arm=eret
+
+  form
+    operand   w  pc  hidden
+    state     r  PSTATE.M
+    encoding  a32 cond 00 010 11 0 (0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0) 0 110 (1)(1)(1)(0)  name=ERET_A1
+    encoding  t32 111 10 0 1111 01 1110 1 0 (0) 0 (1) (1)(1)(1) 00000000                    name=ERET_T1  rules=not_last_in_it_block
+
+
+instruction HLT_A32  category=system  requires=aa32  group=halt
+  syntax arm=hlt
+
+  form
+    operand   r  imm:u16  imm16.split
+    encoding  a32 cond 00 010 00 0 imm12 0 111 imm4  name=HLT_A1  rules=conditional
+
+  form
+    operand   r  imm:u6  imm6
+    encoding  t16 1011 1010 10 imm6  name=HLT_T1
+
+
+instruction BKPT  category=system  requires=aa32  group=bkpt
+
+  form
+    operand   r  imm:u16  imm16.split
+    encoding  a32 cond 00 010 01 0 imm12 0 111 imm4  name=BKPT_A1  rules=conditional
+
+  form
+    operand   r  imm:u8  imm8
+    encoding  t16 1011 1110 imm8  name=BKPT_T1
+
+
+instruction HVC_A32  category=system  requires=aa32  group=hvc32  ud=usr,EL3
+  syntax arm=hvc
+
+  form
+    operand   r  imm:u16  imm16.split
+    encoding  a32 cond 00 010 10 0 imm12 0 111 imm4  name=HVC_A1  rules=conditional
+
+  form
+    operand   r  imm:u16  imm16.a32
+    encoding  t32 111 10 1 1111 1 0 imm4 1 0 0 0 imm12  name=HVC_T1  rules=in_it_block
+
+
+instruction SMC_A32  category=system  requires=aa32  group=smc32  flags=test_nzcv  ud=usr
+  syntax arm=smc
+
+  form
+    operand   r  imm:u4  imm4
+    encoding  a32 cond 00 010 11 0 (0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0) 0 111 imm4     name=SMC_A1_AS
+    encoding  t32 111 10 1 1111 1 1 imm4 1 0 0 0 (0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)  name=SMC_T1_AS  rules=not_last_in_it_block
+
+
+instruction MRS_A32  category=system_register  requires=aa32
+  syntax arm=mrs
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  imm:u1   R
+    state     r  pstate
+      when R == 1 -> -
+    state     r  N Z C V
+    state     r  PSTATE.M
+    state     r  aarch32.SPSR
+      when R == 0 -> -
+    encoding  a32 cond 00 010 R 0 0 (1)(1)(1)(1) Rd (0)(0) 0 (0) 0 000 (0)(0)(0)(0)     name=MRS_A1_AS
+    encoding  t32 111 10 0 1111 1 R (1)(1)(1)(1) 1 0 (0) 0 Rd (0)(0) 0 (0)(0)(0)(0)(0)  name=MRS_T1_AS
+
+
+instruction MRS_BR  category=system_register  requires=aa32  group=system32  flags=test_nzcv
+  syntax arm=mrs
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  imm:u6   banked
+    state     r  PSTATE.M
+    encoding  a32 cond 00 010 R 0 0 M1 Rd (0)(0) 1 M 0 000 (0)(0)(0)(0)      name=MRS_br_A1_AS
+    encoding  t32 111 10 0 1111 1 R M1 1 0 (0) 0 Rd (0)(0) 1 M (0)(0)(0)(0)  name=MRS_br_T1_AS
+
+
+instruction MSR_BR  category=system_register  requires=aa32  group=system32  flags=test_nzcv
+  syntax arm=msr
+
+  form
+    operand   r  imm:u6   banked
+    operand   r  core:32  Rn  nopc
+    state     r  PSTATE.M
+    encoding  a32 cond 00 010 R 1 0 M1 (1)(1)(1)(1) (0)(0) 1 M 0 000 Rn      name=MSR_br_A1_AS
+    encoding  t32 111 10 0 1110 0 R Rn 1 0 (0) 0 M1 (0)(0) 1 M (0)(0)(0)(0)  name=MSR_br_T1_AS
+
+
+instruction MSR_I  category=system_register  requires=aa32
+  syntax arm=msr
+
+  form
+    operand   r  imm:u1      R
+    operand   r  imm:u4      mask
+    operand   r  imm:a32imm  imm12
+    state     w  pstate
+      when R == 1 -> -
+    state     r  N Z C V
+    state     r  PSTATE.M
+    state     w  aarch32.SPSR
+      when R == 0 -> -
+    encoding  a32 cond 00 1 10 R 10 mask (1)(1)(1)(1) imm12  name=MSR_i_A1_AS  rules=empty_mask  when (mask != 0 | R == 1)
+
+
+instruction MSR_R  category=system_register  requires=aa32  rules=empty_mask
+  syntax arm=msr
+
+  form
+    operand   r  imm:u1   R
+    operand   r  imm:u4   mask
+    operand   r  core:32  Rn  nopc
+    state     w  pstate
+      when R == 1 -> -
+    state     r  N Z C V
+    state     r  PSTATE.M
+    state     w  aarch32.SPSR
+      when R == 0 -> -
+    encoding  a32 cond 00 010 R 1 0 mask (1)(1)(1)(1) (0)(0) 0 (0) 0 000 Rn     name=MSR_r_A1_AS
+    encoding  t32 111 10 0 1110 0 R Rn 1 0 (0) 0 mask (0)(0) 0 (0)(0)(0)(0)(0)  name=MSR_r_T1_AS
+
+
+instruction CRC32_A32  category=crypto  requires=crc32
+  syntax arm=crc32b
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 00 0 Rn Rd (0)(0) 0 (0) 0100 Rm  name=CRC32B_A1  rules=conditional
+    encoding  t32 11111010110 0 Rn 1111 Rd 10 00 Rm           name=CRC32B_T1  rules=in_it_block
+
+  form
+    syntax arm=crc32h
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 01 0 Rn Rd (0)(0) 0 (0) 0100 Rm  name=CRC32H_A1  rules=conditional
+    encoding  t32 11111010110 0 Rn 1111 Rd 10 01 Rm           name=CRC32H_T1  rules=in_it_block
+
+  form
+    syntax arm=crc32w
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 10 0 Rn Rd (0)(0) 0 (0) 0100 Rm  name=CRC32W_A1  rules=conditional
+    encoding  t32 11111010110 0 Rn 1111 Rd 10 10 Rm           name=CRC32W_T1  rules=in_it_block
+
+
+instruction CRC32C_A32  category=crypto  requires=crc32
+  syntax arm=crc32cb
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 00 0 Rn Rd (0)(0) 1 (0) 0100 Rm  name=CRC32CB_A1  rules=conditional
+    encoding  t32 11111010110 1 Rn 1111 Rd 10 00 Rm           name=CRC32CB_T1  rules=in_it_block
+
+  form
+    syntax arm=crc32ch
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 01 0 Rn Rd (0)(0) 1 (0) 0100 Rm  name=CRC32CH_A1  rules=conditional
+    encoding  t32 11111010110 1 Rn 1111 Rd 10 01 Rm           name=CRC32CH_T1  rules=in_it_block
+
+  form
+    syntax arm=crc32cw
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 10 0 Rn Rd (0)(0) 1 (0) 0100 Rm  name=CRC32CW_A1  rules=conditional
+    encoding  t32 11111010110 1 Rn 1111 Rd 10 10 Rm           name=CRC32CW_T1  rules=in_it_block
+
+
+instruction QADD  category=fixed_point  requires=aa32  flags=test_nzcv_write_q
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 010 00 0 Rn Rd (0)(0)(0)(0) 0 101 Rm  name=QADD_A1
+    encoding  t32 111 11010 1 000 Rn 1111 Rd 10 00 Rm           name=QADD_T1
+
+
+instruction QSUB  category=fixed_point  requires=aa32  flags=test_nzcv_write_q
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 010 01 0 Rn Rd (0)(0)(0)(0) 0 101 Rm  name=QSUB_A1
+    encoding  t32 111 11010 1 000 Rn 1111 Rd 10 10 Rm           name=QSUB_T1
+
+
+instruction QDADD  category=fixed_point  requires=aa32  flags=test_nzcv_write_q
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 010 10 0 Rn Rd (0)(0)(0)(0) 0 101 Rm  name=QDADD_A1
+    encoding  t32 111 11010 1 000 Rn 1111 Rd 10 01 Rm           name=QDADD_T1
+
+
+instruction QDSUB  category=fixed_point  requires=aa32  flags=test_nzcv_write_q
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 010 11 0 Rn Rd (0)(0)(0)(0) 0 101 Rm  name=QDSUB_A1
+    encoding  t32 111 11010 1 000 Rn 1111 Rd 10 11 Rm           name=QDSUB_T1
+
+
+instruction AND_R  category=logic  requires=aa32  flags=test_nzcv
+  syntax arm=and
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 000 0 Rn Rd 00000 11 0 Rm  name=AND_r_A1_RRX
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 000 0 Rn Rd imm5 stype 0 Rm  name=AND_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=ands
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 000 1 Rn Rd 00000 11 0 Rm  name=ANDS_r_A1_RRX
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=ands
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 000 1 Rn Rd imm5 stype 0 Rm  name=ANDS_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 0000 Rm Rdn  name=AND_r_T1  when it.mask != 0
+
+  form  flags=test_c_write_nzc
+    syntax arm=ands
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 0000 Rm Rdn  name=ANDS_r_T1  when it.mask == 0
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0000 0 Rn (0) 000 Rd 00 11 Rm  name=AND_r_T2_RRX
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0000 0 Rn (0) imm3 Rd imm2 stype Rm  name=AND_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=ands
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0000 1 Rn (0) 000 Rd 00 11 Rm  name=ANDS_r_T2_RRX  when Rd != 15
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=ands
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0000 1 Rn (0) imm3 Rd imm2 stype Rm  name=ANDS_r_T2  when Rd != 15 & (imm2 != 0 | stype != 3 | imm3 != 0)
+
+
+instruction EOR_R  category=logic  requires=aa32  flags=test_nzcv
+  syntax arm=eor
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 001 0 Rn Rd 00000 11 0 Rm  name=EOR_r_A1_RRX
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 001 0 Rn Rd imm5 stype 0 Rm  name=EOR_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=eors
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 001 1 Rn Rd 00000 11 0 Rm  name=EORS_r_A1_RRX
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=eors
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 001 1 Rn Rd imm5 stype 0 Rm  name=EORS_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 0001 Rm Rdn  name=EOR_r_T1  when it.mask != 0
+
+  form  flags=test_c_write_nzc
+    syntax arm=eors
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 0001 Rm Rdn  name=EORS_r_T1  when it.mask == 0
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0100 0 Rn (0) 000 Rd 00 11 Rm  name=EOR_r_T2_RRX
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0100 0 Rn (0) imm3 Rd imm2 stype Rm  name=EOR_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=eors
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0100 1 Rn (0) 000 Rd 00 11 Rm  name=EORS_r_T2_RRX  when Rd != 15
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=eors
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0100 1 Rn (0) imm3 Rd imm2 stype Rm  name=EORS_r_T2  when Rd != 15 & (imm2 != 0 | stype != 3 | imm3 != 0)
+
+
+instruction SUB_R  category=arithmetic  requires=aa32  flags=test_nzcv
+  syntax arm=sub
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 010 0 Rn Rd 00000 11 0 Rm  name=SUB_r_A1_RRX  when Rn != 13
+    encoding  t16 00 0 11 0 1 Rm Rn Rd                 name=SUB_r_T1  when it.mask != 0
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 010 0 Rn Rd imm5 stype 0 Rm  name=SUB_r_A1  when Rn != 13 & (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=subs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 010 1 Rn Rd 00000 11 0 Rm  name=SUBS_r_A1_RRX  when Rn != 13
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=subs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 010 1 Rn Rd imm5 stype 0 Rm  name=SUBS_r_A1  when Rn != 13 & (imm5 != 0 | stype != 3)
+
+  form  flags=test_c_write_nzcv
+    syntax arm=subs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  t16 00 0 11 0 1 Rm Rn Rd  name=SUBS_r_T1  when it.mask == 0
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1101 0 Rn (0) 000 Rd 00 11 Rm  name=SUB_r_T2_RRX  when Rn != 13
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1101 0 Rn (0) imm3 Rd imm2 stype Rm  name=SUB_r_T2  when Rn != 13 & (imm2 != 0 | stype != 3 | imm3 != 0)
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=subs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1101 1 Rn (0) 000 Rd 00 11 Rm  name=SUBS_r_T2_RRX  when Rd != 15 & Rn != 13
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=subs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1101 1 Rn (0) imm3 Rd imm2 stype Rm  name=SUBS_r_T2  when Rd != 15 & Rn != 13 & (imm3 != 0 | imm2 != 0 | stype != 3)
+
+
+instruction SUB_SP_R  category=arithmetic  requires=aa32  flags=test_nzcv
+  syntax arm=sub
+
+  form
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 010 0 1101 Rd 00000 11 0 Rm  name=SUB_SP_r_A1_RRX
+
+  form
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 010 0 1101 Rd imm5 stype 0 Rm  name=SUB_SP_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=subs
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 010 1 1101 Rd 00000 11 0 Rm  name=SUBS_SP_r_A1_RRX
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=subs
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 010 1 1101 Rd imm5 stype 0 Rm  name=SUBS_SP_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  r13      implicit
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1101 0 1101 (0) 000 Rd 00 11 Rm  name=SUB_SP_r_T1_RRX
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  r13      implicit
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1101 0 1101 (0) imm3 Rd imm2 stype Rm  name=SUB_SP_r_T1  when imm2 != 0 | stype != 3 | imm3 != 0
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=subs
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1101 1 1101 (0) 000 Rd 00 11 Rm  name=SUBS_SP_r_T1_RRX  when Rd != 15
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=subs
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1101 1 1101 (0) imm3 Rd imm2 stype Rm  name=SUBS_SP_r_T1  when Rd != 15 & (imm3 != 0 | imm2 != 0 | stype != 3)
+
+
+instruction RSB_R  category=arithmetic  requires=aa32  flags=test_nzcv
+  syntax arm=rsb
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 011 0 Rn Rd 00000 11 0 Rm  name=RSB_r_A1_RRX
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 011 0 Rn Rd imm5 stype 0 Rm  name=RSB_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=rsbs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 011 1 Rn Rd 00000 11 0 Rm  name=RSBS_r_A1_RRX
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=rsbs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 011 1 Rn Rd imm5 stype 0 Rm  name=RSBS_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1110 0 Rn (0) 000 Rd 00 11 Rm  name=RSB_r_T1_RRX
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1110 0 Rn (0) imm3 Rd imm2 stype Rm  name=RSB_r_T1  when imm2 != 0 | stype != 3 | imm3 != 0
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=rsbs
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1110 1 Rn (0) 000 Rd 00 11 Rm  name=RSBS_r_T1_RRX
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=rsbs
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1110 1 Rn (0) imm3 Rd imm2 stype Rm  name=RSBS_r_T1  when imm2 != 0 | stype != 3 | imm3 != 0
+
+
+instruction ADD_R  category=arithmetic  requires=aa32  flags=test_nzcv
+  syntax arm=add
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 100 0 Rn Rd 00000 11 0 Rm  name=ADD_r_A1_RRX  when Rn != 13
+    encoding  t16 00 0 11 0 0 Rm Rn Rd                 name=ADD_r_T1  when it.mask != 0
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 100 0 Rn Rd imm5 stype 0 Rm  name=ADD_r_A1  when Rn != 13 & (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adds
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 100 1 Rn Rd 00000 11 0 Rm  name=ADDS_r_A1_RRX  when Rn != 13
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adds
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 100 1 Rn Rd imm5 stype 0 Rm  name=ADDS_r_A1  when Rn != 13 & (imm5 != 0 | stype != 3)
+
+  form  flags=test_c_write_nzcv
+    syntax arm=adds
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  t16 00 0 11 0 0 Rm Rn Rd  name=ADDS_r_T1  when it.mask == 0
+
+  form
+    operand   rw  core:32  DN.Rdn  pclast
+    operand   r   core:32  Rm
+    encoding  t16 010001 00 DN Rm:4 Rdn  name=ADD_r_T2  rules=pc_plus_pc  when Rm != 13 & (DN == 0 | Rdn != 5)
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1000 0 Rn (0) 000 Rd 00 11 Rm  name=ADD_r_T3_RRX  when Rn != 13
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1000 0 Rn (0) imm3 Rd imm2 stype Rm  name=ADD_r_T3  when Rn != 13 & (imm2 != 0 | stype != 3 | imm3 != 0)
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adds
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1000 1 Rn (0) 000 Rd 00 11 Rm  name=ADDS_r_T3_RRX  when Rd != 15 & Rn != 13
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adds
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1000 1 Rn (0) imm3 Rd imm2 stype Rm  name=ADDS_r_T3  when Rd != 15 & Rn != 13 & (imm3 != 0 | imm2 != 0 | stype != 3)
+
+
+instruction ADD_SP_R  category=arithmetic  requires=aa32  flags=test_nzcv
+  syntax arm=add
+
+  form
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 100 0 1101 Rd 00000 11 0 Rm  name=ADD_SP_r_A1_RRX
+
+  form
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 100 0 1101 Rd imm5 stype 0 Rm  name=ADD_SP_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adds
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 100 1 1101 Rd 00000 11 0 Rm  name=ADDS_SP_r_A1_RRX
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adds
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 100 1 1101 Rd imm5 stype 0 Rm  name=ADDS_SP_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   rw  core:32  DM.Rdm  pclast
+    operand   r   r13      implicit
+    encoding  t16 010001 00 DM 1101 Rdm  name=ADD_SP_r_T1
+
+  form
+    operand   rw  r13      implicit
+    operand   r   core:32  Rm
+    encoding  t16 010001 00 1 Rm:4 101  name=ADD_SP_r_T2  when Rm != 13
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  r13      implicit
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1000 0 1101 (0) 000 Rd 00 11 Rm  name=ADD_SP_r_T3_RRX
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  r13      implicit
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1000 0 1101 (0) imm3 Rd imm2 stype Rm  name=ADD_SP_r_T3  when imm2 != 0 | stype != 3 | imm3 != 0
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adds
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1000 1 1101 (0) 000 Rd 00 11 Rm  name=ADDS_SP_r_T3_RRX  when Rd != 15
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adds
+    operand   w  core:32  Rd
+    operand   r  r13      implicit
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1000 1 1101 (0) imm3 Rd imm2 stype Rm  name=ADDS_SP_r_T3  when Rd != 15 & (imm3 != 0 | imm2 != 0 | stype != 3)
+
+
+instruction ADC_R  category=arithmetic  requires=aa32  flags=test_nzcv
+  syntax arm=adc
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 101 0 Rn Rd 00000 11 0 Rm  name=ADC_r_A1_RRX
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 101 0 Rn Rd imm5 stype 0 Rm  name=ADC_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adcs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 101 1 Rn Rd 00000 11 0 Rm  name=ADCS_r_A1_RRX
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adcs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 101 1 Rn Rd imm5 stype 0 Rm  name=ADCS_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 0101 Rm Rdn  name=ADC_r_T1  when it.mask != 0
+
+  form  flags=test_c_write_nzcv
+    syntax arm=adcs
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 0101 Rm Rdn  name=ADCS_r_T1  when it.mask == 0
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1010 0 Rn (0) 000 Rd 00 11 Rm  name=ADC_r_T2_RRX
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1010 0 Rn (0) imm3 Rd imm2 stype Rm  name=ADC_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adcs
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1010 1 Rn (0) 000 Rd 00 11 Rm  name=ADCS_r_T2_RRX
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=adcs
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1010 1 Rn (0) imm3 Rd imm2 stype Rm  name=ADCS_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+
+instruction SBC_R  category=arithmetic  requires=aa32  flags=test_nzcv
+  syntax arm=sbc
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 110 0 Rn Rd 00000 11 0 Rm  name=SBC_r_A1_RRX
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 110 0 Rn Rd imm5 stype 0 Rm  name=SBC_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=sbcs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 110 1 Rn Rd 00000 11 0 Rm  name=SBCS_r_A1_RRX
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=sbcs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 110 1 Rn Rd imm5 stype 0 Rm  name=SBCS_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 0110 Rm Rdn  name=SBC_r_T1  when it.mask != 0
+
+  form  flags=test_c_write_nzcv
+    syntax arm=sbcs
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 0110 Rm Rdn  name=SBCS_r_T1  when it.mask == 0
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1011 0 Rn (0) 000 Rd 00 11 Rm  name=SBC_r_T2_RRX
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1011 0 Rn (0) imm3 Rd imm2 stype Rm  name=SBC_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=sbcs
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1011 1 Rn (0) 000 Rd 00 11 Rm  name=SBCS_r_T2_RRX
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=sbcs
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1011 1 Rn (0) imm3 Rd imm2 stype Rm  name=SBCS_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+
+instruction RSC_R  category=arithmetic  requires=aa32  flags=test_nzcv
+  syntax arm=rsc
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 111 0 Rn Rd 00000 11 0 Rm  name=RSC_r_A1_RRX
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 111 0 Rn Rd imm5 stype 0 Rm  name=RSC_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=rscs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 0000 111 1 Rn Rd 00000 11 0 Rm  name=RSCS_r_A1_RRX
+
+  form  flags=test_nzcv_write_nzcv
+    syntax arm=rscs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 0000 111 1 Rn Rd imm5 stype 0 Rm  name=RSCS_r_A1  when (imm5 != 0 | stype != 3)
+
+
+instruction TST_R  category=logic  requires=aa32  flags=test_nzcv_write_nzc
+  syntax arm=tst
+
+  form
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 00010 00 1 Rn (0)(0)(0)(0) 00000 11 0 Rm  name=TST_r_A1_RRX
+    encoding  t16 010000 1000 Rm Rn                              name=TST_r_T1
+
+  form
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00010 00 1 Rn (0)(0)(0)(0) imm5 stype 0 Rm  name=TST_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0000 1 Rn (0) 000 1111 00 11 Rm  name=TST_r_T2_RRX
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0000 1 Rn (0) imm3 1111 imm2 stype Rm  name=TST_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+
+instruction TEQ_R  category=logic  requires=aa32  flags=test_nzcv_write_nzc
+  syntax arm=teq
+
+  form
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 00010 01 1 Rn (0)(0)(0)(0) 00000 11 0 Rm  name=TEQ_r_A1_RRX
+
+  form
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00010 01 1 Rn (0)(0)(0)(0) imm5 stype 0 Rm  name=TEQ_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0100 1 Rn (0) 000 1111 00 11 Rm  name=TEQ_r_T1_RRX
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0100 1 Rn (0) imm3 1111 imm2 stype Rm  name=TEQ_r_T1  when imm2 != 0 | stype != 3 | imm3 != 0
+
+
+instruction CMP_R  category=compare  requires=aa32  flags=test_nzcv_write_nzcv
+  syntax arm=cmp
+
+  form
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 00010 10 1 Rn (0)(0)(0)(0) 00000 11 0 Rm  name=CMP_r_A1_RRX
+    encoding  t16 010000 1010 Rm Rn                              name=CMP_r_T1
+
+  form
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00010 10 1 Rn (0)(0)(0)(0) imm5 stype 0 Rm  name=CMP_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   r  core:32  N.Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t16 010001 01 N Rm:4 Rn  name=CMP_r_T2  rules=low_registers
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1101 1 Rn (0) 000 1111 00 11 Rm  name=CMP_r_T3_RRX
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1101 1 Rn (0) imm3 1111 imm2 stype Rm  name=CMP_r_T3  when imm2 != 0 | stype != 3 | imm3 != 0
+
+
+instruction CMN_R  category=compare  requires=aa32  flags=test_nzcv_write_nzcv
+  syntax arm=cmn
+
+  form
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 00010 11 1 Rn (0)(0)(0)(0) 00000 11 0 Rm  name=CMN_r_A1_RRX
+    encoding  t16 010000 1011 Rm Rn                              name=CMN_r_T1
+
+  form
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00010 11 1 Rn (0)(0)(0)(0) imm5 stype 0 Rm  name=CMN_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 1000 1 Rn (0) 000 1111 00 11 Rm  name=CMN_r_T2_RRX
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 1000 1 Rn (0) imm3 1111 imm2 stype Rm  name=CMN_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+
+instruction ORR_R  category=logic  requires=aa32  flags=test_nzcv
+  syntax arm=orr
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 00011 00 0 Rn Rd 00000 11 0 Rm  name=ORR_r_A1_RRX
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00011 00 0 Rn Rd imm5 stype 0 Rm  name=ORR_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=orrs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 00011 00 1 Rn Rd 00000 11 0 Rm  name=ORRS_r_A1_RRX
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=orrs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00011 00 1 Rn Rd imm5 stype 0 Rm  name=ORRS_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 1100 Rm Rdn  name=ORR_r_T1  when it.mask != 0
+
+  form  flags=test_c_write_nzc
+    syntax arm=orrs
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 1100 Rm Rdn  name=ORRS_r_T1  when it.mask == 0
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0010 0 Rn (0) 000 Rd 00 11 Rm  name=ORR_r_T2_RRX  when Rn != 15
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0010 0 Rn (0) imm3 Rd imm2 stype Rm  name=ORR_r_T2  when Rn != 15 & (imm2 != 0 | stype != 3 | imm3 != 0)
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=orrs
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0010 1 Rn (0) 000 Rd 00 11 Rm  name=ORRS_r_T2_RRX  when Rn != 15
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=orrs
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0010 1 Rn (0) imm3 Rd imm2 stype Rm  name=ORRS_r_T2  when Rn != 15 & (imm2 != 0 | stype != 3 | imm3 != 0)
+
+
+instruction MOV_R  category=move  requires=aa32  flags=test_nzcv
+  syntax arm=mov
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rm
+    encoding  a32 cond 00011 01 0 (0)(0)(0)(0) Rd 00000 11 0 Rm  name=MOV_r_A1_RRX
+    alias rrx
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00011 01 0 (0)(0)(0)(0) Rd imm5 stype 0 Rm  name=MOV_r_A1  when (imm5 != 0 | stype != 3)
+    alias lsl  when imm5 != 0 & stype == 0
+    alias ror  when imm5 != 0 & stype == 3
+    alias asr  when stype == 2
+    alias lsr  when stype == 1
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=movs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rm
+    encoding  a32 cond 00011 01 1 (0)(0)(0)(0) Rd 00000 11 0 Rm  name=MOVS_r_A1_RRX
+    alias rrxs
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=movs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00011 01 1 (0)(0)(0)(0) Rd imm5 stype 0 Rm  name=MOVS_r_A1  when (imm5 != 0 | stype != 3)
+    alias lsls  when imm5 != 0 & stype == 0
+    alias rors  when imm5 != 0 & stype == 3
+    alias asrs  when stype == 2
+    alias lsrs  when stype == 1
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rm
+    operand   r  imm:u2   op.shift
+    operand   r  imm:u5   imm5
+    encoding  t16 00 0 op imm5 Rm Rd  name=MOV_r_T2  rules=unshifted_in_it_block  when op != 3 & it.mask != 0
+    alias lsl  when op == 0 & imm5 != 0
+    alias asr  when op == 2
+    alias lsr  when op == 1
+
+  form  flags=test_c_write_nzc
+    syntax arm=movs
+    operand   w  core:32  Rd
+    operand   r  core:32  Rm
+    operand   r  imm:u2   op.shift
+    operand   r  imm:u5   imm5
+    encoding  t16 00 0 op imm5 Rm Rd  name=MOVS_r_T2  when op != 3 & it.mask == 0
+    alias lsls  when op == 0 & imm5 != 0
+    alias asrs  when op == 2
+    alias lsrs  when op == 1
+
+  form
+    operand   w  core:32  D.Rd  pclast
+    operand   r  core:32  Rm
+    encoding  t16 010001 10 D Rm:4 Rd  name=MOV_r_T1
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0010 0 1111 (0) 000 Rd 00 11 Rm  name=MOV_r_T3_RRX
+    alias rrx
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0010 0 1111 (0) imm3 Rd imm2 stype Rm  name=MOV_r_T3  when imm2 != 0 | stype != 3 | imm3 != 0
+    alias lsl  when (imm3 != 0 | imm2 != 0) & stype == 0
+    alias ror  when (imm3 != 0 | imm2 != 0) & stype == 3
+    alias asr  when stype == 2
+    alias lsr  when stype == 1
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=movs
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0010 1 1111 (0) 000 Rd 00 11 Rm  name=MOVS_r_T3_RRX
+    alias rrxs
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=movs
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0010 1 1111 (0) imm3 Rd imm2 stype Rm  name=MOVS_r_T3  when imm2 != 0 | stype != 3 | imm3 != 0
+    alias lsls  when (imm3 != 0 | imm2 != 0) & stype == 0
+    alias rors  when (imm3 != 0 | imm2 != 0) & stype == 3
+    alias asrs  when stype == 2
+    alias lsrs  when stype == 1
+
+
+instruction BIC_R  category=logic  requires=aa32  flags=test_nzcv
+  syntax arm=bic
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 00011 10 0 Rn Rd 00000 11 0 Rm  name=BIC_r_A1_RRX
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00011 10 0 Rn Rd imm5 stype 0 Rm  name=BIC_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=bics
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  a32 cond 00011 10 1 Rn Rd 00000 11 0 Rm  name=BICS_r_A1_RRX
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=bics
+    operand   w  core:32  Rd
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00011 10 1 Rn Rd imm5 stype 0 Rm  name=BICS_r_A1  when (imm5 != 0 | stype != 3)
+
+  form
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 1110 Rm Rdn  name=BIC_r_T1  when it.mask != 0
+
+  form  flags=test_c_write_nzc
+    syntax arm=bics
+    operand   rw  core:32  Rdn
+    operand   r   core:32  Rm
+    encoding  t16 010000 1110 Rm Rdn  name=BICS_r_T1  when it.mask == 0
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0001 0 Rn (0) 000 Rd 00 11 Rm  name=BIC_r_T2_RRX
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0001 0 Rn (0) imm3 Rd imm2 stype Rm  name=BIC_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=bics
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0001 1 Rn (0) 000 Rd 00 11 Rm  name=BICS_r_T2_RRX
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=bics
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0001 1 Rn (0) imm3 Rd imm2 stype Rm  name=BICS_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+
+instruction MVN_R  category=logic  requires=aa32  flags=test_nzcv
+  syntax arm=mvn
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rm
+    encoding  a32 cond 00011 11 0 (0)(0)(0)(0) Rd 00000 11 0 Rm  name=MVN_r_A1_RRX
+    encoding  t16 010000 1111 Rm Rd                              name=MVN_r_T1  when it.mask != 0
+
+  form
+    operand   w  core:32  Rd
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00011 11 0 (0)(0)(0)(0) Rd imm5 stype 0 Rm  name=MVN_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=mvns
+    operand   w  core:32  Rd
+    operand   r  core:32  Rm
+    encoding  a32 cond 00011 11 1 (0)(0)(0)(0) Rd 00000 11 0 Rm  name=MVNS_r_A1_RRX
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=mvns
+    operand   w  core:32  Rd
+    operand   r  core:32  Rm
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5
+    encoding  a32 cond 00011 11 1 (0)(0)(0)(0) Rd imm5 stype 0 Rm  name=MVNS_r_A1  when (imm5 != 0 | stype != 3)
+
+  form  flags=test_c_write_nzc
+    syntax arm=mvns
+    operand   w  core:32  Rd
+    operand   r  core:32  Rm
+    encoding  t16 010000 1111 Rm Rd  name=MVNS_r_T1  when it.mask == 0
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0011 0 1111 (0) 000 Rd 00 11 Rm  name=MVN_r_T2_RRX
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0011 0 1111 (0) imm3 Rd imm2 stype Rm  name=MVN_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=mvns
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0011 1 1111 (0) 000 Rd 00 11 Rm  name=MVNS_r_T2_RRX
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=mvns
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0011 1 1111 (0) imm3 Rd imm2 stype Rm  name=MVNS_r_T2  when imm2 != 0 | stype != 3 | imm3 != 0
+
+
+instruction AND_RR  category=logic  requires=aa32  flags=test_nzcv_write_nzc
+  syntax arm=ands
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 000 1 Rn Rd Rs 0 stype 1 Rm  name=ANDS_rr_A1
+
+  form  flags=test_nzcv
+    syntax arm=and
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 000 0 Rn Rd Rs 0 stype 1 Rm  name=AND_rr_A1
+
+
+instruction EOR_RR  category=logic  requires=aa32  flags=test_nzcv_write_nzc
+  syntax arm=eors
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 001 1 Rn Rd Rs 0 stype 1 Rm  name=EORS_rr_A1
+
+  form  flags=test_nzcv
+    syntax arm=eor
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 001 0 Rn Rd Rs 0 stype 1 Rm  name=EOR_rr_A1
+
+
+instruction SUB_RR  category=arithmetic  requires=aa32  flags=test_nzcv_write_nzcv
+  syntax arm=subs
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 010 1 Rn Rd Rs 0 stype 1 Rm  name=SUBS_rr_A1
+
+  form  flags=test_nzcv
+    syntax arm=sub
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 010 0 Rn Rd Rs 0 stype 1 Rm  name=SUB_rr_A1
+
+
+instruction RSB_RR  category=arithmetic  requires=aa32  flags=test_nzcv_write_nzcv
+  syntax arm=rsbs
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 011 1 Rn Rd Rs 0 stype 1 Rm  name=RSBS_rr_A1
+
+  form  flags=test_nzcv
+    syntax arm=rsb
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 011 0 Rn Rd Rs 0 stype 1 Rm  name=RSB_rr_A1
+
+
+instruction ADD_RR  category=arithmetic  requires=aa32  flags=test_nzcv_write_nzcv
+  syntax arm=adds
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 100 1 Rn Rd Rs 0 stype 1 Rm  name=ADDS_rr_A1
+
+  form  flags=test_nzcv
+    syntax arm=add
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 100 0 Rn Rd Rs 0 stype 1 Rm  name=ADD_rr_A1
+
+
+instruction ADC_RR  category=arithmetic  requires=aa32  flags=test_nzcv_write_nzcv
+  syntax arm=adcs
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 101 1 Rn Rd Rs 0 stype 1 Rm  name=ADCS_rr_A1
+
+  form  flags=test_nzcv
+    syntax arm=adc
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 101 0 Rn Rd Rs 0 stype 1 Rm  name=ADC_rr_A1
+
+
+instruction SBC_RR  category=arithmetic  requires=aa32  flags=test_nzcv_write_nzcv
+  syntax arm=sbcs
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 110 1 Rn Rd Rs 0 stype 1 Rm  name=SBCS_rr_A1
+
+  form  flags=test_nzcv
+    syntax arm=sbc
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 110 0 Rn Rd Rs 0 stype 1 Rm  name=SBC_rr_A1
+
+
+instruction RSC_RR  category=arithmetic  requires=aa32  flags=test_nzcv_write_nzcv
+  syntax arm=rscs
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 111 1 Rn Rd Rs 0 stype 1 Rm  name=RSCS_rr_A1
+
+  form  flags=test_nzcv
+    syntax arm=rsc
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 0000 111 0 Rn Rd Rs 0 stype 1 Rm  name=RSC_rr_A1
+
+
+instruction TST_RR  category=logic  requires=aa32  flags=test_nzcv_write_nzc
+  syntax arm=tst
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00 0 10 00 1 Rn (0)(0)(0)(0) Rs 0 stype 1 Rm  name=TST_rr_A1
+
+
+instruction TEQ_RR  category=logic  requires=aa32  flags=test_nzcv_write_nzc
+  syntax arm=teq
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00 0 10 01 1 Rn (0)(0)(0)(0) Rs 0 stype 1 Rm  name=TEQ_rr_A1
+
+
+instruction CMP_RR  category=compare  requires=aa32  flags=test_nzcv_write_nzcv
+  syntax arm=cmp
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00 0 10 10 1 Rn (0)(0)(0)(0) Rs 0 stype 1 Rm  name=CMP_rr_A1
+
+
+instruction CMN_RR  category=compare  requires=aa32  flags=test_nzcv_write_nzcv
+  syntax arm=cmn
+
+  form
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00 0 10 11 1 Rn (0)(0)(0)(0) Rs 0 stype 1 Rm  name=CMN_rr_A1
+
+
+instruction ORR_RR  category=logic  requires=aa32  flags=test_nzcv_write_nzc
+  syntax arm=orrs
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00011 00 1 Rn Rd Rs 0 stype 1 Rm  name=ORRS_rr_A1
+
+  form  flags=test_nzcv
+    syntax arm=orr
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00011 00 0 Rn Rd Rs 0 stype 1 Rm  name=ORR_rr_A1
+
+
+instruction MOV_RR  category=shift  requires=aa32  flags=test_nzcv
+  syntax arm=movs
+
+  form  flags=test_nzcv_write_nzc
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00011 01 1 (0)(0)(0)(0) Rd Rs 0 stype 1 Rm  name=MOVS_rr_A1
+    encoding  t32 111110100 stype 1 Rm 1111 Rd 0000 Rs             name=MOVS_rr_T2
+    alias asrs  when stype == 2
+    alias lsls  when stype == 0
+    alias lsrs  when stype == 1
+    alias rors  when stype == 3
+
+  form
+    syntax arm=mov
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00011 01 0 (0)(0)(0)(0) Rd Rs 0 stype 1 Rm  name=MOV_rr_A1
+    encoding  t32 111110100 stype 0 Rm 1111 Rd 0000 Rs             name=MOV_rr_T2
+    alias asr  when stype == 2
+    alias lsl  when stype == 0
+    alias lsr  when stype == 1
+    alias ror  when stype == 3
+
+  form
+    syntax arm=mov
+    operand   rw  core:32  Rdm
+    operand   r   core:32  Rs
+    encoding  t16 010000 0100 Rs Rdm  name=MOV_rr_T1_ASR  when it.mask != 0
+    alias asr
+
+  form  flags=test_c_write_nzc
+    operand   rw  core:32  Rdm
+    operand   r   core:32  Rs
+    encoding  t16 010000 0100 Rs Rdm  name=MOVS_rr_T1_ASR  when it.mask == 0
+    alias asrs
+
+  form
+    syntax arm=mov
+    operand   rw  core:32  Rdm
+    operand   r   core:32  Rs
+    encoding  t16 010000 0010 Rs Rdm  name=MOV_rr_T1_LSL  when it.mask != 0
+    alias lsl
+
+  form  flags=test_c_write_nzc
+    operand   rw  core:32  Rdm
+    operand   r   core:32  Rs
+    encoding  t16 010000 0010 Rs Rdm  name=MOVS_rr_T1_LSL  when it.mask == 0
+    alias lsls
+
+  form
+    syntax arm=mov
+    operand   rw  core:32  Rdm
+    operand   r   core:32  Rs
+    encoding  t16 010000 0011 Rs Rdm  name=MOV_rr_T1_LSR  when it.mask != 0
+    alias lsr
+
+  form  flags=test_c_write_nzc
+    operand   rw  core:32  Rdm
+    operand   r   core:32  Rs
+    encoding  t16 010000 0011 Rs Rdm  name=MOVS_rr_T1_LSR  when it.mask == 0
+    alias lsrs
+
+  form
+    syntax arm=mov
+    operand   rw  core:32  Rdm
+    operand   r   core:32  Rs
+    encoding  t16 010000 0111 Rs Rdm  name=MOV_rr_T1_ROR  when it.mask != 0
+    alias ror
+
+  form  flags=test_c_write_nzc
+    operand   rw  core:32  Rdm
+    operand   r   core:32  Rs
+    encoding  t16 010000 0111 Rs Rdm  name=MOVS_rr_T1_ROR  when it.mask == 0
+    alias rors
+
+
+instruction BIC_RR  category=logic  requires=aa32  flags=test_nzcv_write_nzc
+  syntax arm=bics
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00011 10 1 Rn Rd Rs 0 stype 1 Rm  name=BICS_rr_A1
+
+  form  flags=test_nzcv
+    syntax arm=bic
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00011 10 0 Rn Rd Rs 0 stype 1 Rm  name=BIC_rr_A1
+
+
+instruction MVN_RR  category=logic  requires=aa32  flags=test_nzcv_write_nzc
+  syntax arm=mvns
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00011 11 1 (0)(0)(0)(0) Rd Rs 0 stype 1 Rm  name=MVNS_rr_A1
+
+  form  flags=test_nzcv
+    syntax arm=mvn
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  core:32  Rs  nopc
+    encoding  a32 cond 00011 11 0 (0)(0)(0)(0) Rd Rs 0 stype 1 Rm  name=MVN_rr_A1

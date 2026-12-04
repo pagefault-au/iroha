@@ -1,0 +1,771 @@
+instruction VADDNPD  category=fp_arithmetic  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[8]f64   reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[8]f64   vvvv
+    operand   r.masked  zmm:[8]f64   rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W1 50 /r  round=rc
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[8]f64         reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[8]f64         vvvv
+    operand   r.masked  mem:mvex.load.f64  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W1 50 /r
+
+
+instruction VADDNPS  category=fp_arithmetic  requires=knc
+
+  form ZMM_MASK_ZMM_ZMM_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  vvvv
+    operand   r.masked  zmm:[16]f32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 50 /r  round=rc
+
+  form ZMM_MASK_ZMM_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]f32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[16]f32        vvvv
+    operand   r.masked  mem:mvex.load.f32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 50 /r
+
+
+instruction VADDSETSPS  category=fp_arithmetic  requires=knc  when aaa != 0
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w?  zmm:[16]f32  reg
+    operand   rw  mask:[16]i1  aaa
+    operand   r?  zmm:[16]f32  vvvv
+    operand   r?  zmm:[16]f32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 CC /r  round=rc
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w?  zmm:[16]f32        reg
+    operand   rw  mask:[16]i1        aaa
+    operand   r?  zmm:[16]f32        vvvv
+    operand   r?  mem:mvex.load.f32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 CC /r
+
+
+instruction VCVTFXPNTDQ2PS  category=fp_convert  requires=knc  rules=knc_exponent_reserved
+
+  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_imm_round,mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]i32  rm
+    operand   r         imm:u8       imm
+    state     fp.knc  mxcsr
+    encoding  MVEX.NP.0F3A.W0 CB /r
+
+  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict,mvex_imm_round
+    operand   w.masked  zmm:[16]f32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  mem:mvex.load.i32  rm
+    operand   r         imm:u8             imm
+    state     fp  mxcsr
+    encoding  MVEX.NP.0F3A.W0 CB /r
+
+
+instruction VCVTFXPNTPD2DQ  category=fp_convert  requires=knc
+
+  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_imm_round,mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[8]f64   rm
+    operand   r         imm:u8       imm
+    state     fp.knc  mxcsr
+    encoding  MVEX.F2.0F3A.W1 E6 /r
+
+  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict,mvex_imm_round
+    operand   w.masked  zmm:[16]i32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  mem:mvex.load.f64  rm
+    operand   r         imm:u8             imm
+    state     fp  mxcsr
+    encoding  MVEX.F2.0F3A.W1 E6 /r
+
+
+instruction VCVTFXPNTPD2UDQ  category=fp_convert  requires=knc
+
+  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_imm_round,mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]u32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[8]f64   rm
+    operand   r         imm:u8       imm
+    state     fp.knc  mxcsr
+    encoding  MVEX.F2.0F3A.W1 CA /r
+
+  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict,mvex_imm_round
+    operand   w.masked  zmm:[16]u32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  mem:mvex.load.f64  rm
+    operand   r         imm:u8             imm
+    state     fp  mxcsr
+    encoding  MVEX.F2.0F3A.W1 CA /r
+
+
+instruction VCVTFXPNTPS2DQ  category=fp_convert  requires=knc  rules=knc_exponent_reserved
+
+  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_imm_round,mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  rm
+    operand   r         imm:u8       imm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F3A.W0 CB /r
+
+  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict,mvex_imm_round
+    operand   w.masked  zmm:[16]i32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  mem:mvex.load.f32  rm
+    operand   r         imm:u8             imm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F3A.W0 CB /r
+
+
+instruction VCVTFXPNTPS2UDQ  category=fp_convert  requires=knc  rules=knc_exponent_reserved
+
+  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_imm_round,mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]u32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  rm
+    operand   r         imm:u8       imm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F3A.W0 CA /r
+
+  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict,mvex_imm_round
+    operand   w.masked  zmm:[16]u32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  mem:mvex.load.f32  rm
+    operand   r         imm:u8             imm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F3A.W0 CA /r
+
+
+instruction VCVTFXPNTUDQ2PS  category=fp_convert  requires=knc  rules=knc_exponent_reserved
+
+  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_imm_round,mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]u32  rm
+    operand   r         imm:u8       imm
+    state     fp.knc  mxcsr
+    encoding  MVEX.NP.0F3A.W0 CA /r
+
+  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict,mvex_imm_round
+    operand   w.masked  zmm:[16]f32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  mem:mvex.load.i32  rm
+    operand   r         imm:u8             imm
+    state     fp  mxcsr
+    encoding  MVEX.NP.0F3A.W0 CA /r
+
+
+instruction VEXP223PS  category=fp_arithmetic  requires=knc
+
+  form ZMM_K1_ZMMMT_REG_KNC  tags=mvex_sae
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]i32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 C8 /r  when mvex_eh == 0 & mvex_sss == 0
+    encoding  MVEX.66.0F38.W0 C8 /r  when mvex_eh == 1
+
+  form ZMM_K1_ZMMMT_MEM0_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  mem:[16]i32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 C8 /r  tuple=cacheline  when mvex_sss == 0
+
+
+instruction VFIXUPNANPD  category=fp_classify  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   rw.masked  zmm:[8]f64   reg
+    operand   mask       mask:[16]i1  aaa
+    operand   r.masked   zmm:[8]f64   vvvv
+    operand   r.masked   zmm:[8]f64   rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W1 55 /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   rw.masked  zmm:[8]f64         reg
+    operand   mask       mask:[16]i1        aaa
+    operand   r.masked   zmm:[8]f64         vvvv
+    operand   r.masked   mem:mvex.load.i64  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W1 55 /r
+
+
+instruction VFIXUPNANPS  category=fp_classify  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   rw.masked  zmm:[16]f32  reg
+    operand   mask       mask:[16]i1  aaa
+    operand   r.masked   zmm:[16]f32  vvvv
+    operand   r.masked   zmm:[16]f32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 55 /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   rw.masked  zmm:[16]f32        reg
+    operand   mask       mask:[16]i1        aaa
+    operand   r.masked   zmm:[16]f32        vvvv
+    operand   r.masked   mem:mvex.load.i32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 55 /r
+
+
+instruction VFMADD233PS  category=fp_arithmetic  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  vvvv
+    operand   r.masked  zmm:[16]f32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 A4 /r  round=rc  when mvex_eh == 0 & mvex_sss == 0
+    encoding  MVEX.66.0F38.W0 A4 /r  round=rc  when mvex_eh == 1
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]f32         reg
+    operand   mask      mask:[16]i1         aaa
+    operand   r.masked  zmm:[16]f32         vvvv
+    operand   r.masked  mem:mvex.load4.f32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 A4 /r
+
+
+instruction VGMAXABSPS  category=fp_compare  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  vvvv
+    operand   r.masked  zmm:[16]f32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 51 /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]f32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[16]f32        vvvv
+    operand   r.masked  mem:mvex.load.f32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 51 /r
+
+
+instruction VGMAXPD  category=fp_compare  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[8]f64   reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[8]f64   vvvv
+    operand   r.masked  zmm:[8]f64   rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W1 53 /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[8]f64         reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[8]f64         vvvv
+    operand   r.masked  mem:mvex.load.f64  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W1 53 /r
+
+
+instruction VGMAXPS  category=fp_compare  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  vvvv
+    operand   r.masked  zmm:[16]f32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 53 /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]f32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[16]f32        vvvv
+    operand   r.masked  mem:mvex.load.f32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 53 /r
+
+
+instruction VGMINPD  category=fp_compare  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[8]f64   reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[8]f64   vvvv
+    operand   r.masked  zmm:[8]f64   rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W1 52 /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[8]f64         reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[8]f64         vvvv
+    operand   r.masked  mem:mvex.load.f64  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W1 52 /r
+
+
+instruction VGMINPS  category=fp_compare  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  vvvv
+    operand   r.masked  zmm:[16]f32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 52 /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]f32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[16]f32        vvvv
+    operand   r.masked  mem:mvex.load.f32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 52 /r
+
+
+instruction VLOG2PS  category=fp_arithmetic  requires=knc
+
+  form ZMM_K1_ZMMMT_REG_KNC  tags=mvex_sae
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]i32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 C9 /r  when mvex_eh == 0 & mvex_sss == 0
+    encoding  MVEX.66.0F38.W0 C9 /r  when mvex_eh == 1
+
+  form ZMM_K1_ZMMMT_MEM0_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  mem:[16]i32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 C9 /r  tuple=cacheline  when mvex_sss == 0
+
+
+instruction VMOVNRAPD  category=store  requires=knc  tags=memory_fault_suppression
+
+  form M_K1_ZMM_MEM0_KNC
+    operand   w.masked  mem:[8]f64   rm
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[8]f64   reg
+    encoding  MVEX.F3.0F.W1 29 /r  tuple=cacheline  when mvex_eh == 0 & mvex_sss == 0
+
+
+instruction VMOVNRAPS  category=store  requires=knc  tags=memory_fault_suppression
+
+  form M_K1_ZMM_MEM_KNC
+    operand   w.masked  mem:mvex.convert.f32  rm
+    operand   mask      mask:[16]i1           aaa
+    operand   r.masked  zmm:[16]f32           reg
+    encoding  MVEX.F2.0F.W0 29 /r  when mvex_eh == 0
+
+
+instruction VMOVNRNGOAPD  category=store  requires=knc  tags=memory_fault_suppression
+
+  form M_K1_ZMM_MEM0_KNC
+    operand   w.masked  mem:[8]f64   rm
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[8]f64   reg
+    encoding  MVEX.F3.0F.W1 29 /r  tuple=cacheline  when mvex_eh == 1 & mvex_sss == 0
+
+
+instruction VMOVNRNGOAPS  category=store  requires=knc  tags=memory_fault_suppression
+
+  form M_K1_ZMM_MEM_KNC
+    operand   w.masked  mem:mvex.convert.f32  rm
+    operand   mask      mask:[16]i1           aaa
+    operand   r.masked  zmm:[16]f32           reg
+    encoding  MVEX.F2.0F.W0 29 /r  when mvex_eh == 1
+
+
+instruction VPADCD  category=arithmetic  requires=knc
+
+  form ZMM_K1_KR_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   rw.masked  zmm:[16]i32  reg
+    operand   mask       mask:[16]i1  aaa
+    operand   rw.masked  mask:[16]i1  vvvv
+    operand   r.masked   zmm:[16]i32  rm
+    encoding  MVEX.66.0F38.W0 5C /r  when mvex_eh == 0
+    encoding  MVEX.66.0F38.W0 5C /r  when mvex_eh == 1 & mvex_sss == 0
+
+  form ZMM_K1_KR_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   rw.masked  zmm:[16]i32        reg
+    operand   mask       mask:[16]i1        aaa
+    operand   rw.masked  mask:[16]i1        vvvv
+    operand   r.masked   mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 5C /r
+
+
+instruction VPADDSETCD  category=arithmetic  requires=knc
+
+  form ZMM_K1_KR_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   rw.masked  zmm:[16]i32  reg
+    operand   mask       mask:[16]i1  aaa
+    operand   w.masked   mask:[16]i1  vvvv
+    operand   r.masked   zmm:[16]i32  rm
+    encoding  MVEX.66.0F38.W0 5D /r  when mvex_eh == 0
+    encoding  MVEX.66.0F38.W0 5D /r  when mvex_eh == 1 & mvex_sss == 0
+
+  form ZMM_K1_KR_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   rw.masked  zmm:[16]i32        reg
+    operand   mask       mask:[16]i1        aaa
+    operand   w.masked   mask:[16]i1        vvvv
+    operand   r.masked   mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 5D /r
+
+
+instruction VPADDSETSD  category=arithmetic  requires=knc  when aaa != 0
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   w?  zmm:[16]i32  reg
+    operand   rw  mask:[16]i1  aaa
+    operand   r?  zmm:[16]i32  vvvv
+    operand   r?  zmm:[16]i32  rm
+    encoding  MVEX.66.0F38.W0 CD /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w?  zmm:[16]i32        reg
+    operand   rw  mask:[16]i1        aaa
+    operand   r?  zmm:[16]i32        vvvv
+    operand   r?  mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 CD /r
+
+
+instruction VPCMPLTD  category=compare  requires=knc  when r4 == 0
+
+  form KR_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   w         mask:[16]i1  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]i32  vvvv
+    operand   r.masked  zmm:[16]i32  rm
+    encoding  MVEX.66.0F38.W0 74 /r  when mvex_eh == 0
+    encoding  MVEX.66.0F38.W0 74 /r  when mvex_eh == 1 & mvex_sss == 0
+
+  form KR_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w         mask:[16]i1        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[16]i32        vvvv
+    operand   r.masked  mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 74 /r
+
+
+instruction VPERMF32X4  category=permute  requires=knc  when mvex_sss == 0
+
+  form ZMM_K1_ZMMMT_IMM8_REG_KNC
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]i32  rm
+    operand   r         imm:u8       imm
+    encoding  MVEX.66.0F3A.W0 07 /r
+
+  form ZMM_K1_ZMMMT_IMM8_MEM0_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  mem:[16]i32  rm
+    operand   r         imm:u8       imm
+    encoding  MVEX.66.0F3A.W0 07 /r  tuple=cacheline
+
+
+instruction VPMADD231D  category=multiply  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   rw.masked  zmm:[16]i32  reg
+    operand   mask       mask:[16]i1  aaa
+    operand   r.masked   zmm:[16]i32  vvvv
+    operand   r.masked   zmm:[16]i32  rm
+    encoding  MVEX.66.0F38.W0 B5 /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   rw.masked  zmm:[16]i32        reg
+    operand   mask       mask:[16]i1        aaa
+    operand   r.masked   zmm:[16]i32        vvvv
+    operand   r.masked   mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 B5 /r
+
+
+instruction VPMADD233D  category=multiply  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]i32  vvvv
+    operand   r.masked  zmm:[16]i32  rm
+    encoding  MVEX.66.0F38.W0 B4 /r  when mvex_eh == 0 & mvex_sss == 0
+    encoding  MVEX.66.0F38.W0 B4 /r  when mvex_eh == 1
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]i32         reg
+    operand   mask      mask:[16]i1         aaa
+    operand   r.masked  zmm:[16]i32         vvvv
+    operand   r.masked  mem:mvex.load4.i32  rm
+    encoding  MVEX.66.0F38.W0 B4 /r
+
+
+instruction VPMULHD  category=multiply  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  vvvv
+    operand   r.masked  zmm:[16]f32  rm
+    encoding  MVEX.66.0F38.W0 87 /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]f32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[16]f32        vvvv
+    operand   r.masked  mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 87 /r
+
+
+instruction VPMULHUD  category=multiply  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  vvvv
+    operand   r.masked  zmm:[16]f32  rm
+    encoding  MVEX.66.0F38.W0 86 /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]f32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[16]f32        vvvv
+    operand   r.masked  mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 86 /r
+
+
+instruction VPSBBD  category=arithmetic  requires=knc
+
+  form ZMM_K1_KR_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   rw.masked  zmm:[16]i32  reg
+    operand   mask       mask:[16]i1  aaa
+    operand   rw.masked  mask:[16]i1  vvvv
+    operand   r.masked   zmm:[16]i32  rm
+    encoding  MVEX.66.0F38.W0 5E /r  when mvex_eh == 0
+    encoding  MVEX.66.0F38.W0 5E /r  when mvex_eh == 1 & mvex_sss == 0
+
+  form ZMM_K1_KR_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   rw.masked  zmm:[16]i32        reg
+    operand   mask       mask:[16]i1        aaa
+    operand   rw.masked  mask:[16]i1        vvvv
+    operand   r.masked   mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 5E /r
+
+
+instruction VPSBBRD  category=arithmetic  requires=knc
+
+  form ZMM_K1_KR_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   rw.masked  zmm:[16]i32  reg
+    operand   mask       mask:[16]i1  aaa
+    operand   rw.masked  mask:[16]i1  vvvv
+    operand   r.masked   zmm:[16]i32  rm
+    encoding  MVEX.66.0F38.W0 6E /r  when mvex_eh == 0
+    encoding  MVEX.66.0F38.W0 6E /r  when mvex_eh == 1 & mvex_sss == 0
+
+  form ZMM_K1_KR_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   rw.masked  zmm:[16]i32        reg
+    operand   mask       mask:[16]i1        aaa
+    operand   rw.masked  mask:[16]i1        vvvv
+    operand   r.masked   mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 6E /r
+
+
+instruction VPSUBRD  category=arithmetic  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]i32  vvvv
+    operand   r.masked  zmm:[16]i32  rm
+    encoding  MVEX.66.0F38.W0 6C /r
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]i32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[16]i32        vvvv
+    operand   r.masked  mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 6C /r
+
+
+instruction VPSUBRSETBD  category=arithmetic  requires=knc
+
+  form ZMM_K1_KR_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   rw.masked  zmm:[16]i32  reg
+    operand   mask       mask:[16]i1  aaa
+    operand   w.masked   mask:[16]i1  vvvv
+    operand   r.masked   zmm:[16]i32  rm
+    encoding  MVEX.66.0F38.W0 6F /r  when mvex_eh == 0
+    encoding  MVEX.66.0F38.W0 6F /r  when mvex_eh == 1 & mvex_sss == 0
+
+  form ZMM_K1_KR_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   rw.masked  zmm:[16]i32        reg
+    operand   mask       mask:[16]i1        aaa
+    operand   w.masked   mask:[16]i1        vvvv
+    operand   r.masked   mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 6F /r
+
+
+instruction VPSUBSETBD  category=arithmetic  requires=knc
+
+  form ZMM_K1_KR_ZMMMT_REG_KNC  tags=mvex_swizzle
+    operand   rw.masked  zmm:[16]i32  reg
+    operand   mask       mask:[16]i1  aaa
+    operand   w.masked   mask:[16]i1  vvvv
+    operand   r.masked   zmm:[16]i32  rm
+    encoding  MVEX.66.0F38.W0 5F /r  when mvex_eh == 0
+    encoding  MVEX.66.0F38.W0 5F /r  when mvex_eh == 1 & mvex_sss == 0
+
+  form ZMM_K1_KR_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   rw.masked  zmm:[16]i32        reg
+    operand   mask       mask:[16]i1        aaa
+    operand   w.masked   mask:[16]i1        vvvv
+    operand   r.masked   mem:mvex.load.i32  rm
+    encoding  MVEX.66.0F38.W0 5F /r
+
+
+instruction VRCP23PS  category=fp_arithmetic  requires=knc
+
+  form ZMM_K1_ZMMMT_REG_KNC  tags=mvex_sae
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]i32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 CA /r  when mvex_eh == 0 & mvex_sss == 0
+    encoding  MVEX.66.0F38.W0 CA /r  when mvex_eh == 1
+
+  form ZMM_K1_ZMMMT_MEM0_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  mem:[16]i32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 CA /r  tuple=cacheline  when mvex_sss == 0
+
+
+instruction VRNDFXPNTPD  category=fp_convert  requires=knc  rules=knc_exponent_reserved
+
+  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_imm_round,mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[8]f64   reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[8]f64   rm
+    operand   r         imm:u8       imm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F3A.W1 52 /r
+
+  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict,mvex_imm_round
+    operand   w.masked  zmm:[8]f64         reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  mem:mvex.load.f64  rm
+    operand   r         imm:u8             imm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F3A.W1 52 /r
+
+
+instruction VRNDFXPNTPS  category=fp_convert  requires=knc  rules=knc_exponent_reserved
+
+  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_imm_round,mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  rm
+    operand   r         imm:u8       imm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F3A.W0 52 /r
+
+  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict,mvex_imm_round
+    operand   w.masked  zmm:[16]f32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  mem:mvex.load.f32  rm
+    operand   r         imm:u8             imm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F3A.W0 52 /r
+
+
+instruction VRSQRT23PS  category=fp_arithmetic  requires=knc
+
+  form ZMM_K1_ZMMMT_REG_KNC  tags=mvex_sae
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]i32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 CB /r  when mvex_eh == 0 & mvex_sss == 0
+    encoding  MVEX.66.0F38.W0 CB /r  when mvex_eh == 1
+
+  form ZMM_K1_ZMMMT_MEM0_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]i32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  mem:[16]i32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 CB /r  tuple=cacheline  when mvex_sss == 0
+
+
+instruction VSCALEPS  category=fp_arithmetic  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  vvvv
+    operand   r.masked  zmm:[16]f32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 84 /r  round=rc
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]f32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[16]f32        vvvv
+    operand   r.masked  mem:mvex.load.i32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 84 /r
+
+
+instruction VSUBRPD  category=fp_arithmetic  requires=knc
+
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[8]f64   reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[8]f64   vvvv
+    operand   r.masked  zmm:[8]f64   rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W1 6D /r  round=rc
+
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[8]f64         reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[8]f64         vvvv
+    operand   r.masked  mem:mvex.load.f64  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W1 6D /r
+
+
+instruction VSUBRPS  category=fp_arithmetic  requires=knc
+
+  form ZMM_MASK_ZMM_ZMM_KNC  tags=mvex_sae,mvex_swizzle
+    operand   w.masked  zmm:[16]f32  reg
+    operand   mask      mask:[16]i1  aaa
+    operand   r.masked  zmm:[16]f32  vvvv
+    operand   r.masked  zmm:[16]f32  rm
+    state     fp.knc  mxcsr
+    encoding  MVEX.66.0F38.W0 6D /r  round=rc
+
+  form ZMM_MASK_ZMM_MEM_KNC  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]f32        reg
+    operand   mask      mask:[16]i1        aaa
+    operand   r.masked  zmm:[16]f32        vvvv
+    operand   r.masked  mem:mvex.load.f32  rm
+    state     fp  mxcsr
+    encoding  MVEX.66.0F38.W0 6D /r

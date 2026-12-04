@@ -1,0 +1,203 @@
+instruction INVEPT  category=system  requires=vtx_invept  flags=carry_zero_only  tags=notsx
+  state     w?  VMCS.VM_INSTRUCTION_ERROR
+  state     r   VMX.CURRENT_VMCS VMX.INVEPT_TYPES
+  context   r  VMX.NONROOT
+
+  form GPR32_MEMdq
+    operand   r   gpr:i32     reg
+    operand   r?  mem:[4]i32  rm
+    encoding  66 0F38 80 /r  default_size=ctl  when not64
+
+  form GPR64_MEMdq
+    operand   r   gpr:i64     reg
+    operand   r?  mem:[4]i32  rm
+    encoding  66 0F38 80 /r  default_size=ctl  when mode64
+
+  form GPR64i64_MEMi128_APX  requires=apx_f_invept  group=ring0
+    operand   r   gpr:i64   reg
+    operand   r?  mem:i128  rm
+    encoding  EVEX.L0.F3.MAP4.WIG.ND0.NF0 F0 /r
+
+
+instruction INVVPID  category=system  requires=vtx_invvpid  flags=carry_zero_only  tags=notsx
+  state     r   CPUID.7.0.ECX VMX.CURRENT_VMCS VMX.INVVPID_TYPES
+  state     w?  VMCS.VM_INSTRUCTION_ERROR
+  context   r  VMX.NONROOT
+
+  form GPR32_MEMdq
+    operand   r  gpr:i32     reg
+    operand   r  mem:[4]i32  rm
+    encoding  66 0F38 81 /r  default_size=ctl  when not64
+
+  form GPR64_MEMdq
+    operand   r  gpr:i64     reg
+    operand   r  mem:[4]i32  rm
+    encoding  66 0F38 81 /r  default_size=ctl  when mode64
+
+  form GPR64i64_MEMi128_APX  requires=apx_f_invvpid  group=ring0
+    operand   r  gpr:i64   reg
+    operand   r  mem:i128  rm
+    encoding  EVEX.L0.F3.MAP4.WIG.ND0.NF0 F1 /r
+
+
+instruction VMCALL  category=system  requires=vtx  ud=-  group=enclave_illegal  tags=notsx
+
+  form
+    operand   rw?  flags  hidden
+    state     r    msrs CPL EFER MSR.VMX_BASIC SMM TDX.SEAM_ROOT VMCS.LAUNCHED VMX.CURRENT_VMCS VMX.NONROOT VMX.OPERATION
+    state     w?   VMCS.VM_INSTRUCTION_ERROR
+    state     rw?  VMX.DUAL_MONITOR_ACTIVE
+    encoding  NP 0F 01 C1
+
+
+instruction VMCLEAR  category=system  requires=vtx  flags=carry_zero_only  tags=notsx
+
+  form MEMq
+    operand   r?  mem:i64  rm
+    state     r    CPL MSR.VMX_BASIC VMX.NONROOT VMX.OPERATION VMX.VMXON_REGION
+    state     r?   CPUID.MAXPHYADDR
+    state     w?   VMCS.CLEAR VMCS.LAUNCHED VMCS.VM_INSTRUCTION_ERROR
+    state     rw?  VMX.CURRENT_VMCS
+    encoding  66 0F C7 /6
+
+
+instruction VMFUNC  category=system  requires=vmfunc  group=enclave_illegal
+
+  form
+    operand   r  eax  hidden
+    state     r   VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.VM_FUNCTION_CONTROLS VMX.NONROOT rcx
+    state     w?  VMX.EPTP_SWITCH
+    context   r?  CPUID.MAXPHYADDR MSR.VMX_EPT_VPID_CAP VMCS.EPTP_LIST_ADDRESS VMCS.EPT_POINTER
+    context   r   VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+    encoding  NP 0F 01 D4
+
+
+instruction VMLAUNCH  category=system  requires=vtx  tags=notsx
+
+  form
+    operand   w  flags  hidden
+    state     r    VMCS.CONTROLS_VALID VMCS.HOST_STATE_VALID VMCS.SHADOW VMX.BLOCKED_BY_MOV_SS VMX.CURRENT_VMCS
+    state     r?   VMCS.GUEST_RFLAGS VMCS.GUEST_RIP VMCS.GUEST_RSP
+    state     rw   VMCS.LAUNCHED VMX.NONROOT
+    state     w?   VMCS.VM_INSTRUCTION_ERROR rsp
+    state     r?w  ip
+    encoding  NP 0F 01 C2
+
+
+instruction VMPTRLD  category=system  requires=vtx  flags=carry_zero_only  tags=notsx
+
+  form MEMq
+    operand   r?  mem:i64  rm
+    state     r    CPL MSR.VMX_BASIC MSR.VMX_PROCBASED_CTLS2 VMX.NONROOT VMX.OPERATION VMX.VMXON_REGION
+    state     r?   CPUID.MAXPHYADDR
+    state     w?   VMCS.LAUNCHED VMCS.SHADOW VMCS.VM_INSTRUCTION_ERROR
+    state     rw?  VMX.CURRENT_VMCS
+    encoding  NP 0F C7 /6
+
+
+instruction VMPTRST  category=system  requires=vtx  flags=carry_zero_only  tags=notsx
+
+  form MEMq
+    operand   w?  mem:i64  rm
+    state     r  CPL VMX.CURRENT_VMCS VMX.NONROOT VMX.OPERATION
+    encoding  NP 0F C7 /7
+
+
+instruction VMREAD  category=system  requires=vtx  flags=carry_zero_only  when feature.cyrix_smm == 0
+  syntax att=vmread{size}
+  state     w?  VMCS.VM_INSTRUCTION_ERROR
+  state     r   VMX.CURRENT_VMCS
+  context   r   VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+  context   r?  VMCS.VMREAD_BITMAP_ADDRESS
+
+  form GPR32_GPR32
+    operand   w?  gpr:i32  rm
+    operand   r   gpr:i32  reg
+    context   r  VMX.NONROOT
+    encoding  NP 0F 78 /r  default_size=ctl  when not64
+
+  form GPR64_GPR64
+    operand   w?  gpr:i64  rm
+    operand   r   gpr:i64  reg
+    context   r  VMX.NONROOT
+    encoding  NP 0F 78 /r  default_size=ctl  when mode64
+
+  form MEMd_GPR32
+    operand   w?  mem:i32  rm
+    operand   r   gpr:i32  reg
+    state     r  CPL VMX.NONROOT VMX.OPERATION
+    encoding  NP 0F 78 /r  default_size=ctl  when not64
+
+  form MEMq_GPR64
+    operand   w?  mem:i64  rm
+    operand   r   gpr:i64  reg
+    state     r  CPL VMX.NONROOT VMX.OPERATION
+    encoding  NP 0F 78 /r  default_size=ctl  when mode64
+
+
+instruction VMRESUME  category=system  requires=vtx  tags=notsx
+
+  form
+    operand   w  flags  hidden
+    state     r    VMCS.CONTROLS_VALID VMCS.HOST_STATE_VALID VMCS.LAUNCHED VMCS.SHADOW VMX.BLOCKED_BY_MOV_SS VMX.CURRENT_VMCS
+    state     r?   VMCS.GUEST_RFLAGS VMCS.GUEST_RIP VMCS.GUEST_RSP
+    state     w?   VMCS.VM_INSTRUCTION_ERROR rsp
+    state     rw   VMX.NONROOT
+    state     r?w  ip
+    encoding  NP 0F 01 C3
+
+
+instruction VMWRITE  category=system  requires=vtx  flags=carry_zero_only  when feature.cyrix_smm == 0
+  syntax att=vmwrite{size}
+  state     w?  VMCS.VM_INSTRUCTION_ERROR
+  state     r   VMX.CURRENT_VMCS
+  context   r   VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+  context   r?  VMCS.VMWRITE_BITMAP_ADDRESS
+
+  form GPR32_GPR32
+    operand   r   gpr:i32  reg
+    operand   r?  gpr:i32  rm
+    context   r  VMX.NONROOT
+    encoding  NP 0F 79 /r  default_size=ctl  when not64
+
+  form GPR32_MEMd
+    operand   r   gpr:i32  reg
+    operand   r?  mem:i32  rm
+    state     r  CPL VMX.NONROOT VMX.OPERATION
+    encoding  NP 0F 79 /r  default_size=ctl  when not64
+
+  form GPR64_GPR64
+    operand   r   gpr:i64  reg
+    operand   r?  gpr:i64  rm
+    context   r  VMX.NONROOT
+    encoding  NP 0F 79 /r  default_size=ctl  when mode64
+
+  form GPR64_MEMq
+    operand   r   gpr:i64  reg
+    operand   r?  mem:i64  rm
+    state     r  CPL VMX.NONROOT VMX.OPERATION
+    encoding  NP 0F 79 /r  default_size=ctl  when mode64
+
+
+instruction VMXOFF  category=system  requires=vtx  flags=carry_zero_only  tags=notsx
+
+  form
+    state     rw  MONITOR.ARMED
+    state     w?  VMCS.VM_INSTRUCTION_ERROR
+    state     r   VMX.CURRENT_VMCS VMX.DUAL_MONITOR_ACTIVE
+    state     w   VMX.OPERATION
+    context   r  VMX.NONROOT
+    encoding  NP 0F 01 C4
+
+
+instruction VMXON  category=system  requires=vtx  flags=carry_zero_only  tags=notsx
+
+  form MEMq
+    operand   r?  mem:i64  rm
+    state     r    CPL CPU.A20M MSR.FEATURE_CONTROL.VMXON_OK MSR.VMX_BASIC VMX.CR_FIXED_OK
+    state     r?   CPUID.MAXPHYADDR
+    state     w?   MONITOR.ARMED VMCS.VM_INSTRUCTION_ERROR VMX.VMXON_REGION
+    state     rw?  VMX.CURRENT_VMCS
+    state     rw   VMX.OPERATION
+    context   r  VMX.NONROOT
+    encoding  F3 0F C7 /6

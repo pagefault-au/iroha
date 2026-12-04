@@ -1,0 +1,190 @@
+instruction NXOP  category=system  requires=nexgen_hypercode  flags=write_carry  tags=undocumented
+
+  form
+    operand   r    esi  hidden
+    operand   rw?  eax  hidden
+    operand   rw?  ebx  hidden
+    operand   w?   ecx  hidden
+    operand   w?   edx  hidden
+    context   r  CPL
+    encoding  NP 0F 55  when not64
+
+
+instruction RETH  category=system  requires=nexgen_hypercode  flags=unchanged  tags=undocumented
+
+  form
+    operand   w  ip.bitness  hidden
+    state     w  NEXGEN.HYPERMODE
+    encoding  NP 0F E0  when not64
+
+
+instruction INTH  category=system  requires=nexgen_hypercode  flags=unchanged  tags=undocumented
+
+  form IMMb
+    operand   r  imm:u8      imm
+    operand   w  ip.bitness  hidden
+    state     w  NEXGEN.HYPERMODE
+    encoding  NP 0F E1  when not64
+
+
+instruction WRCFG0  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented
+
+  form GPR32
+    operand   r  gpr:u32  rm
+    state     w  NEXGEN.CFG0
+    encoding  NP 0F EB /0  when not64
+
+
+instruction WRCFG1  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented
+
+  form GPR32
+    operand   r  gpr:u32  rm
+    state     w  NEXGEN.CFG1
+    encoding  NP 0F EB /2  when not64
+
+
+instruction WRSBNK  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented
+
+  form GPR32
+    operand   r  gpr:u32  rm
+    state     w  NEXGEN.SEGMENT_BANK
+    encoding  NP 0F EB /3  when not64
+
+
+instruction WRCPL  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented
+
+  form GPR32
+    operand   r  gpr:u32  rm
+    state     w  CPL
+    encoding  NP 0F EB /4  when not64
+
+
+instruction RDCPL  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented
+
+  form GPR32
+    operand   w  gpr:u32  rm
+    state     r  CPL
+    encoding  NP 0F EB /5  when not64
+
+
+instruction RDMOST  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented
+
+  form GPR32
+    operand   w  gpr:u32  rm
+    encoding  NP 0F EB /6  when not64
+
+
+instruction WRB  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented  when not64
+  state     w  NEXGEN.DESCRIPTOR_CACHE
+
+  form SEG_GPR32
+    operand   r  gpr:u32  rm
+    encoding  NP 0F F0 /r
+
+  form SYSTEM_GPR32
+    operand   r  gpr:u32  rm
+    encoding  NP 0F F1 /r  when reg < 5
+
+
+instruction RDB  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented  when not64
+  state     r  NEXGEN.DESCRIPTOR_CACHE
+
+  form GPR32_SEG
+    operand   w  gpr:u32  rm
+    encoding  NP 0F F2 /r
+
+  form GPR32_SYSTEM
+    operand   w  gpr:u32  rm
+    encoding  NP 0F F3 /r  when reg < 5
+
+
+instruction WRAR  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented  when not64
+  state     w  NEXGEN.DESCRIPTOR_CACHE
+
+  form SEG_GPR32
+    operand   r  gpr:u32  rm
+    encoding  NP 0F F4 /r
+
+  form SYSTEM_GPR32
+    operand   r  gpr:u32  rm
+    encoding  NP 0F F5 /r  when reg < 5
+
+
+instruction RDAR  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented  when not64
+  state     r  NEXGEN.DESCRIPTOR_CACHE
+
+  form GPR32_SEG
+    operand   w  gpr:u32  rm
+    encoding  NP 0F F6 /r
+
+  form GPR32_SYSTEM
+    operand   w  gpr:u32  rm
+    encoding  NP 0F F7 /r  when reg < 5
+
+
+instruction WRSEL  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented  when not64
+  state     w  NEXGEN.DESCRIPTOR_CACHE
+
+  form SEG_GPR32
+    operand   r  gpr:u32  rm
+    encoding  NP 0F F8 /r
+
+  form SYSTEM_GPR32
+    operand   r  gpr:u32  rm
+    encoding  NP 0F F9 /r  when reg < 5
+
+
+instruction RDSEL  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented
+
+  form GPR32_SYSTEM
+    operand   w  gpr:u32  rm
+    state     r  NEXGEN.DESCRIPTOR_CACHE
+    encoding  NP 0F FB /r  when not64 & reg < 5
+
+
+instruction LOPCMSK  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented
+
+  form IMMb
+    operand   r  imm:u8  imm
+    state     w  NEXGEN.OPCODE_MASK
+    encoding  NP 0F FA /r  when not64 & mod == 3 & reg <= 1
+
+
+instruction FRDCFG  category=configuration  requires=nexgen_hypercode  tags=undocumented,x87_control,x87_nowait
+
+  form MEMmem32
+    operand   w  mem:u32  rm
+    state     r  NEXGEN.FPU_CFG
+    encoding  D9 /1
+
+
+instruction FWRCFG  category=configuration  requires=nexgen_hypercode  tags=undocumented,x87_control,x87_nowait
+
+  form MEMmem32
+    operand   r  mem:u32  rm
+    state     w  NEXGEN.FPU_CFG
+    encoding  DF /1  when feature.sse3 == 0
+
+
+instruction FNLDTW  category=configuration  requires=nexgen_hypercode  tags=undocumented,x87_control,x87_nowait
+
+  form MEMmem16
+    operand   r  mem:u16  rm
+    state     w  FTW
+    encoding  DB /4
+
+
+instruction FNSTTW  category=configuration  requires=nexgen_hypercode  tags=undocumented,x87_control,x87_nowait
+
+  form MEMmem16
+    operand   w  mem:u16  rm
+    state     r  FTW
+    encoding  DB /6
+
+
+instruction FNLDSW  category=configuration  requires=nexgen_hypercode  tags=undocumented,x87_control,x87_nowait
+
+  form MEMmem16
+    operand   r  mem:fsw  rm
+    state     w  FSW
+    encoding  DD /5

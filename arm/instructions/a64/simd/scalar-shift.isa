@@ -1,0 +1,403 @@
+instruction SSHR_ADVSIMD  category=shift  requires=advsimd
+  syntax arm=sshr
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  imm:u7   rshift.d
+    encoding  a64 01 0 1 111 10 immh immb 00 0 0 0 1 Rn Rd  name=SSHR_asisdshf_R  when immh >= 8
+
+  form
+    operand   w  vec:T.immh  Rd
+    operand   r  vec:T.immh  Rn
+    operand   r  imm:u7      rshift
+    encoding  a64 0 Q 0 0 111 10 immh immb 00 0 0 0 1 Rn Rd  name=SSHR_asimdshf_R  when immh != 0 & (Q == 1 | immh < 8)
+
+
+instruction SSRA_ADVSIMD  category=shift  requires=advsimd
+  syntax arm=ssra
+
+  form
+    operand   rw  fpr:i64  Rd
+    operand   r   fpr:i64  Rn
+    operand   r   imm:u7   rshift.d
+    encoding  a64 01 0 1 111 10 immh immb 00 0 1 0 1 Rn Rd  name=SSRA_asisdshf_R  when immh >= 8
+
+  form
+    operand   rw  vec:T.immh  Rd
+    operand   r   vec:T.immh  Rn
+    operand   r   imm:u7      rshift
+    encoding  a64 0 Q 0 0 111 10 immh immb 00 0 1 0 1 Rn Rd  name=SSRA_asimdshf_R  when immh != 0 & (Q == 1 | immh < 8)
+
+
+instruction SRSHR_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=srshr
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  imm:u7   rshift.d
+    encoding  a64 01 0 1 111 10 immh immb 00 1 0 0 1 Rn Rd  name=SRSHR_asisdshf_R  when immh >= 8
+
+  form
+    operand   w  vec:T.immh  Rd
+    operand   r  vec:T.immh  Rn
+    operand   r  imm:u7      rshift
+    encoding  a64 0 Q 0 0 111 10 immh immb 00 1 0 0 1 Rn Rd  name=SRSHR_asimdshf_R  when immh != 0 & (Q == 1 | immh < 8)
+
+
+instruction SRSRA_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=srsra
+
+  form
+    operand   rw  fpr:i64  Rd
+    operand   r   fpr:i64  Rn
+    operand   r   imm:u7   rshift.d
+    encoding  a64 01 0 1 111 10 immh immb 00 1 1 0 1 Rn Rd  name=SRSRA_asisdshf_R  when immh >= 8
+
+  form
+    operand   rw  vec:T.immh  Rd
+    operand   r   vec:T.immh  Rn
+    operand   r   imm:u7      rshift
+    encoding  a64 0 Q 0 0 111 10 immh immb 00 1 1 0 1 Rn Rd  name=SRSRA_asimdshf_R  when immh != 0 & (Q == 1 | immh < 8)
+
+
+instruction SHL_ADVSIMD  category=shift  requires=advsimd
+  syntax arm=shl
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  imm:u6   lshift.d
+    encoding  a64 01 0 1 111 10 immh immb 01010 1 Rn Rd  name=SHL_asisdshf_R  when immh >= 8
+
+  form
+    operand   w  vec:T.immh  Rd
+    operand   r  vec:T.immh  Rn
+    operand   r  imm:u6      lshift
+    encoding  a64 0 Q 0 0 111 10 immh immb 01010 1 Rn Rd  name=SHL_asimdshf_R  when immh != 0 & (Q == 1 | immh < 8)
+
+
+instruction SQSHL_ADVSIMD_IMM  category=fixed_point  requires=advsimd  when immh != 0
+  syntax arm=sqshl
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize.immh  Rd
+    operand   r  fpr:esize.immh  Rn
+    operand   r  imm:u6          lshift
+    encoding  a64 01 0 1 111 10 immh immb 011 1 0 1 Rn Rd  name=SQSHL_asisdshf_R
+
+  form
+    operand   w  vec:T.immh  Rd
+    operand   r  vec:T.immh  Rn
+    operand   r  imm:u6      lshift
+    encoding  a64 0 Q 0 0 111 10 immh immb 011 1 0 1 Rn Rd  name=SQSHL_asimdshf_R  when (Q == 1 | immh < 8)
+
+
+instruction SQSHRN_ADVSIMD  category=fixed_point  requires=advsimd  when immh != 0 & immh[3] == 0
+  syntax arm=sqshrn
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize.immh   Rd
+    operand   r  fpr:esize2.immh  Rn
+    operand   r  imm:u6           rshift.narrow
+    encoding  a64 01 0 1 111 10 immh immb 1001 0 1 Rn Rd  name=SQSHRN_asisdshf_N
+
+  form
+    operand   w  vec:T.immh    Rd
+      when Q == 1 -> rw
+    operand   r  vec:Tq2.immh  Rn
+    operand   r  imm:u6        rshift.narrow
+    encoding  a64 0 Q 0 0 111 10 immh immb 1001 0 1 Rn Rd  name=SQSHRN_asimdshf_N
+    syntax arm=sqshrn2  when Q == 1
+
+
+instruction SQRSHRN_ADVSIMD  category=fixed_point  requires=advsimd  when immh != 0 & immh[3] == 0
+  syntax arm=sqrshrn
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize.immh   Rd
+    operand   r  fpr:esize2.immh  Rn
+    operand   r  imm:u6           rshift.narrow
+    encoding  a64 01 0 1 111 10 immh immb 1001 1 1 Rn Rd  name=SQRSHRN_asisdshf_N
+
+  form
+    operand   w  vec:T.immh    Rd
+      when Q == 1 -> rw
+    operand   r  vec:Tq2.immh  Rn
+    operand   r  imm:u6        rshift.narrow
+    encoding  a64 0 Q 0 0 111 10 immh immb 1001 1 1 Rn Rd  name=SQRSHRN_asimdshf_N
+    syntax arm=sqrshrn2  when Q == 1
+
+
+instruction SCVTF_ADVSIMD_FIX  category=fp_convert  requires=advsimd  group=fp.exceptions,nonstreaming  when immh >= 2 & (immh not in {2,3} | feature.fp16 == 1)
+  syntax arm=scvtf
+
+  form
+    operand   r?w  fpr:fesize.immh  Rd
+    operand   r    fpr:esize.immh   Rn
+    operand   r    imm:u7           fbits
+    encoding  a64 01 0 1 111 10 immh immb 11100 1 Rn Rd  name=SCVTF_asisdshf_C
+
+  form
+    operand   w  vec:fT.immh  Rd
+    operand   r  vec:T.immh   Rn
+    operand   r  imm:u7       fbits
+    encoding  a64 0 Q 0 0 111 10 immh immb 11100 1 Rn Rd  name=SCVTF_asimdshf_C  when (Q == 1 | immh < 8)
+
+
+instruction FCVTZS_ADVSIMD_FIX  category=fp_convert  requires=advsimd  group=fp.exceptions,nonstreaming  when immh >= 2 & (immh not in {2,3} | feature.fp16 == 1)
+  syntax arm=fcvtzs
+
+  form
+    operand   r?w  fpr:esize.immh   Rd
+    operand   r    fpr:fesize.immh  Rn
+    operand   r    imm:u7           fbits
+    encoding  a64 01 0 1 111 10 immh immb 11111 1 Rn Rd  name=FCVTZS_asisdshf_C
+
+  form
+    operand   w  vec:T.immh   Rd
+    operand   r  vec:fT.immh  Rn
+    operand   r  imm:u7       fbits
+    encoding  a64 0 Q 0 0 111 10 immh immb 11111 1 Rn Rd  name=FCVTZS_asimdshf_C  when (Q == 1 | immh < 8)
+
+
+instruction USHR_ADVSIMD  category=shift  requires=advsimd
+  syntax arm=ushr
+
+  form
+    operand   w  fpr:u64  Rd
+    operand   r  fpr:u64  Rn
+    operand   r  imm:u7   rshift.d
+    encoding  a64 01 1 1 111 10 immh immb 00 0 0 0 1 Rn Rd  name=USHR_asisdshf_R  when immh >= 8
+
+  form
+    operand   w  vec:uT.immh  Rd
+    operand   r  vec:uT.immh  Rn
+    operand   r  imm:u7       rshift
+    encoding  a64 0 Q 1 0 111 10 immh immb 00 0 0 0 1 Rn Rd  name=USHR_asimdshf_R  when immh != 0 & (Q == 1 | immh < 8)
+
+
+instruction USRA_ADVSIMD  category=shift  requires=advsimd
+  syntax arm=usra
+
+  form
+    operand   rw  fpr:u64  Rd
+    operand   r   fpr:u64  Rn
+    operand   r   imm:u7   rshift.d
+    encoding  a64 01 1 1 111 10 immh immb 00 0 1 0 1 Rn Rd  name=USRA_asisdshf_R  when immh >= 8
+
+  form
+    operand   rw  vec:uT.immh  Rd
+    operand   r   vec:uT.immh  Rn
+    operand   r   imm:u7       rshift
+    encoding  a64 0 Q 1 0 111 10 immh immb 00 0 1 0 1 Rn Rd  name=USRA_asimdshf_R  when immh != 0 & (Q == 1 | immh < 8)
+
+
+instruction URSHR_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=urshr
+
+  form
+    operand   w  fpr:u64  Rd
+    operand   r  fpr:u64  Rn
+    operand   r  imm:u7   rshift.d
+    encoding  a64 01 1 1 111 10 immh immb 00 1 0 0 1 Rn Rd  name=URSHR_asisdshf_R  when immh >= 8
+
+  form
+    operand   w  vec:uT.immh  Rd
+    operand   r  vec:uT.immh  Rn
+    operand   r  imm:u7       rshift
+    encoding  a64 0 Q 1 0 111 10 immh immb 00 1 0 0 1 Rn Rd  name=URSHR_asimdshf_R  when immh != 0 & (Q == 1 | immh < 8)
+
+
+instruction URSRA_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=ursra
+
+  form
+    operand   rw  fpr:u64  Rd
+    operand   r   fpr:u64  Rn
+    operand   r   imm:u7   rshift.d
+    encoding  a64 01 1 1 111 10 immh immb 00 1 1 0 1 Rn Rd  name=URSRA_asisdshf_R  when immh >= 8
+
+  form
+    operand   rw  vec:uT.immh  Rd
+    operand   r   vec:uT.immh  Rn
+    operand   r   imm:u7       rshift
+    encoding  a64 0 Q 1 0 111 10 immh immb 00 1 1 0 1 Rn Rd  name=URSRA_asimdshf_R  when immh != 0 & (Q == 1 | immh < 8)
+
+
+instruction SRI_ADVSIMD  category=shift  requires=advsimd
+  syntax arm=sri
+
+  form
+    operand   rw  fpr:i64  Rd
+    operand   r   fpr:i64  Rn
+    operand   r   imm:u7   rshift.d
+    encoding  a64 01 1 1 111 10 immh immb 01000 1 Rn Rd  name=SRI_asisdshf_R  when immh >= 8
+
+  form
+    operand   rw  vec:T.immh  Rd
+    operand   r   vec:T.immh  Rn
+    operand   r   imm:u7      rshift
+    encoding  a64 0 Q 1 0 111 10 immh immb 01000 1 Rn Rd  name=SRI_asimdshf_R  when immh != 0 & (Q == 1 | immh < 8)
+
+
+instruction SLI_ADVSIMD  category=shift  requires=advsimd
+  syntax arm=sli
+
+  form
+    operand   rw  fpr:i64  Rd
+    operand   r   fpr:i64  Rn
+    operand   r   imm:u6   lshift.d
+    encoding  a64 01 1 1 111 10 immh immb 01010 1 Rn Rd  name=SLI_asisdshf_R  when immh >= 8
+
+  form
+    operand   rw  vec:T.immh  Rd
+    operand   r   vec:T.immh  Rn
+    operand   r   imm:u6      lshift
+    encoding  a64 0 Q 1 0 111 10 immh immb 01010 1 Rn Rd  name=SLI_asimdshf_R  when immh != 0 & (Q == 1 | immh < 8)
+
+
+instruction SQSHLU_ADVSIMD  category=fixed_point  requires=advsimd  when immh != 0
+  syntax arm=sqshlu
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize.immh  Rd
+    operand   r  fpr:esize.immh  Rn
+    operand   r  imm:u6          lshift
+    encoding  a64 01 1 1 111 10 immh immb 011 0 0 1 Rn Rd  name=SQSHLU_asisdshf_R
+
+  form
+    operand   w  vec:T.immh  Rd
+    operand   r  vec:T.immh  Rn
+    operand   r  imm:u6      lshift
+    encoding  a64 0 Q 1 0 111 10 immh immb 011 0 0 1 Rn Rd  name=SQSHLU_asimdshf_R  when (Q == 1 | immh < 8)
+
+
+instruction UQSHL_ADVSIMD_IMM  category=fixed_point  requires=advsimd  when immh != 0
+  syntax arm=uqshl
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:uesize.immh  Rd
+    operand   r  fpr:uesize.immh  Rn
+    operand   r  imm:u6           lshift
+    encoding  a64 01 1 1 111 10 immh immb 011 1 0 1 Rn Rd  name=UQSHL_asisdshf_R
+
+  form
+    operand   w  vec:uT.immh  Rd
+    operand   r  vec:uT.immh  Rn
+    operand   r  imm:u6       lshift
+    encoding  a64 0 Q 1 0 111 10 immh immb 011 1 0 1 Rn Rd  name=UQSHL_asimdshf_R  when (Q == 1 | immh < 8)
+
+
+instruction SQSHRUN_ADVSIMD  category=fixed_point  requires=advsimd  when immh != 0 & immh[3] == 0
+  syntax arm=sqshrun
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize.immh   Rd
+    operand   r  fpr:esize2.immh  Rn
+    operand   r  imm:u6           rshift.narrow
+    encoding  a64 01 1 1 111 10 immh immb 1000 0 1 Rn Rd  name=SQSHRUN_asisdshf_N
+
+  form
+    operand   w  vec:T.immh    Rd
+      when Q == 1 -> rw
+    operand   r  vec:Tq2.immh  Rn
+    operand   r  imm:u6        rshift.narrow
+    encoding  a64 0 Q 1 0 111 10 immh immb 1000 0 1 Rn Rd  name=SQSHRUN_asimdshf_N
+    syntax arm=sqshrun2  when Q == 1
+
+
+instruction SQRSHRUN_ADVSIMD  category=fixed_point  requires=advsimd  when immh != 0 & immh[3] == 0
+  syntax arm=sqrshrun
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize.immh   Rd
+    operand   r  fpr:esize2.immh  Rn
+    operand   r  imm:u6           rshift.narrow
+    encoding  a64 01 1 1 111 10 immh immb 1000 1 1 Rn Rd  name=SQRSHRUN_asisdshf_N
+
+  form
+    operand   w  vec:T.immh    Rd
+      when Q == 1 -> rw
+    operand   r  vec:Tq2.immh  Rn
+    operand   r  imm:u6        rshift.narrow
+    encoding  a64 0 Q 1 0 111 10 immh immb 1000 1 1 Rn Rd  name=SQRSHRUN_asimdshf_N
+    syntax arm=sqrshrun2  when Q == 1
+
+
+instruction UQSHRN_ADVSIMD  category=fixed_point  requires=advsimd  when immh != 0 & immh[3] == 0
+  syntax arm=uqshrn
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:uesize.immh   Rd
+    operand   r  fpr:uesize2.immh  Rn
+    operand   r  imm:u6            rshift.narrow
+    encoding  a64 01 1 1 111 10 immh immb 1001 0 1 Rn Rd  name=UQSHRN_asisdshf_N
+
+  form
+    operand   w  vec:uT.immh    Rd
+      when Q == 1 -> rw
+    operand   r  vec:uTq2.immh  Rn
+    operand   r  imm:u6         rshift.narrow
+    encoding  a64 0 Q 1 0 111 10 immh immb 1001 0 1 Rn Rd  name=UQSHRN_asimdshf_N
+    syntax arm=uqshrn2  when Q == 1
+
+
+instruction UQRSHRN_ADVSIMD  category=fixed_point  requires=advsimd  when immh != 0 & immh[3] == 0
+  syntax arm=uqrshrn
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:uesize.immh   Rd
+    operand   r  fpr:uesize2.immh  Rn
+    operand   r  imm:u6            rshift.narrow
+    encoding  a64 01 1 1 111 10 immh immb 1001 1 1 Rn Rd  name=UQRSHRN_asisdshf_N
+
+  form
+    operand   w  vec:uT.immh    Rd
+      when Q == 1 -> rw
+    operand   r  vec:uTq2.immh  Rn
+    operand   r  imm:u6         rshift.narrow
+    encoding  a64 0 Q 1 0 111 10 immh immb 1001 1 1 Rn Rd  name=UQRSHRN_asimdshf_N
+    syntax arm=uqrshrn2  when Q == 1
+
+
+instruction UCVTF_ADVSIMD_FIX  category=fp_convert  requires=advsimd  group=fp.exceptions,nonstreaming  when immh >= 2 & (immh not in {2,3} | feature.fp16 == 1)
+  syntax arm=ucvtf
+
+  form
+    operand   r?w  fpr:fesize.immh  Rd
+    operand   r    fpr:uesize.immh  Rn
+    operand   r    imm:u7           fbits
+    encoding  a64 01 1 1 111 10 immh immb 11100 1 Rn Rd  name=UCVTF_asisdshf_C
+
+  form
+    operand   w  vec:fT.immh  Rd
+    operand   r  vec:uT.immh  Rn
+    operand   r  imm:u7       fbits
+    encoding  a64 0 Q 1 0 111 10 immh immb 11100 1 Rn Rd  name=UCVTF_asimdshf_C  when (Q == 1 | immh < 8)
+
+
+instruction FCVTZU_ADVSIMD_FIX  category=fp_convert  requires=advsimd  group=fp.exceptions,nonstreaming  when immh >= 2 & (immh not in {2,3} | feature.fp16 == 1)
+  syntax arm=fcvtzu
+
+  form
+    operand   r?w  fpr:uesize.immh  Rd
+    operand   r    fpr:fesize.immh  Rn
+    operand   r    imm:u7           fbits
+    encoding  a64 01 1 1 111 10 immh immb 11111 1 Rn Rd  name=FCVTZU_asisdshf_C
+
+  form
+    operand   w  vec:uT.immh  Rd
+    operand   r  vec:fT.immh  Rn
+    operand   r  imm:u7       fbits
+    encoding  a64 0 Q 1 0 111 10 immh immb 11111 1 Rn Rd  name=FCVTZU_asimdshf_C  when (Q == 1 | immh < 8)

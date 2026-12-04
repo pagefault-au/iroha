@@ -1,0 +1,304 @@
+instruction CMPSB  category=string  requires=i86  flags=compare_direction  tags=byteop,fixed_base0,fixed_base1
+  syntax operands=mem0,mem1
+
+  form
+    operand   r   mem:u8      hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    operand   r   mem:u8      hidden  base=reg1  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    encoding  NFx A6
+
+
+instruction CMPSD  category=string  requires=i386  flags=compare_direction  tags=fixed_base0,fixed_base1
+  syntax att=cmps{size}
+  syntax operands=mem0,mem1
+
+  form
+    operand   r   mem:i32     hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    operand   r   mem:i32     hidden  base=reg1  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    encoding  o32 NFx A7
+
+
+instruction CMPSQ  category=string  requires=longmode  flags=compare_direction  tags=fixed_base0,fixed_base1
+  syntax operands=mem0,mem1
+
+  form
+    operand   r   mem:i64     hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    operand   r   mem:i64     hidden  base=reg1  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    encoding  NFx REX.W A7
+
+
+instruction CMPSW  category=string  requires=i86  flags=compare_direction  tags=fixed_base0,fixed_base1
+  syntax operands=mem0,mem1
+
+  form
+    operand   r   mem:i16     hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    operand   r   mem:i16     hidden  base=reg1  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    encoding  o16 NFx A7
+
+
+instruction REPE_CMPSB  category=string  requires=i86  flags=repeat_compare_direction  tags=byteop,fixed_base0,fixed_base1,rep
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=cmpsb
+
+  form
+    operand   r?    mem:u8      hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   r?    mem:u8      hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  F3 A6
+
+
+instruction REPE_CMPSD  category=string  requires=i386  flags=repeat_compare_direction  tags=fixed_base0,fixed_base1,rep
+  syntax att=cmps{size}
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=cmpsd
+
+  form
+    operand   r?    mem:i32     hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   r?    mem:i32     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o32 F3 A7
+
+
+instruction REPE_CMPSQ  category=string  requires=longmode  flags=repeat_compare_direction  tags=fixed_base0,fixed_base1,rep
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=cmpsq
+
+  form
+    operand   r?    mem:i64     hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   r?    mem:i64     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  F3 REX.W A7
+
+
+instruction REPE_CMPSW  category=string  requires=i86  flags=repeat_compare_direction  tags=fixed_base0,fixed_base1,rep
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=cmpsw
+
+  form
+    operand   r?    mem:i16     hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   r?    mem:i16     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o16 F3 A7
+
+
+instruction REPE_SCASB  category=string  requires=i86  flags=repeat_compare_direction  tags=byteop,fixed_base0,rep
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=scasb
+
+  form
+    operand   r?    al          hidden
+    operand   r?    mem:u8      hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  F3 AE
+
+
+instruction REPE_SCASD  category=string  requires=i386  flags=repeat_compare_direction  tags=fixed_base0,rep
+  syntax att=scas{size}
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=scasd
+
+  form
+    operand   r?    eax         hidden
+    operand   r?    mem:i32     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o32 F3 AF
+
+
+instruction REPE_SCASQ  category=string  requires=longmode  flags=repeat_compare_direction  tags=fixed_base0,rep
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=scasq
+
+  form
+    operand   r?    rax         hidden
+    operand   r?    mem:i64     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  F3 REX.W AF
+
+
+instruction REPE_SCASW  category=string  requires=i86  flags=repeat_compare_direction  tags=fixed_base0,rep
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=scasw
+
+  form
+    operand   r?    ax          hidden
+    operand   r?    mem:i16     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o16 F3 AF
+
+
+instruction REPNE_CMPSB  category=string  requires=i86  flags=repeat_compare_direction  tags=byteop,fixed_base0,fixed_base1,rep
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=cmpsb
+
+  form
+    operand   r?    mem:u8      hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   r?    mem:u8      hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  F2 A6
+
+
+instruction REPNE_CMPSD  category=string  requires=i386  flags=repeat_compare_direction  tags=fixed_base0,fixed_base1,rep
+  syntax att=cmps{size}
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=cmpsd
+
+  form
+    operand   r?    mem:i32     hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   r?    mem:i32     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o32 F2 A7
+
+
+instruction REPNE_CMPSQ  category=string  requires=longmode  flags=repeat_compare_direction  tags=fixed_base0,fixed_base1,rep
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=cmpsq
+
+  form
+    operand   r?    mem:i64     hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   r?    mem:i64     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  F2 REX.W A7
+
+
+instruction REPNE_CMPSW  category=string  requires=i86  flags=repeat_compare_direction  tags=fixed_base0,fixed_base1,rep
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=cmpsw
+
+  form
+    operand   r?    mem:i16     hidden  base=reg0  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   r?    mem:i16     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o16 F2 A7
+
+
+instruction REPNE_SCASB  category=string  requires=i86  flags=repeat_compare_direction  tags=byteop,fixed_base0,rep
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=scasb
+
+  form
+    operand   r?    al          hidden
+    operand   r?    mem:u8      hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  F2 AE
+
+
+instruction REPNE_SCASD  category=string  requires=i386  flags=repeat_compare_direction  tags=fixed_base0,rep
+  syntax att=scas{size}
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=scasd
+
+  form
+    operand   r?    eax         hidden
+    operand   r?    mem:i32     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o32 F2 AF
+
+
+instruction REPNE_SCASQ  category=string  requires=longmode  flags=repeat_compare_direction  tags=fixed_base0,rep
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=scasq
+
+  form
+    operand   r?    rax         hidden
+    operand   r?    mem:i64     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  F2 REX.W AF
+
+
+instruction REPNE_SCASW  category=string  requires=i86  flags=repeat_compare_direction  tags=fixed_base0,rep
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=scasw
+
+  form
+    operand   r?    ax          hidden
+    operand   r?    mem:i16     hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o16 F2 AF
+
+
+instruction SCASB  category=string  requires=i86  flags=compare_direction  tags=byteop,fixed_base0
+  syntax operands=reg0,mem0
+
+  form
+    operand   r   al          hidden
+    operand   r   mem:u8      hidden  base=reg1  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    encoding  NFx AE
+
+
+instruction SCASD  category=string  requires=i386  flags=compare_direction  tags=fixed_base0
+  syntax att=scas{size}
+  syntax operands=reg0,mem0
+
+  form
+    operand   r   eax         hidden
+    operand   r   mem:i32     hidden  base=reg1  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    encoding  o32 NFx AF
+
+
+instruction SCASQ  category=string  requires=longmode  flags=compare_direction  tags=fixed_base0
+  syntax operands=reg0,mem0
+
+  form
+    operand   r   rax         hidden
+    operand   r   mem:i64     hidden  base=reg1  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    encoding  NFx REX.W AF
+
+
+instruction SCASW  category=string  requires=i86  flags=compare_direction  tags=fixed_base0
+  syntax operands=reg0,mem0
+
+  form
+    operand   r   ax          hidden
+    operand   r   mem:i16     hidden  base=reg1  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    encoding  o16 NFx AF

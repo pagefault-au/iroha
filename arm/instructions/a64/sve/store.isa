@@ -1,0 +1,916 @@
+instruction STR_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=str
+
+  form
+    operand   r  p         Pt
+    operand   w  mem:u64   base=reg1  displacement=imm9.hl
+    operand   r  gprsp:64  Rn
+    encoding  a64 111 0010 110 imm9h:6 0 0 0 imm9l:3 Rn 0 Pt  name=str_p_bi_
+
+
+instruction ST1B_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st1b
+
+  form
+    operand   r     z:[vl]esize  Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u8   base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 00 size Rm 0 1 0 Pg Rn Zt  name=st1b_z_p_br_  when Rm != 31
+
+
+instruction ST1H_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st1h
+
+  form
+    operand   r     z:[vl]esize  Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 01 size Rm 0 1 0 Pg Rn Zt  name=st1h_z_p_br_  when Rm != 31 & size != 0
+
+
+instruction ST1W_Z_P_BR  category=store  requires=sve2p1  group=memory,sp,fp,sve,nonstreaming  when Rm != 31
+  syntax arm=st1w
+
+  form
+    operand   r     z:[vl]i128   Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 100 0 Rm 0 1 0 Pg Rn Zt  name=st1w_z_p_br_u128
+
+  form  requires=sve_or_sme
+    operand   r     z:[vl]esize.sz  Zt
+    operand   mask  p               Pg
+    operand   w     mem:[vl]u32     base=reg2  index=reg3
+    operand   r     gprsp:64        Rn
+    operand   r     gpr:64          Rm
+    encoding  a64 111 0010 101 sz Rm 0 1 0 Pg Rn Zt  name=st1w_z_p_br_
+
+
+instruction ST1D_Z_P_BR  category=store  requires=sve2p1  group=memory,sp,fp,sve,nonstreaming  when Rm != 31
+  syntax arm=st1d
+
+  form
+    operand   r     z:[vl]i128   Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 111 0 Rm 0 1 0 Pg Rn Zt  name=st1d_z_p_br_u128
+
+  form  requires=sve_or_sme
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 111 1 Rm 0 1 0 Pg Rn Zt  name=st1d_z_p_br_
+
+
+instruction STR_Z_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=str
+
+  form
+    operand   r  z         Zt
+    operand   w  mem:u64   base=reg1  displacement=imm9.hl
+    operand   r  gprsp:64  Rn
+    encoding  a64 111 0010 110 imm9h:6 0 1 0 imm9l:3 Rn Zt  name=str_z_bi_
+
+
+instruction STLRO_Z_BI  category=store  requires=sve_lrcpc
+  syntax arm=stlro
+
+  form
+    operand   r  z         Zt
+    operand   w  mem:u256  base=reg1  displacement=imm8.hl
+    operand   r  gprsp:64  Rn
+    encoding  a64 111 0010 111 0 imm8h 0 0 0 imm8l Rn Zt  name=stlro_z_bi_
+
+
+instruction STNT1B_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=stnt1b
+
+  form
+    operand   r     z:[vl]i8    Zt
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  index=reg3
+    operand   r     gprsp:64    Rn
+    operand   r     gpr:64      Rm
+    encoding  a64 111 0010 00 00 Rm 011 Pg Rn Zt  name=stnt1b_z_p_br_contiguous  when Rm != 31
+
+
+instruction STNT1H_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=stnt1h
+
+  form
+    operand   r     z:[vl]i16    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 01 00 Rm 011 Pg Rn Zt  name=stnt1h_z_p_br_contiguous  when Rm != 31
+
+
+instruction STNT1W_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=stnt1w
+
+  form
+    operand   r     z:[vl]i32    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 10 00 Rm 011 Pg Rn Zt  name=stnt1w_z_p_br_contiguous  when Rm != 31
+
+
+instruction STNT1D_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=stnt1d
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 11 00 Rm 011 Pg Rn Zt  name=stnt1d_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST2B_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st2b
+
+  form
+    operand   r     z:[vl]i8    Zt  group=2
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  index=reg3
+    operand   r     gprsp:64    Rn
+    operand   r     gpr:64      Rm
+    encoding  a64 111 0010 00 01 Rm 011 Pg Rn Zt  name=st2b_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST3B_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st3b
+
+  form
+    operand   r     z:[vl]i8    Zt  group=3
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  index=reg3
+    operand   r     gprsp:64    Rn
+    operand   r     gpr:64      Rm
+    encoding  a64 111 0010 00 10 Rm 011 Pg Rn Zt  name=st3b_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST4B_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st4b
+
+  form
+    operand   r     z:[vl]i8    Zt  group=4
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  index=reg3
+    operand   r     gprsp:64    Rn
+    operand   r     gpr:64      Rm
+    encoding  a64 111 0010 00 11 Rm 011 Pg Rn Zt  name=st4b_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST2H_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st2h
+
+  form
+    operand   r     z:[vl]i16    Zt  group=2
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 01 01 Rm 011 Pg Rn Zt  name=st2h_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST3H_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st3h
+
+  form
+    operand   r     z:[vl]i16    Zt  group=3
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 01 10 Rm 011 Pg Rn Zt  name=st3h_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST4H_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st4h
+
+  form
+    operand   r     z:[vl]i16    Zt  group=4
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 01 11 Rm 011 Pg Rn Zt  name=st4h_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST2W_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st2w
+
+  form
+    operand   r     z:[vl]i32    Zt  group=2
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 10 01 Rm 011 Pg Rn Zt  name=st2w_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST3W_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st3w
+
+  form
+    operand   r     z:[vl]i32    Zt  group=3
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 10 10 Rm 011 Pg Rn Zt  name=st3w_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST4W_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st4w
+
+  form
+    operand   r     z:[vl]i32    Zt  group=4
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 10 11 Rm 011 Pg Rn Zt  name=st4w_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST2D_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st2d
+
+  form
+    operand   r     z:[vl]i64    Zt  group=2
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 11 01 Rm 011 Pg Rn Zt  name=st2d_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST3D_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st3d
+
+  form
+    operand   r     z:[vl]i64    Zt  group=3
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 11 10 Rm 011 Pg Rn Zt  name=st3d_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST4D_Z_P_BR  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st4d
+
+  form
+    operand   r     z:[vl]i64    Zt  group=4
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 11 11 Rm 011 Pg Rn Zt  name=st4d_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST1B_Z_P_BZ  category=store  requires=sve
+  syntax arm=st1b
+
+  form
+    operand   r     z:[vl]i64   Zt
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  index=reg3
+    operand   r     gprsp:64    Rn
+    operand   r     z:[vl]i64   Zm
+    operand   r     imm:u1      xs
+    encoding  a64 111 0010 00 00 Zm 1 xs 0 Pg Rn Zt  name=st1b_z_p_bz_d_x32_unscaled
+
+  form
+    operand   r     z:[vl]i32   Zt
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  index=reg3
+    operand   r     gprsp:64    Rn
+    operand   r     z:[vl]i32   Zm
+    operand   r     imm:u1      xs
+    encoding  a64 111 0010 00 10 Zm 1 xs 0 Pg Rn Zt  name=st1b_z_p_bz_s_x32_unscaled
+
+  form
+    operand   r     z:[vl]i64   Zt
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  index=reg3
+    operand   r     gprsp:64    Rn
+    operand   r     z:[vl]i64   Zm
+    encoding  a64 111 0010 00 00 Zm 101 Pg Rn Zt  name=st1b_z_p_bz_d_64_unscaled
+
+
+instruction ST1H_Z_P_BZ  category=store  requires=sve
+  syntax arm=st1h
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    operand   r     imm:u1       xs
+    encoding  a64 111 0010 01 00 Zm 1 xs 0 Pg Rn Zt  name=st1h_z_p_bz_d_x32_unscaled
+
+  form
+    operand   r     z:[vl]i32    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i32    Zm
+    operand   r     imm:u1       xs
+    encoding  a64 111 0010 01 10 Zm 1 xs 0 Pg Rn Zt  name=st1h_z_p_bz_s_x32_unscaled
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    operand   r     imm:u1       xs
+    encoding  a64 111 0010 01 01 Zm 1 xs 0 Pg Rn Zt  name=st1h_z_p_bz_d_x32_scaled
+
+  form
+    operand   r     z:[vl]i32    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i32    Zm
+    operand   r     imm:u1       xs
+    encoding  a64 111 0010 01 11 Zm 1 xs 0 Pg Rn Zt  name=st1h_z_p_bz_s_x32_scaled
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    encoding  a64 111 0010 01 00 Zm 101 Pg Rn Zt  name=st1h_z_p_bz_d_64_unscaled
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    encoding  a64 111 0010 01 01 Zm 101 Pg Rn Zt  name=st1h_z_p_bz_d_64_scaled
+
+
+instruction ST1W_Z_P_BZ  category=store  requires=sve
+  syntax arm=st1w
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    operand   r     imm:u1       xs
+    encoding  a64 111 0010 10 00 Zm 1 xs 0 Pg Rn Zt  name=st1w_z_p_bz_d_x32_unscaled
+
+  form
+    operand   r     z:[vl]i32    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i32    Zm
+    operand   r     imm:u1       xs
+    encoding  a64 111 0010 10 10 Zm 1 xs 0 Pg Rn Zt  name=st1w_z_p_bz_s_x32_unscaled
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    operand   r     imm:u1       xs
+    encoding  a64 111 0010 10 01 Zm 1 xs 0 Pg Rn Zt  name=st1w_z_p_bz_d_x32_scaled
+
+  form
+    operand   r     z:[vl]i32    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i32    Zm
+    operand   r     imm:u1       xs
+    encoding  a64 111 0010 10 11 Zm 1 xs 0 Pg Rn Zt  name=st1w_z_p_bz_s_x32_scaled
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    encoding  a64 111 0010 10 00 Zm 101 Pg Rn Zt  name=st1w_z_p_bz_d_64_unscaled
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    encoding  a64 111 0010 10 01 Zm 101 Pg Rn Zt  name=st1w_z_p_bz_d_64_scaled
+
+
+instruction ST1D_Z_P_BZ  category=store  requires=sve
+  syntax arm=st1d
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    operand   r     imm:u1       xs
+    encoding  a64 111 0010 11 00 Zm 1 xs 0 Pg Rn Zt  name=st1d_z_p_bz_d_x32_unscaled
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    operand   r     imm:u1       xs
+    encoding  a64 111 0010 11 01 Zm 1 xs 0 Pg Rn Zt  name=st1d_z_p_bz_d_x32_scaled
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    encoding  a64 111 0010 11 00 Zm 101 Pg Rn Zt  name=st1d_z_p_bz_d_64_unscaled
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  index=reg3
+    operand   r     gprsp:64     Rn
+    operand   r     z:[vl]i64    Zm
+    encoding  a64 111 0010 11 01 Zm 101 Pg Rn Zt  name=st1d_z_p_bz_d_64_scaled
+
+
+instruction ST1B_Z_P_AI  category=store  requires=sve  group=memory,fp,sve,nonstreaming
+  syntax arm=st1b
+
+  form
+    operand   r     z:[vl]i64   Zt
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  displacement=imm5
+    operand   r     z:[vl]i64   Zn
+    encoding  a64 111 0010 00 10 imm5 101 Pg Zn Zt  name=st1b_z_p_ai_d
+
+  form
+    operand   r     z:[vl]i32   Zt
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  displacement=imm5
+    operand   r     z:[vl]i32   Zn
+    encoding  a64 111 0010 00 11 imm5 101 Pg Zn Zt  name=st1b_z_p_ai_s
+
+
+instruction ST1H_Z_P_AI  category=store  requires=sve  group=memory,fp,sve,nonstreaming
+  syntax arm=st1h
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  displacement=imm5.x2
+    operand   r     z:[vl]i64    Zn
+    encoding  a64 111 0010 01 10 imm5 101 Pg Zn Zt  name=st1h_z_p_ai_d
+
+  form
+    operand   r     z:[vl]i32    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  displacement=imm5.x2
+    operand   r     z:[vl]i32    Zn
+    encoding  a64 111 0010 01 11 imm5 101 Pg Zn Zt  name=st1h_z_p_ai_s
+
+
+instruction ST1W_Z_P_AI  category=store  requires=sve  group=memory,fp,sve,nonstreaming
+  syntax arm=st1w
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  displacement=imm5.x4
+    operand   r     z:[vl]i64    Zn
+    encoding  a64 111 0010 10 10 imm5 101 Pg Zn Zt  name=st1w_z_p_ai_d
+
+  form
+    operand   r     z:[vl]i32    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  displacement=imm5.x4
+    operand   r     z:[vl]i32    Zn
+    encoding  a64 111 0010 10 11 imm5 101 Pg Zn Zt  name=st1w_z_p_ai_s
+
+
+instruction ST1D_Z_P_AI  category=store  requires=sve  group=memory,fp,sve,nonstreaming
+  syntax arm=st1d
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  displacement=imm5.x8
+    operand   r     z:[vl]i64    Zn
+    encoding  a64 111 0010 11 10 imm5 101 Pg Zn Zt  name=st1d_z_p_ai_d
+
+
+instruction ST1B_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st1b
+
+  form
+    operand   r     z:[vl]esize  Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u8   base=reg2  displacement=imm4.signed
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 00 size 0 imm4 111 Pg Rn Zt  name=st1b_z_p_bi_
+
+
+instruction ST1H_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st1h
+
+  form
+    operand   r     z:[vl]esize  Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  displacement=imm4.signed
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 01 size 0 imm4 111 Pg Rn Zt  name=st1h_z_p_bi_  when size != 0
+
+
+instruction ST1W_Z_P_BI  category=store  requires=sve2p1  group=memory,sp,fp,sve,nonstreaming
+  syntax arm=st1w
+
+  form
+    operand   r     z:[vl]i128   Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  displacement=imm4.signed
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 10 00 0 imm4 111 Pg Rn Zt  name=st1w_z_p_bi_u128
+
+  form  requires=sve_or_sme
+    operand   r     z:[vl]esize.sz  Zt
+    operand   mask  p               Pg
+    operand   w     mem:[vl]u32     base=reg2  displacement=imm4.signed
+    operand   r     gprsp:64        Rn
+    encoding  a64 111 0010 10 1 sz 0 imm4 111 Pg Rn Zt  name=st1w_z_p_bi_
+
+
+instruction ST1D_Z_P_BI  category=store  requires=sve2p1  group=memory,sp,fp,sve,nonstreaming
+  syntax arm=st1d
+
+  form
+    operand   r     z:[vl]i128   Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  displacement=imm4.signed
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 11 10 0 imm4 111 Pg Rn Zt  name=st1d_z_p_bi_u128
+
+  form  requires=sve_or_sme
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  displacement=imm4.signed
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 11 11 0 imm4 111 Pg Rn Zt  name=st1d_z_p_bi_
+
+
+instruction STNT1B_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=stnt1b
+
+  form
+    operand   r     z:[vl]i8    Zt
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  displacement=imm4.signed
+    operand   r     gprsp:64    Rn
+    encoding  a64 111 0010 00 00 1 imm4 111 Pg Rn Zt  name=stnt1b_z_p_bi_contiguous
+
+
+instruction STNT1H_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=stnt1h
+
+  form
+    operand   r     z:[vl]i16    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  displacement=imm4.signed
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 01 00 1 imm4 111 Pg Rn Zt  name=stnt1h_z_p_bi_contiguous
+
+
+instruction STNT1W_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=stnt1w
+
+  form
+    operand   r     z:[vl]i32    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  displacement=imm4.signed
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 10 00 1 imm4 111 Pg Rn Zt  name=stnt1w_z_p_bi_contiguous
+
+
+instruction STNT1D_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=stnt1d
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  displacement=imm4.signed
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 11 00 1 imm4 111 Pg Rn Zt  name=stnt1d_z_p_bi_contiguous
+
+
+instruction ST2B_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st2b
+
+  form
+    operand   r     z:[vl]i8    Zt  group=2
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  displacement=imm4.x2
+    operand   r     gprsp:64    Rn
+    encoding  a64 111 0010 00 01 1 imm4 111 Pg Rn Zt  name=st2b_z_p_bi_contiguous
+
+
+instruction ST3B_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st3b
+
+  form
+    operand   r     z:[vl]i8    Zt  group=3
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  displacement=imm4.x3
+    operand   r     gprsp:64    Rn
+    encoding  a64 111 0010 00 10 1 imm4 111 Pg Rn Zt  name=st3b_z_p_bi_contiguous
+
+
+instruction ST4B_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st4b
+
+  form
+    operand   r     z:[vl]i8    Zt  group=4
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  displacement=imm4.x4
+    operand   r     gprsp:64    Rn
+    encoding  a64 111 0010 00 11 1 imm4 111 Pg Rn Zt  name=st4b_z_p_bi_contiguous
+
+
+instruction ST2H_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st2h
+
+  form
+    operand   r     z:[vl]i16    Zt  group=2
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  displacement=imm4.x2
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 01 01 1 imm4 111 Pg Rn Zt  name=st2h_z_p_bi_contiguous
+
+
+instruction ST3H_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st3h
+
+  form
+    operand   r     z:[vl]i16    Zt  group=3
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  displacement=imm4.x3
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 01 10 1 imm4 111 Pg Rn Zt  name=st3h_z_p_bi_contiguous
+
+
+instruction ST4H_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st4h
+
+  form
+    operand   r     z:[vl]i16    Zt  group=4
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  displacement=imm4.x4
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 01 11 1 imm4 111 Pg Rn Zt  name=st4h_z_p_bi_contiguous
+
+
+instruction ST2W_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st2w
+
+  form
+    operand   r     z:[vl]i32    Zt  group=2
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  displacement=imm4.x2
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 10 01 1 imm4 111 Pg Rn Zt  name=st2w_z_p_bi_contiguous
+
+
+instruction ST3W_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st3w
+
+  form
+    operand   r     z:[vl]i32    Zt  group=3
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  displacement=imm4.x3
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 10 10 1 imm4 111 Pg Rn Zt  name=st3w_z_p_bi_contiguous
+
+
+instruction ST4W_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st4w
+
+  form
+    operand   r     z:[vl]i32    Zt  group=4
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  displacement=imm4.x4
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 10 11 1 imm4 111 Pg Rn Zt  name=st4w_z_p_bi_contiguous
+
+
+instruction ST2D_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st2d
+
+  form
+    operand   r     z:[vl]i64    Zt  group=2
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  displacement=imm4.x2
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 11 01 1 imm4 111 Pg Rn Zt  name=st2d_z_p_bi_contiguous
+
+
+instruction ST3D_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st3d
+
+  form
+    operand   r     z:[vl]i64    Zt  group=3
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  displacement=imm4.x3
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 11 10 1 imm4 111 Pg Rn Zt  name=st3d_z_p_bi_contiguous
+
+
+instruction ST4D_Z_P_BI  category=store  requires=sve_or_sme  group=memory,sp,fp,sve
+  syntax arm=st4d
+
+  form
+    operand   r     z:[vl]i64    Zt  group=4
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  displacement=imm4.x4
+    operand   r     gprsp:64     Rn
+    encoding  a64 111 0010 11 11 1 imm4 111 Pg Rn Zt  name=st4d_z_p_bi_contiguous
+
+
+instruction ST2Q_Z_P_BI  category=store  requires=sve2p1_or_sme2p1  group=memory,sp,fp,sve
+  syntax arm=st2q
+
+  form
+    operand   r     z:[vl]i128    Zt  group=2
+    operand   mask  p             Pg
+    operand   w     mem:[vl]u128  base=reg2  displacement=imm4.x2
+    operand   r     gprsp:64      Rn
+    encoding  a64 111 0010 0 01 00 imm4 0 0 0 Pg Rn Zt  name=st2q_z_p_bi_contiguous
+
+
+instruction ST3Q_Z_P_BI  category=store  requires=sve2p1_or_sme2p1  group=memory,sp,fp,sve
+  syntax arm=st3q
+
+  form
+    operand   r     z:[vl]i128    Zt  group=3
+    operand   mask  p             Pg
+    operand   w     mem:[vl]u128  base=reg2  displacement=imm4.x3
+    operand   r     gprsp:64      Rn
+    encoding  a64 111 0010 0 10 00 imm4 0 0 0 Pg Rn Zt  name=st3q_z_p_bi_contiguous
+
+
+instruction ST4Q_Z_P_BI  category=store  requires=sve2p1_or_sme2p1  group=memory,sp,fp,sve
+  syntax arm=st4q
+
+  form
+    operand   r     z:[vl]i128    Zt  group=4
+    operand   mask  p             Pg
+    operand   w     mem:[vl]u128  base=reg2  displacement=imm4.x4
+    operand   r     gprsp:64      Rn
+    encoding  a64 111 0010 0 11 00 imm4 0 0 0 Pg Rn Zt  name=st4q_z_p_bi_contiguous
+
+
+instruction ST2Q_Z_P_BR  category=store  requires=sve2p1_or_sme2p1  group=memory,sp,fp,sve
+  syntax arm=st2q
+
+  form
+    operand   r     z:[vl]i128    Zt  group=2
+    operand   mask  p             Pg
+    operand   w     mem:[vl]u128  base=reg2  index=reg3
+    operand   r     gprsp:64      Rn
+    operand   r     gpr:64        Rm
+    encoding  a64 111 0010 0 01 1 Rm 0 0 0 Pg Rn Zt  name=st2q_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST3Q_Z_P_BR  category=store  requires=sve2p1_or_sme2p1  group=memory,sp,fp,sve
+  syntax arm=st3q
+
+  form
+    operand   r     z:[vl]i128    Zt  group=3
+    operand   mask  p             Pg
+    operand   w     mem:[vl]u128  base=reg2  index=reg3
+    operand   r     gprsp:64      Rn
+    operand   r     gpr:64        Rm
+    encoding  a64 111 0010 0 10 1 Rm 0 0 0 Pg Rn Zt  name=st3q_z_p_br_contiguous  when Rm != 31
+
+
+instruction ST4Q_Z_P_BR  category=store  requires=sve2p1_or_sme2p1  group=memory,sp,fp,sve
+  syntax arm=st4q
+
+  form
+    operand   r     z:[vl]i128    Zt  group=4
+    operand   mask  p             Pg
+    operand   w     mem:[vl]u128  base=reg2  index=reg3
+    operand   r     gprsp:64      Rn
+    operand   r     gpr:64        Rm
+    encoding  a64 111 0010 0 11 1 Rm 0 0 0 Pg Rn Zt  name=st4q_z_p_br_contiguous  when Rm != 31
+
+
+instruction STNT1B_Z_P_AR  category=store  requires=sve2
+  syntax arm=stnt1b
+
+  form
+    operand   r     z:[vl]i64   Zt
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  index=reg3
+    operand   r     z:[vl]i64   Zn
+    operand   r     gpr:64      Rm
+    encoding  a64 111 0010 00 0 0 Rm 001 Pg Zn Zt  name=stnt1b_z_p_ar_d_64_unscaled
+
+  form
+    operand   r     z:[vl]i32   Zt
+    operand   mask  p           Pg
+    operand   w     mem:[vl]u8  base=reg2  index=reg3
+    operand   r     z:[vl]i32   Zn
+    operand   r     gpr:64      Rm
+    encoding  a64 111 0010 00 1 0 Rm 001 Pg Zn Zt  name=stnt1b_z_p_ar_s_x32_unscaled
+
+
+instruction STNT1H_Z_P_AR  category=store  requires=sve2
+  syntax arm=stnt1h
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     z:[vl]i64    Zn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 01 0 0 Rm 001 Pg Zn Zt  name=stnt1h_z_p_ar_d_64_unscaled
+
+  form
+    operand   r     z:[vl]i32    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u16  base=reg2  index=reg3
+    operand   r     z:[vl]i32    Zn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 01 1 0 Rm 001 Pg Zn Zt  name=stnt1h_z_p_ar_s_x32_unscaled
+
+
+instruction STNT1W_Z_P_AR  category=store  requires=sve2
+  syntax arm=stnt1w
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     z:[vl]i64    Zn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 10 0 0 Rm 001 Pg Zn Zt  name=stnt1w_z_p_ar_d_64_unscaled
+
+  form
+    operand   r     z:[vl]i32    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u32  base=reg2  index=reg3
+    operand   r     z:[vl]i32    Zn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 10 1 0 Rm 001 Pg Zn Zt  name=stnt1w_z_p_ar_s_x32_unscaled
+
+
+instruction STNT1D_Z_P_AR  category=store  requires=sve2
+  syntax arm=stnt1d
+
+  form
+    operand   r     z:[vl]i64    Zt
+    operand   mask  p            Pg
+    operand   w     mem:[vl]u64  base=reg2  index=reg3
+    operand   r     z:[vl]i64    Zn
+    operand   r     gpr:64       Rm
+    encoding  a64 111 0010 11 0 0 Rm 001 Pg Zn Zt  name=stnt1d_z_p_ar_d_64_unscaled
+
+
+instruction ST1Q_Z_P_AR  category=store  requires=sve2p1  extension=sve2  group=memory,fp,sve,nonstreaming
+  syntax arm=st1q
+
+  form
+    operand   r     z:[vl]i128    Zt
+    operand   mask  p             Pg
+    operand   w     mem:[vl]u128  base=reg2  index=reg3
+    operand   r     z:[vl]i64     Zn
+    operand   r     gpr:64        Rm
+    encoding  a64 111 0010 000 1 Rm 001 Pg Zn Zt  name=st1q_z_p_ar_d_64_unscaled

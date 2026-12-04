@@ -1,0 +1,912 @@
+instruction DUP_ADVSIMD_ELT  category=permute  requires=advsimd  when imm5 not in {0,16}
+  syntax arm=dup
+
+  form
+    operand   w  fpr:esize.imm5  Rd
+    operand   r  vec:Tq.imm5     Rn
+    operand   r  imm:u4          imm5.index
+    encoding  a64 01 0 1 111 00 00 imm5 0 0000 1 Rn Rd  name=DUP_asisdone_only
+    alias mov
+
+  form
+    operand   w  vec:T.imm5   Rd
+    operand   r  vec:Tq.imm5  Rn
+    operand   r  imm:u4       imm5.index
+    encoding  a64 0 Q 0 0 111 00 00 imm5 0 0000 1 Rn Rd  name=DUP_asimdins_DV_v  when (imm5 not in {8,24} | Q == 1)
+
+
+instruction FMULX_ADVSIMD_VEC  category=fp_arithmetic  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fmulx
+
+  form
+    operand   w  fpr:16  Rd
+    operand   r  fpr:16  Rn
+    operand   r  fpr:16  Rm
+    encoding  a64 01 0 1 111 0 0 10 Rm 00 011 1 Rn Rd  name=FMULX_asisdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  fpr:fesize.sz  Rd
+    operand   r  fpr:fesize.sz  Rn
+    operand   r  fpr:fesize.sz  Rm
+    encoding  a64 01 0 1 111 0 0 sz 1 Rm 11011 1 Rn Rd  name=FMULX_asisdsame_only
+
+  form
+    operand   w  vec:fT16  Rd
+    operand   r  vec:fT16  Rn
+    operand   r  vec:fT16  Rm
+    encoding  a64 0 Q 0 0 111 0 0 10 Rm 00 011 1 Rn Rd  name=FMULX_asimdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  vec:fT.sz  Rd
+    operand   r  vec:fT.sz  Rn
+    operand   r  vec:fT.sz  Rm
+    encoding  a64 0 Q 0 0 111 0 0 sz 1 Rm 11011 1 Rn Rd  name=FMULX_asimdsame_only  when Q == 1 | sz == 0
+
+
+instruction FCMEQ_ADVSIMD_REG  category=fp_compare  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fcmeq
+
+  form
+    operand   w  fpr:16  Rd
+    operand   r  fpr:16  Rn
+    operand   r  fpr:16  Rm
+    encoding  a64 01 0 1 111 0 0 10 Rm 00 10 0 1 Rn Rd  name=FCMEQ_asisdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  fpr:esize.sz   Rd
+    operand   r  fpr:fesize.sz  Rn
+    operand   r  fpr:fesize.sz  Rm
+    encoding  a64 01 0 1 111 0 0 sz 1 Rm 1110 0 1 Rn Rd  name=FCMEQ_asisdsame_only
+
+  form
+    operand   w  vec:T16   Rd
+    operand   r  vec:fT16  Rn
+    operand   r  vec:fT16  Rm
+    encoding  a64 0 Q 0 0 111 0 0 10 Rm 00 10 0 1 Rn Rd  name=FCMEQ_asimdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  vec:T.sz   Rd
+    operand   r  vec:fT.sz  Rn
+    operand   r  vec:fT.sz  Rm
+    encoding  a64 0 Q 0 0 111 0 0 sz 1 Rm 1110 0 1 Rn Rd  name=FCMEQ_asimdsame_only  when Q == 1 | sz == 0
+
+
+instruction FRECPS_ADVSIMD  category=fp_arithmetic  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=frecps
+
+  form
+    operand   w  fpr:16  Rd
+    operand   r  fpr:16  Rn
+    operand   r  fpr:16  Rm
+    encoding  a64 01 0 1 111 0 0 10 Rm 00 111 1 Rn Rd  name=FRECPS_asisdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  fpr:fesize.sz  Rd
+    operand   r  fpr:fesize.sz  Rn
+    operand   r  fpr:fesize.sz  Rm
+    encoding  a64 01 0 1 111 0 0 sz 1 Rm 11111 1 Rn Rd  name=FRECPS_asisdsame_only
+
+  form
+    operand   w  vec:fT16  Rd
+    operand   r  vec:fT16  Rn
+    operand   r  vec:fT16  Rm
+    encoding  a64 0 Q 0 0 111 0 0 10 Rm 00 111 1 Rn Rd  name=FRECPS_asimdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  vec:fT.sz  Rd
+    operand   r  vec:fT.sz  Rn
+    operand   r  vec:fT.sz  Rm
+    encoding  a64 0 Q 0 0 111 0 0 sz 1 Rm 11111 1 Rn Rd  name=FRECPS_asimdsame_only  when Q == 1 | sz == 0
+
+
+instruction FRSQRTS_ADVSIMD  category=fp_arithmetic  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=frsqrts
+
+  form
+    operand   w  fpr:16  Rd
+    operand   r  fpr:16  Rn
+    operand   r  fpr:16  Rm
+    encoding  a64 01 0 1 111 0 1 10 Rm 00 111 1 Rn Rd  name=FRSQRTS_asisdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  fpr:fesize.sz  Rd
+    operand   r  fpr:fesize.sz  Rn
+    operand   r  fpr:fesize.sz  Rm
+    encoding  a64 01 0 1 111 0 1 sz 1 Rm 11111 1 Rn Rd  name=FRSQRTS_asisdsame_only
+
+  form
+    operand   w  vec:fT16  Rd
+    operand   r  vec:fT16  Rn
+    operand   r  vec:fT16  Rm
+    encoding  a64 0 Q 0 0 111 0 1 10 Rm 00 111 1 Rn Rd  name=FRSQRTS_asimdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  vec:fT.sz  Rd
+    operand   r  vec:fT.sz  Rn
+    operand   r  vec:fT.sz  Rm
+    encoding  a64 0 Q 0 0 111 0 1 sz 1 Rm 11111 1 Rn Rd  name=FRSQRTS_asimdsame_only  when Q == 1 | sz == 0
+
+
+instruction FCMGE_ADVSIMD_REG  category=fp_compare  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fcmge
+
+  form
+    operand   w  fpr:16  Rd
+    operand   r  fpr:16  Rn
+    operand   r  fpr:16  Rm
+    encoding  a64 01 1 1 111 0 0 10 Rm 00 10 0 1 Rn Rd  name=FCMGE_asisdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  fpr:esize.sz   Rd
+    operand   r  fpr:fesize.sz  Rn
+    operand   r  fpr:fesize.sz  Rm
+    encoding  a64 01 1 1 111 0 0 sz 1 Rm 1110 0 1 Rn Rd  name=FCMGE_asisdsame_only
+
+  form
+    operand   w  vec:T16   Rd
+    operand   r  vec:fT16  Rn
+    operand   r  vec:fT16  Rm
+    encoding  a64 0 Q 1 0 111 0 0 10 Rm 00 10 0 1 Rn Rd  name=FCMGE_asimdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  vec:T.sz   Rd
+    operand   r  vec:fT.sz  Rn
+    operand   r  vec:fT.sz  Rm
+    encoding  a64 0 Q 1 0 111 0 0 sz 1 Rm 1110 0 1 Rn Rd  name=FCMGE_asimdsame_only  when Q == 1 | sz == 0
+
+
+instruction FACGE_ADVSIMD  category=fp_compare  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=facge
+
+  form
+    operand   w  fpr:16  Rd
+    operand   r  fpr:16  Rn
+    operand   r  fpr:16  Rm
+    encoding  a64 01 1 1 111 0 0 10 Rm 00 10 1 1 Rn Rd  name=FACGE_asisdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  fpr:esize.sz   Rd
+    operand   r  fpr:fesize.sz  Rn
+    operand   r  fpr:fesize.sz  Rm
+    encoding  a64 01 1 1 111 0 0 sz 1 Rm 1110 1 1 Rn Rd  name=FACGE_asisdsame_only
+
+  form
+    operand   w  vec:T16   Rd
+    operand   r  vec:fT16  Rn
+    operand   r  vec:fT16  Rm
+    encoding  a64 0 Q 1 0 111 0 0 10 Rm 00 10 1 1 Rn Rd  name=FACGE_asimdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  vec:T.sz   Rd
+    operand   r  vec:fT.sz  Rn
+    operand   r  vec:fT.sz  Rm
+    encoding  a64 0 Q 1 0 111 0 0 sz 1 Rm 1110 1 1 Rn Rd  name=FACGE_asimdsame_only  when Q == 1 | sz == 0
+
+
+instruction FABD_ADVSIMD  category=fp_arithmetic  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fabd
+
+  form
+    operand   w  fpr:16  Rd
+    operand   r  fpr:16  Rn
+    operand   r  fpr:16  Rm
+    encoding  a64 01 1 1 111 0 1 10 Rm 00 010 1 Rn Rd  name=FABD_asisdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  fpr:fesize.sz  Rd
+    operand   r  fpr:fesize.sz  Rn
+    operand   r  fpr:fesize.sz  Rm
+    encoding  a64 01 1 1 111 0 1 sz 1 Rm 11010 1 Rn Rd  name=FABD_asisdsame_only
+
+  form
+    operand   w  vec:fT16  Rd
+    operand   r  vec:fT16  Rn
+    operand   r  vec:fT16  Rm
+    encoding  a64 0 Q 1 0 111 0 1 10 Rm 00 010 1 Rn Rd  name=FABD_asimdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  vec:fT.sz  Rd
+    operand   r  vec:fT.sz  Rn
+    operand   r  vec:fT.sz  Rm
+    encoding  a64 0 Q 1 0 111 0 1 sz 1 Rm 11010 1 Rn Rd  name=FABD_asimdsame_only  when Q == 1 | sz == 0
+
+
+instruction FCMGT_ADVSIMD_REG  category=fp_compare  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fcmgt
+
+  form
+    operand   w  fpr:16  Rd
+    operand   r  fpr:16  Rn
+    operand   r  fpr:16  Rm
+    encoding  a64 01 1 1 111 0 1 10 Rm 00 10 0 1 Rn Rd  name=FCMGT_asisdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  fpr:esize.sz   Rd
+    operand   r  fpr:fesize.sz  Rn
+    operand   r  fpr:fesize.sz  Rm
+    encoding  a64 01 1 1 111 0 1 sz 1 Rm 1110 0 1 Rn Rd  name=FCMGT_asisdsame_only
+
+  form
+    operand   w  vec:T16   Rd
+    operand   r  vec:fT16  Rn
+    operand   r  vec:fT16  Rm
+    encoding  a64 0 Q 1 0 111 0 1 10 Rm 00 10 0 1 Rn Rd  name=FCMGT_asimdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  vec:T.sz   Rd
+    operand   r  vec:fT.sz  Rn
+    operand   r  vec:fT.sz  Rm
+    encoding  a64 0 Q 1 0 111 0 1 sz 1 Rm 1110 0 1 Rn Rd  name=FCMGT_asimdsame_only  when Q == 1 | sz == 0
+
+
+instruction FACGT_ADVSIMD  category=fp_compare  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=facgt
+
+  form
+    operand   w  fpr:16  Rd
+    operand   r  fpr:16  Rn
+    operand   r  fpr:16  Rm
+    encoding  a64 01 1 1 111 0 1 10 Rm 00 10 1 1 Rn Rd  name=FACGT_asisdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  fpr:esize.sz   Rd
+    operand   r  fpr:fesize.sz  Rn
+    operand   r  fpr:fesize.sz  Rm
+    encoding  a64 01 1 1 111 0 1 sz 1 Rm 1110 1 1 Rn Rd  name=FACGT_asisdsame_only
+
+  form
+    operand   w  vec:T16   Rd
+    operand   r  vec:fT16  Rn
+    operand   r  vec:fT16  Rm
+    encoding  a64 0 Q 1 0 111 0 1 10 Rm 00 10 1 1 Rn Rd  name=FACGT_asimdsamefp16_only
+
+  form  requires=advsimd
+    operand   w  vec:T.sz   Rd
+    operand   r  vec:fT.sz  Rn
+    operand   r  vec:fT.sz  Rm
+    encoding  a64 0 Q 1 0 111 0 1 sz 1 Rm 1110 1 1 Rn Rd  name=FACGT_asimdsame_only  when Q == 1 | sz == 0
+
+
+instruction SQRDMLAH_ADVSIMD_VEC  category=fixed_point  requires=rdm  when size in {1,2}
+  syntax arm=sqrdmlah
+  state     w?  FPSR.QC
+
+  form
+    operand   rw  fpr:esize  Rd
+    operand   r   fpr:esize  Rn
+    operand   r   fpr:esize  Rm
+    encoding  a64 01 1 1 111 0 size 0 Rm 1 000 0 1 Rn Rd  name=SQRDMLAH_asisdsame2_only
+
+  form
+    operand   rw  vec:T  Rd
+    operand   r   vec:T  Rn
+    operand   r   vec:T  Rm
+    encoding  a64 0 Q 1 0 111 0 size 0 Rm 1 000 0 1 Rn Rd  name=SQRDMLAH_asimdsame2_only
+
+
+instruction SQRDMLSH_ADVSIMD_VEC  category=fixed_point  requires=rdm  when size in {1,2}
+  syntax arm=sqrdmlsh
+  state     w?  FPSR.QC
+
+  form
+    operand   rw  fpr:esize  Rd
+    operand   r   fpr:esize  Rn
+    operand   r   fpr:esize  Rm
+    encoding  a64 01 1 1 111 0 size 0 Rm 1 000 1 1 Rn Rd  name=SQRDMLSH_asisdsame2_only
+
+  form
+    operand   rw  vec:T  Rd
+    operand   r   vec:T  Rn
+    operand   r   vec:T  Rm
+    encoding  a64 0 Q 1 0 111 0 size 0 Rm 1 000 1 1 Rn Rd  name=SQRDMLSH_asimdsame2_only
+
+
+instruction ADDP_ADVSIMD_PAIR  category=arithmetic  requires=advsimd
+  syntax arm=addp
+
+  form
+    operand   w  fpr:i64     Rd
+    operand   r  vec:[2]i64  Rn
+    encoding  a64 01 0 1 111 0 11 11000 11011 10 Rn Rd  name=ADDP_asisdpair_only
+
+
+instruction FMAXNMP_ADVSIMD_PAIR  category=fp_compare  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fmaxnmp
+
+  form
+    operand   w  fpr:f16     Rd
+    operand   r  vec:[2]f16  Rn
+    encoding  a64 01 0 1 111 0 0 0 11000 01100 10 Rn Rd  name=FMAXNMP_asisdpair_only_H
+
+  form  requires=advsimd
+    operand   w  fpr:fesize.sz     Rd
+    operand   r  vec:[2]fesize.sz  Rn
+    encoding  a64 01 1 1 111 0 0 sz 11000 01100 10 Rn Rd  name=FMAXNMP_asisdpair_only_SD
+
+
+instruction FADDP_ADVSIMD_PAIR  category=fp_arithmetic  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=faddp
+
+  form
+    operand   w  fpr:f16     Rd
+    operand   r  vec:[2]f16  Rn
+    encoding  a64 01 0 1 111 0 0 0 11000 01101 10 Rn Rd  name=FADDP_asisdpair_only_H
+
+  form  requires=advsimd
+    operand   w  fpr:fesize.sz     Rd
+    operand   r  vec:[2]fesize.sz  Rn
+    encoding  a64 01 1 1 111 0 0 sz 11000 01101 10 Rn Rd  name=FADDP_asisdpair_only_SD
+
+
+instruction FMAXP_ADVSIMD_PAIR  category=fp_compare  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fmaxp
+
+  form
+    operand   w  fpr:f16     Rd
+    operand   r  vec:[2]f16  Rn
+    encoding  a64 01 0 1 111 0 0 0 11000 01111 10 Rn Rd  name=FMAXP_asisdpair_only_H
+
+  form  requires=advsimd
+    operand   w  fpr:fesize.sz     Rd
+    operand   r  vec:[2]fesize.sz  Rn
+    encoding  a64 01 1 1 111 0 0 sz 11000 01111 10 Rn Rd  name=FMAXP_asisdpair_only_SD
+
+
+instruction FMINNMP_ADVSIMD_PAIR  category=fp_compare  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fminnmp
+
+  form
+    operand   w  fpr:f16     Rd
+    operand   r  vec:[2]f16  Rn
+    encoding  a64 01 0 1 111 0 1 0 11000 01100 10 Rn Rd  name=FMINNMP_asisdpair_only_H
+
+  form  requires=advsimd
+    operand   w  fpr:fesize.sz     Rd
+    operand   r  vec:[2]fesize.sz  Rn
+    encoding  a64 01 1 1 111 0 1 sz 11000 01100 10 Rn Rd  name=FMINNMP_asisdpair_only_SD
+
+
+instruction FMINP_ADVSIMD_PAIR  category=fp_compare  requires=advsimd_fp16  group=fp.exceptions,nonstreaming
+  syntax arm=fminp
+
+  form
+    operand   w  fpr:f16     Rd
+    operand   r  vec:[2]f16  Rn
+    encoding  a64 01 0 1 111 0 1 0 11000 01111 10 Rn Rd  name=FMINP_asisdpair_only_H
+
+  form  requires=advsimd
+    operand   w  fpr:fesize.sz     Rd
+    operand   r  vec:[2]fesize.sz  Rn
+    encoding  a64 01 1 1 111 0 1 sz 11000 01111 10 Rn Rd  name=FMINP_asisdpair_only_SD
+
+
+instruction SQDMLAL_ADVSIMD_VEC  category=fixed_point  requires=advsimd  when size in {1,2}
+  syntax arm=sqdmlal
+  state     w?  FPSR.QC
+
+  form
+    operand   rw  fpr:esize2  Rd
+    operand   r   fpr:esize   Rn
+    operand   r   fpr:esize   Rm
+    encoding  a64 01 0 1 111 0 size 1 Rm 10 0 1 00 Rn Rd  name=SQDMLAL_asisddiff_only
+
+  form
+    operand   rw  vec:Tq2  Rd
+    operand   r   vec:T    Rn
+    operand   r   vec:T    Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 10 0 1 00 Rn Rd  name=SQDMLAL_asimddiff_L
+    syntax arm=sqdmlal2  when Q == 1
+
+
+instruction SQDMLSL_ADVSIMD_VEC  category=fixed_point  requires=advsimd  when size in {1,2}
+  syntax arm=sqdmlsl
+  state     w?  FPSR.QC
+
+  form
+    operand   rw  fpr:esize2  Rd
+    operand   r   fpr:esize   Rn
+    operand   r   fpr:esize   Rm
+    encoding  a64 01 0 1 111 0 size 1 Rm 10 1 1 00 Rn Rd  name=SQDMLSL_asisddiff_only
+
+  form
+    operand   rw  vec:Tq2  Rd
+    operand   r   vec:T    Rn
+    operand   r   vec:T    Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 10 1 1 00 Rn Rd  name=SQDMLSL_asimddiff_L
+    syntax arm=sqdmlsl2  when Q == 1
+
+
+instruction SQDMULL_ADVSIMD_VEC  category=fixed_point  requires=advsimd  when size in {1,2}
+  syntax arm=sqdmull
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize2  Rd
+    operand   r  fpr:esize   Rn
+    operand   r  fpr:esize   Rm
+    encoding  a64 01 0 1 111 0 size 1 Rm 1101 00 Rn Rd  name=SQDMULL_asisddiff_only
+
+  form
+    operand   w  vec:Tq2  Rd
+    operand   r  vec:T    Rn
+    operand   r  vec:T    Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 1101 00 Rn Rd  name=SQDMULL_asimddiff_L
+    syntax arm=sqdmull2  when Q == 1
+
+
+instruction SQADD_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=sqadd
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize  Rd
+    operand   r  fpr:esize  Rn
+    operand   r  fpr:esize  Rm
+    encoding  a64 01 0 1 111 0 size 1 Rm 00001 1 Rn Rd  name=SQADD_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 00001 1 Rn Rd  name=SQADD_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction SQSUB_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=sqsub
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize  Rd
+    operand   r  fpr:esize  Rn
+    operand   r  fpr:esize  Rm
+    encoding  a64 01 0 1 111 0 size 1 Rm 00101 1 Rn Rd  name=SQSUB_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 00101 1 Rn Rd  name=SQSUB_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction CMGT_ADVSIMD_REG  category=compare  requires=advsimd
+  syntax arm=cmgt
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  fpr:i64  Rm
+    encoding  a64 01 0 1 111 0 11 1 Rm 0011 0 1 Rn Rd  name=CMGT_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 0011 0 1 Rn Rd  name=CMGT_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction CMGE_ADVSIMD_REG  category=compare  requires=advsimd
+  syntax arm=cmge
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  fpr:i64  Rm
+    encoding  a64 01 0 1 111 0 11 1 Rm 0011 1 1 Rn Rd  name=CMGE_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 0011 1 1 Rn Rd  name=CMGE_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction SSHL_ADVSIMD  category=shift  requires=advsimd
+  syntax arm=sshl
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  fpr:i64  Rm
+    encoding  a64 01 0 1 111 0 11 1 Rm 010 0 0 1 Rn Rd  name=SSHL_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 010 0 0 1 Rn Rd  name=SSHL_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction SQSHL_ADVSIMD_REG  category=fixed_point  requires=advsimd
+  syntax arm=sqshl
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize  Rd
+    operand   r  fpr:esize  Rn
+    operand   r  fpr:esize  Rm
+    encoding  a64 01 0 1 111 0 size 1 Rm 010 0 1 1 Rn Rd  name=SQSHL_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 010 0 1 1 Rn Rd  name=SQSHL_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction SRSHL_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=srshl
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  fpr:i64  Rm
+    encoding  a64 01 0 1 111 0 11 1 Rm 010 1 0 1 Rn Rd  name=SRSHL_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 010 1 0 1 Rn Rd  name=SRSHL_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction SQRSHL_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=sqrshl
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize  Rd
+    operand   r  fpr:esize  Rn
+    operand   r  fpr:esize  Rm
+    encoding  a64 01 0 1 111 0 size 1 Rm 010 1 1 1 Rn Rd  name=SQRSHL_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 010 1 1 1 Rn Rd  name=SQRSHL_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction ADD_ADVSIMD  category=arithmetic  requires=advsimd
+  syntax arm=add
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  fpr:i64  Rm
+    encoding  a64 01 0 1 111 0 11 1 Rm 10000 1 Rn Rd  name=ADD_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 10000 1 Rn Rd  name=ADD_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction CMTST_ADVSIMD  category=compare  requires=advsimd
+  syntax arm=cmtst
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  fpr:i64  Rm
+    encoding  a64 01 0 1 111 0 11 1 Rm 10001 1 Rn Rd  name=CMTST_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 10001 1 Rn Rd  name=CMTST_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction SQDMULH_ADVSIMD_VEC  category=fixed_point  requires=advsimd  when size in {1,2}
+  syntax arm=sqdmulh
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize  Rd
+    operand   r  fpr:esize  Rn
+    operand   r  fpr:esize  Rm
+    encoding  a64 01 0 1 111 0 size 1 Rm 10110 1 Rn Rd  name=SQDMULH_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 0 0 111 0 size 1 Rm 10110 1 Rn Rd  name=SQDMULH_asimdsame_only
+
+
+instruction UQADD_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=uqadd
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:uesize  Rd
+    operand   r  fpr:uesize  Rn
+    operand   r  fpr:uesize  Rm
+    encoding  a64 01 1 1 111 0 size 1 Rm 00001 1 Rn Rd  name=UQADD_asisdsame_only
+
+  form
+    operand   w  vec:uT  Rd
+    operand   r  vec:uT  Rn
+    operand   r  vec:uT  Rm
+    encoding  a64 0 Q 1 0 111 0 size 1 Rm 00001 1 Rn Rd  name=UQADD_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction UQSUB_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=uqsub
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:uesize  Rd
+    operand   r  fpr:uesize  Rn
+    operand   r  fpr:uesize  Rm
+    encoding  a64 01 1 1 111 0 size 1 Rm 00101 1 Rn Rd  name=UQSUB_asisdsame_only
+
+  form
+    operand   w  vec:uT  Rd
+    operand   r  vec:uT  Rn
+    operand   r  vec:uT  Rm
+    encoding  a64 0 Q 1 0 111 0 size 1 Rm 00101 1 Rn Rd  name=UQSUB_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction CMHI_ADVSIMD  category=compare  requires=advsimd
+  syntax arm=cmhi
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  fpr:i64  Rm
+    encoding  a64 01 1 1 111 0 11 1 Rm 0011 0 1 Rn Rd  name=CMHI_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 1 0 111 0 size 1 Rm 0011 0 1 Rn Rd  name=CMHI_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction CMHS_ADVSIMD  category=compare  requires=advsimd
+  syntax arm=cmhs
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  fpr:i64  Rm
+    encoding  a64 01 1 1 111 0 11 1 Rm 0011 1 1 Rn Rd  name=CMHS_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 1 0 111 0 size 1 Rm 0011 1 1 Rn Rd  name=CMHS_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction USHL_ADVSIMD  category=shift  requires=advsimd
+  syntax arm=ushl
+
+  form
+    operand   w  fpr:u64  Rd
+    operand   r  fpr:u64  Rn
+    operand   r  fpr:u64  Rm
+    encoding  a64 01 1 1 111 0 11 1 Rm 010 0 0 1 Rn Rd  name=USHL_asisdsame_only
+
+  form
+    operand   w  vec:uT  Rd
+    operand   r  vec:uT  Rn
+    operand   r  vec:uT  Rm
+    encoding  a64 0 Q 1 0 111 0 size 1 Rm 010 0 0 1 Rn Rd  name=USHL_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction UQSHL_ADVSIMD_REG  category=fixed_point  requires=advsimd
+  syntax arm=uqshl
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:uesize  Rd
+    operand   r  fpr:uesize  Rn
+    operand   r  fpr:uesize  Rm
+    encoding  a64 01 1 1 111 0 size 1 Rm 010 0 1 1 Rn Rd  name=UQSHL_asisdsame_only
+
+  form
+    operand   w  vec:uT  Rd
+    operand   r  vec:uT  Rn
+    operand   r  vec:uT  Rm
+    encoding  a64 0 Q 1 0 111 0 size 1 Rm 010 0 1 1 Rn Rd  name=UQSHL_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction URSHL_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=urshl
+
+  form
+    operand   w  fpr:u64  Rd
+    operand   r  fpr:u64  Rn
+    operand   r  fpr:u64  Rm
+    encoding  a64 01 1 1 111 0 11 1 Rm 010 1 0 1 Rn Rd  name=URSHL_asisdsame_only
+
+  form
+    operand   w  vec:uT  Rd
+    operand   r  vec:uT  Rn
+    operand   r  vec:uT  Rm
+    encoding  a64 0 Q 1 0 111 0 size 1 Rm 010 1 0 1 Rn Rd  name=URSHL_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction UQRSHL_ADVSIMD  category=fixed_point  requires=advsimd
+  syntax arm=uqrshl
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:uesize  Rd
+    operand   r  fpr:uesize  Rn
+    operand   r  fpr:uesize  Rm
+    encoding  a64 01 1 1 111 0 size 1 Rm 010 1 1 1 Rn Rd  name=UQRSHL_asisdsame_only
+
+  form
+    operand   w  vec:uT  Rd
+    operand   r  vec:uT  Rn
+    operand   r  vec:uT  Rm
+    encoding  a64 0 Q 1 0 111 0 size 1 Rm 010 1 1 1 Rn Rd  name=UQRSHL_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction SUB_ADVSIMD  category=arithmetic  requires=advsimd
+  syntax arm=sub
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  fpr:i64  Rm
+    encoding  a64 01 1 1 111 0 11 1 Rm 10000 1 Rn Rd  name=SUB_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 1 0 111 0 size 1 Rm 10000 1 Rn Rd  name=SUB_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction CMEQ_ADVSIMD_REG  category=compare  requires=advsimd
+  syntax arm=cmeq
+
+  form
+    operand   w  fpr:i64  Rd
+    operand   r  fpr:i64  Rn
+    operand   r  fpr:i64  Rm
+    encoding  a64 01 1 1 111 0 11 1 Rm 10001 1 Rn Rd  name=CMEQ_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 1 0 111 0 size 1 Rm 10001 1 Rn Rd  name=CMEQ_asimdsame_only  when Q == 1 | size != 3
+
+
+instruction SQRDMULH_ADVSIMD_VEC  category=fixed_point  requires=advsimd  when size in {1,2}
+  syntax arm=sqrdmulh
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize  Rd
+    operand   r  fpr:esize  Rn
+    operand   r  fpr:esize  Rm
+    encoding  a64 01 1 1 111 0 size 1 Rm 10110 1 Rn Rd  name=SQRDMULH_asisdsame_only
+
+  form
+    operand   w  vec:T  Rd
+    operand   r  vec:T  Rn
+    operand   r  vec:T  Rm
+    encoding  a64 0 Q 1 0 111 0 size 1 Rm 10110 1 Rn Rd  name=SQRDMULH_asimdsame_only
+
+
+instruction SQDMLAL_ADVSIMD_ELT  category=fixed_point  requires=advsimd  when size in {1,2}
+  syntax arm=sqdmlal
+  state     w?  FPSR.QC
+
+  form
+    operand   rw  fpr:esize2  Rd
+    operand   r   fpr:esize   Rn
+    operand   r   vec:Tq      MRm.size
+    operand   r   imm:u3      HLM.index
+    encoding  a64 01 0 1 111 1 size L M Rm:4 0 0 11 H 0 Rn Rd  name=SQDMLAL_asisdelem_L
+
+  form
+    operand   rw  vec:Tq2  Rd
+    operand   r   vec:T    Rn
+    operand   r   vec:Tq   MRm.size
+    operand   r   imm:u3   HLM.index
+    encoding  a64 0 Q 0 0 111 1 size L M Rm:4 0 0 11 H 0 Rn Rd  name=SQDMLAL_asimdelem_L
+    syntax arm=sqdmlal2  when Q == 1
+
+
+instruction SQDMLSL_ADVSIMD_ELT  category=fixed_point  requires=advsimd  when size in {1,2}
+  syntax arm=sqdmlsl
+  state     w?  FPSR.QC
+
+  form
+    operand   rw  fpr:esize2  Rd
+    operand   r   fpr:esize   Rn
+    operand   r   vec:Tq      MRm.size
+    operand   r   imm:u3      HLM.index
+    encoding  a64 01 0 1 111 1 size L M Rm:4 0 1 11 H 0 Rn Rd  name=SQDMLSL_asisdelem_L
+
+  form
+    operand   rw  vec:Tq2  Rd
+    operand   r   vec:T    Rn
+    operand   r   vec:Tq   MRm.size
+    operand   r   imm:u3   HLM.index
+    encoding  a64 0 Q 0 0 111 1 size L M Rm:4 0 1 11 H 0 Rn Rd  name=SQDMLSL_asimdelem_L
+    syntax arm=sqdmlsl2  when Q == 1
+
+
+instruction SQDMULH_ADVSIMD_ELT  category=fixed_point  requires=advsimd  when size in {1,2}
+  syntax arm=sqdmulh
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize  Rd
+    operand   r  fpr:esize  Rn
+    operand   r  vec:Tq     MRm.size
+    operand   r  imm:u3     HLM.index
+    encoding  a64 01 0 1 111 1 size L M Rm:4 110 0 H 0 Rn Rd  name=SQDMULH_asisdelem_R
+
+  form
+    operand   w  vec:T   Rd
+    operand   r  vec:T   Rn
+    operand   r  vec:Tq  MRm.size
+    operand   r  imm:u3  HLM.index
+    encoding  a64 0 Q 0 0 111 1 size L M Rm:4 110 0 H 0 Rn Rd  name=SQDMULH_asimdelem_R
+
+
+instruction SQRDMULH_ADVSIMD_ELT  category=fixed_point  requires=advsimd  when size in {1,2}
+  syntax arm=sqrdmulh
+  state     w?  FPSR.QC
+
+  form
+    operand   w  fpr:esize  Rd
+    operand   r  fpr:esize  Rn
+    operand   r  vec:Tq     MRm.size
+    operand   r  imm:u3     HLM.index
+    encoding  a64 01 0 1 111 1 size L M Rm:4 110 1 H 0 Rn Rd  name=SQRDMULH_asisdelem_R
+
+  form
+    operand   w  vec:T   Rd
+    operand   r  vec:T   Rn
+    operand   r  vec:Tq  MRm.size
+    operand   r  imm:u3  HLM.index
+    encoding  a64 0 Q 0 0 111 1 size L M Rm:4 110 1 H 0 Rn Rd  name=SQRDMULH_asimdelem_R
+
+
+instruction SQRDMLAH_ADVSIMD_ELT  category=fixed_point  requires=rdm  when size in {1,2}
+  syntax arm=sqrdmlah
+  state     w?  FPSR.QC
+
+  form
+    operand   rw  fpr:esize  Rd
+    operand   r   fpr:esize  Rn
+    operand   r   vec:Tq     MRm.size
+    operand   r   imm:u3     HLM.index
+    encoding  a64 01 1 1 111 1 size L M Rm:4 11 0 1 H 0 Rn Rd  name=SQRDMLAH_asisdelem_R
+
+  form
+    operand   rw  vec:T   Rd
+    operand   r   vec:T   Rn
+    operand   r   vec:Tq  MRm.size
+    operand   r   imm:u3  HLM.index
+    encoding  a64 0 Q 1 0 111 1 size L M Rm:4 11 0 1 H 0 Rn Rd  name=SQRDMLAH_asimdelem_R
+
+
+instruction SQRDMLSH_ADVSIMD_ELT  category=fixed_point  requires=rdm  when size in {1,2}
+  syntax arm=sqrdmlsh
+  state     w?  FPSR.QC
+
+  form
+    operand   rw  fpr:esize  Rd
+    operand   r   fpr:esize  Rn
+    operand   r   vec:Tq     MRm.size
+    operand   r   imm:u3     HLM.index
+    encoding  a64 01 1 1 111 1 size L M Rm:4 11 1 1 H 0 Rn Rd  name=SQRDMLSH_asisdelem_R
+
+  form
+    operand   rw  vec:T   Rd
+    operand   r   vec:T   Rn
+    operand   r   vec:Tq  MRm.size
+    operand   r   imm:u3  HLM.index
+    encoding  a64 0 Q 1 0 111 1 size L M Rm:4 11 1 1 H 0 Rn Rd  name=SQRDMLSH_asimdelem_R

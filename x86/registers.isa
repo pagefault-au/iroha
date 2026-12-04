@@ -1,0 +1,957 @@
+register CPUID.D       bits=128   count=63
+register FPU.R         bits=80    count=8
+register ZMM           bits=512   count=32  => sse | knc
+register TDX.SEAMDB    bits=1024  count=64  => tdx
+register MSR.FRED_SSP  bits=64    count=4   elements=MSR.PL0_SSP,MSR.FRED_SSP1,MSR.FRED_SSP2,MSR.FRED_SSP3
+
+register AC    bits=1  at=flags@18  kind=flags
+register AF    bits=1  at=flags@4   kind=flags
+register CF    bits=1  at=flags@0   kind=flags
+register DF    bits=1  at=flags@10  kind=flags
+register ID    bits=1  at=flags@21  kind=flags
+register IF    bits=1  at=flags@9   kind=flags
+register MD    bits=1  at=flags@15  kind=flags  => nec_mode_flag
+register IOPL  bits=2  at=flags@12  kind=flags
+register NT    bits=1  at=flags@14  kind=flags
+register OF    bits=1  at=flags@11  kind=flags
+register PF    bits=1  at=flags@2   kind=flags
+register RF    bits=1  at=flags@16  kind=flags
+register SF    bits=1  at=flags@7   kind=flags
+register TF    bits=1  at=flags@8   kind=flags
+register VIF   bits=1  at=flags@19  kind=flags
+register VIP   bits=1  at=flags@20  kind=flags
+register VM    bits=1  at=flags@17  kind=flags
+register ZF    bits=1  at=flags@6   kind=flags
+
+register flags  bits=64  kind=flags  reset=0x2
+  view flags   bits=16  number=0
+  view eflags  bits=32  number=1
+  view rflags  bits=64  number=2
+
+register bndcfgu    bits=64  kind=bounds_control  file=bndcfg   number=0  reset=0x0  => mpx
+register bndstatus  bits=64  kind=bounds_control  file=bndstat  number=0             => mpx
+
+register CS.ATTR  bits=32  kind=segment_attributes  reset=0x93
+
+register CS.BASE  bits=64  kind=segment_base  reset=0xffff0000
+  bitness 64  fixed=0
+
+register CS.LIMIT  bits=32  kind=segment_limit       reset=0xffff
+register DS.ATTR   bits=32  kind=segment_attributes  reset=0x93
+
+register DS.BASE  bits=64  kind=segment_base  reset=0x0
+  bitness 64  fixed=0
+
+register DS.LIMIT  bits=32  kind=segment_limit       reset=0xffff
+register ES.ATTR   bits=32  kind=segment_attributes  reset=0x93
+
+register ES.BASE  bits=64  kind=segment_base  reset=0x0
+  bitness 64  fixed=0
+
+register ES.LIMIT    bits=32  kind=segment_limit              reset=0xffff
+register FS.ATTR     bits=32  kind=segment_attributes         reset=0x93
+register FS.BASE     bits=64  kind=segment_base               reset=0x0
+register FS.LIMIT    bits=32  kind=segment_limit              reset=0xffff
+register GS.ATTR     bits=32  kind=segment_attributes         reset=0x93
+register GS.BASE     bits=64  kind=segment_base               reset=0x0
+register GS.LIMIT    bits=32  kind=segment_limit              reset=0xffff
+register LDTR.ATTR   bits=32  kind=system_segment_attributes  reset=0x82
+register LDTR.BASE   bits=64  kind=system_segment_base        reset=0x0
+register LDTR.LIMIT  bits=32  kind=system_segment_limit       reset=0xffff
+register SS.ATTR     bits=32  kind=segment_attributes         reset=0x93
+
+register SS.BASE  bits=64  kind=segment_base  reset=0x0
+  bitness 64  fixed=0
+
+register SS.LIMIT  bits=32  kind=segment_limit                                  reset=0xffff
+register TR.ATTR   bits=32  kind=system_segment_attributes                      reset=0x83
+register TR.BASE   bits=64  kind=system_segment_base                            reset=0x0
+register TR.LIMIT  bits=32  kind=system_segment_limit                           reset=0xffff
+register cs        bits=16  kind=segment_selector           file=seg  number=1  reset=0xf000
+register ds        bits=16  kind=segment_selector           file=seg  number=3  reset=0x0
+register es        bits=16  kind=segment_selector           file=seg  number=0  reset=0x0
+register fs        bits=16  kind=segment_selector           file=seg  number=4  reset=0x0
+register gs        bits=16  kind=segment_selector           file=seg  number=5  reset=0x0
+register ldtr      bits=16  kind=system_selector            file=sys  number=3  reset=0x0
+register ss        bits=16  kind=segment_selector           file=seg  number=2  reset=0x0
+register ds2       bits=16  kind=segment_selector           file=seg  number=7  => nec_v55
+register ds3       bits=16  kind=segment_selector           file=seg  number=6  => nec_v55
+register tr        bits=16  kind=system_selector            file=sys  number=5  reset=0x0
+
+register FCW     bits=16                 kind=x87_control   reset=0x40    init=keep
+register FDP     bits=64                 kind=x87_data      reset=0x0     init=keep
+register FIP     bits=64                 kind=x87_ip        reset=0x0     init=keep
+register FOP     bits=11                 kind=x87_opcode    reset=0x0     init=keep
+register FPU.R0  bits=80  at=FPU.R[0]@0  kind=x87_physical  reset=0x0     init=keep
+register FPU.R1  bits=80  at=FPU.R[1]@0  kind=x87_physical  reset=0x0     init=keep
+register FPU.R2  bits=80  at=FPU.R[2]@0  kind=x87_physical  reset=0x0     init=keep
+register FPU.R3  bits=80  at=FPU.R[3]@0  kind=x87_physical  reset=0x0     init=keep
+register FPU.R4  bits=80  at=FPU.R[4]@0  kind=x87_physical  reset=0x0     init=keep
+register FPU.R5  bits=80  at=FPU.R[5]@0  kind=x87_physical  reset=0x0     init=keep
+register FPU.R6  bits=80  at=FPU.R[6]@0  kind=x87_physical  reset=0x0     init=keep
+register FPU.R7  bits=80  at=FPU.R[7]@0  kind=x87_physical  reset=0x0     init=keep
+register FSW     bits=16                 kind=x87_status    reset=0x0     init=keep  layout=fsw
+register FTW     bits=16                 kind=x87_tags      reset=0x5555  init=keep
+register TOP     bits=3   at=FSW@11      kind=x87_status
+
+each n=0..7
+  register mm{n}  bits=64  at=FPU.R{n}@0  kind=x87_physical  file=mmx  number={n}  => mmx
+
+register GPR2  bits=64  kind=gpr  reset=CPUID.1.0.EAX
+
+each n=0,1,3..7
+  register GPR{n}  bits=64  kind=gpr  reset=0x0
+
+each n=8..15
+  register GPR{n}  bits=64  kind=gpr  reset=0x0  bitness=64
+
+each n=16..31
+  register GPR{n}  bits=64  kind=gpr  bitness=64  => apx_f
+
+register PBNDKB.ENCRYPTED_DATA  bits=512
+register PBNDKB.ENTROPY_ERROR   bits=1
+register PBNDKB.IV              bits=96
+register PBNDKB.MAC             bits=128
+
+register PCONFIG.ENTROPY_ERROR     bits=1
+register PCONFIG.KEY_TABLE_BUSY    bits=1
+register PCONFIG.RANDOM_DATA_KEY   bits=512
+register PCONFIG.RANDOM_TWEAK_KEY  bits=512
+register PCONFIG.UNWRAPPED_KEYS    bits=512
+register PCONFIG.UNWRAP_FAILURE    bits=1
+
+register SMM.REVISION_ID                bits=32
+register SMM.SAVED.CURRENT_VMCS         bits=64  => vtx
+register SMM.SAVED.SS_DPL               bits=2
+register SMM.SAVED.TXT_UNLOCKED         bits=1
+register SMM.SAVED.UNRESTRICTED_GUEST   bits=1
+register SMM.SAVED.VMXE                 bits=1   => vtx
+register SMM.SAVED.VMX_NONROOT          bits=1   => vtx
+register SMM.SAVED.VMX_OPERATION        bits=1   => vtx
+register SMM.SAVED.NMI_BLOCKED          bits=1
+register SMM.SAVED.NMI_VIRTUAL_BLOCKED  bits=1
+register SMM.INCIDENT_TO_ENCLAVE        bits=1
+register SMM.SAVED.CR4                  bits=64
+register SMM.SAVED.CS.ATTR              bits=32
+register SMM.SAVED.CS.BASE              bits=64
+register SMM.SAVED.CS.LIMIT             bits=32
+register SMM.SAVED.DS.ATTR              bits=32
+register SMM.SAVED.DS.BASE              bits=64
+register SMM.SAVED.DS.LIMIT             bits=32
+register SMM.SAVED.ES.ATTR              bits=32
+register SMM.SAVED.ES.BASE              bits=64
+register SMM.SAVED.ES.LIMIT             bits=32
+register SMM.SAVED.FS.ATTR              bits=32
+register SMM.SAVED.FS.BASE              bits=64
+register SMM.SAVED.FS.LIMIT             bits=32
+register SMM.SAVED.GDTR.BASE            bits=64
+register SMM.SAVED.GDTR.LIMIT           bits=16
+register SMM.SAVED.GS.ATTR              bits=32
+register SMM.SAVED.GS.BASE              bits=64
+register SMM.SAVED.GS.LIMIT             bits=32
+register SMM.SAVED.IDTR.BASE            bits=64
+register SMM.SAVED.IDTR.LIMIT           bits=16
+register SMM.SAVED.IO.RAX               bits=64
+register SMM.SAVED.IO.RCX               bits=64
+register SMM.SAVED.IO.RDI               bits=64
+register SMM.SAVED.IO.RIP               bits=64
+register SMM.SAVED.IO.RSI               bits=64
+register SMM.SAVED.LDTR.ATTR            bits=32
+register SMM.SAVED.LDTR.BASE            bits=64
+register SMM.SAVED.LDTR.LIMIT           bits=32
+register SMM.SAVED.LDTR.SEL             bits=16
+register SMM.SAVED.SS.ATTR              bits=32
+register SMM.SAVED.SS.BASE              bits=64
+register SMM.SAVED.SS.LIMIT             bits=32
+register SMM.SAVED.TR.ATTR              bits=32
+register SMM.SAVED.TR.BASE              bits=64
+register SMM.SAVED.TR.LIMIT             bits=32
+
+register SMX.A20M_MASKED            bits=1
+register SMX.ACMODEFLAG             bits=1
+register SMX.ACRAM_SIZE             bits=32
+register SMX.AC_MIN_SIZE            bits=32
+register SMX.CAPABILITIES           bits=32
+register SMX.IERR                   bits=1
+register SMX.INIT_MASKED            bits=1
+register SMX.LOCALITY3_OPEN         bits=1
+register SMX.MCA_HANDLING           bits=1
+register SMX.MEMORY_PROTECT         bits=1
+register SMX.MISC_ENABLE_MASK       bits=64
+register SMX.NMI_MASKED             bits=1
+register SMX.PARAMETER_EAX          bits=32
+register SMX.PARAMETER_EBX          bits=32
+register SMX.PARAMETER_ECX          bits=32
+register SMX.PEERS_READY            bits=1
+register SMX.PRIVATE_OPEN           bits=1
+register SMX.SAVED_CR4_FRED         bits=1
+register SMX.SENTERFLAG             bits=1
+register SMX.SENTER_EDX_MASK        bits=32
+register SMX.SMI_MASKED             bits=1
+register SMX.SMRAM_UNLOCKED         bits=1
+register SMX.THERMAL_OTHER_ENABLED  bits=1
+register SMX.TPM_PRESENT            bits=1
+
+register TDX.BASE_KEY_FAILURE          bits=1     => tdx
+register TDX.CPUSVN                    bits=128   => tdx
+register TDX.DB_MRSIGNER               bits=384   => tdx
+register TDX.DERIVED_KEY               bits=256   => tdx
+register TDX.FEATURES                  bits=64    => tdx
+register TDX.GLOBAL_TEE_DISABLE        bits=1     => tdx
+register TDX.HASH_TEE_TCB_INFO         bits=384   => tdx
+register TDX.LOADER_MODE               bits=1     => tdx
+register TDX.PENDING_TEE_KEYS_REFRESH  bits=64    => tdx
+register TDX.RANDOM                    bits=256   => tdx
+register TDX.RANDOM_NONCE              bits=256   => tdx
+register TDX.REPORT_MAC                bits=256   => tdx
+register TDX.REPORT_MAC_KEY            bits=256   => tdx
+register TDX.SEAMDB_NEXT               bits=64    => tdx
+register TDX.SEAMDB_SIZE               bits=64    => tdx
+register TDX.SEAMEXTEND                bits=1088  => tdx
+register TDX.SEAMLDR_MUTEX             bits=1     => tdx
+register TDX.SEAMLDR_RR_BASE           bits=64    => tdx
+register TDX.SEAMOPS_LEAVES            bits=64    => tdx
+register TDX.SEAMRET_FAILED            bits=1     => tdx
+register TDX.SVNMAC_LOCK_BUSY          bits=1     => tdx
+register TDX.TDSTATE_INFO              bits=16    => tdx
+register TDX.SEAM_ROOT                 bits=1     => tdx
+register TDX.TD_GUEST                  bits=1     => tdx
+
+each name=ah,ch,dh,bh  n=0..3
+  register {name}  bits=8  at=GPR{n}@8  kind=gpr  file=gpr8.high  number={n + 4}
+
+each name=al,cl,dl,bl  n=0..3
+  register {name}  bits=8  at=GPR{n}@0  kind=gpr  file=gpr8  number={n}
+
+each name=spl,bpl,sil,dil  n=4..7
+  register {name}  bits=8  at=GPR{n}@0  kind=gpr  file=gpr8  number={n}  bitness=64
+
+each n=8..31
+  register r{n}b  bits=8  at=GPR{n}@0  kind=gpr  file=gpr8  number={n}
+
+each name=ax,cx,dx,bx,sp,bp,si,di  n=0..7
+  register {name}  bits=16  at=GPR{n}@0  kind=gpr  file=gpr16  number={n}
+
+each n=8..31
+  register r{n}w  bits=16  at=GPR{n}@0  kind=gpr  file=gpr16  number={n}
+
+each n=0..3
+  register bnd{n}  bits=128  kind=bounds  file=bnd  number={n}  reset=0x0  => mpx
+
+register bsr0  bits=1024  file=sys  number=29
+
+each n=1,5..7,9..15
+  register cr{n}  bits=32  file=cr  number={n}
+
+register gdtr  bits=80  file=sys  number=2
+register idtr  bits=80  file=sys  number=4
+register msrs  bits=0   file=sys  number=8
+register st0   bits=80  file=x87  number=0
+                        at=FPU.R[TOP+0]@0  abi=st
+
+each n=1..7
+  register st{n}  bits=80  at=FPU.R[TOP+{n}]@0  file=x87  number={n}
+
+register tsc         bits=64  file=sys  number=6  reset=0x0  init=keep
+register uif         bits=1   file=uif  number=0
+register IWKEY       bits=384
+register MXCSR_MASK  bits=32
+register NEXT_RIP    bits=64
+
+each n=3,2,1,0
+  register PDPTE{n}  bits=64
+
+register SMBASE     bits=32  reset=0x30000
+register SMM        bits=1
+register VIA_RNG    bits=32
+register XINUSE     bits=64
+register XMODIFIED  bits=64
+
+register cr0  bits=64  kind=control  file=cr  number=0  reset=0x60000010  init=cr0&0x60000000|0x10  layout=cr0
+  bitness 16,32  bits=32
+
+register cr2  bits=64  kind=control  file=cr  number=2  reset=0x0
+  bitness 16,32  bits=32
+
+register cr3  bits=64  kind=control  file=cr  number=3  reset=0x0
+  bitness 16,32  bits=32
+
+register cr4  bits=64  kind=control  file=cr  number=4  reset=0x0  layout=cr4  => cr4_register
+  bitness 16,32  bits=32
+
+register cr8  bits=64  kind=control  file=cr  number=8  reset=0x0  => longmode
+  bitness 16,32  bits=32
+
+each n=3..7
+  register tr{n}  bits=32  kind=test  file=test  number={n}
+
+each n=0..3
+  register dr{n}  bits=64  kind=debug  file=dr  number={n}  reset=0x0
+    bitness 16,32  bits=32
+
+register dr4  bits=64  at=dr6@0  kind=debug  file=dr  number=4
+  bitness 16,32  bits=32
+  raise invalid_opcode  when cr4.DE == 1
+
+register dr5  bits=64  at=dr7@0  kind=debug  file=dr  number=5
+  bitness 16,32  bits=32
+  raise invalid_opcode  when cr4.DE == 1
+
+register dr6  bits=64  kind=debug  file=dr  number=6  reset=0xffff0ff0
+  bitness 16,32  bits=32
+
+register dr7  bits=64  kind=debug  file=dr  number=7  reset=0x400
+  bitness 16,32  bits=32
+
+each name=eax,ecx,edx,ebx,esp,ebp,esi,edi  n=0..7
+  register {name}  bits=32  at=GPR{n}@0  kind=gpr  file=gpr32  number={n}  narrow=zero_extend
+
+each n=8..31
+  register r{n}d  bits=32  at=GPR{n}@0  kind=gpr  file=gpr32  number={n}  narrow=zero_extend
+
+each n=0..7
+  register k{n}  bits=64  kind=opmask  file=mask  number={n}  reset=0x0  init=keep  => avx512f | knc | avx10_enabled
+
+each name=rax,rcx,rdx,rbx,rsp,rbp,rsi,rdi  n=0..7
+  register {name}  bits=64  at=GPR{n}@0  kind=gpr  file=gpr64  number={n}  bitness=64
+
+each n=8..31
+  register r{n}  bits=64  at=GPR{n}@0  kind=gpr  file=gpr64  number={n}
+
+register stackpush  bits=0  kind=marker  file=sys     number=0
+register stackpop   bits=0  kind=marker  file=sys     number=1
+register x87push    bits=0  kind=marker  file=x87ctl  number=3
+register x87pop     bits=0  kind=marker  file=x87ctl  number=4
+register x87pop2    bits=0  kind=marker  file=x87ctl  number=5
+
+each n=0..7
+  register tmm{n}  bits=8192  kind=tile  file=tmm  number={n}  row_bytes=64  rows=16  bitness=64  => amx_tile | ace
+
+each n=0..7
+  register xmm{n}  bits=128  at=ZMM[{n}]@0  kind=vector  file=xmm  number={n}  => sse
+
+each n=8..15
+  register xmm{n}  bits=128  at=ZMM[{n}]@0  kind=vector  file=xmm  number={n}  bitness=64  => sse
+
+each n=16..31
+  register xmm{n}  bits=128  at=ZMM[{n}]@0  kind=vector  file=xmm  number={n}  bitness=64  => avx512f | avx10_enabled
+
+each n=0..7
+  register ymm{n}  bits=256  at=ZMM[{n}]@0  kind=vector  file=ymm  number={n}  => avx
+
+each n=8..15
+  register ymm{n}  bits=256  at=ZMM[{n}]@0  kind=vector  file=ymm  number={n}  bitness=64  => avx
+
+each n=16..31
+  register ymm{n}  bits=256  at=ZMM[{n}]@0  kind=vector  file=ymm  number={n}  bitness=64  => avx512f | avx10_enabled
+
+each n=0..7
+  register zmm{n}  bits=512  at=ZMM[{n}]@0  kind=vector  file=zmm  number={n}  reset=0x0  init=keep  => avx512f | knc | avx10_enabled
+
+each n=8..31
+  register zmm{n}  bits=512  at=ZMM[{n}]@0  kind=vector  file=zmm  number={n}  reset=0x0  init=keep  bitness=64  => avx512f | knc | avx10_enabled
+
+register CPU.A20M                      bits=1
+register CPU.HALTED                    bits=1
+register CPU.SHUTDOWN                  bits=1
+register CPU.SYSCALL_SUPPORTED         bits=1
+register CPU.X87.DEPRECATED_SELECTORS  bits=1
+register CPU.X87.FDP_EXCEPTION_ONLY    bits=1
+
+register CPUID.05H.ECX.INT_BREAK  bits=1
+register CPUID.1.0.EAX            bits=32
+register CPUID.1.0.ECX            bits=32
+register CPUID.1.0.EDX            bits=32
+register CPUID.12.0.EAX           bits=32
+register CPUID.19.0.EAX           bits=32
+register CPUID.19.0.EBX           bits=32
+register CPUID.19.0.EBX.AESKLE    bits=1   at=CPUID.19.0.EBX@0
+register CPUID.19.0.ECX           bits=32
+register CPUID.7.0.EBX            bits=32
+register CPUID.7.0.ECX            bits=32
+register CPUID.7.0.EDX            bits=32
+register CPUID.7.1.EAX            bits=32
+register CPUID.7.1.EDX            bits=32
+register CPUID.80000001.0.ECX     bits=32
+register CPUID.80000001.0.EDX     bits=32
+register CPUID.80000008.0.EAX     bits=32
+register CPUID.80000008.0.EBX     bits=32
+register CPUID.80000008.0.EDX     bits=32
+register CPUID.8000000A.0.EBX     bits=32  => svm
+register CPUID.8000000A.0.EDX     bits=32  => svm
+register CPUID.C0000001.EDX       bits=32
+register CPUID.MAXLINADDR         bits=8
+register CPUID.MAXPHYADDR         bits=8
+
+register KL.AUTHENTIC   bits=1
+register KL.CIPHERTEXT  bits=256
+register KL.KEY         bits=256
+register KL.TAG         bits=128
+
+register LWP.CORE_ID            bits=8
+register LWP.ENABLED            bits=1
+register LWP.LWPCB              bits=64
+register LWP.LWPCB_INVALID      bits=1
+register LWP.RING_FULL          bits=1
+register LWP.RING_HEAD_ADDR     bits=64
+register LWP.RING_LAST_ADDR     bits=64
+register LWP.VAL_COUNTER        bits=32
+register LWP.VAL_EVENT_ENABLED  bits=1
+register LWP.VAL_INTERVAL       bits=32
+
+register RNG.BYTES  bits=64
+register RNG.READY  bits=1
+register RNG.VALUE  bits=64
+
+register RTM.ABORT              bits=1   => rtm
+register RTM.ABORT_STATUS       bits=32  => rtm
+register RTM.ACTIVE             bits=1   => rtm
+register RTM.CHECKPOINT.R10     bits=64  => rtm
+register RTM.CHECKPOINT.R11     bits=64  => rtm
+register RTM.CHECKPOINT.R12     bits=64  => rtm
+register RTM.CHECKPOINT.R13     bits=64  => rtm
+register RTM.CHECKPOINT.R14     bits=64  => rtm
+register RTM.CHECKPOINT.R15     bits=64  => rtm
+register RTM.CHECKPOINT.R8      bits=64  => rtm
+register RTM.CHECKPOINT.R9      bits=64  => rtm
+register RTM.CHECKPOINT.RBP     bits=64  => rtm
+register RTM.CHECKPOINT.RBX     bits=64  => rtm
+register RTM.CHECKPOINT.RCX     bits=64  => rtm
+register RTM.CHECKPOINT.RDI     bits=64  => rtm
+register RTM.CHECKPOINT.RDX     bits=64  => rtm
+register RTM.CHECKPOINT.RFLAGS  bits=64  => rtm
+register RTM.CHECKPOINT.RSI     bits=64  => rtm
+register RTM.CHECKPOINT.RSP     bits=64  => rtm
+register RTM.FALLBACK_RIP       bits=64  => rtm
+register RTM.MAX_NEST           bits=8   => rtm
+register RTM.NEST_COUNT         bits=8   => rtm
+register RTM.SUSLDTRK           bits=1   => rtm
+
+register SGX.ENCLAVE           bits=1    => sgx
+register SGX.ACTIVE_SECS       bits=64   => sgx
+register SGX.ATTRIBUTES_MASK   bits=128  => sgx
+register SGX.CET_SAVE_AREA_PA  bits=64   => sgx
+register SGX.DBGOPTIN          bits=1    => sgx
+register SGX.ELRANGE_BASE      bits=64   => sgx
+register SGX.ELRANGE_SIZE      bits=64   => sgx
+register SGX.GPR_PA            bits=64   => sgx
+register SGX.NEXT_EID          bits=64   => sgx
+register SGX.SAVE_FS_ATTR      bits=32   => sgx
+register SGX.SAVE_FS_BASE      bits=64   => sgx
+register SGX.SAVE_FS_LIMIT     bits=32   => sgx
+register SGX.SAVE_FS_SEL       bits=16   => sgx
+register SGX.SAVE_GS_ATTR      bits=32   => sgx
+register SGX.SAVE_GS_BASE      bits=64   => sgx
+register SGX.SAVE_GS_LIMIT     bits=32   => sgx
+register SGX.SAVE_GS_SEL       bits=16   => sgx
+register SGX.SAVE_SSP          bits=64   => sgx
+register SGX.SAVE_TF           bits=1    => sgx
+register SGX.SAVE_U_CET        bits=64   => sgx
+register SGX.SAVE_XCR0         bits=64   => sgx
+register SGX.TCS_LA            bits=64   => sgx
+register SGX.TCS_PA            bits=64   => sgx
+
+register VMX.NMI_UNBLOCKED_BY_IRET  bits=1   => vtx
+register VMX.PLE_LAST_PAUSE         bits=64  => vtx
+register VMX.PLE_LOOP_START         bits=64  => vtx
+register VMX.BLOCKED_BY_MOV_SS      bits=1   => vtx
+register VMX.CR_FIXED_OK            bits=1   => vtx
+register VMX.CURRENT_VMCS           bits=64  => vtx
+register VMX.DUAL_MONITOR_ACTIVE    bits=1   => vtx
+register VMX.EPTP_SWITCH            bits=64  => vtx
+register VMX.INVEPT_TYPES           bits=4   => vtx
+register VMX.INVVPID_TYPES          bits=4   => vtx
+register VMX.NONROOT                bits=1   => vtx
+register VMX.OPERATION              bits=1   => vtx
+register VMX.VMXON_REGION           bits=64  => vtx
+
+register CYRIX.CCR1  bits=8
+register CYRIX.CCR6  bits=8
+register CYRIX.ARR3  bits=24
+register CYRIX.SMHR  bits=32
+
+register GEODE.XDR6      bits=32
+register GEODE.XDR7      bits=32
+register GEODE.DMM       bits=1
+register GEODE.DMM_BASE  bits=64
+register GEODE.DMM_HDR   bits=32
+register GEODE.DMI_CTL   bits=32
+
+register NEC.MD_WRITE_ENABLE  bits=1                  => nec_emulation
+register NEC.XA               bits=1                  => nec_xa
+register NEC.RB               bits=4                  => nec_v25
+register NEC.PC_SAVE          bits=16                 => nec_v25
+register NEC.PSW_SAVE         bits=16                 => nec_v25
+register NEC.ISPR             bits=8                  => nec_v25
+register NEC.BANK_SS          bits=16                 => nec_v25
+register NEC.BANK_SP          bits=16                 => nec_v25
+register NEC.SFR              bits=2048  kind=memory  => nec_v25
+register NEC.REGISTER_FILE    bits=4096  kind=memory  => nec_v55
+register NEC.WDM              bits=8                  => nec_v55
+register REAL.IVT             bits=8192  kind=memory
+
+register SVM.GUEST_MODE   bits=1   => svm
+register SVM.VMCB_PA      bits=64  => svm
+register SVM.PAUSE_COUNT  bits=16  => svm
+register SVM.PAUSE_LAST   bits=64  => svm
+
+register TLB.ALL_AT                bits=64  reset=0x0
+register TLB.CLOCK                 bits=64  reset=0x0
+register TLB.NONGLOBAL_AT          bits=64  reset=0x0
+register TLB.BROADCAST_INVALIDATE  bits=1
+register TLB.INVALIDATE            bits=96
+register TLB.RMP_INVALIDATE        bits=41
+
+register VMCS.CLEAR             bits=64
+register VMCS.CONTROLS_VALID    bits=1
+register VMCS.HOST_STATE_VALID  bits=1
+register VMCS.LAUNCHED          bits=1
+register VMCS.SHADOW            bits=1
+
+register CPL                           bits=2    kind=privilege  reset=0x0
+register CR4.SUPPORTED                 bits=64
+register CYRIX.SMM_HEADER              bits=384  kind=memory
+register GEODE.DMM_HEADER              bits=480  kind=memory
+register LOADALL.IMAGE_286             bits=816  kind=memory
+register DS.EXPAND_DOWN                bits=1    at=DS.ATTR@2
+register EFER                          bits=64   kind=system_control  reset=0x0  layout=efer
+register ENQCMD.RETRY                  bits=1
+register FPU.CS                        bits=16   reset=0x0  init=keep
+register FPU.DS                        bits=16   reset=0x0  init=keep
+register HLE.ACTIVE                    bits=1
+register HW_NRND_GEN.data              bits=384
+register HW_NRND_GEN.ready             bits=1
+register IWKEY.FLAGS                   bits=8
+register IWKEY.KEYSOURCE               bits=1
+register MCOMMIT.ERROR                 bits=1
+register MEMTYPE.WB                    bits=1
+register MONITOR.ADDRESS               bits=64
+register MONITOR.ARMED                 bits=1
+register MSR.FEATURE_CONTROL.VMXON_OK  bits=1                                                => vtx
+register NMI.BLOCKED                   bits=1
+register NMI.VIRTUAL_BLOCKED           bits=1
+register PENDING_DB.SINGLE_STEP        bits=1
+register PENDING_DB.TASK_SWITCH        bits=1
+register PKRU                          bits=32   kind=protection_keys  reset=0x0  init=keep  => pku
+register PMC.VALID                     bits=1
+register PT.PTWRITE_ENABLED            bits=1
+register PT.PTW_PAYLOAD                bits=64
+register SHADOW.MOV_SS                 bits=1
+register SHADOW.STI                    bits=1
+register SNP.VMPL                      bits=2
+register TILECFG                       bits=512  kind=tile_config  layout=tilecfg
+register TR.TYPE                       bits=4    at=TR.ATTR@0
+register UMONITOR.ADDRESS              bits=64
+register UMONITOR.ARMED                bits=1
+register WAIT.TSC_REACHED              bits=1
+register X87.PROTECTED_MODE            bits=1
+register XCR0.SUPPORTED                bits=64
+register XSAVEOPT.TRACKED              bits=1
+register XSAVES.TRACKED                bits=1
+
+register ip  bits=64  kind=pc  reset=0xfff0
+  view ip   bits=16  number=2  narrow=zero_extend
+  view eip  bits=32  number=1  narrow=zero_extend
+  view rip  bits=64  number=0
+
+register mxcsr  bits=32  kind=simd_control    file=mxcsr  number=0  reset=0x1f80  init=keep               => ssemxcsr
+register ssp    bits=64  kind=shadow_stack                                                                => cet
+register xcr0   bits=64  kind=xstate_control  file=xcr    number=0  reset=0x1     init=keep  layout=xcr0  => xsave
+
+class gpr         bank=gpr         count=32  file=gpr8,gpr16,gpr32,gpr64  byte=gpr8
+class gpr.abcd    bank=gpr         count=4   file=gpr8,gpr16,gpr32,gpr64  byte=gpr8
+class gpr.ax      bank=gpr         count=32  file=gpr8,gpr16,gpr32,gpr64  register=0  byte=gpr8
+class gpr.cx      bank=gpr         count=32  file=gpr8,gpr16,gpr32,gpr64  register=1  byte=gpr8
+class gpr.dx      bank=gpr         count=32  file=gpr8,gpr16,gpr32,gpr64  register=2  byte=gpr8
+class gpr.bx      bank=gpr         count=32  file=gpr8,gpr16,gpr32,gpr64  register=3  byte=gpr8
+class gpr.sp      bank=gpr         count=32  file=gpr8,gpr16,gpr32,gpr64  register=4  byte=gpr8
+class gpr.bp      bank=gpr         count=32  file=gpr8,gpr16,gpr32,gpr64  register=5  byte=gpr8
+class gpr.si      bank=gpr         count=32  file=gpr8,gpr16,gpr32,gpr64  register=6  byte=gpr8
+class gpr.di      bank=gpr         count=32  file=gpr8,gpr16,gpr32,gpr64  register=7  byte=gpr8
+class zmm         bank=zmm         count=32  file=zmm
+class mask        bank=mask        count=8   file=mask                    narrow=zero_extend
+class x87         bank=x87         count=8   file=x87
+class bnd         bank=bnd         count=4   file=bnd
+class tmm         bank=tmm         count=8   file=tmm
+class cr          bank=cr          count=32  file=cr
+class dr          bank=dr          count=32  file=dr
+class seg         bank=seg         count=8   file=seg
+class test        bank=test        count=8   file=test
+class ip.bitness  bank=ip          count=32  file=ip
+class ip.branch   bank=branch_ip   count=3   file=ip
+class ip.32or64   bank=ip32_or_64  count=2   file=ip
+
+class xmm  bank=xmm  count=32  file=xmm
+  upper zero  when space in {vex,evex,xop}
+
+class ymm  bank=ymm  count=32  file=ymm
+  upper zero  when space in {vex,evex,xop}
+
+class mmx  bank=mmx  count=8  file=mmx
+  upper ones
+
+register I387SL.DEVICE_WORD       bits=16                 => fpu_387sl
+register I387SL.SIGNATURE         bits=16                 => fpu_387sl
+register IIT.BANK                 bits=2                  => iit_fpu
+register IIT.R1                   bits=80    count=8      => iit_fpu
+register IIT.R2                   bits=80    count=8      => iit_fpu
+register GX.GCR                   bits=8                  => mediagx
+register GX.BB0_BASE              bits=16                 => mediagx
+register GX.BB1_BASE              bits=16                 => mediagx
+register GX.BB0_POINTER           bits=16                 => mediagx
+register GX.BB1_POINTER           bits=16                 => mediagx
+register GX.CPU_REGISTERS         bits=256   kind=memory  => mediagx
+register VIA.ALTINST              bits=1                  => via_ais
+register VIA.ALTERNATE_MODE       bits=1                  => via_ais
+register SCC.L1_MPBT              bits=1                  => cl1invmb
+register IA64.PSR_IS              bits=1                  => ia64
+register UDBG.ENABLED             bits=1                  => udbg
+register UDBG.RED_UNLOCK          bits=1                  => udbg
+register UDBG.UARCH               bits=64    kind=memory  => udbg
+register CT.SUPERSTATE_V          bits=1                  => ct_superstate
+register CT.CREG                  bits=2048  kind=memory  => ct_superstate_r
+register ALI.HSM                  bits=1                  => ali_hsm
+register ALI.HSM_SAVE             bits=224                => ali_hsm
+register ALI.UGRS                 bits=32                 => ali_hsm
+register ALI.PWRCR                bits=32                 => ali_hsm
+register NEXGEN.HYPERMODE         bits=1                  => nexgen_hypercode
+register NEXGEN.CFG0              bits=32                 => nexgen_hypercode
+register NEXGEN.CFG1              bits=32                 => nexgen_hypercode
+register NEXGEN.SEGMENT_BANK      bits=1                  => nexgen_hypercode
+register NEXGEN.DESCRIPTOR_CACHE  bits=1040  kind=memory  => nexgen_hypercode
+register NEXGEN.FPU_CFG           bits=32                 => nexgen_hypercode
+register NEXGEN.OPCODE_MASK       bits=128                => nexgen_hypercode
+register IBM.PWI                  bits=1                  => ibm_slc
+
+register MSR.PERF_SPFLT_CTRL  bits=64  kind=system  file=msr  number=0x2C  processors=knc
+
+register MSR.FEATURE_CONTROL                     bits=64  kind=system  file=msr  number=0x3A  reset=0
+                                                                                                 => vmx | smx | sgx | cpuid[0x7,0].ecx[30] |
+                                                                                                    MSR.MCG_CAP[27]
+register MSR.FEATURE_CONTROL.LOCK                bits=1   at=MSR.FEATURE_CONTROL@0   access=rwo
+register MSR.FEATURE_CONTROL.VMX_IN_SMX          bits=1   at=MSR.FEATURE_CONTROL@1   access=rwl  => vmx & smx
+register MSR.FEATURE_CONTROL.VMX_OUT_SMX         bits=1   at=MSR.FEATURE_CONTROL@2   access=rwl  => vmx
+register MSR.FEATURE_CONTROL.SENTER_LOCAL        bits=7   at=MSR.FEATURE_CONTROL@8   access=rwl  => smx
+register MSR.FEATURE_CONTROL.SENTER_GLOBAL       bits=1   at=MSR.FEATURE_CONTROL@15  access=rwl  => smx
+register MSR.FEATURE_CONTROL.SGX_LAUNCH_CONTROL  bits=1   at=MSR.FEATURE_CONTROL@17  access=rwl  => cpuid[0x7,0].ecx[30]
+register MSR.FEATURE_CONTROL.SGX_ENABLE          bits=1   at=MSR.FEATURE_CONTROL@18  access=rwl  => sgx
+register MSR.FEATURE_CONTROL.LMCE                bits=1   at=MSR.FEATURE_CONTROL@20  access=rwl  => MSR.MCG_CAP[27]
+
+register MSR.SYSENTER_CS     bits=64  kind=system  file=msr  number=0x174  reset=0  init=keep  => sep
+register MSR.SYSENTER_CS.CS  bits=16  at=MSR.SYSENTER_CS@0  access=rw
+
+register MSR.SYSENTER_ESP  bits=64  kind=system  file=msr  number=0x175  reset=0  init=keep  => sep
+register MSR.SYSENTER_EIP  bits=64  kind=system  file=msr  number=0x176  reset=0  init=keep  => sep
+
+register MSR.PAUSEOPT_CONTROL           bits=64  kind=system  file=msr  number=0x187F  => zhaoxin_pauseopt
+register MSR.PAUSEOPT_CONTROL.MAX_TIME  bits=30  at=MSR.PAUSEOPT_CONTROL@2  access=rw
+
+register MSR.STAR   bits=64  kind=system  file=msr  number=0xC0000081  access=rw  reset=0  init=keep  => amd_syscall | longmode
+register MSR.LSTAR  bits=64  kind=system  file=msr  number=0xC0000082  access=rw  reset=0  init=keep  => longmode
+register MSR.CSTAR  bits=64  kind=system  file=msr  number=0xC0000083  access=rw  reset=ω             => longmode
+register MSR.FMASK  bits=64  kind=system  file=msr  number=0xC0000084  access=rw  former=SFMASK       => longmode
+
+register MSR.KERNEL_GS_BASE  bits=64  kind=system  file=msr  number=0xC0000102  canon=63:0  => longmode
+
+register MSR.TSC_AUX      bits=64  kind=system  file=msr  number=0xC0000103  reset=0  init=keep  => rdtscp | rdpid
+register MSR.TSC_AUX.AUX  bits=32  at=MSR.TSC_AUX@0  access=rw
+
+register MSR.XFD  bits=64  kind=system  file=msr  number=0x1C4  access=rw  layout=xfd  => cpuid[0xd,1].eax[4]
+
+register MSR.XSS        bits=64  kind=system  file=msr  number=0xDA0  reset=0  init=keep  => xsaves
+register MSR.XSS.CET_U  bits=1   at=MSR.XSS@11  access=rw
+register MSR.XSS.CET_S  bits=1   at=MSR.XSS@12  access=rw
+
+register MSR.U_CET  bits=64  kind=system  file=msr  number=0x6A0  canon=63:12  layout=cet_control  => cet_ss | ibt
+register MSR.S_CET  bits=64  kind=system  file=msr  number=0x6A2  canon=63:12  layout=cet_control  => cet_ss | ibt
+
+register MSR.PL0_SSP          bits=64  kind=system  file=msr  number=0x6A4  canon=63:0  => cet
+register MSR.PL0_SSP.ADDRESS  bits=62  at=MSR.PL0_SSP@2  access=rw
+
+register MSR.PL3_SSP          bits=64  kind=system  file=msr  number=0x6A7  canon=63:0  => cet
+register MSR.PL3_SSP.ADDRESS  bits=62  at=MSR.PL3_SSP@2  access=rw
+
+register MSR.FRED_RSP0          bits=64  kind=system  file=msr  number=0x1CC  canon=63:0  reset=0  init=keep  => fred
+register MSR.FRED_RSP0.ADDRESS  bits=58  at=MSR.FRED_RSP0@6  access=rw
+
+register MSR.FRED_RSP1          bits=64  kind=system  file=msr  number=0x1CD  canon=63:0  reset=0  init=keep  => fred
+register MSR.FRED_RSP1.ADDRESS  bits=58  at=MSR.FRED_RSP1@6  access=rw
+
+register MSR.FRED_RSP2          bits=64  kind=system  file=msr  number=0x1CE  canon=63:0  reset=0  init=keep  => fred
+register MSR.FRED_RSP2.ADDRESS  bits=58  at=MSR.FRED_RSP2@6  access=rw
+
+register MSR.FRED_RSP3          bits=64  kind=system  file=msr  number=0x1CF  canon=63:0  reset=0  init=keep  => fred
+register MSR.FRED_RSP3.ADDRESS  bits=58  at=MSR.FRED_RSP3@6  access=rw
+
+register MSR.FRED_STKLVLS  bits=64  kind=system  file=msr  number=0x1D0  reset=0  init=keep  layout=fred_stklvls  => fred
+
+register MSR.FRED_SSP1          bits=64  kind=system  file=msr  number=0x1D1  canon=63:0  reset=0  init=keep  => fred
+register MSR.FRED_SSP1.ADDRESS  bits=61  at=MSR.FRED_SSP1@3  access=rw
+
+register MSR.FRED_SSP2          bits=64  kind=system  file=msr  number=0x1D2  canon=63:0  reset=0  init=keep  => fred
+register MSR.FRED_SSP2.ADDRESS  bits=61  at=MSR.FRED_SSP2@3  access=rw
+
+register MSR.FRED_SSP3          bits=64  kind=system  file=msr  number=0x1D3  canon=63:0  reset=0  init=keep  => fred
+register MSR.FRED_SSP3.ADDRESS  bits=61  at=MSR.FRED_SSP3@3  access=rw
+
+register MSR.FRED_CONFIG             bits=64  kind=system  file=msr  number=0x1D4  canon=63:12  reset=0  init=keep  => fred
+register MSR.FRED_CONFIG.CSL         bits=2   at=MSR.FRED_CONFIG@0   access=rw
+register MSR.FRED_CONFIG.SSP         bits=1   at=MSR.FRED_CONFIG@3   access=rw
+register MSR.FRED_CONFIG.REDZONE     bits=3   at=MSR.FRED_CONFIG@6   access=rw
+register MSR.FRED_CONFIG.STKLVL      bits=2   at=MSR.FRED_CONFIG@9   access=rw
+register MSR.FRED_CONFIG.ENTRYPOINT  bits=52  at=MSR.FRED_CONFIG@12  access=rw
+
+register MSR.BNDCFGS              bits=64  kind=system  file=msr  number=0xD90  canon=63:12  reset=0  => mpx
+register MSR.BNDCFGS.EN           bits=1   at=MSR.BNDCFGS@0   access=rw
+register MSR.BNDCFGS.BNDPRESERVE  bits=1   at=MSR.BNDCFGS@1   access=rw
+register MSR.BNDCFGS.BASE         bits=52  at=MSR.BNDCFGS@12  access=rw
+
+register MSR.PASID        bits=64  kind=system  file=msr  number=0xD93  => enqcmd
+register MSR.PASID.PASID  bits=20  at=MSR.PASID@0   access=rw
+register MSR.PASID.VALID  bits=1   at=MSR.PASID@31  access=rw
+
+register MSR.HRESET_ENABLE         bits=64  kind=system  file=msr  number=0x17DA  => hreset
+register MSR.HRESET_ENABLE.ENABLE  bits=32  at=MSR.HRESET_ENABLE@0  access=rw
+
+register MSR.UMWAIT_CONTROL              bits=64  kind=system  file=msr  number=0xE1  => waitpkg
+register MSR.UMWAIT_CONTROL.C02_DISABLE  bits=1   at=MSR.UMWAIT_CONTROL@0  access=rw
+register MSR.UMWAIT_CONTROL.MAX_TIME     bits=30  at=MSR.UMWAIT_CONTROL@2  access=rw
+
+register MSR.SPEC_CTRL                bits=64  kind=system  file=msr  number=0x48  reset=0
+                                                                               => cpuid[0x7,0].edx[26] | cpuid[0x7,0].edx[27] | user_doitm | sup_doitm
+register MSR.SPEC_CTRL.USER_DOITM_EN  bits=1   at=MSR.SPEC_CTRL@16  access=rw  => user_doitm
+register MSR.SPEC_CTRL.SUP_DOITM_EN   bits=1   at=MSR.SPEC_CTRL@17  access=rw  => sup_doitm
+register MSR.SPEC_CTRL.DOITM_S        bits=1   at=MSR.SPEC_CTRL@18  access=rw  => sup_doitm
+
+register MSR.UARCH_MISC_CTL          bits=64  kind=system  file=msr  number=0x1B01  reset=0  => cpuid[0x7,0].edx[29] | user_doitm
+register MSR.UARCH_MISC_CTL.DOITM_U  bits=1   at=MSR.UARCH_MISC_CTL@0  access=rw
+
+register MSR.USER_MSR_CTL         bits=64  kind=system  file=msr  number=0x1C  canon=63:12  => user_msr
+register MSR.USER_MSR_CTL.ENABLE  bits=1   at=MSR.USER_MSR_CTL@0   access=rw
+register MSR.USER_MSR_CTL.BITMAP  bits=52  at=MSR.USER_MSR_CTL@12  access=rw
+
+register MSR.VMX_BASIC                    bits=64                       access=ro
+                                                   kind=system  file=msr  number=0x480  reset=ω
+                                                                                   => vmx
+register MSR.VMX_BASIC.REVISION           bits=31  at=MSR.VMX_BASIC@0   access=ro
+register MSR.VMX_BASIC.VMCS_SIZE          bits=13  at=MSR.VMX_BASIC@32  access=ro
+register MSR.VMX_BASIC.PHYADDR32          bits=1   at=MSR.VMX_BASIC@48  access=ro
+register MSR.VMX_BASIC.DUAL_MONITOR       bits=1   at=MSR.VMX_BASIC@49  access=ro
+register MSR.VMX_BASIC.MEMTYPE            bits=4   at=MSR.VMX_BASIC@50  access=ro
+register MSR.VMX_BASIC.INS_OUTS           bits=1   at=MSR.VMX_BASIC@54  access=ro
+register MSR.VMX_BASIC.TRUE_CTLS          bits=1   at=MSR.VMX_BASIC@55  access=ro
+register MSR.VMX_BASIC.NO_HW_ERRCODE      bits=1   at=MSR.VMX_BASIC@56  access=ro
+register MSR.VMX_BASIC.NESTED_EXCEPTIONS  bits=1   at=MSR.VMX_BASIC@58  access=ro
+
+register MSR.VMX_PROCBASED_CTLS2  bits=64  kind=system  file=msr  number=0x48B  access=ro  reset=ω  => vmx & MSR.VMX_PROCBASED_CTLS[63]
+register MSR.MPERF                bits=64  kind=system  file=msr  number=0xE7   access=rw
+register MSR.APERF                bits=64  kind=system  file=msr  number=0xE8   access=rw
+
+register MSR.VM_CR           bits=64  kind=system  file=msr  number=0xC0010114  reset=ω  => svm
+register MSR.VM_CR.DPD       bits=1   at=MSR.VM_CR@0  access=rw
+register MSR.VM_CR.R_INIT    bits=1   at=MSR.VM_CR@1  access=rw
+register MSR.VM_CR.DIS_A20M  bits=1   at=MSR.VM_CR@2  access=rw
+register MSR.VM_CR.LOCK      bits=1   at=MSR.VM_CR@3  access=rw
+register MSR.VM_CR.SVMDIS    bits=1   at=MSR.VM_CR@4  access=rw
+
+register MSR.SYSCFG                          bits=64  kind=system  file=msr  number=0xC0010010  vendors=amd
+register MSR.SYSCFG.SECURE_NESTED_PAGING_EN  bits=1   at=MSR.SYSCFG@24  access=rw
+
+register MSR.SEV_STATUS                       bits=64                        access=ro
+                                                       kind=system  file=msr  number=0xC0010131
+                                                                                        => cpuid[0x8000001f,0].eax[1]
+register MSR.SEV_STATUS.SEV                   bits=1   at=MSR.SEV_STATUS@0   access=ro
+register MSR.SEV_STATUS.SEV_ES                bits=1   at=MSR.SEV_STATUS@1   access=ro
+register MSR.SEV_STATUS.SNP_ACTIVE            bits=1   at=MSR.SEV_STATUS@2   access=ro
+register MSR.SEV_STATUS.VTOM                  bits=1   at=MSR.SEV_STATUS@3   access=ro
+register MSR.SEV_STATUS.REFLECT_VC            bits=1   at=MSR.SEV_STATUS@4   access=ro
+register MSR.SEV_STATUS.RESTRICTED_INJECTION  bits=1   at=MSR.SEV_STATUS@5   access=ro
+register MSR.SEV_STATUS.ALTERNATE_INJECTION   bits=1   at=MSR.SEV_STATUS@6   access=ro
+register MSR.SEV_STATUS.DEBUG_SWAP            bits=1   at=MSR.SEV_STATUS@7   access=ro
+register MSR.SEV_STATUS.PREVENT_HOST_IBS      bits=1   at=MSR.SEV_STATUS@8   access=ro
+register MSR.SEV_STATUS.SNP_BTB_ISOLATION     bits=1   at=MSR.SEV_STATUS@9   access=ro
+register MSR.SEV_STATUS.SECURE_TSC            bits=1   at=MSR.SEV_STATUS@11  access=ro
+register MSR.SEV_STATUS.VMSA_REG_PROT         bits=1   at=MSR.SEV_STATUS@16  access=ro
+
+register MSR.RMP_BASE  bits=64  kind=system  file=msr  number=0xC0010132  reset=0  => snp
+register MSR.RMP_END   bits=64  kind=system  file=msr  number=0xC0010133  reset=0  => snp
+
+register MSR.RMP_CFG               bits=64  kind=system  file=msr  number=0xC0010136  reset=0  => snp & cpuid[0x8000001f,0].eax[23]
+register MSR.RMP_CFG.SEG_RMP_EN    bits=1   at=MSR.RMP_CFG@0  access=rw
+register MSR.RMP_CFG.RMP_SEG_SIZE  bits=6   at=MSR.RMP_CFG@8  access=rw
+
+register MSR.RMPOPT_BASE            bits=64  kind=system  file=msr  number=0xC0010139  => rmpopt
+register MSR.RMPOPT_BASE.RMPOPT_EN  bits=1   at=MSR.RMPOPT_BASE@0  access=rw
+
+register MSR.VMX_PROCBASED_CTLS  bits=64  kind=system  file=msr  number=0x482  access=ro  reset=ω  => vmx
+register MSR.VMX_CR0_FIXED0      bits=64  kind=system  file=msr  number=0x486  access=ro  reset=ω  => vmx
+register MSR.VMX_CR0_FIXED1      bits=64  kind=system  file=msr  number=0x487  access=ro  reset=ω  => vmx
+register MSR.VMX_CR4_FIXED0      bits=64  kind=system  file=msr  number=0x488  access=ro  reset=ω  => vmx
+register MSR.VMX_CR4_FIXED1      bits=64  kind=system  file=msr  number=0x489  access=ro  reset=ω  => vmx
+register MSR.VMX_EPT_VPID_CAP    bits=64  kind=system  file=msr  number=0x48C  access=ro  reset=ω  => vmx & MSR.VMX_PROCBASED_CTLS[63] &
+                                                                                                      (MSR.VMX_PROCBASED_CTLS2[33] |
+                                                                                                       MSR.VMX_PROCBASED_CTLS2[37])
+
+register MSR.PKRS       bits=64  kind=system  file=msr  number=0x6E1  => cpuid[0x7,0].ecx[31]
+register MSR.PKRS.PKRS  bits=32  at=MSR.PKRS@0  access=rw
+
+register MSR.UINTR_MISC         bits=64  kind=system  file=msr  number=0x988  => uintr
+register MSR.UINTR_MISC.UITTSZ  bits=32  at=MSR.UINTR_MISC@0   access=rw
+register MSR.UINTR_MISC.UINV    bits=8   at=MSR.UINTR_MISC@32  access=rw
+
+register MSR.UINTR_TT                  bits=64  kind=system  file=msr  number=0x98A  canon=63:0  => uintr
+register MSR.UINTR_TT.SENDUIPI_ENABLE  bits=1   at=MSR.UINTR_TT@0  access=rw
+register MSR.UINTR_TT.UITTADDR         bits=60  at=MSR.UINTR_TT@4  access=rw
+
+register MSR.APIC_BASE  bits=64  kind=system  file=msr  number=0x1B
+register MSR.MCG_CAP    bits=64  kind=system  file=msr  number=0x179
+register MSR.TSC_RATIO  bits=64  kind=system  file=msr  number=0xC0000104  => svm_tsc_scaling
+
+register MSR.HWCR                    bits=64  kind=system  file=msr  number=0xC0010015  vendors=amd
+register MSR.HWCR.MON_MWAIT_USER_EN  bits=1   at=MSR.HWCR@10  access=rw
+
+register MSR.MISC_FEATURE_ENABLES                     bits=64  kind=system  file=msr  number=0x140  processors=knl,knm
+register MSR.MISC_FEATURE_ENABLES.USER_MONITOR_MWAIT  bits=1   at=MSR.MISC_FEATURE_ENABLES@1  access=rw
+
+register MSR.IBM_POR        bits=64  kind=system  file=msr  number=0x1000  access=rw  => ibm_slc
+register MSR.IBM_POR.CPE    bits=1   at=MSR.IBM_POR@0
+register MSR.IBM_POR.CPCE   bits=1   at=MSR.IBM_POR@1
+register MSR.IBM_POR.A20M   bits=1   at=MSR.IBM_POR@2
+register MSR.IBM_POR.ENSP   bits=1   at=MSR.IBM_POR@3
+register MSR.IBM_POR.EFSP   bits=1   at=MSR.IBM_POR@4
+register MSR.IBM_POR.EPWI   bits=1   at=MSR.IBM_POR@5
+register MSR.IBM_POR.EDBS   bits=1   at=MSR.IBM_POR@6
+register MSR.IBM_POR.CE     bits=1   at=MSR.IBM_POR@7
+register MSR.IBM_POR.DSCL   bits=1   at=MSR.IBM_POR@9
+register MSR.IBM_POR.EIKEN  bits=1   at=MSR.IBM_POR@10
+register MSR.IBM_POR.CRLD   bits=1   at=MSR.IBM_POR@11
+register MSR.IBM_POR.XTOUT  bits=1   at=MSR.IBM_POR@12
+register MSR.IBM_POR.ELPWH  bits=1   at=MSR.IBM_POR@13
+register MSR.IBM_POR.EPWIA  bits=1   at=MSR.IBM_POR@14
+register MSR.IBM_POR.ECNPX  bits=1   at=MSR.IBM_POR@15
+register MSR.IBM_POR.CPGE   bits=1   at=MSR.IBM_POR@16
+register MSR.IBM_POR.BUSRD  bits=1   at=MSR.IBM_POR@17
+register MSR.IBM_POR.LWPLA  bits=1   at=MSR.IBM_POR@18
+
+register MSR.IBM_CRCR        bits=64  kind=system  file=msr  number=0x1001  access=rw  => ibm_slc
+register MSR.IBM_CRCR.LMCR   bits=16  at=MSR.IBM_CRCR@0
+register MSR.IBM_CRCR.LMROR  bits=16  at=MSR.IBM_CRCR@16
+register MSR.IBM_CRCR.CMLR   bits=8   at=MSR.IBM_CRCR@32
+
+register MSR.IBM_POR2        bits=64  kind=system  file=msr  number=0x1002  access=rw  => ibm_slc2
+register MSR.IBM_POR2.CLKMD  bits=3   at=MSR.IBM_POR2@24
+register MSR.IBM_POR2.DFSMD  bits=1   at=MSR.IBM_POR2@27
+register MSR.IBM_POR2.DFSRY  bits=1   at=MSR.IBM_POR2@28
+register MSR.IBM_POR2.EEDFS  bits=1   at=MSR.IBM_POR2@29
+
+register MSR.IBM_PCR  bits=64  kind=system  file=msr  number=0x1004  access=rw  => ibm_bl3
+
+register VMCB.INTERCEPT_VECTOR_0      bits=32  kind=system  file=vmcb.control  number=0x000  => svm
+register VMCB.INTERCEPT_VECTOR_1      bits=32  kind=system  file=vmcb.control  number=0x004  => svm
+register VMCB.INTERCEPT_VECTOR_2      bits=32  kind=system  file=vmcb.control  number=0x008  => svm
+register VMCB.INTERCEPT_VECTOR_3      bits=32  kind=system  file=vmcb.control  number=0x00c  => svm
+register VMCB.INTERCEPT_VECTOR_4      bits=32  kind=system  file=vmcb.control  number=0x010  => svm
+register VMCB.INTERCEPT_VECTOR_5      bits=32  kind=system  file=vmcb.control  number=0x014  => svm
+register VMCB.PAUSE_FILTER_THRESHOLD  bits=16  kind=system  file=vmcb.control  number=0x03c  => pf_threshold
+register VMCB.PAUSE_FILTER_COUNT      bits=16  kind=system  file=vmcb.control  number=0x03e  => pause_filter
+register VMCB.IOPM_BASE_PA            bits=64  kind=system  file=vmcb.control  number=0x040  => svm
+register VMCB.MSRPM_BASE_PA           bits=64  kind=system  file=vmcb.control  number=0x048  => svm
+register VMCB.TSC_OFFSET              bits=64  kind=system  file=vmcb.control  number=0x050  => svm
+register VMCB.GUEST_ASID              bits=32  kind=system  file=vmcb.control  number=0x058  => svm
+register VMCB.NESTED_CONTROL          bits=64  kind=system  file=vmcb.control  number=0x090  => svm
+register VMCB.NP_ENABLE               bits=1   at=VMCB.NESTED_CONTROL@0
+register VMCB.INVLPGB_ENABLE          bits=1   at=VMCB.NESTED_CONTROL@7                      => tlbsync_int
+register VMCB.ES.SEL                  bits=16  kind=system  file=vmcb.save     number=0x000  => svm
+register VMCB.ES.ATTR                 bits=16  kind=system  file=vmcb.save     number=0x002  => svm
+register VMCB.ES.LIMIT                bits=32  kind=system  file=vmcb.save     number=0x004  => svm
+register VMCB.ES.BASE                 bits=64  kind=system  file=vmcb.save     number=0x008  => svm
+register VMCB.CS.SEL                  bits=16  kind=system  file=vmcb.save     number=0x010  => svm
+register VMCB.CS.ATTR                 bits=16  kind=system  file=vmcb.save     number=0x012  => svm
+register VMCB.CS.LIMIT                bits=32  kind=system  file=vmcb.save     number=0x014  => svm
+register VMCB.CS.BASE                 bits=64  kind=system  file=vmcb.save     number=0x018  => svm
+register VMCB.SS.SEL                  bits=16  kind=system  file=vmcb.save     number=0x020  => svm
+register VMCB.SS.ATTR                 bits=16  kind=system  file=vmcb.save     number=0x022  => svm
+register VMCB.SS.LIMIT                bits=32  kind=system  file=vmcb.save     number=0x024  => svm
+register VMCB.SS.BASE                 bits=64  kind=system  file=vmcb.save     number=0x028  => svm
+register VMCB.DS.SEL                  bits=16  kind=system  file=vmcb.save     number=0x030  => svm
+register VMCB.DS.ATTR                 bits=16  kind=system  file=vmcb.save     number=0x032  => svm
+register VMCB.DS.LIMIT                bits=32  kind=system  file=vmcb.save     number=0x034  => svm
+register VMCB.DS.BASE                 bits=64  kind=system  file=vmcb.save     number=0x038  => svm
+register VMCB.FS.SEL                  bits=16  kind=system  file=vmcb.save     number=0x040  => svm
+register VMCB.FS.ATTR                 bits=16  kind=system  file=vmcb.save     number=0x042  => svm
+register VMCB.FS.LIMIT                bits=32  kind=system  file=vmcb.save     number=0x044  => svm
+register VMCB.FS.BASE                 bits=64  kind=system  file=vmcb.save     number=0x048  => svm
+register VMCB.GS.SEL                  bits=16  kind=system  file=vmcb.save     number=0x050  => svm
+register VMCB.GS.ATTR                 bits=16  kind=system  file=vmcb.save     number=0x052  => svm
+register VMCB.GS.LIMIT                bits=32  kind=system  file=vmcb.save     number=0x054  => svm
+register VMCB.GS.BASE                 bits=64  kind=system  file=vmcb.save     number=0x058  => svm
+register VMCB.GDTR.LIMIT              bits=32  kind=system  file=vmcb.save     number=0x064  => svm
+register VMCB.GDTR.BASE               bits=64  kind=system  file=vmcb.save     number=0x068  => svm
+register VMCB.LDTR.SEL                bits=16  kind=system  file=vmcb.save     number=0x070  => svm
+register VMCB.LDTR.ATTR               bits=16  kind=system  file=vmcb.save     number=0x072  => svm
+register VMCB.LDTR.LIMIT              bits=32  kind=system  file=vmcb.save     number=0x074  => svm
+register VMCB.LDTR.BASE               bits=64  kind=system  file=vmcb.save     number=0x078  => svm
+register VMCB.IDTR.LIMIT              bits=32  kind=system  file=vmcb.save     number=0x084  => svm
+register VMCB.IDTR.BASE               bits=64  kind=system  file=vmcb.save     number=0x088  => svm
+register VMCB.TR.SEL                  bits=16  kind=system  file=vmcb.save     number=0x090  => svm
+register VMCB.TR.ATTR                 bits=16  kind=system  file=vmcb.save     number=0x092  => svm
+register VMCB.TR.LIMIT                bits=32  kind=system  file=vmcb.save     number=0x094  => svm
+register VMCB.TR.BASE                 bits=64  kind=system  file=vmcb.save     number=0x098  => svm
+register VMCB.CPL                     bits=8   kind=system  file=vmcb.save     number=0x0cb  => svm
+register VMCB.EFER                    bits=64  kind=system  file=vmcb.save     number=0x0d0  => svm
+register VMCB.CR4                     bits=64  kind=system  file=vmcb.save     number=0x148  => svm
+register VMCB.CR3                     bits=64  kind=system  file=vmcb.save     number=0x150  => svm
+register VMCB.CR0                     bits=64  kind=system  file=vmcb.save     number=0x158  => svm
+register VMCB.DR7                     bits=64  kind=system  file=vmcb.save     number=0x160  => svm
+register VMCB.DR6                     bits=64  kind=system  file=vmcb.save     number=0x168  => svm
+register VMCB.RFLAGS                  bits=64  kind=system  file=vmcb.save     number=0x170  => svm
+register VMCB.RIP                     bits=64  kind=system  file=vmcb.save     number=0x178  => svm
+register VMCB.RSP                     bits=64  kind=system  file=vmcb.save     number=0x1d8  => svm
+register VMCB.RAX                     bits=64  kind=system  file=vmcb.save     number=0x1f8  => svm
+register VMCB.MSR.STAR                bits=64  kind=system  file=vmcb.save     number=0x200  => svm
+register VMCB.MSR.LSTAR               bits=64  kind=system  file=vmcb.save     number=0x208  => svm
+register VMCB.MSR.CSTAR               bits=64  kind=system  file=vmcb.save     number=0x210  => svm
+register VMCB.MSR.FMASK               bits=64  kind=system  file=vmcb.save     number=0x218  => svm
+register VMCB.MSR.KERNEL_GS_BASE      bits=64  kind=system  file=vmcb.save     number=0x220  => svm
+register VMCB.MSR.SYSENTER_CS         bits=64  kind=system  file=vmcb.save     number=0x228  => svm
+register VMCB.MSR.SYSENTER_ESP        bits=64  kind=system  file=vmcb.save     number=0x230  => svm
+register VMCB.MSR.SYSENTER_EIP        bits=64  kind=system  file=vmcb.save     number=0x238  => svm
+register VMCB.CR2                     bits=64  kind=system  file=vmcb.save     number=0x240  => svm
+
+register VMCS.ADDRESS_OF_IO_BITMAP_A                           bits=64  kind=system  file=vmcs  number=0x2000  => vtx
+register VMCS.ADDRESS_OF_IO_BITMAP_B                           bits=64  kind=system  file=vmcs  number=0x2002  => vtx
+register VMCS.ADDRESS_OF_MSR_BITMAPS                           bits=64  kind=system  file=vmcs  number=0x2004  => vtx
+register VMCS.TSC_OFFSET                                       bits=64  kind=system  file=vmcs  number=0x2010  => vtx
+register VMCS.VM_FUNCTION_CONTROLS                             bits=64  kind=system  file=vmcs  number=0x2018  => vtx
+register VMCS.EPT_POINTER                                      bits=64  kind=system  file=vmcs  number=0x201a  => vtx
+register VMCS.EPTP_LIST_ADDRESS                                bits=64  kind=system  file=vmcs  number=0x2024  => vtx
+register VMCS.VMREAD_BITMAP_ADDRESS                            bits=64  kind=system  file=vmcs  number=0x2026  => vtx
+register VMCS.VMWRITE_BITMAP_ADDRESS                           bits=64  kind=system  file=vmcs  number=0x2028  => vtx
+register VMCS.XSS_EXITING_BITMAP                               bits=64  kind=system  file=vmcs  number=0x202c  => vtx
+register VMCS.ENCLS_EXITING_BITMAP                             bits=64  kind=system  file=vmcs  number=0x202e  => vtx
+register VMCS.ENCLV_EXITING_BITMAP                             bits=64  kind=system  file=vmcs  number=0x2036  => vtx
+register VMCS.TSC_MULTIPLIER                                   bits=64  kind=system  file=vmcs  number=0x2032  => vtx
+register VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS   bits=64  kind=system  file=vmcs  number=0x2034  => vtx
+register VMCS.PCONFIG_EXITING_BITMAP                           bits=64  kind=system  file=vmcs  number=0x203e  => vtx
+register VMCS.IA32_SPEC_CTRL_SHADOW                            bits=64  kind=system  file=vmcs  number=0x204c  => vtx
+register VMCS.GUEST_DEADLINE_SHADOW                            bits=64  kind=system  file=vmcs  number=0x204e  => vtx
+register VMCS.PIN_BASED_VM_EXECUTION_CONTROLS                  bits=32  kind=system  file=vmcs  number=0x4000  => vtx
+register VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS    bits=32  kind=system  file=vmcs  number=0x4002  => vtx
+register VMCS.EXCEPTION_BITMAP                                 bits=32  kind=system  file=vmcs  number=0x4004  => vtx
+register VMCS.CR3_TARGET_COUNT                                 bits=32  kind=system  file=vmcs  number=0x400a  => vtx
+register VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS  bits=32  kind=system  file=vmcs  number=0x401e  => vtx
+register VMCS.PLE_GAP                                          bits=32  kind=system  file=vmcs  number=0x4020  => vtx
+register VMCS.VM_INSTRUCTION_ERROR                             bits=32  kind=system  file=vmcs  number=0x4400  => vtx
+register VMCS.CR0_GUEST_HOST_MASK                              bits=64  kind=system  file=vmcs  number=0x6000  => vtx
+register VMCS.CR4_GUEST_HOST_MASK                              bits=64  kind=system  file=vmcs  number=0x6002  => vtx
+register VMCS.CR0_READ_SHADOW                                  bits=64  kind=system  file=vmcs  number=0x6004  => vtx
+register VMCS.CR4_READ_SHADOW                                  bits=64  kind=system  file=vmcs  number=0x6006  => vtx
+register VMCS.CR3_TARGET_VALUE_0                               bits=64  kind=system  file=vmcs  number=0x6008  => vtx
+register VMCS.CR3_TARGET_VALUE_1                               bits=64  kind=system  file=vmcs  number=0x600a  => vtx
+register VMCS.CR3_TARGET_VALUE_2                               bits=64  kind=system  file=vmcs  number=0x600c  => vtx
+register VMCS.CR3_TARGET_VALUE_3                               bits=64  kind=system  file=vmcs  number=0x600e  => vtx
+register VMCS.GUEST_RSP                                        bits=64  kind=system  file=vmcs  number=0x681c  => vtx
+register VMCS.GUEST_RIP                                        bits=64  kind=system  file=vmcs  number=0x681e  => vtx
+register VMCS.GUEST_RFLAGS                                     bits=64  kind=system  file=vmcs  number=0x6820  => vtx
+register VMX.NMI_EXITING                                       bits=1   at=VMCS.PIN_BASED_VM_EXECUTION_CONTROLS@3
+register VMX.VIRTUAL_NMIS                                      bits=1   at=VMCS.PIN_BASED_VM_EXECUTION_CONTROLS@5

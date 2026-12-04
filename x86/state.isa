@@ -1,0 +1,1279 @@
+type b80     bits=80    kind=bcd    encoding=x87_packed_bcd
+type bcd254  bits=1016  kind=bcd    encoding=packed_bcd
+type bf16    bits=16    kind=float  encoding=bfloat16
+type bf4     bits=4     kind=float  encoding=ocp_e2m1
+type bf6     bits=6     kind=float  encoding=ocp_e3m2
+type bf8     bits=8     kind=float  encoding=ocp_e5m2
+type bits8   bits=8     kind=bits
+type bnd     bits=128   kind=record
+
+type cet_control  bits=64  kind=record
+  member SH_STK_EN           low=0   bits=1
+  member WR_SHSTK_EN         low=1   bits=1
+  member ENDBR_EN            low=2   bits=1
+  member LEG_IW_EN           low=3   bits=1
+  member NO_TRACK_EN         low=4   bits=1
+  member SUPPRESS_DIS        low=5   bits=1
+  member reserved_6_9        low=6   bits=4  fixed=0  write=gp
+  member SUPPRESS            low=10  bits=1
+  member TRACKER             low=11  bits=1
+  member EB_LEG_BITMAP_BASE  low=12  bits=52
+
+type cyrix_average_byte  bits=8  kind=union  by=processor
+  variant i8     value=cyrix_m2_pre_1_3
+  variant u8     value=cyrix_m2_from_1_3
+  variant bits8
+
+type cr0  bits=64  kind=record
+  member PE              low=0   bits=1
+  member MP              low=1   bits=1
+  member EM              low=2   bits=1
+  member TS              low=3   bits=1
+  member ET              low=4   bits=1   fixed=1  write=ignore
+  member NE              low=5   bits=1
+  member reserved_6_15   low=6   bits=10  fixed=0  write=ignore
+  member WP              low=16  bits=1
+  member reserved_17     low=17  bits=1   fixed=0  write=ignore
+  member AM              low=18  bits=1
+  member reserved_19_28  low=19  bits=10  fixed=0  write=ignore
+  member NW              low=29  bits=1
+  member CD              low=30  bits=1
+  member PG              low=31  bits=1
+  member reserved_32_63  low=32  bits=32  fixed=0  write=gp
+
+type cr2  bits=64  kind=record
+  member address  low=0  bits=64
+
+type cr3  bits=64  kind=union
+  variant cr3_pcid   by=cr4.PCIDE  value=1
+  variant cr3_flags
+
+type cr3_flags  bits=64  kind=record
+  member PWT             low=3   bits=1
+  member PCD             low=4   bits=1
+  member base            low=12  bits=40
+  member reserved_52_60  low=52  bits=9  fixed=0  write=gp
+  member LAM_U57         low=61  bits=1
+  member LAM_U48         low=62  bits=1
+  member reserved_63     low=63  bits=1  fixed=0  write=gp
+
+type cr3_pcid  bits=64  kind=record
+  member PCID            low=0   bits=12
+  member base            low=12  bits=40
+  member reserved_52_60  low=52  bits=9  fixed=0  write=gp
+  member LAM_U57         low=61  bits=1
+  member LAM_U48         low=62  bits=1
+  member reserved_63     low=63  bits=1  fixed=0  write=gp
+
+type cr4  bits=64  kind=record
+  member VME             low=0   bits=1
+  member PVI             low=1   bits=1
+  member TSD             low=2   bits=1
+  member DE              low=3   bits=1
+  member PSE             low=4   bits=1
+  member PAE             low=5   bits=1
+  member MCE             low=6   bits=1
+  member PGE             low=7   bits=1
+  member PCE             low=8   bits=1
+  member OSFXSR          low=9   bits=1
+  member OSXMMEXCPT      low=10  bits=1
+  member UMIP            low=11  bits=1
+  member LA57            low=12  bits=1
+  member VMXE            low=13  bits=1
+  member SMXE            low=14  bits=1
+  member reserved_15     low=15  bits=1   fixed=0  write=gp
+  member FSGSBASE        low=16  bits=1
+  member PCIDE           low=17  bits=1
+  member OSXSAVE         low=18  bits=1
+  member KL              low=19  bits=1
+  member SMEP            low=20  bits=1
+  member SMAP            low=21  bits=1
+  member PKE             low=22  bits=1
+  member CET             low=23  bits=1
+  member PKS             low=24  bits=1
+  member UINTR           low=25  bits=1
+  member reserved_26     low=26  bits=1   fixed=0  write=gp
+  member LASS            low=27  bits=1
+  member LAM_SUP         low=28  bits=1
+  member reserved_29_31  low=29  bits=3   fixed=0  write=gp
+  member FRED            low=32  bits=1
+  member reserved_33_63  low=33  bits=31  fixed=0  write=gp
+
+type cr8  bits=64  kind=record
+  member TPR            low=0  bits=4
+  member reserved_4_63  low=4  bits=60  fixed=0  write=gp
+
+type cyrix_segment_image  bits=80  kind=record
+  member descriptor  low=0   bits=64
+  member selector    low=64  bits=16
+
+type dr6  bits=64  kind=record
+  member B               low=0   bits=1   count=4  stride=1
+  member reserved_4_10   low=4   bits=7   fixed=1  write=ignore
+  member BLD             low=11  bits=1
+  member reserved_12     low=12  bits=1   fixed=0  write=ignore
+  member BD              low=13  bits=1
+  member BS              low=14  bits=1
+  member BT              low=15  bits=1
+  member RTM             low=16  bits=1
+  member reserved_17_31  low=17  bits=15  fixed=1  write=ignore
+  member reserved_32_63  low=32  bits=32  fixed=0  write=gp
+
+type dr7  bits=64  kind=record
+  member L               low=0   bits=1   count=4  stride=2
+  member G               low=1   bits=1   count=4  stride=2
+  member LE              low=8   bits=1
+  member GE              low=9   bits=1
+  member reserved_10     low=10  bits=1   fixed=1  write=ignore
+  member RTM             low=11  bits=1
+  member reserved_12     low=12  bits=1   fixed=0  write=ignore
+  member GD              low=13  bits=1
+  member reserved_14_15  low=14  bits=2   fixed=0  write=ignore
+  member RW              low=16  bits=2   count=4  stride=4
+  member LEN             low=18  bits=2   count=4  stride=4
+  member reserved_32_63  low=32  bits=32  fixed=0  write=gp
+
+type eflags  bits=32  kind=record
+  member CF              low=0   bits=1
+  member reserved_1      low=1   bits=1   fixed=1  write=ignore
+  member PF              low=2   bits=1
+  member reserved_3      low=3   bits=1   fixed=0  write=ignore
+  member AF              low=4   bits=1
+  member reserved_5      low=5   bits=1   fixed=0  write=ignore
+  member ZF              low=6   bits=1
+  member SF              low=7   bits=1
+  member TF              low=8   bits=1
+  member IF              low=9   bits=1
+  member DF              low=10  bits=1
+  member OF              low=11  bits=1
+  member IOPL            low=12  bits=2
+  member NT              low=14  bits=1
+  member reserved_15     low=15  bits=1   fixed=0  write=ignore
+  member RF              low=16  bits=1
+  member VM              low=17  bits=1
+  member AC              low=18  bits=1
+  member VIF             low=19  bits=1
+  member VIP             low=20  bits=1
+  member ID              low=21  bits=1
+  member reserved_22_31  low=22  bits=10  fixed=0  write=ignore
+
+type efer  bits=64  kind=record
+  member SCE    low=0   bits=1
+  member LME    low=8   bits=1
+  member LMA    low=10  bits=1
+  member NXE    low=11  bits=1
+  member SVME   low=12  bits=1  => svm
+  member FFXSR  low=14  bits=1  => fxsr_opt
+
+type f16  bits=16  kind=float  encoding=ieee754_binary16
+type f32  bits=32  kind=float  encoding=ieee754_binary32
+type f64  bits=64  kind=float  encoding=ieee754_binary64
+type f80  bits=80  kind=float  encoding=x87_extended80
+
+type far_pointer16  bits=32  kind=record
+  member offset    low=0   bits=16
+  member selector  low=16  bits=16
+
+type far_pointer32  bits=48  kind=record
+  member offset    low=0   bits=32
+  member selector  low=32  bits=16
+
+type far_pointer64  bits=80  kind=record
+  member offset    low=0   bits=64
+  member selector  low=64  bits=16
+
+type fcw  bits=16  kind=record
+  member IM              low=0   bits=1
+  member DM              low=1   bits=1
+  member ZM              low=2   bits=1
+  member OM              low=3   bits=1
+  member UM              low=4   bits=1
+  member PM              low=5   bits=1
+  member reserved_6      low=6   bits=1  fixed=1  write=ignore
+  member reserved_7      low=7   bits=1  fixed=0  write=ignore
+  member PC              low=8   bits=2
+  member RC              low=10  bits=2
+  member X               low=12  bits=1
+  member reserved_13_15  low=13  bits=3  fixed=0  write=ignore
+
+type flags  bits=16  kind=record
+  member CF           low=0   bits=1
+  member reserved_1   low=1   bits=1  fixed=1  write=ignore
+  member PF           low=2   bits=1
+  member reserved_3   low=3   bits=1  fixed=0  write=ignore
+  member AF           low=4   bits=1
+  member reserved_5   low=5   bits=1  fixed=0  write=ignore
+  member ZF           low=6   bits=1
+  member SF           low=7   bits=1
+  member TF           low=8   bits=1
+  member IF           low=9   bits=1
+  member DF           low=10  bits=1
+  member OF           low=11  bits=1
+  member IOPL         low=12  bits=2
+  member NT           low=14  bits=1
+  member reserved_15  low=15  bits=1  fixed=0  write=ignore
+
+type fred_stklvls  bits=64  kind=record
+  member level  low=0  bits=2  count=32  stride=2
+
+type fsw  bits=16  kind=record
+  member IE   low=0   bits=1
+  member DE   low=1   bits=1
+  member ZE   low=2   bits=1
+  member OE   low=3   bits=1
+  member UE   low=4   bits=1
+  member PE   low=5   bits=1
+  member SF   low=6   bits=1
+  member ES   low=7   bits=1
+  member C0   low=8   bits=1
+  member C1   low=9   bits=1
+  member C2   low=10  bits=1
+  member TOP  low=11  bits=3
+  member C3   low=14  bits=1
+  member B    low=15  bits=1
+
+type ftw  bits=16  kind=record
+  member TAG  low=0  bits=2  count=8  stride=2
+
+type fxsave  bits=4096  kind=union
+  variant fxsave_long32  by=bitness  value=64
+  variant fxsave32
+
+type fxsave32  bits=4096  kind=record
+  member header              low=0     bits=256           type=fxsave_header32
+  member st_mm               low=256   bits=80   count=8  stride=128
+  member xmm                 low=1280  bits=128  count=8
+  member software_available  low=3712  bits=384
+
+type fxsave64  bits=4096  kind=record
+  member header              low=0     bits=256           type=fxsave_header64
+  member st_mm               low=256   bits=80   count=8  stride=128
+  member xmm                 low=1280  bits=128  count=16
+  member software_available  low=3712  bits=384
+
+type fxsave_header32  bits=256  kind=record
+  member fcw           low=0    bits=16
+  member fsw           low=16   bits=16
+  member ftw_abridged  low=32   bits=8
+  member opcode        low=48   bits=11
+  member ip            low=64   bits=32
+  member cs            low=96   bits=16
+  member dp            low=128  bits=32
+  member ds            low=160  bits=16
+  member mxcsr         low=192  bits=32
+  member mxcsr_mask    low=224  bits=32
+
+type fxsave_header64  bits=256  kind=record
+  member fcw           low=0    bits=16
+  member fsw           low=16   bits=16
+  member ftw_abridged  low=32   bits=8
+  member opcode        low=48   bits=11
+  member ip            low=64   bits=64
+  member dp            low=128  bits=64
+  member mxcsr         low=192  bits=32
+  member mxcsr_mask    low=224  bits=32
+
+type fxsave_long32  bits=4096  kind=record
+  member header              low=0     bits=256           type=fxsave_header32
+  member st_mm               low=256   bits=80   count=8  stride=128
+  member xmm                 low=1280  bits=128  count=16
+  member software_available  low=3712  bits=384
+
+type hf6               bits=6    kind=float   encoding=ocp_e2m3
+type hf8               bits=8    kind=float   encoding=ocp_e4m3
+type i1                bits=1    kind=signed  encoding=twos_complement
+type i128              bits=128  kind=signed  encoding=twos_complement
+type i16               bits=16   kind=signed  encoding=twos_complement
+type i32               bits=32   kind=signed  encoding=twos_complement
+type i64               bits=64   kind=signed  encoding=twos_complement
+type i4                bits=4    kind=signed  encoding=twos_complement
+type i8                bits=8    kind=signed  encoding=twos_complement
+type montmul_params16  bits=0    kind=record
+
+type montmul_params32  bits=192  kind=record
+  member m_zero_prime    low=0    bits=32
+  member a_offset        low=32   bits=32
+  member b_offset        low=64   bits=32
+  member t_offset        low=96   bits=32
+  member m_offset        low=128  bits=32
+  member scratch_offset  low=160  bits=32
+
+type mxcsr  bits=32  kind=record
+  member IE              low=0   bits=1
+  member DE              low=1   bits=1
+  member ZE              low=2   bits=1
+  member OE              low=3   bits=1
+  member UE              low=4   bits=1
+  member PE              low=5   bits=1
+  member DAZ             low=6   bits=1
+  member IM              low=7   bits=1
+  member DM              low=8   bits=1
+  member ZM              low=9   bits=1
+  member OM              low=10  bits=1
+  member UM              low=11  bits=1
+  member PM              low=12  bits=1
+  member RC              low=13  bits=2
+  member FTZ             low=15  bits=1
+  member reserved_16_31  low=16  bits=16  fixed=0  write=gp
+
+type pkru  bits=32  kind=record
+  member AD  low=0  bits=1  count=16  stride=2
+  member WD  low=1  bits=1  count=16  stride=2
+
+type pseudo_descriptor24  bits=48  kind=record
+  member limit  low=0   bits=16
+  member base   low=16  bits=24
+
+type pseudo_descriptor32  bits=48  kind=record
+  member limit  low=0   bits=16
+  member base   low=16  bits=32
+
+type pseudo_descriptor64  bits=80  kind=record
+  member limit  low=0   bits=16
+  member base   low=16  bits=64
+
+type rflags  bits=64  kind=record
+  member CF              low=0   bits=1
+  member reserved_1      low=1   bits=1   fixed=1  write=ignore
+  member PF              low=2   bits=1
+  member reserved_3      low=3   bits=1   fixed=0  write=ignore
+  member AF              low=4   bits=1
+  member reserved_5      low=5   bits=1   fixed=0  write=ignore
+  member ZF              low=6   bits=1
+  member SF              low=7   bits=1
+  member TF              low=8   bits=1
+  member IF              low=9   bits=1
+  member DF              low=10  bits=1
+  member OF              low=11  bits=1
+  member IOPL            low=12  bits=2
+  member NT              low=14  bits=1
+  member reserved_15     low=15  bits=1   fixed=0  write=ignore
+  member RF              low=16  bits=1
+  member VM              low=17  bits=1
+  member AC              low=18  bits=1
+  member VIF             low=19  bits=1
+  member VIP             low=20  bits=1
+  member ID              low=21  bits=1
+  member reserved_22_31  low=22  bits=10  fixed=0  write=ignore
+  member reserved_32_63  low=32  bits=32  fixed=0  write=ignore
+
+type segment_selector  bits=16  kind=record
+  member RPL    low=0  bits=2
+  member TI     low=2  bits=1
+  member INDEX  low=3  bits=13
+
+type tile<bf16x2>         bits=0  kind=tile  element=[2]bf16  lanes=0
+type tile<bf8x4>          bits=0  kind=tile  element=[4]bf8   lanes=0
+type tile<f16x2>          bits=0  kind=tile  element=[2]f16   lanes=0
+type tile<f32>            bits=0  kind=tile  element=f32      lanes=0
+type tile<f64>            bits=0  kind=tile  element=f64      lanes=0
+type tile<hf8x4>          bits=0  kind=tile  element=[4]hf8   lanes=0
+type tile<i32>            bits=0  kind=tile  element=i32      lanes=0
+type tile<i8x4>           bits=0  kind=tile  element=[4]i8    lanes=0
+type tile<u32>            bits=0  kind=tile  element=u32      lanes=0
+type tile<u8>             bits=0  kind=tile  element=u8       lanes=0
+type tile<u8x4>           bits=0  kind=tile  element=[4]u8    lanes=0
+type tile_pair_rows<u16>  bits=0  kind=tile  element=u16      lanes=0
+               first_row=tilecfg.start_row  rows=2*tilecfg.rows[tile]  row_bytes=(tilecfg.colsb[tile]+tilecfg.colsb[tile+1])/2  row_stride=index*scale
+type tile_rows<u32>       bits=0  kind=tile  element=u32      lanes=0
+               first_row=tilecfg.start_row  rows=tilecfg.rows[tile]  row_bytes=tilecfg.colsb[tile]  row_stride=index*scale
+
+type tilecfg  bits=512  kind=union
+  variant tilecfg_palette0  by=palette_id  value=0
+  variant tilecfg_palette1  by=palette_id  value=1
+  variant tilecfg_palette2  by=palette_id  value=2
+
+type tilecfg_palette1  bits=512  kind=record  max_names=8  max_rows=16  bytes_per_row=64
+  member palette_id      low=0    bits=8
+  member start_row       low=8    bits=8
+  member reserved_2_15   low=16   bits=112  fixed=0  write=gp
+  member colsb           low=128  bits=16   count=8
+  member reserved_32_47  low=256  bits=128  fixed=0  write=gp
+  member rows            low=384  bits=8    count=8
+  member reserved_56_63  low=448  bits=64   fixed=0  write=gp
+
+type tilecfg_palette0  bits=512  kind=record
+  member palette_id     low=0  bits=8
+  member reserved_1_63  low=8  bits=504  fixed=0
+
+type tilecfg_palette2  bits=512  kind=record  max_names=8  max_rows=16  bytes_per_row=64
+  member palette_id     low=0  bits=8
+  member reserved_1_63  low=8  bits=504  fixed=0  write=gp
+
+type u128  bits=128  kind=unsigned  encoding=unsigned
+type u16   bits=16   kind=unsigned  encoding=unsigned
+type u256  bits=256  kind=unsigned  encoding=unsigned
+type u32   bits=32   kind=unsigned  encoding=unsigned
+type u4    bits=4    kind=unsigned  encoding=unsigned
+type u64   bits=64   kind=unsigned  encoding=unsigned
+type uf8   bits=8    kind=float     encoding=unsigned_e5m3
+type u8    bits=8    kind=unsigned  encoding=unsigned
+
+type x87_env14  bits=112  kind=union
+  variant x87_env14_protected  by=bitness  value=64
+  variant x87_env14_real       by=cr0.PE   value=0
+  variant x87_env14_real       by=VM       value=1
+  variant x87_env14_protected
+
+type x87_env14_protected  bits=112  kind=record
+  member fcw  low=0   bits=16  type=fcw
+  member fsw  low=16  bits=16  type=fsw
+  member ftw  low=32  bits=16  type=ftw
+  member ip   low=48  bits=16
+  member cs   low=64  bits=16
+  member dp   low=80  bits=16
+  member ds   low=96  bits=16
+
+type x87_env14_real  bits=112  kind=record
+  member fcw      low=0    bits=16  type=fcw
+  member fsw      low=16   bits=16  type=fsw
+  member ftw      low=32   bits=16  type=ftw
+  member ip_low   low=48   bits=16
+  member opcode   low=64   bits=11
+  member ip_high  low=76   bits=4
+  member dp_low   low=80   bits=16
+  member dp_high  low=108  bits=4
+
+type x87_env28  bits=224  kind=union
+  variant x87_env28_protected  by=bitness  value=64
+  variant x87_env28_real       by=cr0.PE   value=0
+  variant x87_env28_real       by=VM       value=1
+  variant x87_env28_protected
+
+type x87_env28_protected  bits=224  kind=record
+  member fcw     low=0    bits=16  type=fcw
+  member fsw     low=32   bits=16  type=fsw
+  member ftw     low=64   bits=16  type=ftw
+  member ip      low=96   bits=32
+  member cs      low=128  bits=16
+  member opcode  low=144  bits=11
+  member dp      low=160  bits=32
+  member ds      low=192  bits=16
+
+type x87_env28_real  bits=224  kind=record
+  member fcw      low=0    bits=16  type=fcw
+  member fsw      low=32   bits=16  type=fsw
+  member ftw      low=64   bits=16  type=ftw
+  member ip_low   low=96   bits=16
+  member opcode   low=128  bits=11
+  member ip_high  low=140  bits=16
+  member dp_low   low=160  bits=16
+  member dp_high  low=204  bits=16
+
+type x87_save108  bits=864  kind=union
+  variant x87_save108_protected  by=bitness  value=64
+  variant x87_save108_real       by=cr0.PE   value=0
+  variant x87_save108_real       by=VM       value=1
+  variant x87_save108_protected
+
+type x87_save108_protected  bits=864  kind=record
+  member environment  low=0    bits=224  type=x87_env28_protected
+  member st           low=224  bits=80   count=8
+
+type x87_save108_real  bits=864  kind=record
+  member environment  low=0    bits=224  type=x87_env28_real
+  member st           low=224  bits=80   count=8
+
+type x87_save94  bits=752  kind=union
+  variant x87_save94_protected  by=bitness  value=64
+  variant x87_save94_real       by=cr0.PE   value=0
+  variant x87_save94_real       by=VM       value=1
+  variant x87_save94_protected
+
+type x87_save94_protected  bits=752  kind=record
+  member environment  low=0    bits=112  type=x87_env14_protected
+  member st           low=112  bits=80   count=8
+
+type x87_save94_real  bits=752  kind=record
+  member environment  low=0    bits=112  type=x87_env14_real
+  member st           low=112  bits=80   count=8
+
+type xcr0  bits=64  kind=record
+  member X87             low=0   bits=1   fixed=1  write=gp
+  member SSE             low=1   bits=1
+  member AVX             low=2   bits=1
+  member BNDREG          low=3   bits=1
+  member BNDCSR          low=4   bits=1
+  member OPMASK          low=5   bits=1
+  member ZMM_HI256       low=6   bits=1
+  member HI16_ZMM        low=7   bits=1
+  member reserved_8      low=8   bits=1   fixed=0  write=gp
+  member PKRU            low=9   bits=1
+  member reserved_10_16  low=10  bits=7   fixed=0  write=gp
+  member TILECFG         low=17  bits=1
+  member TILEDATA        low=18  bits=1
+  member APX             low=19  bits=1
+  member BSR0            low=20  bits=1
+  member reserved_21_61  low=21  bits=41  fixed=0  write=gp
+  member LWP             low=62  bits=1
+  member reserved_63     low=63  bits=1   fixed=0  write=gp
+
+type xfd  bits=64  kind=record
+  member TILEDATA  low=18  bits=1
+
+type xsave_header  bits=512  kind=record
+  member xstate_bv  low=0   bits=64
+  member xcomp_bv   low=64  bits=64
+
+type xsave_prefix  bits=4608  kind=union
+  variant xsave_prefix_long32  by=bitness  value=64
+  variant xsave_prefix32
+
+type xsave_prefix32  bits=4608  kind=record
+  member legacy  low=0     bits=4096  type=fxsave32
+  member header  low=4096  bits=512   type=xsave_header
+
+type xsave_prefix64  bits=4608  kind=record
+  member legacy  low=0     bits=4096  type=fxsave64
+  member header  low=4096  bits=512   type=xsave_header
+
+type xsave_prefix_long32  bits=4608  kind=record
+  member legacy  low=0     bits=4096  type=fxsave_long32
+  member header  low=4096  bits=512   type=xsave_header
+
+width z                  by=operand_size  layout=i16,i32,i32
+width v                  by=operand_size  layout=i16,i32,i64
+width p64                by=operand_size  layout=far_pointer16,far_pointer32,far_pointer64
+width p                  by=operand_size  layout=far_pointer16,far_pointer32,far_pointer32
+width pair               by=operand_size  layout=i32,i64,i128
+width interrupt_frame    by=operand_size  layout=[5]i16,[5]i32,[5]i64
+width y                  by=operand_size  layout=i32,i32,i64
+width y_unsigned         by=operand_size  layout=u32,u32,u64
+width general_registers  by=operand_size  layout=[8]i16,[8]i32,-
+width s                  by=operand_size  layout=pseudo_descriptor24,pseudo_descriptor32,pseudo_descriptor64
+width s_stored           by=operand_size  layout=pseudo_descriptor32,pseudo_descriptor32,pseudo_descriptor64
+width montmul            by=address_size  layout=montmul_params16,montmul_params32,-
+
+width asz  by=address_size  bits=16,32,64
+width ssz  by=ssz           bits=16,32,64
+
+convert mvex.broadcast1.f32  by=mvex_sss
+  0  f32  tuple=mvex4  broadcast=1to16
+  3  f16  tuple=mvex2  broadcast=1to16  convert=float16
+  4  u8   tuple=none   broadcast=1to16  convert=uint8
+  5  i8   tuple=none   broadcast=1to16  convert=sint8
+  6  u16  tuple=mvex2  broadcast=1to16  convert=uint16
+  7  i16  tuple=mvex2  broadcast=1to16  convert=sint16
+
+convert mvex.broadcast1.f64  by=mvex_sss
+  0  f64  tuple=mvex8  broadcast=1to8
+
+convert mvex.broadcast1.i32  by=mvex_sss
+  0  i32  tuple=mvex4  broadcast=1to16
+  4  u8   tuple=none   broadcast=1to16  convert=uint8
+  5  i8   tuple=none   broadcast=1to16  convert=sint8
+  6  u16  tuple=mvex2  broadcast=1to16  convert=uint16
+  7  i16  tuple=mvex2  broadcast=1to16  convert=sint16
+
+convert mvex.broadcast4.f32  by=mvex_sss
+  0  [4]f32  tuple=mvex16  broadcast=4to16
+  3  [4]f16  tuple=mvex8   broadcast=4to16  convert=float16
+  4  [4]u8   tuple=mvex4   broadcast=4to16  convert=uint8
+  5  [4]i8   tuple=mvex4   broadcast=4to16  convert=sint8
+  6  [4]u16  tuple=mvex8   broadcast=4to16  convert=uint16
+  7  [4]i16  tuple=mvex8   broadcast=4to16  convert=sint16
+
+convert mvex.broadcast4.f64  by=mvex_sss
+  0  [4]f64  tuple=mvex32  broadcast=4to8
+
+convert mvex.broadcast4.i32  by=mvex_sss
+  0  [4]i32  tuple=mvex16  broadcast=4to16
+  4  [4]u8   tuple=mvex4   broadcast=4to16  convert=uint8
+  5  [4]i8   tuple=mvex4   broadcast=4to16  convert=sint8
+  6  [4]u16  tuple=mvex8   broadcast=4to16  convert=uint16
+  7  [4]i16  tuple=mvex8   broadcast=4to16  convert=sint16
+
+convert mvex.convert.f32  by=mvex_sss
+  0  [16]f32  tuple=cacheline
+  3  [16]f16  tuple=mvex32  convert=float16
+  4  [16]u8   tuple=mvex16  convert=uint8
+  5  [16]i8   tuple=mvex16  convert=sint8
+  6  [16]u16  tuple=mvex32  convert=uint16
+  7  [16]i16  tuple=mvex32  convert=sint16
+
+convert mvex.convert.i32  by=mvex_sss
+  0  [16]i32  tuple=cacheline
+  4  [16]u8   tuple=mvex16  convert=uint8
+  5  [16]i8   tuple=mvex16  convert=sint8
+  6  [16]u16  tuple=mvex32  convert=uint16
+  7  [16]i16  tuple=mvex32  convert=sint16
+
+convert mvex.element.f32  by=mvex_sss
+  0  f32  tuple=mvex4
+  3  f16  tuple=mvex2  convert=float16
+  4  u8   tuple=none   convert=uint8
+  5  i8   tuple=none   convert=sint8
+  6  u16  tuple=mvex2  convert=uint16
+  7  i16  tuple=mvex2  convert=sint16
+
+convert mvex.element.i32  by=mvex_sss
+  0  i32  tuple=mvex4
+  4  u8   tuple=none   convert=uint8
+  5  i8   tuple=none   convert=sint8
+  6  u16  tuple=mvex2  convert=uint16
+  7  i16  tuple=mvex2  convert=sint16
+
+convert mvex.load.f32  by=mvex_sss
+  0  [16]f32  tuple=cacheline
+  1  f32      tuple=mvex4   broadcast=1to16
+  2  [4]f32   tuple=mvex16  broadcast=4to16
+  3  [16]f16  tuple=mvex32  convert=float16
+  4  [16]u8   tuple=mvex16  convert=uint8
+  6  [16]u16  tuple=mvex32  convert=uint16
+  7  [16]i16  tuple=mvex32  convert=sint16
+
+convert mvex.load.f32x8  by=mvex_sss
+  0  [8]f32  tuple=mvex32
+  1  f32     tuple=mvex4   broadcast=1to8
+  2  [4]f32  tuple=mvex16  broadcast=4to8
+
+convert mvex.load.f64  by=mvex_sss
+  0  [8]f64  tuple=cacheline
+  1  f64     tuple=mvex8   broadcast=1to8
+  2  [4]f64  tuple=mvex32  broadcast=4to8
+
+convert mvex.load.i32  by=mvex_sss
+  0  [16]i32  tuple=cacheline
+  1  i32      tuple=mvex4   broadcast=1to16
+  2  [4]i32   tuple=mvex16  broadcast=4to16
+  4  [16]u8   tuple=mvex16  convert=uint8
+  5  [16]i8   tuple=mvex16  convert=sint8
+  6  [16]u16  tuple=mvex32  convert=uint16
+  7  [16]i16  tuple=mvex32  convert=sint16
+
+convert mvex.load.i32x8  by=mvex_sss
+  0  [8]i32  tuple=mvex32
+  1  i32     tuple=mvex4   broadcast=1to8
+  2  [4]i32  tuple=mvex16  broadcast=4to8
+
+convert mvex.load.i64  by=mvex_sss
+  0  [8]i64  tuple=cacheline
+  1  i64     tuple=mvex8   broadcast=1to8
+  2  [4]i64  tuple=mvex32  broadcast=4to8
+
+convert mvex.load4.f32  by=mvex_sss
+  0  [16]f32  tuple=cacheline
+  2  [4]f32   tuple=mvex16  broadcast=4to16
+
+convert mvex.load4.i32  by=mvex_sss
+  0  [16]i32  tuple=cacheline
+  2  [4]i32   tuple=mvex16  broadcast=4to16
+
+convert mvex.packed.f32  by=mvex_sss
+  0  [16]f32  tuple=mvex4
+  3  [16]f16  tuple=mvex2  convert=float16
+  4  [16]u8   tuple=none   convert=uint8
+  5  [16]i8   tuple=none   convert=sint8
+  6  [16]u16  tuple=mvex2  convert=uint16
+  7  [16]i16  tuple=mvex2  convert=sint16
+
+convert mvex.packed.i32  by=mvex_sss
+  0  [16]i32  tuple=mvex4
+  4  [16]u8   tuple=none   convert=uint8
+  5  [16]i8   tuple=none   convert=sint8
+  6  [16]u16  tuple=mvex2  convert=uint16
+  7  [16]i16  tuple=mvex2  convert=sint16
+
+access r.masked  r
+  when aaa != 0 -> r?
+  operand mask mask:[64]i1 aaa
+
+access mask  -
+  when aaa != 0 -> r
+
+access w.masked  w
+  when merge_masked -> w?
+  operand mask mask:[64]i1 aaa
+
+access rw.masked  rw
+  when merge_masked -> r?w?
+  when aaa != 0 & z == 1 -> r?w
+  operand mask mask:[64]i1 aaa
+
+access r?w.masked  r?w
+  when merge_masked -> r?w?
+  operand mask mask:[64]i1 aaa
+
+access fp  rw?
+
+access fp.sae  rw?
+  when evex_b == 1 -> r
+
+access fp.knc  rw?
+  when mvex_eh == 1 & mvex_sss >= 4 -> r
+
+effect unchanged
+effect arithmetic              modified=CF,PF,AF,ZF,SF,OF  suppress=nf
+effect carry_arithmetic        modified=CF,PF,AF,ZF,SF,OF  tested=CF
+effect arithmetic_preserve_cf  modified=PF,AF,ZF,SF,OF     suppress=nf
+effect logic                   modified=PF,ZF,SF           zero=CF,OF  undefined=AF  suppress=nf
+effect carry_chain             modified=CF                 tested=CF
+effect write_carry             modified=CF
+effect rmp_dirty               modified=CF,ZF              undefined=PF,AF,SF,OF
+effect overflow_chain          modified=OF                 tested=OF
+
+effect bit_scan  modified=ZF  unspecified=CF,PF,AF,SF,OF
+  on bit_scan_flags        modified=ZF,PF  zero=CF,AF,SF,OF
+  on amd                   modified=ZF     undefined=CF,PF,AF,SF,OF
+  on bit_scan_keeps_flags  modified=ZF
+
+effect bit_test  modified=CF  unspecified=PF,AF,ZF,SF,OF
+  on amd                    modified=CF  undefined=PF,AF,ZF,SF,OF
+  on intel                  modified=CF  undefined=PF,AF,SF,OF  unspecified=ZF
+  on bit_test_keeps_zf      modified=CF  undefined=PF,AF,SF,OF
+  on bit_test_undefined_zf  modified=CF  undefined=PF,AF,ZF,SF,OF
+  on bit_test_keeps_flags   modified=CF
+
+effect bit_extract          modified=ZF              zero=CF,OF  undefined=PF,AF,SF  suppress=nf
+effect and_not              modified=ZF,SF           zero=CF,OF  undefined=PF,AF  suppress=nf
+effect bit_low              modified=CF,ZF,SF        zero=OF  undefined=PF,AF  suppress=nf
+effect bit_low_mask         modified=CF,SF           zero=ZF,OF  undefined=PF,AF  suppress=nf
+effect multiply             modified=CF,OF           undefined=PF,AF,ZF,SF  suppress=nf
+effect divide               undefined=CF,PF,AF,ZF,SF,OF  suppress=nf
+effect count_zeros          modified=CF,ZF           undefined=PF,AF,SF,OF  suppress=nf
+effect population           modified=ZF              zero=CF,PF,AF,SF,OF  suppress=nf
+effect clear_carry          zero=CF
+effect set_carry            one=CF
+effect complement_carry     modified=CF              tested=CF
+effect clear_direction      zero=DF
+effect set_direction        one=DF
+effect load_flags           tested=CF,PF,AF,ZF,SF
+effect store_flags          modified=CF,PF,AF,ZF,SF
+effect test.O               tested=OF
+effect test.B               tested=CF
+effect test.Z               tested=ZF
+effect test.BE              tested=CF,ZF
+effect test.S               tested=SF
+effect test.P               tested=PF
+effect test.L               tested=SF,OF
+effect test.LE              tested=ZF,SF,OF
+effect cyrix_smm_entry      tested=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM,AC,ID  zero=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM,AC,ID
+effect cyrix_smm_return     modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM,AC,ID
+effect loadall_286          modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT
+effect loadall_386          modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM
+effect fp_compare           modified=CF,PF,ZF        zero=AF,SF,OF
+effect fp_compare_enhanced  modified=CF,PF,ZF,SF,OF  zero=AF
+effect string_compare       modified=CF,ZF,SF,OF     zero=PF,AF
+effect nec_bit_test         modified=ZF              zero=CF,OF  undefined=PF,AF,SF
+effect nec_carry_zero       modified=CF,ZF           undefined=PF,AF,SF,OF
+effect nec_zero             modified=ZF              undefined=CF,PF,AF,SF,OF
+effect nec_bit_field        undefined=CF,PF,AF,ZF,SF,OF
+effect nec_emulation_entry  zero=MD
+effect nec_native_entry     one=MD
+effect nec_secure_entry     zero=TF,IF,MD
+effect nec_normal_entry     zero=TF,IF  one=MD
+effect nec_restore          modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF,MD
+effect nec_bank_restore     modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF
+effect nec_bank_entry       zero=TF,IF
+effect set_all_ones         zero=CF,AF,ZF,OF  one=PF,SF
+effect i8080_arithmetic     modified=CF,PF,AF,ZF,SF
+effect i8080_carry          modified=CF,PF,AF,ZF,SF  tested=CF
+effect i8080_count          modified=PF,AF,ZF,SF
+effect i8080_and            modified=PF,AF,ZF,SF     zero=CF
+effect i8080_logic          modified=PF,ZF,SF        zero=CF,AF
+effect i8080_decimal        modified=CF,PF,AF,ZF,SF  tested=CF,AF
+effect i8080_enable         one=IF
+effect i8080_disable        zero=IF
+
+effect set_all_ones_counted  masked=255
+  count 0
+  count 1..  zero=CF,AF,ZF,OF  one=PF,SF
+
+effect shift  masked=31,63  suppress=nf
+  on -i186  masked=255
+  on nec    masked=255
+  count 0
+  count 1    modified=CF,PF,ZF,SF,OF  undefined=AF
+  count w..  modified=PF,ZF,SF        undefined=CF,AF,OF
+  count 2..  modified=CF,PF,ZF,SF     undefined=AF,OF
+
+effect shift_arithmetic  masked=31,63  suppress=nf
+  on -i186  masked=255
+  on nec    masked=255
+  count 0
+  count 1    modified=CF,PF,ZF,SF  undefined=AF  zero=OF
+  count 2..  modified=CF,PF,ZF,SF  undefined=AF,OF
+
+effect rotate  masked=31,63  suppress=nf
+  on -i186  masked=255
+  on nec    masked=255
+  count 0
+  count 1    modified=CF,OF
+  count 2..  modified=CF  undefined=OF
+
+effect rotate_carry  masked=31,63
+  on -i186  masked=255
+  on nec    masked=255
+  count 0
+  count 1    tested=CF  modified=CF,OF
+  count 2..  tested=CF  modified=CF  undefined=OF
+
+effect double_shift  masked=31,63  suppress=nf
+  count 0
+  count 1      modified=CF,PF,ZF,SF,OF  undefined=AF
+  count w+1..                           undefined=CF,PF,AF,ZF,SF,OF
+  count 2..    modified=CF,PF,ZF,SF     undefined=AF,OF
+
+effect test_direction     tested=DF
+effect compare_direction  modified=CF,PF,AF,ZF,SF,OF  tested=DF
+effect write_zero         modified=ZF
+effect carry_only         modified=CF                 zero=PF,AF,ZF,SF,OF
+effect zero_only          modified=ZF                 zero=CF,PF,AF,SF,OF
+effect clear_alignment    zero=AC
+effect set_alignment      one=AC
+effect clear_interrupt    modified=IF,VIF             tested=IOPL,VM
+effect set_interrupt      modified=IF,VIF             tested=IF,IOPL,VM,VIP
+
+effect smm_return  modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM,AC,VIF,VIP,ID
+
+effect control_move  undefined=CF,PF,AF,ZF,SF,OF
+  on amd
+
+effect repeat_test_direction
+  count 0
+  count 1..  tested=DF
+
+effect repeat_compare_direction
+  count 0
+  count 1..  tested=DF  modified=CF,PF,AF,ZF,SF,OF
+
+effect carry_zero_only   modified=CF,ZF           zero=PF,AF,SF,OF
+effect clear_arithmetic                           zero=CF,PF,AF,ZF,SF,OF
+effect ascii_adjust      modified=CF,AF           undefined=PF,ZF,SF,OF
+                                                  tested=AF
+effect ascii_adjust_ax   modified=PF,ZF,SF        undefined=CF,AF,OF
+effect decimal_adjust    modified=CF,PF,AF,ZF,SF  undefined=OF
+                                                  tested=CF,AF
+effect default_flags     modified=CF,PF,ZF,SF,OF  zero=AF
+
+effect storeall_286   tested=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT
+effect ali_hsm_entry  tested=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM  zero=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM
+
+effect user_interrupt_return  modified=CF,PF,AF,ZF,SF,TF,DF,OF,NT,RF,AC,ID
+
+effect ccmp.O    modified=CF,PF,AF,ZF,SF,OF  tested=OF
+effect ccmp.B    modified=CF,PF,AF,ZF,SF,OF  tested=CF
+effect ccmp.Z    modified=CF,PF,AF,ZF,SF,OF  tested=ZF
+effect ccmp.BE   modified=CF,PF,AF,ZF,SF,OF  tested=CF,ZF
+effect ccmp.S    modified=CF,PF,AF,ZF,SF,OF  tested=SF
+effect ccmp.L    modified=CF,PF,AF,ZF,SF,OF  tested=SF,OF
+effect ccmp.LE   modified=CF,PF,AF,ZF,SF,OF  tested=ZF,SF,OF
+effect ctest.O   modified=CF,PF,ZF,SF,OF     tested=OF        undefined=AF
+effect ctest.B   modified=CF,PF,ZF,SF,OF     tested=CF        undefined=AF
+effect ctest.Z   modified=CF,PF,ZF,SF,OF     tested=ZF        undefined=AF
+effect ctest.BE  modified=CF,PF,ZF,SF,OF     tested=CF,ZF     undefined=AF
+effect ctest.S   modified=CF,PF,ZF,SF,OF     tested=SF        undefined=AF
+effect ctest.L   modified=CF,PF,ZF,SF,OF     tested=SF,OF     undefined=AF
+effect ctest.LE  modified=CF,PF,ZF,SF,OF     tested=ZF,SF,OF  undefined=AF
+
+bitness 16  requires=i86
+bitness 32  requires=i386
+bitness 64  requires=longmode
+
+mode real           bitness=16     requires=real_mode   privilege=0
+mode v8086          bitness=16     requires=v8086_mode  stacks=16  privilege=3
+mode protected      bitness=16,32  requires=i286protected
+mode compat         bitness=16,32  requires=longmode
+mode 64bit          bitness=64     requires=longmode
+mode emulation8080  bitness=16     requires=nec_emulation
+
+cause invalid_opcode        number=6   key=ud
+cause device_not_available  number=7
+cause general_protection    number=13  key=gp
+cause x87_floating_point    number=16
+cause alignment_check       number=17
+
+group osxsave
+  raise invalid_opcode  when cr4.OSXSAVE == 0
+
+group sse_state
+  raise invalid_opcode  when xcr0.SSE == 0
+
+group avx_state  includes=sse_state
+  raise invalid_opcode  when xcr0.AVX == 0
+
+group avx512_state
+  raise invalid_opcode  when xcr0.OPMASK == 0 | xcr0.ZMM_HI256 == 0 | xcr0.HI16_ZMM == 0
+
+group tile_state
+  raise invalid_opcode  when xcr0.TILECFG == 0 | xcr0.TILEDATA == 0
+
+group bsr_state
+  raise invalid_opcode  when xcr0.BSR0 == 0
+
+group egpr_state
+  raise invalid_opcode  when xcr0.APX == 0
+
+group tiles_configured
+  raise invalid_opcode  when TILECFG.palette_id == 0
+
+group bsr_palette
+  raise invalid_opcode  when TILECFG.palette_id != 2
+
+group tile_or_bsr_palette
+  raise invalid_opcode  when TILECFG.palette_id not in {1,2} | TILECFG.palette_id == 2 & xcr0.BSR0 == 0
+
+group sse_enabled
+  raise invalid_opcode  when cr0.EM == 1 | cr4.OSFXSR == 0
+
+group em
+  raise invalid_opcode  when cr0.EM == 1
+
+group cet_enabled
+  raise invalid_opcode  when cr4.CET == 0
+
+group shadow_stack_writes
+  raise invalid_opcode
+        when CPL == 3 & (MSR.U_CET.SH_STK_EN == 0 | MSR.U_CET.WR_SHSTK_EN == 0) | CPL != 3 & (MSR.S_CET.SH_STK_EN == 0 | MSR.S_CET.WR_SHSTK_EN == 0)
+
+group user_msr_enabled
+  raise invalid_opcode  when MSR.USER_MSR_CTL.ENABLE == 0
+
+group ts
+  raise device_not_available  when cr0.TS == 1
+
+group ts_protected
+  raise device_not_available  mode=protected,compat,64bit  when cr0.TS == 1
+
+group xfd_tiles
+  raise device_not_available  when MSR.XFD.TILEDATA == 1
+
+group x87_pending
+  raise x87_floating_point  when FSW.ES == 1
+
+group avx_enabled     includes=osxsave,avx_state,ts
+group avx512_enabled  includes=osxsave,avx512_state,avx_state,ts
+group opmask_enabled  includes=osxsave,avx512_state,sse_state,ts
+group apx_enabled     includes=osxsave,egpr_state
+group tiles_enabled   includes=osxsave,tile_state
+group tiles_ready     includes=tiles_enabled,tiles_configured,xfd_tiles
+group ace_enabled     includes=osxsave,tile_state,bsr_state,avx512_state,avx_state,bsr_palette,ts,xfd_tiles
+group ace_tiles       includes=osxsave,tile_state,avx512_state,avx_state,tile_or_bsr_palette,ts,xfd_tiles
+
+group ace_e1  includes=ace_tiles
+group ace_e2  includes=ace_enabled
+group ace_e3  includes=ace_enabled
+group ace_e4  includes=ace_enabled
+group ace_e5  includes=tiles_enabled,bsr_state,bsr_palette,xfd_tiles
+group ace_e6  includes=ace_tiles
+group ace_e7  includes=ace_enabled
+group ace_e8  includes=ace_enabled
+
+group amx_e1       includes=tiles_enabled
+group amx_e1_evex  includes=tiles_enabled
+group amx_e2       includes=tiles_enabled
+group amx_e2_evex  includes=tiles_enabled
+group amx_e3       includes=tiles_ready
+group amx_e3_evex  includes=tiles_ready
+group amx_e4       includes=tiles_ready
+group amx_e5       includes=tiles_ready
+group amx_e6       includes=tiles_enabled
+group amx_e7_evex  includes=tiles_enabled,avx512_state,avx_state,tiles_configured,ts,xfd_tiles
+group amx_e8_evex  includes=tiles_enabled,avx512_state,avx_state,tiles_configured,ts,xfd_tiles
+group amx_e9       includes=tiles_ready
+group amx_e10      includes=tiles_ready
+group amx_e11
+
+group apx_evex_cet_wrss   includes=apx_enabled,cet_enabled,shadow_stack_writes
+group apx_evex_cet_wruss  includes=apx_enabled,cet_enabled
+group apx_evex_kmov       includes=apx_enabled,avx512_state,sse_state,ts
+
+group avx512_e1       includes=avx512_enabled
+group avx512_e10      includes=avx512_enabled
+group avx512_e10nf    includes=avx512_enabled  mask_fault_suppression=no
+group avx512_e11      includes=avx512_enabled
+group avx512_e12      includes=avx512_enabled
+group avx512_e12np    includes=avx512_enabled
+group avx512_e1nf     includes=avx512_enabled  mask_fault_suppression=no
+group avx512_e2       includes=avx512_enabled
+group avx512_e3       includes=avx512_enabled
+group avx512_e3nf     includes=avx512_enabled  mask_fault_suppression=no
+group avx512_e4       includes=avx512_enabled
+group avx512_e4nf     includes=avx512_enabled  mask_fault_suppression=no
+group avx512_e5       includes=avx512_enabled
+group avx512_e5nf     includes=avx512_enabled  mask_fault_suppression=no
+group avx512_e6       includes=avx512_enabled
+group avx512_e6nf     includes=avx512_enabled  mask_fault_suppression=no
+group avx512_e7nm     includes=avx512_enabled
+group avx512_e7nm128  includes=avx512_enabled
+group avx512_e9nf     includes=avx512_enabled  mask_fault_suppression=no
+group avx512_k20      includes=opmask_enabled
+group avx512_k21      includes=opmask_enabled
+
+group avx_type_1   includes=avx_enabled
+group avx_type_11  includes=avx_enabled
+group avx_type_12  includes=avx_enabled
+group avx_type_14
+group avx_type_2   includes=avx_enabled
+group avx_type_2d  includes=avx_enabled
+group avx_type_3   includes=avx_enabled
+group avx_type_4   includes=avx_enabled
+group avx_type_4m  includes=avx_enabled
+group avx_type_5   includes=avx_enabled
+group avx_type_5l  includes=avx_enabled
+group avx_type_6   includes=avx_enabled
+group avx_type_7   includes=avx_enabled
+group avx_type_8   includes=avx_enabled
+
+group legacy_movrs
+group legacy_prefetch
+group legacy_rao_int
+
+group mmx_fp          includes=sse_enabled,ts,x87_pending
+group mmx_fp_16align  includes=sse_enabled,ts,x87_pending
+group mmx_mem         includes=em,ts,x87_pending
+group mmx_nofp        includes=sse_enabled,ts,x87_pending
+group mmx_nofp2       includes=em,ts,x87_pending
+group mmx_nomem       includes=em,ts_protected,x87_pending
+
+group msr_imm
+
+group sse_type_1   includes=sse_enabled,ts
+group sse_type_2   includes=sse_enabled,ts
+group sse_type_2d  includes=sse_enabled,ts
+group sse_type_3   includes=sse_enabled,ts
+group sse_type_4   includes=sse_enabled,ts
+group sse_type_4m  includes=sse_enabled,ts
+group sse_type_5   includes=sse_enabled,ts
+group sse_type_7   includes=sse_enabled,ts_protected
+
+group user_msr  includes=user_msr_enabled
+
+group ring0
+  raise general_protection  when CPL != 0
+
+group ring0_ud
+  raise invalid_opcode  when CPL != 0
+
+group ring3_ud
+  raise invalid_opcode  when CPL != 3
+
+group umip
+  raise general_protection  when cr4.UMIP == 1 & CPL != 0
+
+group tsd
+  raise general_protection  when cr4.TSD == 1 & CPL != 0
+
+group pce
+  raise general_protection  when cr4.PCE == 0 & CPL != 0
+
+group sce
+  raise invalid_opcode  when EFER.SCE == 0
+
+group fsgsbase
+  raise invalid_opcode  when cr4.FSGSBASE == 0
+
+group pke
+  raise invalid_opcode  when cr4.PKE == 0
+
+group fred_legacy
+  raise invalid_opcode  when cr4.FRED == 1
+
+group fred_only
+  raise invalid_opcode  when cr4.FRED == 0
+
+group fred_csl
+  raise general_protection  when MSR.FRED_CONFIG.CSL != 0
+
+group monitor_mwait
+  raise invalid_opcode  when CPL != 0 & MSR.HWCR.MON_MWAIT_USER_EN == 0
+  raise invalid_opcode  when CPL != 0 & MSR.MISC_FEATURE_ENABLES.USER_MONITOR_MWAIT == 0
+
+group alignment_check  every=mem
+  raise alignment_check  when cr0.AM == 1 & AC == 1 & CPL == 3 & unaligned == 1
+
+group code_limit  every=branch_ip,ip32_or_64
+  context r CS.BASE CS.LIMIT
+    when mode64 -> -
+  raise general_protection  mode=real,v8086,protected,compat  when beyond_limit == 1
+
+group io_port  includes=enclave_illegal
+  context r   SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3 VMCB.IOPM_BASE_PA VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+  context r?  TR.BASE TR.LIMIT TR.TYPE VMCS.ADDRESS_OF_IO_BITMAP_A VMCS.ADDRESS_OF_IO_BITMAP_B
+  raise general_protection  when cr0.PE == 1 & (CPL > IOPL | VM == 1) & port_denied == 1
+
+group xop_fma4  includes=avx_enabled
+
+group knc  includes=ts
+
+group cyrix_smm
+  context r CYRIX.ARR3 CYRIX.CCR1 SMM
+
+group apx_state  every
+  raise invalid_opcode
+        when feature.apx_f == 1 & (cr4.OSXSAVE == 0 | xcr0.APX == 0) & (rex2 == 1 | payload in {apx,scc} | space == evex & (b4 == 1 | x4 == 1))
+
+group apx_state_r4
+  raise invalid_opcode  when feature.apx_f == 1 & (cr4.OSXSAVE == 0 | xcr0.APX == 0) & r4 == 1
+
+group apx_state_evex
+  raise invalid_opcode  when feature.apx_f == 1 & (cr4.OSXSAVE == 0 | xcr0.APX == 0) & space == evex
+
+group x87_emulation  includes=ts
+  raise device_not_available  when cr0.EM == 1
+
+group x87_wait  includes=x87_pending
+  raise device_not_available  when cr0.MP == 1 & cr0.TS == 1
+
+group x87_pointers  includes=x87_emulation,x87_pending
+  state r   CPU.X87.DEPRECATED_SELECTORS ip
+  state r?  CS.BASE cs
+  state w   FIP FPU.CS
+  state w?  FOP
+
+group x87  includes=x87_pointers
+  state rw  FSW
+  state r   FCW
+
+group x87_memory  includes=x87
+  state r   CPU.X87.FDP_EXCEPTION_ONLY
+  state w?  FDP FPU.DS
+
+group enclave_illegal
+  raise invalid_opcode  when SGX.ENCLAVE == 1
+
+group mwait_ecx_break
+  raise general_protection  when ecx[0] == 1
+
+group xgetbv_ecx1
+  raise general_protection  when ecx == 1
+
+group tsd_ud
+  raise invalid_opcode  when cr4.TSD == 1 & CPL != 0
+
+group tsc_offsetting
+  state r? MSR.TSC_RATIO VMCB.TSC_OFFSET VMCS.TSC_MULTIPLIER VMCS.TSC_OFFSET
+  context r   SVM.GUEST_MODE VMX.NONROOT
+  context r?  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+
+group tsc_read  includes=tsc_offsetting
+  state r tsc
+
+group msr_access
+  context r   VMX.NONROOT
+  context r?  VMCS.ADDRESS_OF_MSR_BITMAPS VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+
+group msr_read  includes=msr_access,tsc_offsetting
+  state r? msrs tsc VMCS.GUEST_DEADLINE_SHADOW VMCS.IA32_SPEC_CTRL_SHADOW
+
+group svm_msr
+  context r   SVM.GUEST_MODE
+  context r?  VMCB.INTERCEPT_VECTOR_3 VMCB.MSRPM_BASE_PA
+
+group descriptor_read
+  state r? gdtr LDTR.ATTR LDTR.BASE LDTR.LIMIT
+
+group mpx_enabled
+  state r   CPL xcr0
+  state r?  MSR.BNDCFGS bndcfgu
+
+group descriptor_table_exiting
+  context r   SVM.GUEST_MODE VMX.NONROOT
+  context r?  VMCB.INTERCEPT_VECTOR_3 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+
+group control_register_write
+  state rw?   EFER
+  state w?    PDPTE0 PDPTE1 PDPTE2 PDPTE3 TLB.ALL_AT
+  state r?w?  TLB.CLOCK
+  context r?  CPUID.MAXPHYADDR CR4.SUPPORTED CS.ATTR MSR.VMX_CR0_FIXED0 MSR.VMX_CR0_FIXED1 MSR.VMX_CR4_FIXED0 MSR.VMX_CR4_FIXED1 TR.TYPE
+  context r?  VMCB.INTERCEPT_VECTOR_3 VMCS.CR3_TARGET_COUNT VMCS.CR3_TARGET_VALUE_0 VMCS.CR3_TARGET_VALUE_1 VMCS.CR3_TARGET_VALUE_2
+  context r?  VMCS.CR3_TARGET_VALUE_3 VMX.OPERATION cr0 cr3 cr4
+
+group xsave_layout  includes=osxsave,ts
+  state r?  CPUID.D
+  state r   MSR.XFD
+
+group xsave_save  includes=xsave_layout
+  state r?  FCW FDP FIP FOP FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 FSW FTW MXCSR_MASK PKRU TILECFG bnd0
+  state r?  bnd1 bnd2 bnd3 bndcfgu bndstatus k0 k1 k2 k3 k4 k5 k6 k7 mxcsr r16 r17 r18 r19 r20 r21 r22 r23 r24 r25 r26
+  state r?  r27 r28 r29 r30 r31 tmm0 tmm1 tmm2 tmm3 tmm4 tmm5 tmm6 tmm7 zmm0 zmm1 zmm2 zmm3 zmm4 zmm5 zmm6 zmm7 zmm8
+  state r?  zmm9 zmm10 zmm11 zmm12 zmm13 zmm14 zmm15 zmm16 zmm17 zmm18 zmm19 zmm20 zmm21 zmm22 zmm23 zmm24 zmm25 zmm26
+  state r?  zmm27 zmm28 zmm29 zmm30 zmm31
+  state r   XINUSE
+
+group xsave_restore  includes=xsave_layout
+  state w?    FCW FDP FIP FOP FTW PKRU TILECFG bnd0 bnd1 bnd2 bnd3 bndcfgu bndstatus k0 k1 k2 k3 k4 k5 k6 k7 mxcsr r16
+  state w?    r17 r18 r19 r20 r21 r22 r23 r24 r25 r26 r27 r28 r29 r30 r31 tmm0 tmm1 tmm2 tmm3 tmm4 tmm5 tmm6 tmm7 zmm0
+  state w?    zmm1 zmm2 zmm3 zmm4 zmm5 zmm6 zmm7 zmm8 zmm9 zmm10 zmm11 zmm12 zmm13 zmm14 zmm15 zmm16 zmm17 zmm18 zmm19
+  state w?    zmm20 zmm21 zmm22 zmm23 zmm24 zmm25 zmm26 zmm27 zmm28 zmm29 zmm30 zmm31
+  state r?w?  FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 FSW
+  state rw    XINUSE
+  state w     XMODIFIED
+  context r MXCSR_MASK
+
+group supervisor_xsave  includes=ring0
+  state r MSR.XSS
+  context r   VMX.NONROOT
+  context r?  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.XSS_EXITING_BITMAP
+
+group rtm_abort
+  state r?  RTM.ABORT_STATUS RTM.CHECKPOINT.R8 RTM.CHECKPOINT.R9 RTM.CHECKPOINT.R10 RTM.CHECKPOINT.R11 RTM.CHECKPOINT.R12
+  state r?  RTM.CHECKPOINT.R13 RTM.CHECKPOINT.R14 RTM.CHECKPOINT.R15 RTM.CHECKPOINT.RBP RTM.CHECKPOINT.RBX RTM.CHECKPOINT.RCX
+  state r?  RTM.CHECKPOINT.RDI RTM.CHECKPOINT.RDX RTM.CHECKPOINT.RFLAGS RTM.CHECKPOINT.RSI RTM.CHECKPOINT.RSP RTM.FALLBACK_RIP
+  state w?  RTM.NEST_COUNT GPR0 GPR1 GPR2 GPR3 GPR4 GPR5 GPR6 GPR7 GPR8 GPR9 GPR10 GPR11 GPR12 GPR13 GPR14 GPR15 flags
+
+group uintr  includes=enclave_illegal
+  raise invalid_opcode  when cr4.UINTR == 0
+
+group lwp
+  raise invalid_opcode  when xcr0.LWP == 0
+
+group keylocker  includes=sse_enabled,ts
+  raise invalid_opcode  when cr4.KL == 0
+  raise invalid_opcode  when CPUID.19.0.EBX.AESKLE == 0
+
+group shadow_stack  includes=cet_enabled
+  raise invalid_opcode  when CPL == 3 & MSR.U_CET.SH_STK_EN == 0 | CPL != 3 & MSR.S_CET.SH_STK_EN == 0
+
+group supervisor_shadow_stack  includes=cet_enabled
+  raise invalid_opcode  when MSR.S_CET.SH_STK_EN == 0
+
+group far_transfer
+  state rw?   cr0 flags
+  state r?    CPUID.80000008.0.EAX CPUID.MAXPHYADDR VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+              VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+  state w?    DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT FS.ATTR FS.LIMIT GS.ATTR GS.LIMIT PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH
+              FS.BASE GS.BASE ldtr
+  state r?w?  PDPTE0 PDPTE1 PDPTE2 PDPTE3 TLB.CLOCK cr3 dr7 ds es fs gs rax rbp rbx rcx rdi rdx rsi tr
+
+group interrupt
+  state r?
+        CPUID.80000008.0.EAX CPUID.MAXLINADDR CPUID.MAXPHYADDR MSR.FRED_SSP1 MSR.FRED_SSP2 MSR.FRED_SSP3 MSR.PL0_SSP MSR.STAR
+        VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT gdtr msrs
+  state w?
+        CS.ATTR DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT FS.ATTR FS.LIMIT GS.ATTR GS.LIMIT MSR.PL3_SSP PENDING_DB.SINGLE_STEP
+        PENDING_DB.TASK_SWITCH FS.BASE ldtr
+  state r?w?
+        CS.BASE CS.LIMIT LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.KERNEL_GS_BASE MSR.U_CET PDPTE0 PDPTE1 PDPTE2 PDPTE3 SS.ATTR SS.BASE SS.LIMIT TLB.CLOCK
+        TR.ATTR cr3 cs dr7 ds es fs gs GS.BASE rax rbp rbx rcx rdi rdx rsi rsp ss ssp tr
+
+group interrupt_return
+  state rw?   CPL CS.LIMIT
+  state r?    MSR.PL3_SSP MSR.S_CET MSR.U_CET gdtr
+  state w?    CS.ATTR CS.BASE VMX.NMI_UNBLOCKED_BY_IRET
+  state r?w?  DS.ATTR ES.ATTR FS.ATTR GS.ATTR ssp
+  state r     VMX.NMI_EXITING VMX.NONROOT VMX.VIRTUAL_NMIS cr4
+  state rw    NMI.BLOCKED NMI.VIRTUAL_BLOCKED
+  state w     UMONITOR.ARMED
+  context r SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
+
+group far_return
+  state rw?   CPL CS.LIMIT
+  state w?    CS.ATTR CS.BASE SS.ATTR SS.BASE SS.LIMIT UMONITOR.ARMED cs ds es fs gs ss
+  state r?w?  DS.ATTR ES.ATTR FS.ATTR GS.ATTR ssp
+  state r     cr4 flags
+  state r?    gdtr LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.PL3_SSP MSR.S_CET MSR.U_CET
+
+group fast_system_call
+  state r?w?  CPL MSR.FRED_CONFIG MSR.KERNEL_GS_BASE MSR.S_CET GS.BASE ssp
+  state r?    CPUID.MAXLINADDR MSR.FRED_SSP1 MSR.FRED_SSP2 MSR.FRED_SSP3 MSR.PL0_SSP MSR.STAR MSR.U_CET msrs
+  state w?    CS.ATTR CS.BASE CS.LIMIT MSR.PL3_SSP PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH SS.ATTR SS.BASE SS.LIMIT
+  state r     cr4
+
+group enclave
+  state r    CPL CPUID.12.0.EAX MSR.FEATURE_CONTROL RTM.ACTIVE SMM cr0
+  state r?   CPUID.1.0.EDX CPUID.7.0.ECX CPUID.7.0.EDX CPUID.80000001.0.EDX CPUID.80000008.0.EAX CPUID.MAXPHYADDR DS.BASE EFER MSR.PKRS PDPTE0 PDPTE1
+             PDPTE2 PDPTE3 PKRU TLB.ALL_AT TLB.CLOCK TLB.NONGLOBAL_AT cr3 cr4
+  state w?   cr2
+  state rw?  flags
+  context r? DS.LIMIT RTM.ABORT_STATUS

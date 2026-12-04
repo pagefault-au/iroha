@@ -1,0 +1,80 @@
+instruction ENQCMD  category=store  requires=enqcmd  flags=zero_only  tags=requires_alignment
+  syntax mem=-
+  state     r  ENQCMD.RETRY MSR.PASID
+
+  form GPRa_MEMu32
+    operand   r  gpr:asz      reg
+    operand   r  mem:[16]u32  rm
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    encoding  F2 0F38 F8 /r
+
+  form GPRav_MEMu32_APX  requires=apx_f_enqcmd
+    operand   r  gpr:asz      reg
+    operand   r  mem:[16]u32  rm
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    encoding  EVEX.L0.F2.MAP4.WIG.ND0.NF0 F8 /r
+
+
+instruction ENQCMDS  category=store  requires=enqcmd  flags=zero_only  group=ring0  tags=requires_alignment
+  syntax mem=-
+  state     r  ENQCMD.RETRY
+
+  form GPRa_MEMu32
+    operand   r  gpr:asz      reg
+    operand   r  mem:[16]u32  rm
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    encoding  F3 0F38 F8 /r
+
+  form GPRav_MEMu32_APX  requires=apx_f_enqcmd  group=ring0
+    operand   r  gpr:asz      reg
+    operand   r  mem:[16]u32  rm
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    encoding  EVEX.L0.F3.MAP4.WIG.ND0.NF0 F8 /r
+
+
+instruction IN  category=io  requires=port_io
+  syntax att=in{size}
+
+  form AL_DX  tags=byteop
+    operand   w  al  implicit
+    operand   r  dx  implicit  value_kind=address
+    encoding  EC
+
+  form AL_IMMb  tags=byteop,notsx
+    operand   w  al      implicit
+    operand   r  imm:u8  imm  value_kind=address
+    encoding  E4
+
+  form OeAX_DX  tags=scalable
+    operand   w  gpr.ax:v  implicit
+    operand   r  dx        implicit  value_kind=address
+    encoding  ED  default_size=nw
+
+  form OeAX_IMMb  tags=notsx,scalable
+    operand   w  gpr.ax:v  implicit
+    operand   r  imm:u8    imm  value_kind=address
+    encoding  E5  default_size=nw
+
+
+instruction OUT  category=io  requires=port_io
+  syntax att=out{size}
+
+  form DX_AL  tags=byteop
+    operand   r  dx  implicit  value_kind=address
+    operand   r  al  implicit
+    encoding  EE
+
+  form DX_OeAX  tags=scalable
+    operand   r  dx        implicit  value_kind=address
+    operand   r  gpr.ax:v  implicit
+    encoding  EF  default_size=nw
+
+  form IMMb_AL  tags=byteop,notsx
+    operand   r  imm:u8  imm  value_kind=address
+    operand   r  al      implicit
+    encoding  E6
+
+  form IMMb_OeAX  tags=notsx,scalable
+    operand   r  imm:u8    imm  value_kind=address
+    operand   r  gpr.ax:v  implicit
+    encoding  E7  default_size=nw

@@ -1,0 +1,41 @@
+instruction BRKPM  category=system  requires=ali_hsm  flags=ali_hsm_entry  tags=notsx
+
+  form
+    operand   rw  ip.bitness  hidden
+    state     rw  cr0 cs CS.BASE CS.LIMIT
+    state     w   ALI.HSM ALI.HSM_SAVE
+    encoding  F1
+
+
+instruction RETPM  category=system  requires=ali_hsm  flags=loadall_386  tags=notsx
+
+  form
+    operand   w  ip.bitness  hidden
+    state     r  ALI.HSM_SAVE
+    state     w  ALI.HSM cr0 cs CS.BASE CS.LIMIT
+    encoding  D6 E6  when not64
+
+
+instruction LDUSR  category=system_register  requires=ali_hsm  flags=unchanged  when not64
+
+  form UGRS_EAX
+    operand   w  ALI.UGRS  implicit
+    operand   r  eax       implicit
+    operand   r  imm:u16   imm
+    encoding  D6 CA
+
+  form EAX_UGRS
+    operand   w  eax       implicit
+    operand   r  ALI.UGRS  implicit
+    operand   r  imm:u16   imm
+    encoding  D6 C8
+
+
+instruction MOVPWRCR  category=system_register  requires=ali_hsm  flags=unchanged
+  syntax intel=mov
+
+  form PWRCR_EAX
+    operand   r  eax      implicit
+    operand   r  imm:u16  imm
+    state     w  ALI.PWRCR
+    encoding  D6 FA  when not64

@@ -1,0 +1,31 @@
+instruction SCALL  category=system  requires=ct_superstate  flags=write_carry  tags=notsx
+  state     w?  edx
+  state     rw  CT.SUPERSTATE_V
+
+  form GPR32
+    operand   rw  gpr:u32  rm
+    operand   w?  eip      hidden
+    context   r  CPL
+    encoding  0F 18 /0
+
+  form MEM32
+    operand   rw  mem:u32  rm
+    operand   w?  eip      hidden
+    encoding  0F 18 /0
+
+
+instruction LFEAT  category=system_register  requires=ct_superstate_r  flags=unchanged
+
+  form AX
+    operand   r  ax  implicit
+    state     w  CT.CREG
+    encoding  FE F8
+
+
+instruction STFEAT  category=system_register  requires=ct_superstate_r  flags=unchanged
+
+  form AL_IMMb
+    operand   w  al      implicit
+    operand   r  imm:u8  imm
+    state     r  CT.CREG
+    encoding  FE F0

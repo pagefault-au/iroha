@@ -1,0 +1,300 @@
+instruction LODSB  category=string  requires=i86  flags=test_direction  tags=byteop,fixed_base0
+  syntax operands=reg0,mem0
+
+  form
+    operand   w   al          hidden
+    operand   r   mem:u8      hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    encoding  NFx AC
+
+
+instruction LODSD  category=string  requires=i386  flags=test_direction  tags=fixed_base0
+  syntax att=lods{size}
+  syntax operands=reg0,mem0
+
+  form
+    operand   w   eax         hidden
+    operand   r   mem:i32     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    encoding  o32 NFx AD
+
+
+instruction LODSQ  category=string  requires=longmode  flags=test_direction  tags=fixed_base0
+  syntax operands=reg0,mem0
+
+  form
+    operand   w   rax         hidden
+    operand   r   mem:i64     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    encoding  NFx REX.W AD
+
+
+instruction LODSW  category=string  requires=i86  flags=test_direction  tags=fixed_base0
+  syntax operands=reg0,mem0
+
+  form
+    operand   w   ax          hidden
+    operand   r   mem:i16     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    encoding  o16 NFx AD
+
+
+instruction MOVSB  category=string  requires=i86  flags=test_direction  tags=byteop,fixed_base0,fixed_base1
+  syntax operands=mem0,mem1
+
+  form
+    operand   w   mem:u8      hidden  base=reg0  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    operand   r   mem:u8      hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    encoding  NFx A4
+
+
+instruction MOVSD  category=string  requires=i386  flags=test_direction  tags=fixed_base0,fixed_base1
+  syntax att=movs{size}
+  syntax operands=mem0,mem1
+
+  form
+    operand   w   mem:i32     hidden  base=reg0  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    operand   r   mem:i32     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    encoding  o32 NFx A5
+
+
+instruction MOVSQ  category=string  requires=longmode  flags=test_direction  tags=fixed_base0,fixed_base1
+  syntax operands=mem0,mem1
+
+  form
+    operand   w   mem:i64     hidden  base=reg0  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    operand   r   mem:i64     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    encoding  NFx REX.W A5
+
+
+instruction MOVSW  category=string  requires=i86  flags=test_direction  tags=fixed_base0,fixed_base1
+  syntax operands=mem0,mem1
+
+  form
+    operand   w   mem:i16     hidden  base=reg0  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    operand   r   mem:i16     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   rw  gpr.si:asz  hidden
+    encoding  o16 NFx A5
+
+
+instruction REP_LODSB  category=string  requires=i86  flags=repeat_test_direction  tags=byteop,fixed_base0,rep
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=lodsb
+
+  form
+    operand   w?    al          hidden
+    operand   r?    mem:u8      hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  AC     when rep[2:1] == 1
+    encoding  64 AC  alternate
+    encoding  65 AC  alternate
+
+
+instruction REP_LODSD  category=string  requires=i386  flags=repeat_test_direction  tags=fixed_base0,rep
+  syntax att=lods{size}
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=lodsd
+
+  form
+    operand   w?    eax         hidden
+    operand   r?    mem:i32     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o32 AD  when rep[2:1] == 1
+
+
+instruction REP_LODSQ  category=string  requires=longmode  flags=repeat_test_direction  tags=fixed_base0,rep
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=lodsq
+
+  form
+    operand   w?    rax         hidden
+    operand   r?    mem:i64     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  REX.W AD  when rep[2:1] == 1
+
+
+instruction REP_LODSW  category=string  requires=i86  flags=repeat_test_direction  tags=fixed_base0,rep
+  syntax operands=reg0,mem0 prefix=repeats
+  syntax intel=lodsw
+
+  form
+    operand   w?    ax          hidden
+    operand   r?    mem:i16     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o16 AD     when rep[2:1] == 1
+    encoding  o16 64 AD  alternate
+    encoding  o16 65 AD  alternate
+
+
+instruction REP_MOVSB  category=string  requires=i86  flags=repeat_test_direction  tags=byteop,fixed_base0,fixed_base1,rep
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=movsb
+
+  form
+    operand   w?    mem:u8      hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   r?    mem:u8      hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  A4     when rep[2:1] == 1
+    encoding  64 A4  alternate
+    encoding  65 A4  alternate
+
+
+instruction REP_MOVSD  category=string  requires=i386  flags=repeat_test_direction  tags=fixed_base0,fixed_base1,rep
+  syntax att=movs{size}
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=movsd
+
+  form
+    operand   w?    mem:i32     hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   r?    mem:i32     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o32 A5  when rep[2:1] == 1
+
+
+instruction REP_MOVSQ  category=string  requires=longmode  flags=repeat_test_direction  tags=fixed_base0,fixed_base1,rep
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=movsq
+
+  form
+    operand   w?    mem:i64     hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   r?    mem:i64     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  REX.W A5  when rep[2:1] == 1
+
+
+instruction REP_MOVSW  category=string  requires=i86  flags=repeat_test_direction  tags=fixed_base0,fixed_base1,rep
+  syntax operands=mem0,mem1 prefix=repeats
+  syntax intel=movsw
+
+  form
+    operand   w?    mem:i16     hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   r?    mem:i16     hidden  base=reg1  fixed_segment=ds  overridable=true
+    operand   r?w?  gpr.si:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o16 A5     when rep[2:1] == 1
+    encoding  o16 64 A5  alternate
+    encoding  o16 65 A5  alternate
+
+
+instruction REP_STOSB  category=string  requires=i86  flags=repeat_test_direction  tags=byteop,fixed_base0,rep
+  syntax operands=mem0,reg1 prefix=repeats
+  syntax intel=stosb
+
+  form
+    operand   w?    mem:u8      hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   r?    al          hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  AA     when rep[2:1] == 1
+    encoding  64 AA  alternate
+    encoding  65 AA  alternate
+
+
+instruction REP_STOSD  category=string  requires=i386  flags=repeat_test_direction  tags=fixed_base0,rep
+  syntax att=stos{size}
+  syntax operands=mem0,reg1 prefix=repeats
+  syntax intel=stosd
+
+  form
+    operand   w?    mem:i32     hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   r?    eax         hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o32 AB  when rep[2:1] == 1
+
+
+instruction REP_STOSQ  category=string  requires=longmode  flags=repeat_test_direction  tags=fixed_base0,rep
+  syntax operands=mem0,reg1 prefix=repeats
+  syntax intel=stosq
+
+  form
+    operand   w?    mem:i64     hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   r?    rax         hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  REX.W AB  when rep[2:1] == 1
+
+
+instruction REP_STOSW  category=string  requires=i86  flags=repeat_test_direction  tags=fixed_base0,rep
+  syntax operands=mem0,reg1 prefix=repeats
+  syntax intel=stosw
+
+  form
+    operand   w?    mem:i16     hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    operand   r?    ax          hidden
+    operand   rw?   gpr.cx:asz  hidden  value_kind=count
+    state     rw  ip
+    encoding  o16 AB     when rep[2:1] == 1
+    encoding  o16 64 AB  alternate
+    encoding  o16 65 AB  alternate
+
+
+instruction STOSB  category=string  requires=i86  flags=test_direction  tags=byteop,fixed_base0
+  syntax operands=mem0,reg1
+
+  form
+    operand   w   mem:u8      hidden  base=reg0  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    operand   r   al          hidden
+    encoding  NFx AA
+
+
+instruction STOSD  category=string  requires=i386  flags=test_direction  tags=fixed_base0
+  syntax att=stos{size}
+  syntax operands=mem0,reg1
+
+  form
+    operand   w   mem:i32     hidden  base=reg0  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    operand   r   eax         hidden
+    encoding  o32 NFx AB
+
+
+instruction STOSQ  category=string  requires=longmode  flags=test_direction  tags=fixed_base0
+  syntax operands=mem0,reg1
+
+  form
+    operand   w   mem:i64     hidden  base=reg0  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    operand   r   rax         hidden
+    encoding  NFx REX.W AB
+
+
+instruction STOSW  category=string  requires=i86  flags=test_direction  tags=fixed_base0
+  syntax operands=mem0,reg1
+
+  form
+    operand   w   mem:i16     hidden  base=reg0  fixed_segment=es
+    operand   rw  gpr.di:asz  hidden
+    operand   r   ax          hidden
+    encoding  o16 NFx AB

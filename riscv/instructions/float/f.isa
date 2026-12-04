@@ -1,0 +1,314 @@
+instruction FLW  category=fp_load  requires=f  group=load,fp
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  mem:f32  rs1  displacement=imm
+    encoding  imm[11:0] rs1 010 rd 0000111
+
+
+instruction FSW  category=fp_store  requires=f  group=store,fp
+
+  form
+    operand   r  fpr:f32  rs2
+    operand   w  mem:f32  rs1  displacement=imm
+    encoding  imm[11:5] rs2 rs1 010 imm[4:0] 0100111
+
+
+instruction FMADD.S  category=fp_arithmetic  requires=f_zfinx  flags=fp_arithmetic
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    operand   r  fpr:f32  rs3
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  rs3 00 rs2 rs1 rm rd 1000011
+    alias fmadd.s  when dynamic_rounding
+
+
+instruction FMSUB.S  category=fp_arithmetic  requires=f_zfinx  flags=fp_arithmetic
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    operand   r  fpr:f32  rs3
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  rs3 00 rs2 rs1 rm rd 1000111
+    alias fmsub.s  when dynamic_rounding
+
+
+instruction FNMSUB.S  category=fp_arithmetic  requires=f_zfinx  flags=fp_arithmetic
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    operand   r  fpr:f32  rs3
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  rs3 00 rs2 rs1 rm rd 1001011
+    alias fnmsub.s  when dynamic_rounding
+
+
+instruction FNMADD.S  category=fp_arithmetic  requires=f_zfinx  flags=fp_arithmetic
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    operand   r  fpr:f32  rs3
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  rs3 00 rs2 rs1 rm rd 1001111
+    alias fnmadd.s  when dynamic_rounding
+
+
+instruction FADD.S  category=fp_arithmetic  requires=f_zfinx  flags=fp_arithmetic
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  0000000 rs2 rs1 rm rd 1010011
+    alias fadd.s  when dynamic_rounding
+
+
+instruction FSUB.S  category=fp_arithmetic  requires=f_zfinx  flags=fp_arithmetic
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  0000100 rs2 rs1 rm rd 1010011
+    alias fsub.s  when dynamic_rounding
+
+
+instruction FMUL.S  category=fp_arithmetic  requires=f_zfinx  flags=fp_arithmetic
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  0001000 rs2 rs1 rm rd 1010011
+    alias fmul.s  when dynamic_rounding
+
+
+instruction FDIV.S  category=fp_arithmetic  requires=f_zfinx  flags=fp_divide  group=fp,aif_emulated
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  0001100 rs2 rs1 rm rd 1010011
+    alias fdiv.s  when dynamic_rounding
+
+
+instruction FSQRT.S  category=fp_arithmetic  requires=f_zfinx  flags=fp_root  group=fp,aif_emulated
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  0101100 00000 rs1 rm rd 1010011
+    alias fsqrt.s  when dynamic_rounding
+
+
+instruction FSGNJ.S  category=fp_sign  requires=f_zfinx
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    encoding  0010000 rs2 rs1 000 rd 1010011
+    alias fmv.s  when rs2 == rs1
+
+
+instruction FSGNJN.S  category=fp_sign  requires=f_zfinx
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    encoding  0010000 rs2 rs1 001 rd 1010011
+    alias fneg.s  when rs2 == rs1
+
+
+instruction FSGNJX.S  category=fp_sign  requires=f_zfinx
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    encoding  0010000 rs2 rs1 010 rd 1010011
+    alias fabs.s  when rs2 == rs1
+
+
+instruction FMIN.S  category=fp_compare  requires=f_zfinx  flags=fp_invalid
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    encoding  0010100 rs2 rs1 000 rd 1010011
+
+
+instruction FMAX.S  category=fp_compare  requires=f_zfinx  flags=fp_invalid
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    encoding  0010100 rs2 rs1 001 rd 1010011
+
+
+instruction FCVT.W.S  category=fp_convert  requires=f_zfinx  flags=fp_to_integer
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  1100000 00000 rs1 rm rd 1010011
+    alias fcvt.w.s  when dynamic_rounding
+
+
+instruction FCVT.WU.S  category=fp_convert  requires=f_zfinx  flags=fp_to_integer
+
+  form
+    operand   w  gpr:u32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  1100000 00001 rs1 rm rd 1010011
+    alias fcvt.wu.s  when dynamic_rounding
+
+
+instruction FMV.X.W  category=fp_move  requires=f
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  fpr:f32  rs1
+    encoding  1110000 00000 rs1 000 rd 1010011
+    accept fmv.x.s
+
+
+instruction FEQ.S  category=fp_compare  requires=f_zfinx  flags=fp_invalid
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f32   rs1
+    operand   r  fpr:f32   rs2
+    encoding  1010000 rs2 rs1 010 rd 1010011
+
+
+instruction FLT.S  category=fp_compare  requires=f_zfinx  flags=fp_invalid
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f32   rs1
+    operand   r  fpr:f32   rs2
+    encoding  1010000 rs2 rs1 001 rd 1010011
+
+
+instruction FLE.S  category=fp_compare  requires=f_zfinx  flags=fp_invalid
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f32   rs1
+    operand   r  fpr:f32   rs2
+    encoding  1010000 rs2 rs1 000 rd 1010011
+
+
+instruction FCLASS.S  category=fp_classify  requires=f_zfinx
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f32   rs1
+    encoding  1110000 00000 rs1 001 rd 1010011
+
+
+instruction FCVT.S.W  category=fp_convert  requires=f_zfinx  flags=fp_inexact
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  gpr:i32  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  1101000 00000 rs1 rm rd 1010011
+    alias fcvt.s.w  when dynamic_rounding
+
+
+instruction FCVT.S.WU  category=fp_convert  requires=f_zfinx  flags=fp_inexact
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  1101000 00001 rs1 rm rd 1010011
+    alias fcvt.s.wu  when dynamic_rounding
+
+
+instruction FMV.W.X  category=fp_move  requires=f
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  gpr:u32  rs1
+    encoding  1111000 00000 rs1 000 rd 1010011
+    accept fmv.s.x
+
+
+instruction FCVT.L.S  category=fp_convert  requires=f_zfinx  flags=fp_to_integer  group=fp,aif_emulated
+
+  form
+    operand   w  gpr:i64  rd
+    operand   r  fpr:f32  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  1100000 00010 rs1 rm rd 1010011  when rv64
+    alias fcvt.l.s  when dynamic_rounding
+
+
+instruction FCVT.LU.S  category=fp_convert  requires=f_zfinx  flags=fp_to_integer  group=fp,aif_emulated
+
+  form
+    operand   w  gpr:u64  rd
+    operand   r  fpr:f32  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  1100000 00011 rs1 rm rd 1010011  when rv64
+    alias fcvt.lu.s  when dynamic_rounding
+
+
+instruction FCVT.S.L  category=fp_convert  requires=f_zfinx  flags=fp_inexact  group=fp,aif_emulated
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  gpr:i64  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  1101000 00010 rs1 rm rd 1010011  when rv64
+    alias fcvt.s.l  when dynamic_rounding
+
+
+instruction FCVT.S.LU  category=fp_convert  requires=f_zfinx  flags=fp_inexact  group=fp,aif_emulated
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  gpr:u64  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  1101000 00011 rs1 rm rd 1010011  when rv64
+    alias fcvt.s.lu  when dynamic_rounding

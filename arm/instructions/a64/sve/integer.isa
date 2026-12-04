@@ -1,0 +1,435 @@
+instruction ADD_Z_ZZ  category=arithmetic  requires=sve_or_sme
+  syntax arm=add
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]esize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 000 000 Zn Zd  name=add_z_zz_
+
+
+instruction SUB_Z_ZZ  category=arithmetic  requires=sve_or_sme
+  syntax arm=sub
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]esize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 000 001 Zn Zd  name=sub_z_zz_
+
+
+instruction SQADD_Z_ZZ  category=fixed_point  requires=sve_or_sme
+  syntax arm=sqadd
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]esize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 000 10 0 Zn Zd  name=sqadd_z_zz_
+
+
+instruction SQSUB_Z_ZZ  category=fixed_point  requires=sve_or_sme
+  syntax arm=sqsub
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]esize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 000 11 0 Zn Zd  name=sqsub_z_zz_
+
+
+instruction UQADD_Z_ZZ  category=fixed_point  requires=sve_or_sme
+  syntax arm=uqadd
+
+  form
+    operand   w  z:[vl]uesize  Zd
+    operand   r  z:[vl]uesize  Zn
+    operand   r  z:[vl]uesize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 000 10 1 Zn Zd  name=uqadd_z_zz_
+
+
+instruction UQSUB_Z_ZZ  category=fixed_point  requires=sve_or_sme
+  syntax arm=uqsub
+
+  form
+    operand   w  z:[vl]uesize  Zd
+    operand   r  z:[vl]uesize  Zn
+    operand   r  z:[vl]uesize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 000 11 1 Zn Zd  name=uqsub_z_zz_
+
+
+instruction AND_Z_ZZ  category=logic  requires=sve_or_sme
+  syntax arm=and
+
+  form
+    operand   w  z:[vl]i64  Zd
+    operand   r  z:[vl]i64  Zn
+    operand   r  z:[vl]i64  Zm
+    encoding  a64 000 0010 0 00 1 Zm 001 100 Zn Zd  name=and_z_zz_
+
+
+instruction ORR_Z_ZZ  category=logic  requires=sve_or_sme
+  syntax arm=orr
+
+  form
+    operand   w  z:[vl]i64  Zd
+    operand   r  z:[vl]i64  Zn
+    operand   r  z:[vl]i64  Zm
+    encoding  a64 000 0010 0 01 1 Zm 001 100 Zn Zd  name=orr_z_zz_
+    alias mov  when Zn == Zm
+
+
+instruction EOR_Z_ZZ  category=logic  requires=sve_or_sme
+  syntax arm=eor
+
+  form
+    operand   w  z:[vl]i64  Zd
+    operand   r  z:[vl]i64  Zn
+    operand   r  z:[vl]i64  Zm
+    encoding  a64 000 0010 0 10 1 Zm 001 100 Zn Zd  name=eor_z_zz_
+
+
+instruction BIC_Z_ZZ  category=logic  requires=sve_or_sme
+  syntax arm=bic
+
+  form
+    operand   w  z:[vl]i64  Zd
+    operand   r  z:[vl]i64  Zn
+    operand   r  z:[vl]i64  Zm
+    encoding  a64 000 0010 0 11 1 Zm 001 100 Zn Zd  name=bic_z_zz_
+
+
+instruction AND_Z_ZI  category=logic  requires=sve_or_sme
+  syntax arm=and
+
+  form
+    operand   rw  z:[vl]u64      Zdn
+    operand   r   imm:bitmask64  imm13.bitmask
+    encoding  a64 000 0010 1 10 00 00 imm13 Zdn  name=and_z_zi_  when imm13[5:0] != 63 & (imm13[5:0] not in {31,47,55,59,61,62} | imm13[12] == 1)
+    accept bic
+
+
+instruction ORR_Z_ZI  category=logic  requires=sve_or_sme
+  syntax arm=orr
+
+  form
+    operand   rw  z:[vl]u64      Zdn
+    operand   r   imm:bitmask64  imm13.bitmask
+    encoding  a64 000 0010 1 00 00 00 imm13 Zdn  name=orr_z_zi_  when imm13[5:0] != 63 & (imm13[5:0] not in {31,47,55,59,61,62} | imm13[12] == 1)
+    accept orn
+
+
+instruction EOR_Z_ZI  category=logic  requires=sve_or_sme
+  syntax arm=eor
+
+  form
+    operand   rw  z:[vl]u64      Zdn
+    operand   r   imm:bitmask64  imm13.bitmask
+    encoding  a64 000 0010 1 01 00 00 imm13 Zdn  name=eor_z_zi_  when imm13[5:0] != 63 & (imm13[5:0] not in {31,47,55,59,61,62} | imm13[12] == 1)
+    accept eon
+
+
+instruction DUPM_Z_I  category=move  requires=sve_or_sme
+  syntax arm=dupm
+
+  form
+    operand   w  z:[vl]u64      Zd
+    operand   r  imm:bitmask64  imm13.bitmask
+    encoding  a64 000 0010 1 11 00 00 imm13 Zd  name=dupm_z_i_  when imm13[5:0] != 63 & (imm13[5:0] not in {31,47,55,59,61,62} | imm13[12] == 1)
+    alias mov  when imm13.shifted_byte == 0
+
+
+instruction ADR_Z_AZ  category=address  requires=sve  group=fp,sve,nonstreaming
+  syntax arm=adr
+
+  form
+    operand   w  z:[vl]u64  Zd
+    operand   r  z:[vl]u64  Zn
+    operand   r  z:[vl]i32  Zm  stride=64
+    operand   r  imm:u2     msz
+    encoding  a64 000 0010 0 00 1 Zm 1010 msz Zn Zd  name=adr_z_az_d_s32_scaled
+
+  form
+    operand   w  z:[vl]u64  Zd
+    operand   r  z:[vl]u64  Zn
+    operand   r  z:[vl]u32  Zm  stride=64
+    operand   r  imm:u2     msz
+    encoding  a64 000 0010 0 01 1 Zm 1010 msz Zn Zd  name=adr_z_az_d_u32_scaled
+
+  form
+    operand   w  z:[vl]uesize.sz  Zd
+    operand   r  z:[vl]uesize.sz  Zn
+    operand   r  z:[vl]uesize.sz  Zm
+    operand   r  imm:u2           msz
+    encoding  a64 000 0010 0 1 sz 1 Zm 1010 msz Zn Zd  name=adr_z_az_sd_same_scaled
+
+
+instruction ASR_Z_ZW  category=shift  requires=sve_or_sme
+  syntax arm=asr
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]i64    Zm
+    encoding  a64 000 0010 0 size 1 Zm 100 0 0 0 Zn Zd  name=asr_z_zw_  when size != 3
+
+
+instruction LSL_Z_ZW  category=shift  requires=sve_or_sme
+  syntax arm=lsl
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]i64    Zm
+    encoding  a64 000 0010 0 size 1 Zm 100 0 11 Zn Zd  name=lsl_z_zw_  when size != 3
+
+
+instruction LSR_Z_ZW  category=shift  requires=sve_or_sme
+  syntax arm=lsr
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]i64    Zm
+    encoding  a64 000 0010 0 size 1 Zm 100 0 0 1 Zn Zd  name=lsr_z_zw_  when size != 3
+
+
+instruction ASR_Z_ZI  category=shift  requires=sve_or_sme
+  syntax arm=asr
+
+  form
+    operand   w  z:[vl]esize.tszh.tszl  Zd
+    operand   r  z:[vl]esize.tszh.tszl  Zn
+    operand   r  imm:u7                 rshift.tsz
+    encoding  a64 000 0010 0 tszh:2 1 tszl imm3 100 1 0 0 Zn Zd  name=asr_z_zi_  when tszh != 0 | tszl != 0
+
+
+instruction LSL_Z_ZI  category=shift  requires=sve_or_sme
+  syntax arm=lsl
+
+  form
+    operand   w  z:[vl]esize.tszh.tszl  Zd
+    operand   r  z:[vl]esize.tszh.tszl  Zn
+    operand   r  imm:u6                 lshift.tsz
+    encoding  a64 000 0010 0 tszh:2 1 tszl imm3 100 1 11 Zn Zd  name=lsl_z_zi_  when tszh != 0 | tszl != 0
+
+
+instruction LSR_Z_ZI  category=shift  requires=sve_or_sme
+  syntax arm=lsr
+
+  form
+    operand   w  z:[vl]esize.tszh.tszl  Zd
+    operand   r  z:[vl]esize.tszh.tszl  Zn
+    operand   r  imm:u7                 rshift.tsz
+    encoding  a64 000 0010 0 tszh:2 1 tszl imm3 100 1 0 1 Zn Zd  name=lsr_z_zi_  when tszh != 0 | tszl != 0
+
+
+instruction FTSSEL_Z_ZZ  category=fp_arithmetic  requires=sve  group=fp,sve,nonstreaming
+  syntax arm=ftssel
+  state     r  FPCR
+
+  form
+    operand   w  z:[vl]fesize  Zd
+    operand   r  z:[vl]fesize  Zn
+    operand   r  z:[vl]fesize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 1011 0 0 Zn Zd  name=ftssel_z_zz_  when size != 0
+
+
+instruction FEXPA_Z_Z  category=fp_arithmetic  requires=sve_or_ssve_fexpa  group=fp,sve,nonstreaming
+  syntax arm=fexpa
+
+  form
+    operand   w  z:[vl]fesize  Zd
+    operand   r  z:[vl]fesize  Zn
+    encoding  a64 000 0010 0 size 1 00000 1011 10 Zn Zd  name=fexpa_z_z_  when size != 0
+
+
+instruction MOVPRFX_Z_Z  category=move  requires=sve_or_sme
+  syntax arm=movprfx
+
+  form
+    operand   w  z  Zd
+    operand   r  z  Zn
+    encoding  a64 000 0010 0 00 1 00000 1011 11 Zn Zd  name=movprfx_z_z_
+
+
+instruction SEL_Z_P_ZZ  category=move  requires=sve_or_sme
+  syntax arm=sel
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  p            Pv
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]esize  Zm
+    encoding  a64 000 0010 1 size 1 Zm 11 Pv Zn Zd  name=sel_z_p_zz_
+    alias mov  when Zd == Zm
+
+
+instruction ADDPT_Z_ZZ  category=arithmetic  requires=sve_cpa
+  syntax arm=addpt
+
+  form
+    operand   w  z:[vl]i64  Zd
+    operand   r  z:[vl]i64  Zn
+    operand   r  z:[vl]i64  Zm
+    encoding  a64 000 0010 0 11 1 Zm 000 010 Zn Zd  name=addpt_z_zz_
+
+
+instruction SUBPT_Z_ZZ  category=arithmetic  requires=sve_cpa
+  syntax arm=subpt
+
+  form
+    operand   w  z:[vl]i64  Zd
+    operand   r  z:[vl]i64  Zn
+    operand   r  z:[vl]i64  Zm
+    encoding  a64 000 0010 0 11 1 Zm 000 011 Zn Zd  name=subpt_z_zz_
+
+
+instruction XAR_Z_ZZI  category=crypto  requires=sve2_or_sme
+  syntax arm=xar
+
+  form
+    operand   rw  z:[vl]esize.tszh.tszl  Zdn
+    operand   r   z:[vl]esize.tszh.tszl  Zm
+    operand   r   imm:u7                 rshift.tsz
+    encoding  a64 000 0010 0 tszh:2 1 tszl imm3 001 101 Zm Zdn  name=xar_z_zzi_  when tszh != 0 | tszl != 0
+
+
+instruction EOR3_Z_ZZZ  category=crypto  requires=sve2_or_sme
+  syntax arm=eor3
+
+  form
+    operand   rw  z:[vl]i64  Zdn
+    operand   r   z:[vl]i64  Zm
+    operand   r   z:[vl]i64  Zk
+    encoding  a64 000 0010 0 00 1 Zm 001 11 0 Zk:5 Zdn  name=eor3_z_zzz_
+
+
+instruction BCAX_Z_ZZZ  category=crypto  requires=sve2_or_sme
+  syntax arm=bcax
+
+  form
+    operand   rw  z:[vl]i64  Zdn
+    operand   r   z:[vl]i64  Zm
+    operand   r   z:[vl]i64  Zk
+    encoding  a64 000 0010 0 01 1 Zm 001 11 0 Zk:5 Zdn  name=bcax_z_zzz_
+
+
+instruction BSL_Z_ZZZ  category=logic  requires=sve2_or_sme
+  syntax arm=bsl
+
+  form
+    operand   rw  z:[vl]i64  Zdn
+    operand   r   z:[vl]i64  Zm
+    operand   r   z:[vl]i64  Zk
+    encoding  a64 000 0010 0 00 1 Zm 001 11 1 Zk:5 Zdn  name=bsl_z_zzz_
+
+
+instruction BSL1N_Z_ZZZ  category=logic  requires=sve2_or_sme
+  syntax arm=bsl1n
+
+  form
+    operand   rw  z:[vl]i64  Zdn
+    operand   r   z:[vl]i64  Zm
+    operand   r   z:[vl]i64  Zk
+    encoding  a64 000 0010 0 01 1 Zm 001 11 1 Zk:5 Zdn  name=bsl1n_z_zzz_
+
+
+instruction BSL2N_Z_ZZZ  category=logic  requires=sve2_or_sme
+  syntax arm=bsl2n
+
+  form
+    operand   rw  z:[vl]i64  Zdn
+    operand   r   z:[vl]i64  Zm
+    operand   r   z:[vl]i64  Zk
+    encoding  a64 000 0010 0 10 1 Zm 001 11 1 Zk:5 Zdn  name=bsl2n_z_zzz_
+
+
+instruction NBSL_Z_ZZZ  category=logic  requires=sve2_or_sme
+  syntax arm=nbsl
+
+  form
+    operand   rw  z:[vl]i64  Zdn
+    operand   r   z:[vl]i64  Zm
+    operand   r   z:[vl]i64  Zk
+    encoding  a64 000 0010 0 11 1 Zm 001 11 1 Zk:5 Zdn  name=nbsl_z_zzz_
+
+
+instruction MUL_Z_ZZ  category=multiply  requires=sve2_or_sme
+  syntax arm=mul
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]esize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 011 0 00 Zn Zd  name=mul_z_zz_
+
+
+instruction PMUL_Z_ZZ  category=multiply  requires=sve2_or_sme
+  syntax arm=pmul
+
+  form
+    operand   w  z:[vl]i8  Zd
+    operand   r  z:[vl]i8  Zn
+    operand   r  z:[vl]i8  Zm
+    encoding  a64 000 0010 0 00 1 Zm 011 0 01 Zn Zd  name=pmul_z_zz_
+
+
+instruction SMULH_Z_ZZ  category=multiply  requires=sve2_or_sme
+  syntax arm=smulh
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]esize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 011 0 1 0 Zn Zd  name=smulh_z_zz_
+
+
+instruction UMULH_Z_ZZ  category=multiply  requires=sve2_or_sme
+  syntax arm=umulh
+
+  form
+    operand   w  z:[vl]uesize  Zd
+    operand   r  z:[vl]uesize  Zn
+    operand   r  z:[vl]uesize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 011 0 1 1 Zn Zd  name=umulh_z_zz_
+
+
+instruction SQDMULH_Z_ZZ  category=fixed_point  requires=sve2_or_sme
+  syntax arm=sqdmulh
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]esize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 011 10 0 Zn Zd  name=sqdmulh_z_zz_
+
+
+instruction SQRDMULH_Z_ZZ  category=fixed_point  requires=sve2_or_sme
+  syntax arm=sqrdmulh
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]esize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 011 10 1 Zn Zd  name=sqrdmulh_z_zz_
+
+
+instruction ADDQP_Z_ZZ  category=arithmetic  requires=sve2p3_or_sme2p3
+  syntax arm=addqp
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]esize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 011 110 Zn Zd  name=addqp_z_zz_
+
+
+instruction ADDSUBP_Z_ZZ  category=arithmetic  requires=sve2p3_or_sme2p3
+  syntax arm=addsubp
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  z:[vl]esize  Zn
+    operand   r  z:[vl]esize  Zm
+    encoding  a64 000 0010 0 size 1 Zm 011 111 Zn Zd  name=addsubp_z_zz_

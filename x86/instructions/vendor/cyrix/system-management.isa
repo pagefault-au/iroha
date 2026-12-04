@@ -1,0 +1,144 @@
+instruction SVDC  category=system  requires=cyrix_smm  flags=unchanged  ud=v8086
+
+  form MEM80_SEG
+    operand   w  mem:cyrix_segment_image  rm
+    operand   r  seg:segment_selector     reg
+    state     -  ES.BASE ES.LIMIT ES.ATTR
+      when reg == 0 -> r
+    state     -  SS.BASE SS.LIMIT SS.ATTR
+      when reg == 2 -> r
+    state     -  DS.BASE DS.LIMIT DS.ATTR
+      when reg == 3 -> r
+    state     -  FS.BASE FS.LIMIT FS.ATTR
+      when reg == 4 -> r
+    state     -  GS.BASE GS.LIMIT GS.ATTR
+      when reg == 5 -> r
+    encoding  NP 0F 78 /r  when reg in {0,2,3,4,5}
+
+
+instruction RSDC  category=system  requires=cyrix_smm  flags=unchanged  ud=v8086
+
+  form SEG_MEM80
+    operand   w  seg:segment_selector     reg
+    operand   r  mem:cyrix_segment_image  rm
+    state     -  ES.BASE ES.LIMIT ES.ATTR
+      when reg == 0 -> w
+    state     -  SS.BASE SS.LIMIT SS.ATTR
+      when reg == 2 -> w
+    state     -  DS.BASE DS.LIMIT DS.ATTR
+      when reg == 3 -> w
+    state     -  FS.BASE FS.LIMIT FS.ATTR
+      when reg == 4 -> w
+    state     -  GS.BASE GS.LIMIT GS.ATTR
+      when reg == 5 -> w
+    encoding  NP 0F 79 /r  when reg in {0,2,3,4,5}
+
+
+instruction SVLDT  category=system  requires=cyrix_smm  flags=unchanged  ud=v8086
+
+  form MEM80
+    operand   w  mem:cyrix_segment_image  rm
+    operand   r  ldtr                     hidden
+    state     r  LDTR.BASE LDTR.LIMIT LDTR.ATTR
+    encoding  NP 0F 7A /0
+
+
+instruction RSLDT  category=system  requires=cyrix_smm  flags=unchanged  ud=v8086
+
+  form MEM80
+    operand   r  mem:cyrix_segment_image  rm
+    operand   w  ldtr                     hidden
+    state     w  LDTR.BASE LDTR.LIMIT LDTR.ATTR
+    encoding  NP 0F 7B /0
+
+
+instruction SVTS  category=system  requires=cyrix_smm  flags=unchanged  ud=v8086
+
+  form MEM80
+    operand   w  mem:cyrix_segment_image  rm
+    operand   r  tr                       hidden
+    state     r  TR.BASE TR.LIMIT TR.ATTR
+    encoding  NP 0F 7C /0
+
+
+instruction RSTS  category=system  requires=cyrix_smm  flags=unchanged  ud=v8086
+
+  form MEM80
+    operand   r  mem:cyrix_segment_image  rm
+    operand   w  tr                       hidden
+    state     w  TR.BASE TR.LIMIT TR.ATTR
+    encoding  NP 0F 7D /0
+
+
+instruction RDSHR  category=system_register  requires=cyrix_smhr  flags=unchanged  ud=v8086  when (bitness == 16 & osz == 1 | bitness == 32 & osz == 0)
+  state     r  CYRIX.SMHR
+
+  form GPR32
+    operand   w  gpr:u32  rm
+    encoding  NFx 0F 36 /0
+
+  form MEM32
+    operand   w  mem:u32  rm
+    encoding  NFx 0F 36 /0
+
+
+instruction WRSHR  category=system_register  requires=cyrix_smhr  flags=unchanged  ud=v8086  when (bitness == 16 & osz == 1 | bitness == 32 & osz == 0)
+  state     w  CYRIX.SMHR
+
+  form GPR32
+    operand   r  gpr:u32  rm
+    encoding  NFx 0F 37 /0
+
+  form MEM32
+    operand   r  mem:u32  rm
+    encoding  NFx 0F 37 /0
+
+
+instruction SMINT  category=system  requires=cyrix_smint  flags=cyrix_smm_entry  group=cyrix_smm  when not64
+  state     rw  cs CS.BASE CS.LIMIT CS.ATTR cr0 dr7 SMM
+  state     w   NMI.BLOCKED CYRIX.SMM_HEADER
+  context   r  CPL
+
+  form
+    operand   rw  eip  hidden
+    state     rw?  CYRIX.CCR6 CYRIX.SMHR
+    encoding  NP 0F 38  when feature.cyrix_smint == 1
+
+  form 0F7E  requires=cyrix_smint_7e
+    operand   rw  eip  hidden
+    encoding  NP 0F 7E  when feature.cyrix_smint_7e == 1
+
+
+instruction BB0_RESET  category=system  requires=mediagx  flags=unchanged
+
+  form
+    state     r  GX.BB0_BASE GX.GCR
+    state     w  GX.BB0_POINTER
+    encoding  NP 0F 3A
+
+
+instruction BB1_RESET  category=system  requires=mediagx  flags=unchanged
+
+  form
+    state     r  GX.BB1_BASE GX.GCR
+    state     w  GX.BB1_POINTER
+    encoding  NP 0F 3B
+
+
+instruction CPU_WRITE  category=system_register  requires=mediagx  flags=unchanged
+
+  form
+    operand   r  ebx  hidden
+    operand   r  eax  hidden
+    state     r  GX.GCR
+    state     w  GX.CPU_REGISTERS
+    encoding  NP 0F 3C
+
+
+instruction CPU_READ  category=system_register  requires=mediagx  flags=unchanged
+
+  form
+    operand   r  ebx  hidden
+    operand   w  eax  hidden
+    state     r  GX.GCR GX.CPU_REGISTERS
+    encoding  NP 0F 3D

@@ -1,0 +1,164 @@
+instruction VMV.V.V  category=move  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]usew  rd
+    operand   r   vr:[vl]usew  rs1
+    encoding  010111 1 00000 rs1 000 rd 1010111
+
+
+instruction VMV1R.V  category=move  requires=zve32x  group=vector_vtype
+
+  form
+    operand   w  vr  rd
+    operand   r  vr  rs2
+    encoding  100111 1 rs2 00000 011 rd 1010111
+
+
+instruction VMV2R.V  category=move  requires=zve32x  group=vector_vtype
+
+  form
+    operand   w  vr  rd
+    operand   r  vr  rs2
+    encoding  100111 1 rs2 00001 011 rd 1010111  rules=odd_pair
+
+
+instruction VMV4R.V  category=move  requires=zve32x  group=vector_vtype
+
+  form
+    operand   w  vr  rd
+    operand   r  vr  rs2
+    encoding  100111 1 rs2 00011 011 rd 1010111  rules=groups_of_four
+
+
+instruction VMV8R.V  category=move  requires=zve32x  group=vector_vtype
+
+  form
+    operand   w  vr  rd
+    operand   r  vr  rs2
+    encoding  100111 1 rs2 00111 011 rd 1010111  rules=groups_of_eight
+
+
+instruction VMV.V.X  category=move  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]usew  rd
+    operand   r   gpr:xlen     rs1
+    encoding  010111 1 00000 rs1 100 rd 1010111
+
+
+instruction VMV.V.I  category=move  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]sew  rd
+    operand   r   imm:i5      imm
+    encoding  010111 1 00000 imm[4:0] 011 rd 1010111
+
+
+instruction VMV.X.S  category=move  requires=zve32x  group=vector_vtype
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  vr:sew    rs2
+    encoding  010000 1 rs2 00000 010 rd 1010111
+
+
+instruction VMV.S.X  category=move  requires=zve32x
+
+  form
+    operand   w?  vr:sew    rd
+    operand   r   gpr:xlen  rs1
+    encoding  010000 1 00000 rs1 110 rd 1010111
+
+
+instruction VMERGE.VVM  category=move  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]usew   rd
+    operand   r   vr:[vl]usew   rs2
+    operand   r   vr:[vl]usew   rs1
+    operand   r   vr.v0:[vl]b1
+    encoding  010111 0 rs2 rs1 000 rd 1010111  rules=masked_into_v0
+
+
+instruction VMERGE.VXM  category=move  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]usew   rd
+    operand   r   vr:[vl]usew   rs2
+    operand   r   gpr:xlen      rs1
+    operand   r   vr.v0:[vl]b1
+    encoding  010111 0 rs2 rs1 100 rd 1010111  rules=masked_into_v0
+
+
+instruction VMERGE.VIM  category=move  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]usew   rd
+    operand   r   vr:[vl]usew   rs2
+    operand   r   imm:i5        imm
+    operand   r   vr.v0:[vl]b1
+    encoding  010111 0 rs2 imm[4:0] 011 rd 1010111  rules=masked_into_v0
+
+
+instruction VFMERGE.VFM  category=move  requires=zve32f
+
+  form
+    operand   w?  vr:[vl]fsew   rd
+    operand   r   vr:[vl]fsew   rs2
+    operand   r   fpr:fsew      rs1
+    operand   r   vr.v0:[vl]b1
+    encoding  010111 0 rs2 rs1 101 rd 1010111  rules=masked_into_v0
+
+
+instruction VZEXT.VF8  category=convert  requires=zve32x
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r     vr:[vl]usewo  rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010010 vm rs2 00010 010 rd 1010111  rules=masked_into_v0
+
+
+instruction VSEXT.VF8  category=convert  requires=zve32x
+
+  form
+    operand   w?    vr:[vl]sew    rd
+    operand   r     vr:[vl]sewo   rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010010 vm rs2 00011 010 rd 1010111  rules=masked_into_v0
+
+
+instruction VZEXT.VF4  category=convert  requires=zve32x
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r     vr:[vl]usewq  rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010010 vm rs2 00100 010 rd 1010111  rules=masked_into_v0
+
+
+instruction VSEXT.VF4  category=convert  requires=zve32x
+
+  form
+    operand   w?    vr:[vl]sew    rd
+    operand   r     vr:[vl]sewq   rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010010 vm rs2 00101 010 rd 1010111  rules=masked_into_v0
+
+
+instruction VZEXT.VF2  category=convert  requires=zve32x
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r     vr:[vl]usewh  rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010010 vm rs2 00110 010 rd 1010111  rules=masked_into_v0
+
+
+instruction VSEXT.VF2  category=convert  requires=zve32x
+
+  form
+    operand   w?    vr:[vl]sew    rd
+    operand   r     vr:[vl]sewh   rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010010 vm rs2 00111 010 rd 1010111  rules=masked_into_v0

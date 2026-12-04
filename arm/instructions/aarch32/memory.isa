@@ -1,0 +1,1399 @@
+instruction STRH_R  category=store  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=strh
+
+  form
+    syntax assembly=regoff
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u16  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 0 0 Rn Rt (0)(0)(0)(0) 1 01 1 Rm  name=STRH_r_A1_off
+
+  form
+    syntax assembly=regpost
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u16  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 0 U 0 0 0 Rn Rt (0)(0)(0)(0) 1 01 1 Rm  name=STRH_r_A1_post  rules=writeback_overlap
+
+  form
+    syntax assembly=regpre
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u16  base=reg1  index=reg2
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 1 0 Rn Rt (0)(0)(0)(0) 1 01 1 Rm  name=STRH_r_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=register
+    operand   r  core:32  Rt
+    operand   w  mem:u16  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  t16 0101 0 0 1 Rm Rn Rt  name=STRH_r_T1
+
+  form
+    syntax assembly=shifted
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u16  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   imm2
+    encoding  t32 111 1100 00 01 0 Rn Rt 000000 imm2 Rm  name=STRH_r_T2  when Rn != 15
+
+
+instruction LDRD_R  category=load  requires=aa32  group=memory32  flags=test_nzcv  rules=odd_pair,pair_ends_at_pc,offset_is_data,offset_is_data_next
+  syntax arm=ldrd
+
+  form
+    operand   w  core:32  Rt  group=2
+    operand   r  mem:u64  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 0 0 Rn Rt (0)(0)(0)(0) 1 10 1 Rm  name=LDRD_r_A1_off
+
+  form
+    operand   w   core:32  Rt  group=2
+    operand   r   mem:u64  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 0 U 0 0 0 Rn Rt (0)(0)(0)(0) 1 10 1 Rm  name=LDRD_r_A1_post  rules=writeback_overlap,writeback_overlap_next
+
+  form
+    operand   w   core:32  Rt  group=2
+    operand   r   mem:u64  base=reg1  index=reg2
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 1 0 Rn Rt (0)(0)(0)(0) 1 10 1 Rm  name=LDRD_r_A1_pre  rules=writeback_overlap,writeback_overlap_next
+
+
+instruction STRD_R  category=store  requires=aa32  group=memory32  flags=test_nzcv  rules=odd_pair,pair_ends_at_pc
+  syntax arm=strd
+
+  form
+    operand   r  core:32  Rt  group=2
+    operand   w  mem:u64  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 0 0 Rn Rt (0)(0)(0)(0) 1 11 1 Rm  name=STRD_r_A1_off
+
+  form
+    operand   r   core:32  Rt  group=2
+    operand   w   mem:u64  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 0 U 0 0 0 Rn Rt (0)(0)(0)(0) 1 11 1 Rm  name=STRD_r_A1_post  rules=writeback_overlap,writeback_overlap_next
+
+  form
+    operand   r   core:32  Rt  group=2
+    operand   w   mem:u64  base=reg1  index=reg2
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 1 0 Rn Rt (0)(0)(0)(0) 1 11 1 Rm  name=STRD_r_A1_pre  rules=writeback_overlap,writeback_overlap_next
+
+
+instruction LDRH_R  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldrh
+
+  form
+    syntax assembly=regoff
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u16  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 0 1 Rn Rt (0)(0)(0)(0) 1 01 1 Rm  name=LDRH_r_A1_off
+
+  form
+    syntax assembly=regpost
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 0 U 0 0 1 Rn Rt (0)(0)(0)(0) 1 01 1 Rm  name=LDRH_r_A1_post  rules=writeback_overlap
+
+  form
+    syntax assembly=regpre
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1  index=reg2
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 1 1 Rn Rt (0)(0)(0)(0) 1 01 1 Rm  name=LDRH_r_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=register
+    operand   w  core:32  Rt
+    operand   r  mem:u16  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  t16 0101 1 0 1 Rm Rn Rt  name=LDRH_r_T1
+
+  form
+    syntax assembly=shifted
+    operand   w  core:32  Rt
+    operand   r  mem:u16  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   imm2
+    encoding  t32 111 1100 00 01 1 Rn Rt 000000 imm2 Rm  name=LDRH_r_T2  when Rn != 15 & Rt != 15
+
+
+instruction LDRSB_R  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldrsb
+
+  form
+    syntax assembly=regoff
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u8   base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 0 1 Rn Rt (0)(0)(0)(0) 1 10 1 Rm  name=LDRSB_r_A1_off
+
+  form
+    syntax assembly=regpost
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 0 U 0 0 1 Rn Rt (0)(0)(0)(0) 1 10 1 Rm  name=LDRSB_r_A1_post  rules=writeback_overlap
+
+  form
+    syntax assembly=regpre
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1  index=reg2
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 1 1 Rn Rt (0)(0)(0)(0) 1 10 1 Rm  name=LDRSB_r_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=register
+    operand   w  core:32  Rt
+    operand   r  mem:u8   base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  t16 0101 0 1 1 Rm Rn Rt  name=LDRSB_r_T1
+
+  form
+    syntax assembly=shifted
+    operand   w  core:32  Rt
+    operand   r  mem:u8   base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   imm2
+    encoding  t32 111 1100 10 00 1 Rn Rt 000000 imm2 Rm  name=LDRSB_r_T2  when Rn != 15 & Rt != 15
+
+
+instruction LDRSH_R  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldrsh
+
+  form
+    syntax assembly=regoff
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u16  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 0 1 Rn Rt (0)(0)(0)(0) 1 11 1 Rm  name=LDRSH_r_A1_off
+
+  form
+    syntax assembly=regpost
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 0 U 0 0 1 Rn Rt (0)(0)(0)(0) 1 11 1 Rm  name=LDRSH_r_A1_post  rules=writeback_overlap
+
+  form
+    syntax assembly=regpre
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1  index=reg2
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 000 1 U 0 1 1 Rn Rt (0)(0)(0)(0) 1 11 1 Rm  name=LDRSH_r_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=register
+    operand   w  core:32  Rt
+    operand   r  mem:u16  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  t16 0101 1 1 1 Rm Rn Rt  name=LDRSH_r_T1
+
+  form
+    syntax assembly=shifted
+    operand   w  core:32  Rt
+    operand   r  mem:u16  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   imm2
+    encoding  t32 111 1100 10 01 1 Rn Rt 000000 imm2 Rm  name=LDRSH_r_T2  when Rn != 15 & Rt != 15
+
+
+instruction STRHT  category=store  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u16  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 00 0 0 U 0 1 0 Rn Rt (0)(0)(0)(0) 1 01 1 Rm  name=STRHT_A2  rules=writeback_overlap
+
+  form
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u16  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm4.hl
+    encoding  a32 cond 00 0 0 U 1 1 0 Rn Rt imm4H 1 01 1 imm4L  name=STRHT_A1  rules=writeback_overlap
+
+  form
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u16  base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 00 01 0 Rn Rt 1110 imm8  name=STRHT_T1  when Rn != 15
+
+
+instruction LDRHT  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 00 0 0 U 0 1 1 Rn Rt (0)(0)(0)(0) 1 01 1 Rm  name=LDRHT_A2  rules=writeback_overlap
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm4.hl
+    encoding  a32 cond 00 0 0 U 1 1 1 Rn Rt imm4H 1 01 1 imm4L  name=LDRHT_A1  rules=writeback_overlap
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u16  base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 00 01 1 Rn Rt 1110 imm8  name=LDRHT_T1  when Rn != 15
+
+
+instruction LDRSBT  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 00 0 0 U 0 1 1 Rn Rt (0)(0)(0)(0) 1 10 1 Rm  name=LDRSBT_A2  rules=writeback_overlap
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm4.hl
+    encoding  a32 cond 00 0 0 U 1 1 1 Rn Rt imm4H 1 10 1 imm4L  name=LDRSBT_A1  rules=writeback_overlap
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u8   base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 10 00 1 Rn Rt 1110 imm8  name=LDRSBT_T1  when Rn != 15
+
+
+instruction LDRSHT  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 00 0 0 U 0 1 1 Rn Rt (0)(0)(0)(0) 1 11 1 Rm  name=LDRSHT_A2  rules=writeback_overlap
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm4.hl
+    encoding  a32 cond 00 0 0 U 1 1 1 Rn Rt imm4H 1 11 1 imm4L  name=LDRSHT_A1  rules=writeback_overlap
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u16  base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 10 01 1 Rn Rt 1110 imm8  name=LDRSHT_T1  when Rn != 15
+
+
+instruction LDRD_L  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldrd
+
+  form
+    operand   w  core:32  Rt  group=2
+    operand   r  mem:u64  base=reg1  displacement=imm4.hl
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  a32 cond 00 0 (1) U 1 (0) 0 1111 Rt imm4H 1 10 1 imm4L  name=LDRD_l_A1  rules=odd_pair,pair_ends_at_pc
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   w  core:32  Rt2  nopc
+    operand   r  mem:u64  base=reg2  displacement=imm8.x4
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  t32 111 0100 P U 1 W 1 1111 Rt Rt2 imm8  name=LDRD_l_T1  rules=ldpoverlap,literal_writeback  when P == 1 | W == 1
+
+
+instruction LDRH_L  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldrh
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u16  base=reg1  displacement=imm4.hl
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  a32 cond 00 0 P U 1 W 1 1111 Rt imm4H 1 01 1 imm4L  name=LDRH_l_A1  rules=literal_post_index,literal_writeback  when (P == 1 | W == 0)
+
+  form
+    operand   w  core:32  Rt
+    operand   r  mem:u16  base=reg1  displacement=imm12
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  t32 111 1100 0 U 01 1 1111 Rt imm12  name=LDRH_l_T1  when Rt != 15
+
+
+instruction LDRSB_L  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldrsb
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u8   base=reg1  displacement=imm4.hl
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  a32 cond 00 0 P U 1 W 1 1111 Rt imm4H 1 10 1 imm4L  name=LDRSB_l_A1  rules=literal_post_index,literal_writeback  when (P == 1 | W == 0)
+
+  form
+    operand   w  core:32  Rt
+    operand   r  mem:u8   base=reg1  displacement=imm12
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  t32 111 1100 1 U 00 1 1111 Rt imm12  name=LDRSB_l_T1  when Rt != 15
+
+
+instruction LDRSH_L  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldrsh
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u16  base=reg1  displacement=imm4.hl
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  a32 cond 00 0 P U 1 W 1 1111 Rt imm4H 1 11 1 imm4L  name=LDRSH_l_A1  rules=literal_post_index,literal_writeback  when (P == 1 | W == 0)
+
+  form
+    operand   w  core:32  Rt
+    operand   r  mem:u16  base=reg1  displacement=imm12
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  t32 111 1100 1 U 01 1 1111 Rt imm12  name=LDRSH_l_T1  when Rt != 15
+
+
+instruction LDRD_I  category=load  requires=aa32  group=memory32  flags=test_nzcv  when Rn != 15
+  syntax arm=ldrd
+
+  form
+    operand   w  core:32  Rt  group=2
+    operand   r  mem:u64  base=reg1  displacement=imm4.hl
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 000 1 U 1 0 0 Rn Rt imm4H 1 10 1 imm4L  name=LDRD_i_A1_off  rules=odd_pair,pair_ends_at_pc
+
+  form
+    operand   w   core:32  Rt  group=2
+    operand   r   mem:u64  base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm4.hl
+    encoding  a32 cond 000 0 U 1 0 0 Rn Rt imm4H 1 10 1 imm4L  name=LDRD_i_A1_post  rules=odd_pair,writeback_overlap,writeback_overlap_next,pair_ends_at_pc
+
+  form
+    operand   w   core:32  Rt  group=2
+    operand   r   mem:u64  base=reg1  displacement=imm4.hl
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  a32 cond 000 1 U 1 1 0 Rn Rt imm4H 1 10 1 imm4L  name=LDRD_i_A1_pre  rules=odd_pair,writeback_overlap,writeback_overlap_next,pair_ends_at_pc
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   w   core:32  Rt2  nopc
+    operand   r   mem:u64  base=reg2
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u10  imm8.x4
+    encoding  t32 1110100 0 U 1 1 1 Rn Rt Rt2 imm8  name=LDRD_i_T1_post  rules=writeback_overlap,writeback_overlap_second,ldpoverlap
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   w  core:32  Rt2  nopc
+    operand   r  mem:u64  base=reg2  displacement=imm8.x4
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  t32 1110100 1 U 1 0 1 Rn Rt Rt2 imm8  name=LDRD_i_T1_off  rules=ldpoverlap
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   w   core:32  Rt2  nopc
+    operand   r   mem:u64  base=reg2  displacement=imm8.x4
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  t32 1110100 1 U 1 1 1 Rn Rt Rt2 imm8  name=LDRD_i_T1_pre  rules=writeback_overlap,writeback_overlap_second,ldpoverlap
+
+
+instruction STRH_I  category=store  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=strh
+
+  form
+    syntax assembly=offset
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u16  base=reg1  displacement=imm4.hl
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 000 1 U 1 0 0 Rn Rt imm4H 1 01 1 imm4L  name=STRH_i_A1_off
+
+  form
+    syntax assembly=post
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u16  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm4.hl
+    encoding  a32 cond 000 0 U 1 0 0 Rn Rt imm4H 1 01 1 imm4L  name=STRH_i_A1_post  rules=writeback_overlap
+
+  form
+    syntax assembly=pre
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u16  base=reg1  displacement=imm4.hl
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    encoding  a32 cond 000 1 U 1 1 0 Rn Rt imm4H 1 01 1 imm4L  name=STRH_i_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=positive
+    operand   r  core:32  Rt
+    operand   w  mem:u16  base=reg1  displacement=imm5.x2
+    operand   r  core:32  Rn
+    encoding  t16 1000 0 imm5 Rn Rt  name=STRH_i_T1
+
+  form
+    syntax assembly=post
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u16  base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm8
+    encoding  t32 111110000 01 0 Rn Rt 1 0 U 1 imm8  name=STRH_i_T3_post  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=negative
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u16  base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111110000 01 0 Rn Rt 1 1 0 0 imm8  name=STRH_i_T3_offn  when Rn != 15
+
+  form
+    syntax assembly=pre
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u16  base=reg1  displacement=imm8
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  t32 111110000 01 0 Rn Rt 1 1 U 1 imm8  name=STRH_i_T3_pre  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=wide
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u16  base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 01 01 0 Rn Rt imm12  name=STRH_i_T2  when Rn != 15
+
+
+instruction STRD_I  category=store  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=strd
+
+  form
+    operand   r  core:32  Rt  group=2
+    operand   w  mem:u64  base=reg1  displacement=imm4.hl
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 000 1 U 1 0 0 Rn Rt imm4H 1 11 1 imm4L  name=STRD_i_A1_off  rules=odd_pair,pair_ends_at_pc
+
+  form
+    operand   r   core:32  Rt  group=2
+    operand   w   mem:u64  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm4.hl
+    encoding  a32 cond 000 0 U 1 0 0 Rn Rt imm4H 1 11 1 imm4L  name=STRD_i_A1_post  rules=odd_pair,writeback_overlap,writeback_overlap_next,pair_ends_at_pc
+
+  form
+    operand   r   core:32  Rt  group=2
+    operand   w   mem:u64  base=reg1  displacement=imm4.hl
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    encoding  a32 cond 000 1 U 1 1 0 Rn Rt imm4H 1 11 1 imm4L  name=STRD_i_A1_pre  rules=odd_pair,writeback_overlap,writeback_overlap_next,pair_ends_at_pc
+
+  form
+    operand   r   core:32  Rt  nopc
+    operand   r   core:32  Rt2  nopc
+    operand   w   mem:u64  base=reg2
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u10  imm8.x4
+    encoding  t32 1110100 0 U 1 1 0 Rn Rt Rt2 imm8  name=STRD_i_T1_post  rules=writeback_overlap,writeback_overlap_second  when Rn != 15
+
+  form
+    operand   r  core:32  Rt  nopc
+    operand   r  core:32  Rt2  nopc
+    operand   w  mem:u64  base=reg2  displacement=imm8.x4
+    operand   r  core:32  Rn  nopc
+    operand   r  imm:u1   U
+    encoding  t32 1110100 1 U 1 0 0 Rn Rt Rt2 imm8  name=STRD_i_T1_off  when Rn != 15
+
+  form
+    operand   r   core:32  Rt  nopc
+    operand   r   core:32  Rt2  nopc
+    operand   w   mem:u64  base=reg2  displacement=imm8.x4
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    encoding  t32 1110100 1 U 1 1 0 Rn Rt Rt2 imm8  name=STRD_i_T1_pre  rules=writeback_overlap,writeback_overlap_second  when Rn != 15
+
+
+instruction LDRH_I  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldrh
+
+  form
+    syntax assembly=offset
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u16  base=reg1  displacement=imm4.hl
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 000 1 U 1 0 1 Rn Rt imm4H 1 01 1 imm4L  name=LDRH_i_A1_off  when Rn != 15
+
+  form
+    syntax assembly=post
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm4.hl
+    encoding  a32 cond 000 0 U 1 0 1 Rn Rt imm4H 1 01 1 imm4L  name=LDRH_i_A1_post  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=pre
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1  displacement=imm4.hl
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  a32 cond 000 1 U 1 1 1 Rn Rt imm4H 1 01 1 imm4L  name=LDRH_i_A1_pre  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=positive
+    operand   w  core:32  Rt
+    operand   r  mem:u16  base=reg1  displacement=imm5.x2
+    operand   r  core:32  Rn
+    encoding  t16 1000 1 imm5 Rn Rt  name=LDRH_i_T1
+
+  form
+    syntax assembly=post
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm8
+    encoding  t32 111110000 01 1 Rn Rt 1 0 U 1 imm8  name=LDRH_i_T3_post  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=negative
+    operand   w  core:32  Rt
+    operand   r  mem:u16  base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111110000 01 1 Rn Rt 1 1 0 0 imm8  name=LDRH_i_T3_off  when Rn != 15 & Rt != 15
+
+  form
+    syntax assembly=pre
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1  displacement=imm8
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  t32 111110000 01 1 Rn Rt 1 1 U 1 imm8  name=LDRH_i_T3_pre  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=wide
+    operand   w  core:32  Rt
+    operand   r  mem:u16  base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 01 01 1 Rn Rt imm12  name=LDRH_i_T2  when Rn != 15 & Rt != 15
+
+
+instruction LDRSB_I  category=load  requires=aa32  group=memory32  flags=test_nzcv  when Rn != 15
+  syntax arm=ldrsb
+
+  form
+    syntax assembly=offset
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u8   base=reg1  displacement=imm4.hl
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 000 1 U 1 0 1 Rn Rt imm4H 1 10 1 imm4L  name=LDRSB_i_A1_off
+
+  form
+    syntax assembly=post
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm4.hl
+    encoding  a32 cond 000 0 U 1 0 1 Rn Rt imm4H 1 10 1 imm4L  name=LDRSB_i_A1_post  rules=writeback_overlap
+
+  form
+    syntax assembly=pre
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1  displacement=imm4.hl
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  a32 cond 000 1 U 1 1 1 Rn Rt imm4H 1 10 1 imm4L  name=LDRSB_i_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=post
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm8
+    encoding  t32 111110010 00 1 Rn Rt 1 0 U 1 imm8  name=LDRSB_i_T2_post  rules=writeback_overlap
+
+  form
+    syntax assembly=negative
+    operand   w  core:32  Rt
+    operand   r  mem:u8   base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111110010 00 1 Rn Rt 1 1 0 0 imm8  name=LDRSB_i_T2_off  when Rt != 15
+
+  form
+    syntax assembly=pre
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1  displacement=imm8
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  t32 111110010 00 1 Rn Rt 1 1 U 1 imm8  name=LDRSB_i_T2_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=wide
+    operand   w  core:32  Rt
+    operand   r  mem:u8   base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 11 00 1 Rn Rt imm12  name=LDRSB_i_T1  when Rt != 15
+
+
+instruction LDRSH_I  category=load  requires=aa32  group=memory32  flags=test_nzcv  when Rn != 15
+  syntax arm=ldrsh
+
+  form
+    syntax assembly=offset
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u16  base=reg1  displacement=imm4.hl
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 000 1 U 1 0 1 Rn Rt imm4H 1 11 1 imm4L  name=LDRSH_i_A1_off
+
+  form
+    syntax assembly=post
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm4.hl
+    encoding  a32 cond 000 0 U 1 0 1 Rn Rt imm4H 1 11 1 imm4L  name=LDRSH_i_A1_post  rules=writeback_overlap
+
+  form
+    syntax assembly=pre
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1  displacement=imm4.hl
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  a32 cond 000 1 U 1 1 1 Rn Rt imm4H 1 11 1 imm4L  name=LDRSH_i_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=post
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm8
+    encoding  t32 111110010 01 1 Rn Rt 1 0 U 1 imm8  name=LDRSH_i_T2_post  rules=writeback_overlap
+
+  form
+    syntax assembly=negative
+    operand   w  core:32  Rt
+    operand   r  mem:u16  base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111110010 01 1 Rn Rt 1 1 0 0 imm8  name=LDRSH_i_T2_off  when Rt != 15
+
+  form
+    syntax assembly=pre
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u16  base=reg1  displacement=imm8
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  t32 111110010 01 1 Rn Rt 1 1 U 1 imm8  name=LDRSH_i_T2_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=wide
+    operand   w  core:32  Rt
+    operand   r  mem:u16  base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 11 01 1 Rn Rt imm12  name=LDRSH_i_T1  when Rt != 15
+
+
+instruction LDR_L  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldr
+
+  form
+    operand   w  core:32  Rt
+    operand   r  mem:u32  base=reg1  displacement=imm12
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  a32 cond 010 P U 0 W 1 1111 Rt imm12  name=LDR_l_A1  rules=literal_post_index,literal_writeback  when (P == 1 | W == 0)
+
+  form
+    operand   w  core:32  Rt
+    operand   r  mem:u32  base=reg1  displacement=imm8.x4
+    operand   r  pc       hidden
+    encoding  t16 01001 Rt imm8  name=LDR_l_T1
+
+  form
+    operand   w  core:32  Rt  pclast
+    operand   r  mem:u32  base=reg1  displacement=imm12
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  t32 111 1100 0 U 10 1 1111 Rt imm12  name=LDR_l_T2
+
+
+instruction LDRB_L  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldrb
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u8   base=reg1  displacement=imm12
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  a32 cond 010 P U 1 W 1 1111 Rt imm12  name=LDRB_l_A1  rules=literal_post_index,literal_writeback  when (P == 1 | W == 0)
+
+  form
+    operand   w  core:32  Rt
+    operand   r  mem:u8   base=reg1  displacement=imm12
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  t32 111 1100 0 U 00 1 1111 Rt imm12  name=LDRB_l_T1  when Rt != 15
+
+
+instruction STR_I  category=store  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=str
+
+  form
+    syntax assembly=offset
+    operand   r  core:32  Rt
+    operand   w  mem:u32  base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 010 1 U 0 0 0 Rn Rt imm12  name=STR_i_A1_off
+
+  form
+    syntax assembly=post
+    operand   r   core:32  Rt
+    operand   w   mem:u32  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u12  imm12
+    encoding  a32 cond 010 0 U 0 0 0 Rn Rt imm12  name=STR_i_A1_post  rules=writeback_overlap
+
+  form
+    syntax assembly=pre
+    operand   r   core:32  Rt
+    operand   w   mem:u32  base=reg1  displacement=imm12
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    encoding  a32 cond 010 1 U 0 1 0 Rn Rt imm12  name=STR_i_A1_pre  rules=writeback_overlap
+    alias push  assembly=stack  when U == 0 & Rn == 13 & imm12 == 4
+
+  form
+    syntax assembly=positive
+    operand   r  core:32  Rt
+    operand   w  mem:u32  base=reg1  displacement=imm5.x4
+    operand   r  core:32  Rn
+    encoding  t16 011 0 0 imm5 Rn Rt  name=STR_i_T1
+
+  form
+    syntax assembly=positive
+    operand   r  core:32  Rt
+    operand   w  mem:u32  base=reg1  displacement=imm8.x4
+    operand   r  r13      implicit
+    encoding  t16 1001 0 Rt imm8  name=STR_i_T2
+
+  form
+    syntax assembly=post
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u32  base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm8
+    encoding  t32 111110000 10 0 Rn Rt 1 0 U 1 imm8  name=STR_i_T4_post  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=negative
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u32  base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111110000 10 0 Rn Rt 1 1 0 0 imm8  name=STR_i_T4_off  when Rn != 15
+
+  form
+    syntax assembly=pre
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u32  base=reg1  displacement=imm8
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  t32 111110000 10 0 Rn Rt 1 1 U 1 imm8  name=STR_i_T4_pre  rules=writeback_overlap  when Rn != 15
+    alias push  assembly=stack_wide  when Rn == 13 & U == 0 & imm8 == 4
+
+  form
+    syntax assembly=wide
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u32  base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 01 10 0 Rn Rt imm12  name=STR_i_T3  when Rn != 15
+
+
+instruction LDR_I  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldr
+
+  form
+    syntax assembly=offset
+    operand   w  core:32  Rt
+    operand   r  mem:u32  base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 010 1 U 0 0 1 Rn Rt imm12  name=LDR_i_A1_off  when Rn != 15
+
+  form
+    syntax assembly=post
+    operand   w   core:32  Rt
+    operand   r   mem:u32  base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u12  imm12
+    encoding  a32 cond 010 0 U 0 0 1 Rn Rt imm12  name=LDR_i_A1_post  rules=writeback_overlap  when Rn != 15
+    alias pop  assembly=stack  when U == 1 & Rn == 13 & imm12 == 4
+
+  form
+    syntax assembly=pre
+    operand   w   core:32  Rt
+    operand   r   mem:u32  base=reg1  displacement=imm12
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  a32 cond 010 1 U 0 1 1 Rn Rt imm12  name=LDR_i_A1_pre  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=positive
+    operand   w  core:32  Rt
+    operand   r  mem:u32  base=reg1  displacement=imm5.x4
+    operand   r  core:32  Rn
+    encoding  t16 011 0 1 imm5 Rn Rt  name=LDR_i_T1
+
+  form
+    syntax assembly=positive
+    operand   w  core:32  Rt
+    operand   r  mem:u32  base=reg1  displacement=imm8.x4
+    operand   r  r13      implicit
+    encoding  t16 1001 1 Rt imm8  name=LDR_i_T2
+
+  form
+    syntax assembly=post
+    operand   w   core:32  Rt  pclast
+    operand   r   mem:u32  base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm8
+    encoding  t32 111110000 10 1 Rn Rt 1 0 U 1 imm8  name=LDR_i_T4_post  rules=writeback_overlap  when Rn != 15
+    alias pop  assembly=stack_wide  when Rn == 13 & U == 1 & imm8 == 4
+
+  form
+    syntax assembly=negative
+    operand   w  core:32  Rt  pclast
+    operand   r  mem:u32  base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111110000 10 1 Rn Rt 1 1 0 0 imm8  name=LDR_i_T4_off  when Rn != 15
+
+  form
+    syntax assembly=pre
+    operand   w   core:32  Rt  pclast
+    operand   r   mem:u32  base=reg1  displacement=imm8
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  t32 111110000 10 1 Rn Rt 1 1 U 1 imm8  name=LDR_i_T4_pre  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=wide
+    operand   w  core:32  Rt  pclast
+    operand   r  mem:u32  base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 01 10 1 Rn Rt imm12  name=LDR_i_T3  when Rn != 15
+
+
+instruction STRB_I  category=store  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=strb
+
+  form
+    syntax assembly=offset
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u8   base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 010 1 U 1 0 0 Rn Rt imm12  name=STRB_i_A1_off
+
+  form
+    syntax assembly=post
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u8   base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u12  imm12
+    encoding  a32 cond 010 0 U 1 0 0 Rn Rt imm12  name=STRB_i_A1_post  rules=writeback_overlap
+
+  form
+    syntax assembly=pre
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u8   base=reg1  displacement=imm12
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    encoding  a32 cond 010 1 U 1 1 0 Rn Rt imm12  name=STRB_i_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=positive
+    operand   r  core:32  Rt
+    operand   w  mem:u8   base=reg1  displacement=imm5
+    operand   r  core:32  Rn
+    encoding  t16 011 1 0 imm5 Rn Rt  name=STRB_i_T1
+
+  form
+    syntax assembly=post
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u8   base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm8
+    encoding  t32 111110000 00 0 Rn Rt 1 0 U 1 imm8  name=STRB_i_T3_post  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=negative
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u8   base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111110000 00 0 Rn Rt 1 1 0 0 imm8  name=STRB_i_T3_offn  when Rn != 15
+
+  form
+    syntax assembly=pre
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u8   base=reg1  displacement=imm8
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  t32 111110000 00 0 Rn Rt 1 1 U 1 imm8  name=STRB_i_T3_pre  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=wide
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u8   base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 01 00 0 Rn Rt imm12  name=STRB_i_T2  when Rn != 15
+
+
+instruction LDRB_I  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldrb
+
+  form
+    syntax assembly=offset
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u8   base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 010 1 U 1 0 1 Rn Rt imm12  name=LDRB_i_A1_off  when Rn != 15
+
+  form
+    syntax assembly=post
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u12  imm12
+    encoding  a32 cond 010 0 U 1 0 1 Rn Rt imm12  name=LDRB_i_A1_post  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=pre
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1  displacement=imm12
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  a32 cond 010 1 U 1 1 1 Rn Rt imm12  name=LDRB_i_A1_pre  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=positive
+    operand   w  core:32  Rt
+    operand   r  mem:u8   base=reg1  displacement=imm5
+    operand   r  core:32  Rn
+    encoding  t16 011 1 1 imm5 Rn Rt  name=LDRB_i_T1
+
+  form
+    syntax assembly=post
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    operand   r   imm:u8   imm8
+    encoding  t32 111110000 00 1 Rn Rt 1 0 U 1 imm8  name=LDRB_i_T3_post  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=negative
+    operand   w  core:32  Rt
+    operand   r  mem:u8   base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111110000 00 1 Rn Rt 1 1 0 0 imm8  name=LDRB_i_T3_off  when Rn != 15 & Rt != 15
+
+  form
+    syntax assembly=pre
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1  displacement=imm8
+    operand   rw  core:32  Rn
+    operand   r   imm:u1   U
+    encoding  t32 111110000 00 1 Rn Rt 1 1 U 1 imm8  name=LDRB_i_T3_pre  rules=writeback_overlap  when Rn != 15
+
+  form
+    syntax assembly=wide
+    operand   w  core:32  Rt
+    operand   r  mem:u8   base=reg1  displacement=imm12
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 01 00 1 Rn Rt imm12  name=LDRB_i_T2  when Rn != 15 & Rt != 15
+
+
+instruction STRT  category=store  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r   core:32  Rt
+    operand   w   mem:u32  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u12  imm12
+    encoding  a32 cond 010 0 U 0 1 0 Rn Rt imm12  name=STRT_A1  rules=writeback_overlap
+
+  form
+    operand   r   core:32  Rt
+    operand   w   mem:u32  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 0 U 0 1 0 Rn Rt imm5 stype 0 Rm  name=STRT_A2  rules=writeback_overlap
+
+  form
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u32  base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 00 10 0 Rn Rt 1110 imm8  name=STRT_T1  when Rn != 15
+
+
+instruction LDRT  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u32  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u12  imm12
+    encoding  a32 cond 010 0 U 0 1 1 Rn Rt imm12  name=LDRT_A1  rules=writeback_overlap
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u32  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 0 U 0 1 1 Rn Rt imm5 stype 0 Rm  name=LDRT_A2  rules=writeback_overlap
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u32  base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 00 10 1 Rn Rt 1110 imm8  name=LDRT_T1  when Rn != 15
+
+
+instruction STRBT  category=store  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u8   base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u12  imm12
+    encoding  a32 cond 010 0 U 1 1 0 Rn Rt imm12  name=STRBT_A1  rules=writeback_overlap
+
+  form
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u8   base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 0 U 1 1 0 Rn Rt imm5 stype 0 Rm  name=STRBT_A2  rules=writeback_overlap
+
+  form
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u8   base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 00 00 0 Rn Rt 1110 imm8  name=STRBT_T1  when Rn != 15
+
+
+instruction LDRBT  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   imm:u12  imm12
+    encoding  a32 cond 010 0 U 1 1 1 Rn Rt imm12  name=LDRBT_A1  rules=writeback_overlap
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 0 U 1 1 1 Rn Rt imm5 stype 0 Rm  name=LDRBT_A2  rules=writeback_overlap
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u8   base=reg1  displacement=imm8
+    operand   r  core:32  Rn
+    encoding  t32 111 1100 00 00 1 Rn Rt 1110 imm8  name=LDRBT_T1  when Rn != 15
+
+
+instruction STR_R  category=store  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=str
+
+  form
+    operand   r  core:32  Rt
+    operand   w  mem:u32  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    encoding  a32 cond 011 1 U 0 0 0 Rn Rt imm5 stype 0 Rm  name=STR_r_A1_off
+
+  form
+    operand   r   core:32  Rt
+    operand   w   mem:u32  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 0 U 0 0 0 Rn Rt imm5 stype 0 Rm  name=STR_r_A1_post  rules=writeback_overlap
+
+  form
+    operand   r   core:32  Rt
+    operand   w   mem:u32  base=reg1  index=reg2
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 1 U 0 1 0 Rn Rt imm5 stype 0 Rm  name=STR_r_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=register
+    operand   r  core:32  Rt
+    operand   w  mem:u32  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  t16 0101 0 0 0 Rm Rn Rt  name=STR_r_T1
+
+  form
+    syntax assembly=shifted
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u32  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   imm2
+    encoding  t32 111 1100 00 10 0 Rn Rt 000000 imm2 Rm  name=STR_r_T2  when Rn != 15
+
+
+instruction LDR_R  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldr
+
+  form
+    operand   w  core:32  Rt
+    operand   r  mem:u32  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    encoding  a32 cond 011 1 U 0 0 1 Rn Rt imm5 stype 0 Rm  name=LDR_r_A1_off
+
+  form
+    operand   w   core:32  Rt
+    operand   r   mem:u32  base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 0 U 0 0 1 Rn Rt imm5 stype 0 Rm  name=LDR_r_A1_post  rules=writeback_overlap
+
+  form
+    operand   w   core:32  Rt
+    operand   r   mem:u32  base=reg1  index=reg2
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 1 U 0 1 1 Rn Rt imm5 stype 0 Rm  name=LDR_r_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=register
+    operand   w  core:32  Rt
+    operand   r  mem:u32  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  t16 0101 1 0 0 Rm Rn Rt  name=LDR_r_T1
+
+  form
+    syntax assembly=shifted
+    operand   w  core:32  Rt  pclast
+    operand   r  mem:u32  base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   imm2
+    encoding  t32 111 1100 00 10 1 Rn Rt 000000 imm2 Rm  name=LDR_r_T2  when Rn != 15
+
+
+instruction STRB_R  category=store  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=strb
+
+  form
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u8   base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    encoding  a32 cond 011 1 U 1 0 0 Rn Rt imm5 stype 0 Rm  name=STRB_r_A1_off
+
+  form
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u8   base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 0 U 1 0 0 Rn Rt imm5 stype 0 Rm  name=STRB_r_A1_post  rules=writeback_overlap
+
+  form
+    operand   r   core:32  Rt  nopc
+    operand   w   mem:u8   base=reg1  index=reg2
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 1 U 1 1 0 Rn Rt imm5 stype 0 Rm  name=STRB_r_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=register
+    operand   r  core:32  Rt
+    operand   w  mem:u8   base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  t16 0101 0 1 0 Rm Rn Rt  name=STRB_r_T1
+
+  form
+    syntax assembly=shifted
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u8   base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   imm2
+    encoding  t32 111 1100 00 00 0 Rn Rt 000000 imm2 Rm  name=STRB_r_T2  when Rn != 15
+
+
+instruction LDRB_R  category=load  requires=aa32  group=memory32  flags=test_nzcv
+  syntax arm=ldrb
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u8   base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    encoding  a32 cond 011 1 U 1 0 1 Rn Rt imm5 stype 0 Rm  name=LDRB_r_A1_off
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 0 U 1 0 1 Rn Rt imm5 stype 0 Rm  name=LDRB_r_A1_post  rules=writeback_overlap
+
+  form
+    operand   w   core:32  Rt  nopc
+    operand   r   mem:u8   base=reg1  index=reg2
+    operand   rw  core:32  Rn  nopc
+    operand   r   imm:u1   U
+    operand   r   core:32  Rm  nopc
+    operand   r   imm:u2   stype
+    encoding  a32 cond 011 1 U 1 1 1 Rn Rt imm5 stype 0 Rm  name=LDRB_r_A1_pre  rules=writeback_overlap
+
+  form
+    syntax assembly=register
+    operand   w  core:32  Rt
+    operand   r  mem:u8   base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm
+    encoding  t16 0101 1 1 0 Rm Rn Rt  name=LDRB_r_T1
+
+  form
+    syntax assembly=shifted
+    operand   w  core:32  Rt
+    operand   r  mem:u8   base=reg1  index=reg2
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   imm2
+    encoding  t32 111 1100 00 00 1 Rn Rt 000000 imm2 Rm  name=LDRB_r_T2  when Rn != 15 & Rt != 15

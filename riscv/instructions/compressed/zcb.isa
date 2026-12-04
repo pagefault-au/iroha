@@ -1,0 +1,88 @@
+instruction C.LBU  category=load  requires=zcb
+
+  form
+    operand   w  gpr:xlen  rd_p
+    operand   r  mem:u8    rs1_p  displacement=uimm
+    encoding  100 000 rs1_p uimm[0|1] rd_p 00  when feature.xw == 0
+
+
+instruction C.LHU  category=load  requires=zcb
+
+  form
+    operand   w  gpr:xlen  rd_p
+    operand   r  mem:u16   rs1_p  displacement=uimm
+    encoding  100 001 rs1_p 0 uimm[1] rd_p 00  when feature.xw == 0
+
+
+instruction C.LH  category=load  requires=zcb
+
+  form
+    operand   w  gpr:xlen  rd_p
+    operand   r  mem:i16   rs1_p  displacement=uimm
+    encoding  100 001 rs1_p 1 uimm[1] rd_p 00  when feature.xw == 0
+
+
+instruction C.SB  category=store  requires=zcb  group=store
+
+  form
+    operand   r  gpr:u8  rs2_p
+    operand   w  mem:u8  rs1_p  displacement=uimm
+    encoding  100 010 rs1_p uimm[0|1] rs2_p 00
+
+
+instruction C.SH  category=store  requires=zcb  group=store
+
+  form
+    operand   r  gpr:u16  rs2_p
+    operand   w  mem:u16  rs1_p  displacement=uimm
+    encoding  100 011 rs1_p 0 uimm[1] rs2_p 00
+
+
+instruction C.ZEXT.B  category=convert  requires=zcb
+
+  form  group=-
+    operand   rw  gpr:xlen  rs1_p
+    encoding  100 111 rs1_p 11000 01
+
+
+instruction C.SEXT.B  category=convert  requires=zcb_zbb
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    encoding  100 111 rs1_p 11001 01
+
+
+instruction C.ZEXT.H  category=convert  requires=zcb_zbb
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    encoding  100 111 rs1_p 11010 01
+
+
+instruction C.SEXT.H  category=convert  requires=zcb_zbb
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    encoding  100 111 rs1_p 11011 01
+
+
+instruction C.NOT  category=logic  requires=zcb
+
+  form  group=-
+    operand   rw  gpr:xlen  rs1_p
+    encoding  100 111 rs1_p 11101 01
+
+
+instruction C.MUL  category=multiply  requires=zcb_zmmul
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    operand   r   gpr:xlen  rs2_p
+    encoding  100 111 rs1_p 10 rs2_p 01
+
+
+instruction C.ZEXT.W  category=convert  requires=zcb_zba
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    encoding  100 111 rs1_p 11100 01  when rv64

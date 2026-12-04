@@ -1,0 +1,54 @@
+instruction XABORT  category=system  requires=rtm  group=rtm_abort
+
+  form IMMb
+    operand   w?  eax        hidden
+    operand   r   imm:u8     imm
+    operand   rw  ip.32or64  hidden
+    state     rw  RTM.ACTIVE
+    encoding  C6 F8  when modrm_reg_partial == 0
+
+
+instruction XBEGIN  category=system  requires=rtm  tags=scalable
+
+  form RELBRz
+    operand   r   rel:z
+    operand   rw  ip.32or64  hidden
+    operand   -   eax        hidden
+    state     r   RTM.ABORT RTM.MAX_NEST
+    state     w   RTM.ACTIVE
+    state     w?  RTM.CHECKPOINT.R8 RTM.CHECKPOINT.R9 RTM.CHECKPOINT.R10 RTM.CHECKPOINT.R11 RTM.CHECKPOINT.R12 RTM.CHECKPOINT.R13
+    state     w?  RTM.CHECKPOINT.R14 RTM.CHECKPOINT.R15 RTM.CHECKPOINT.RBP RTM.CHECKPOINT.RBX RTM.CHECKPOINT.RCX RTM.CHECKPOINT.RDI
+    state     w?  RTM.CHECKPOINT.RDX RTM.CHECKPOINT.RFLAGS RTM.CHECKPOINT.RSI RTM.CHECKPOINT.RSP RTM.FALLBACK_RIP
+    state     rw  RTM.NEST_COUNT RTM.SUSLDTRK
+    state     r?  GPR1 GPR2 GPR3 GPR4 GPR5 GPR6 GPR7 GPR8 GPR9 GPR10 GPR11 GPR12 GPR13 GPR14 GPR15 flags
+    encoding  C7 F8  when modrm_reg_partial == 0
+
+
+instruction XEND  category=system  requires=rtm
+
+  form
+    operand   rw  ip.32or64  hidden
+    state     r   RTM.ABORT RTM.SUSLDTRK
+    state     rw  RTM.ACTIVE RTM.NEST_COUNT
+    encoding  NP 0F 01 D5
+
+
+instruction XRESLDTRK  category=system  requires=tsx_ldtrk
+
+  form
+    state     rw  RTM.ACTIVE RTM.SUSLDTRK ip
+    encoding  F2 0F 01 E9
+
+
+instruction XSUSLDTRK  category=system  requires=tsx_ldtrk
+
+  form
+    state     rw  RTM.ACTIVE RTM.SUSLDTRK ip
+    encoding  F2 0F 01 E8
+
+
+instruction XTEST  category=system  requires=tsx  flags=zero_only
+
+  form
+    state     r  HLE.ACTIVE RTM.ACTIVE
+    encoding  NP 0F 01 D6

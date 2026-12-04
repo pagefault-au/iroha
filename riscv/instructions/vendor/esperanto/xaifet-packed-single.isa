@@ -1,0 +1,823 @@
+instruction AIF.FLQ2  category=fp_load  requires=xaifet  group=load,fp
+
+  form
+    operand   w  fpr:[8]u32  rd
+    operand   r  mem:[8]u32  rs1  displacement=imm
+    encoding  imm[11:0] rs1 101 rd 0000111
+
+
+instruction AIF.FSQ2  category=fp_store  requires=xaifet  group=store,fp
+
+  form
+    operand   r  fpr:[8]u32  rs2
+    operand   w  mem:[8]u32  rs1  displacement=imm
+    encoding  imm[11:5] rs2 rs1 101 imm[4:0] 0100111
+
+
+instruction AIF.FLW.PS  category=fp_load  requires=xaifet  group=load,fp
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r?  mem:[8]f32   rs1  displacement=imm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  imm[11:0] rs1 010 rd 0001011
+
+
+instruction AIF.FSW.PS  category=fp_store  requires=xaifet  group=store,fp
+
+  form
+    operand   r   fpr:[8]f32   rs2
+    operand   w?  mem:[8]f32   rs1  displacement=imm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  imm[11:5] rs2 rs1 110 imm[4:0] 0001011
+
+
+instruction AIF.FBC.PS  category=fp_load  requires=xaifet  group=load,fp
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r?  mem:f32      rs1  displacement=imm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  imm[11:0] rs1 000 rd 0001011
+
+
+instruction AIF.FBCI.PS  category=fp_move  requires=xaifet
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   imm:u20      uimm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  uimm[19:0] rd 0011111
+
+
+instruction AIF.FBCX.PS  category=fp_move  requires=xaifet
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   gpr:u32      rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  000000000000 rs1 011 rd 0001011
+
+
+instruction AIF.FGW.PS  category=fp_load  requires=xaifet  group=load,fp
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]i32   rs1
+    operand   r?  mem:[8]f32   rs2  index=reg1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0110000 rs2 rs1 001 rd 0001011
+    state     rw  aif.gsc_progress
+
+
+instruction AIF.FSCW.PS  category=fp_store  requires=xaifet  group=store,fp
+
+  form
+    operand   r   fpr:[8]f32   rd
+    operand   r   fpr:[8]i32   rs1
+    operand   w?  mem:[8]f32   rs2  index=reg1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1110000 rs2 rs1 001 rd 0001011
+    state     rw  aif.gsc_progress
+
+
+instruction AIF.FGH.PS  category=fp_load  requires=xaifet  group=load,fp
+
+  form
+    operand   w?  fpr:[8]i32   rd
+    operand   r   fpr:[8]i32   rs1
+    operand   r?  mem:[8]i16   rs2  index=reg1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0101000 rs2 rs1 001 rd 0001011
+    state     rw  aif.gsc_progress
+
+
+instruction AIF.FSCH.PS  category=fp_store  requires=xaifet  group=store,fp
+
+  form
+    operand   r   fpr:[8]i32   rd
+    operand   r   fpr:[8]i32   rs1
+    operand   w?  mem:[8]i16   rs2  index=reg1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 rs2 rs1 001 rd 0001011
+    state     rw  aif.gsc_progress
+
+
+instruction AIF.FGB.PS  category=fp_load  requires=xaifet  group=load,fp
+
+  form
+    operand   w?  fpr:[8]i32   rd
+    operand   r   fpr:[8]i32   rs1
+    operand   r?  mem:[8]i8    rs2  index=reg1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0100100 rs2 rs1 001 rd 0001011
+    state     rw  aif.gsc_progress
+
+
+instruction AIF.FSCB.PS  category=fp_store  requires=xaifet  group=store,fp
+
+  form
+    operand   r   fpr:[8]i32   rd
+    operand   r   fpr:[8]i32   rs1
+    operand   w?  mem:[8]i8    rs2  index=reg1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1100100 rs2 rs1 001 rd 0001011
+    state     rw  aif.gsc_progress
+
+
+instruction AIF.FG32W.PS  category=fp_load  requires=xaifet  group=load,fp
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   gpr:u64      rs1
+    operand   r   mem:[8]i32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0010000 rs2 rs1 001 rd 0001011
+
+
+instruction AIF.FSC32W.PS  category=fp_store  requires=xaifet  group=store,fp
+
+  form
+    operand   r   fpr:[8]f32   rd
+    operand   r   gpr:u64      rs1
+    operand   w?  mem:[8]i32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1010000 rs2 rs1 001 rd 0001011
+
+
+instruction AIF.FG32H.PS  category=fp_load  requires=xaifet  group=load,fp
+
+  form
+    operand   w?  fpr:[8]i32   rd
+    operand   r   gpr:u64      rs1
+    operand   r   mem:[16]i16  rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0001000 rs2 rs1 001 rd 0001011
+
+
+instruction AIF.FSC32H.PS  category=fp_store  requires=xaifet  group=store,fp
+
+  form
+    operand   r   fpr:[8]i32   rd
+    operand   r   gpr:u64      rs1
+    operand   w?  mem:[16]i16  rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1001000 rs2 rs1 001 rd 0001011
+
+
+instruction AIF.FG32B.PS  category=fp_load  requires=xaifet  group=load,fp
+
+  form
+    operand   w?  fpr:[8]i32   rd
+    operand   r   gpr:u64      rs1
+    operand   r   mem:[32]i8   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0000100 rs2 rs1 001 rd 0001011
+
+
+instruction AIF.FSC32B.PS  category=fp_store  requires=xaifet  group=store,fp
+
+  form
+    operand   r   fpr:[8]i32   rd
+    operand   r   gpr:u64      rs1
+    operand   w?  mem:[32]i8   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1000100 rs2 rs1 001 rd 0001011
+
+
+instruction AIF.FADD.PS  category=fp_arithmetic  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0000000 rs2 rs1 rm rd 1111011
+    state     dynamic  frm
+    alias aif.fadd.ps  when dynamic_rounding
+
+
+instruction AIF.FSUB.PS  category=fp_arithmetic  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0000100 rs2 rs1 rm rd 1111011
+    state     dynamic  frm
+    alias aif.fsub.ps  when dynamic_rounding
+
+
+instruction AIF.FMUL.PS  category=fp_arithmetic  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0001000 rs2 rs1 rm rd 1111011
+    state     dynamic  frm
+    alias aif.fmul.ps  when dynamic_rounding
+
+
+instruction AIF.FDIV.PS  category=fp_arithmetic  requires=xaifet  flags=fp_divide  group=fp,aif_emulated
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0001100 rs2 rs1 rm rd 1111011
+    state     dynamic  frm
+    alias aif.fdiv.ps  when dynamic_rounding
+
+
+instruction AIF.FMIN.PS  category=fp_arithmetic  requires=xaifet  flags=fp_invalid
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0010100 rs2 rs1 000 rd 1111011
+
+
+instruction AIF.FMAX.PS  category=fp_arithmetic  requires=xaifet  flags=fp_invalid
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0010100 rs2 rs1 001 rd 1111011
+
+
+instruction AIF.FMADD.PS  category=fp_arithmetic  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   fpr:[8]f32   rs3
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  rs3 00 rs2 rs1 rm rd 1011011
+    state     dynamic  frm
+    alias aif.fmadd.ps  when dynamic_rounding
+
+
+instruction AIF.FMSUB.PS  category=fp_arithmetic  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   fpr:[8]f32   rs3
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  rs3 01 rs2 rs1 rm rd 1011011
+    state     dynamic  frm
+    alias aif.fmsub.ps  when dynamic_rounding
+
+
+instruction AIF.FNMSUB.PS  category=fp_arithmetic  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   fpr:[8]f32   rs3
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  rs3 10 rs2 rs1 rm rd 1011011
+    state     dynamic  frm
+    alias aif.fnmsub.ps  when dynamic_rounding
+
+
+instruction AIF.FNMADD.PS  category=fp_arithmetic  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   fpr:[8]f32   rs3
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  rs3 11 rs2 rs1 rm rd 1011011
+    state     dynamic  frm
+    alias aif.fnmadd.ps  when dynamic_rounding
+
+
+instruction AIF.FSQRT.PS  category=fp_arithmetic  requires=xaifet  flags=fp_root  group=fp,aif_emulated
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0101100 00000 rs1 000 rd 1111011
+
+
+instruction AIF.FCMOV.PS  category=fp_move  requires=xaifet
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   fpr:[8]u32   rs2
+    operand   r   fpr:[8]u32   rs3
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  rs3 10 rs2 rs1 010 rd 0111111
+
+
+instruction AIF.FCMOVM.PS  category=fp_move  requires=xaifet
+
+  form
+    operand   w  fpr:[8]u32   rd
+    operand   r  fpr:[8]u32   rs1
+    operand   r  fpr:[8]u32   rs2
+    operand   r  mr.m0:[8]b1  hidden
+    encoding  0000000 rs2 rs1 000 rd 1110111
+
+
+instruction AIF.FSWIZZ.PS  category=permute  requires=xaifet
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   imm:u8       uimm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1110011 uimm[7:3] rs1 uimm[2:0] rd 1111011
+
+
+instruction AIF.FCVT.PW.PS  category=fp_convert  requires=xaifet  flags=fp_to_integer
+
+  form
+    operand   w?  fpr:[8]i32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1100000 00000 rs1 rm rd 1111011
+    state     dynamic  frm
+    alias aif.fcvt.pw.ps  when dynamic_rounding
+
+
+instruction AIF.FCVT.PWU.PS  category=fp_convert  requires=xaifet  flags=fp_to_integer
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1100000 00001 rs1 rm rd 1111011
+    state     dynamic  frm
+    alias aif.fcvt.pwu.ps  when dynamic_rounding
+
+
+instruction AIF.FCVT.PS.PW  category=fp_convert  requires=xaifet  flags=fp_inexact
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]i32   rs1
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 00000 rs1 rm rd 1111011
+    state     dynamic  frm
+    alias aif.fcvt.ps.pw  when dynamic_rounding
+
+
+instruction AIF.FCVT.PS.PWU  category=fp_convert  requires=xaifet  flags=fp_inexact
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 00001 rs1 rm rd 1111011
+    state     dynamic  frm
+    alias aif.fcvt.ps.pwu  when dynamic_rounding
+
+
+instruction AIF.FCVT.F16.PS  category=fp_convert  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101100 01001 rs1 000 rd 1111011
+    state     r  frm
+
+
+instruction AIF.FCVT.PS.F16  category=fp_convert  requires=xaifet  flags=fp_invalid
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 01010 rs1 000 rd 1111011
+
+
+instruction AIF.FMVZ.X.PS  category=fp_move  requires=xaifet
+
+  form
+    operand   w  gpr:xlen    rd
+    operand   r  fpr:[8]u32  rs1
+    operand   r  imm:u3      aif.idx
+    encoding  1110000 00 aif.idx rs1 000 rd 1111011
+
+
+instruction AIF.FMVS.X.PS  category=fp_move  requires=xaifet
+
+  form
+    operand   w  gpr:xlen    rd
+    operand   r  fpr:[8]i32  rs1
+    operand   r  imm:u3      aif.idx
+    encoding  1110000 00 aif.idx rs1 010 rd 1111011
+
+
+instruction AIF.FSGNJ.PS  category=fp_sign  requires=xaifet
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0010000 rs2 rs1 000 rd 1111011
+
+
+instruction AIF.FSGNJN.PS  category=fp_sign  requires=xaifet
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0010000 rs2 rs1 001 rd 1111011
+
+
+instruction AIF.FSGNJX.PS  category=fp_sign  requires=xaifet
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0010000 rs2 rs1 010 rd 1111011
+
+
+instruction AIF.FEQ.PS  category=fp_compare  requires=xaifet  flags=fp_invalid
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1010000 rs2 rs1 010 rd 1111011
+
+
+instruction AIF.FLE.PS  category=fp_compare  requires=xaifet  flags=fp_invalid
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1010000 rs2 rs1 000 rd 1111011
+
+
+instruction AIF.FLT.PS  category=fp_compare  requires=xaifet  flags=fp_invalid
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1010000 rs2 rs1 001 rd 1111011
+
+
+instruction AIF.FEQM.PS  category=fp_compare  requires=xaifet  flags=fp_invalid
+
+  form
+    operand   w?  mr:[8]b1     aif.md
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1010000 rs2 rs1 11000 aif.md 1111011
+
+
+instruction AIF.FLEM.PS  category=fp_compare  requires=xaifet  flags=fp_invalid
+
+  form
+    operand   w?  mr:[8]b1     aif.md
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1010000 rs2 rs1 10000 aif.md 1111011
+
+
+instruction AIF.FLTM.PS  category=fp_compare  requires=xaifet  flags=fp_invalid
+
+  form
+    operand   w?  mr:[8]b1     aif.md
+    operand   r   fpr:[8]f32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1010000 rs2 rs1 10100 aif.md 1111011
+
+
+instruction AIF.FCLASS.PS  category=fp_classify  requires=xaifet
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1110000 00000 rs1 001 rd 1111011
+
+
+instruction AIF.FEXP.PS  category=fp_arithmetic  requires=xaifet  flags=fp_approximate
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0101100 00100 rs1 000 rd 1111011
+
+
+instruction AIF.FLOG.PS  category=fp_arithmetic  requires=xaifet  flags=fp_approximate
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0101100 00011 rs1 000 rd 1111011
+
+
+instruction AIF.FRCP.PS  category=fp_arithmetic  requires=xaifet  flags=fp_approximate
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0101100 00111 rs1 000 rd 1111011
+
+
+instruction AIF.FRSQ.PS  category=fp_arithmetic  requires=xaifet  flags=fp_approximate  group=fp,aif_emulated
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0101100 01000 rs1 000 rd 1111011
+
+
+instruction AIF.FSIN.PS  category=fp_arithmetic  requires=xaifet  flags=fp_approximate  group=fp,aif_emulated
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0101100 00110 rs1 000 rd 1111011
+
+
+instruction AIF.FFRC.PS  category=fp_arithmetic  requires=xaifet  flags=fp_invalid
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0101100 00010 rs1 000 rd 1111011
+
+
+instruction AIF.FROUND.PS  category=fp_arithmetic  requires=xaifet  flags=fp_to_integer
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   imm:u3       rm
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  0101100 00001 rs1 rm rd 1111011
+    state     dynamic  frm
+    alias aif.fround.ps  when dynamic_rounding
+
+
+instruction AIF.FCVT.PS.F10  category=fp_convert  requires=xaifet  flags=fp_inexact
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 01000 rs1 000 rd 1111011
+    state     r  frm
+
+
+instruction AIF.FCVT.PS.F11  category=fp_convert  requires=xaifet  flags=fp_inexact
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 01001 rs1 000 rd 1111011
+    state     r  frm
+
+
+instruction AIF.FCVT.PS.UN24  category=fp_convert  requires=xaifet  flags=fp_inexact
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 10000 rs1 000 rd 1111011
+    state     r  frm
+
+
+instruction AIF.FCVT.PS.UN16  category=fp_convert  requires=xaifet  flags=fp_inexact
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 10001 rs1 000 rd 1111011
+    state     r  frm
+
+
+instruction AIF.FCVT.PS.UN10  category=fp_convert  requires=xaifet  flags=fp_inexact
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 10010 rs1 000 rd 1111011
+    state     r  frm
+
+
+instruction AIF.FCVT.PS.UN8  category=fp_convert  requires=xaifet  flags=fp_inexact
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 10011 rs1 000 rd 1111011
+    state     r  frm
+
+
+instruction AIF.FCVT.PS.UN2  category=fp_convert  requires=xaifet  flags=fp_inexact
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 10111 rs1 000 rd 1111011
+    state     r  frm
+
+
+instruction AIF.FCVT.PS.SN16  category=fp_convert  requires=xaifet  flags=fp_inexact
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 11001 rs1 000 rd 1111011
+
+
+instruction AIF.FCVT.PS.SN8  category=fp_convert  requires=xaifet  flags=fp_inexact
+
+  form
+    operand   w?  fpr:[8]f32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101000 11011 rs1 000 rd 1111011
+
+
+instruction AIF.FCVT.F11.PS  category=fp_convert  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101100 01000 rs1 000 rd 1111011
+    state     r  frm
+
+
+instruction AIF.FCVT.F10.PS  category=fp_convert  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101100 01011 rs1 000 rd 1111011
+    state     r  frm
+
+
+instruction AIF.FCVT.UN24.PS  category=fp_convert  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101100 10000 rs1 000 rd 1111011
+
+
+instruction AIF.FCVT.UN16.PS  category=fp_convert  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101100 10001 rs1 000 rd 1111011
+
+
+instruction AIF.FCVT.UN10.PS  category=fp_convert  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101100 10010 rs1 000 rd 1111011
+
+
+instruction AIF.FCVT.UN8.PS  category=fp_convert  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101100 10011 rs1 000 rd 1111011
+
+
+instruction AIF.FCVT.UN2.PS  category=fp_convert  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101100 10111 rs1 000 rd 1111011
+
+
+instruction AIF.FCVT.SN16.PS  category=fp_convert  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101100 11001 rs1 000 rd 1111011
+
+
+instruction AIF.FCVT.SN8.PS  category=fp_convert  requires=xaifet  flags=fp_arithmetic
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]f32   rs1
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1101100 11011 rs1 000 rd 1111011
+
+
+instruction AIF.CUBEFACE.PS  category=fp_arithmetic  requires=xaifet
+
+  form
+    operand   rw?  fpr:[8]u32   rd
+    operand   r    fpr:[8]u32   rs1
+    operand   r    fpr:[8]u32   rs2
+    operand   r    mr.m0:[8]b1  hidden
+    encoding  1000100 rs2 rs1 000 rd 1111011
+
+
+instruction AIF.CUBEFACEIDX.PS  category=fp_arithmetic  requires=xaifet  flags=fp_invalid
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1000100 rs2 rs1 001 rd 1111011
+
+
+instruction AIF.CUBESGNSC.PS  category=fp_arithmetic  requires=xaifet
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1000100 rs2 rs1 010 rd 1111011
+
+
+instruction AIF.CUBESGNTC.PS  category=fp_arithmetic  requires=xaifet
+
+  form
+    operand   w?  fpr:[8]u32   rd
+    operand   r   fpr:[8]u32   rs1
+    operand   r   fpr:[8]f32   rs2
+    operand   r   mr.m0:[8]b1  hidden
+    encoding  1000100 rs2 rs1 011 rd 1111011
+
+
+instruction AIF.BITMIXB  category=bit  requires=xaifet
+
+  form  group=-
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:u16   rs1
+    operand   r  gpr:u16   rs2
+    encoding  1000000 rs2 rs1 111 rd 0111011

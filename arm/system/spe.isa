@@ -1,0 +1,1251 @@
+register PMBIDR_EL1  bits=64  file=sysreg  number=0xc4d7  kind=system  access=ro  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HDFGRTR_EL2.PMBIDR_EL1)
+
+register PMBIDR_EL1.MaxBuffSize  bits=16  at=PMBIDR_EL1@32
+register PMBIDR_EL1.EA           bits=4   at=PMBIDR_EL1@8
+register PMBIDR_EL1.AddrMode     bits=2   at=PMBIDR_EL1@6  => spe_nvm
+register PMBIDR_EL1.F            bits=1   at=PMBIDR_EL1@5
+register PMBIDR_EL1.P            bits=1   at=PMBIDR_EL1@4
+register PMBIDR_EL1.Align        bits=4   at=PMBIDR_EL1@0
+
+register PMBLIMITR_EL1  bits=64  file=sysreg  number=0xc4d0  kind=system  access=rw  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMBLIMITR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.E2PB[0] == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_set(HDFGWTR_EL2.PMBLIMITR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_set(HDFGWTR_EL2.PMBLIMITR_EL1) &
+                                                                             (FGDTState.nH == 0 & FGDTState.nTT == 0 |
+                                                                              FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 |
+                                                                              HCR_EL2.NV == 0 & FGDTState.nTT == 0 |
+                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 |
+                                                                              HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 |
+                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL2.E2PB[0] == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when MDCR_EL2.E2PB[0] == 0 &
+                                                                             (FGDTState.nH == 0 & FGDTState.nTT == 0 |
+                                                                              FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 |
+                                                                              HCR_EL2.NV == 0 & FGDTState.nTT == 0 |
+                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 |
+                                                                              HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 |
+                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0)
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  => s1poe2 == 0 & rme == 0
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme == 0
+                                                                        when FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & rme == 0
+                                                                        when FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  => s1poe2 == 0 & rme
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme
+                                                                        when FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & rme
+                                                                        when FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+
+register PMBLIMITR_EL1.LIMIT  bits=52  at=PMBLIMITR_EL1@12
+register PMBLIMITR_EL1.nVM    bits=1   at=PMBLIMITR_EL1@7  => spe_nvm
+register PMBLIMITR_EL1.PMFZ   bits=1   at=PMBLIMITR_EL1@5  => spev1p2
+register PMBLIMITR_EL1.FM     bits=2   at=PMBLIMITR_EL1@1
+register PMBLIMITR_EL1.E      bits=1   at=PMBLIMITR_EL1@0
+
+register PMBMAR_EL1  bits=64  file=sysreg  number=0xc4d5  kind=system  access=rw  => spe_nvm | (spe & s1poe2)
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  access=r                  when fgt2_clear(HDFGRTR2_EL2.nPMBMAR_EL1)
+  raise system_trap     to=EL2  mode=EL1  access=r                  when MDCR_EL2.E2PB[0] == 0
+  raise system_trap     to=EL3  mode=EL1  access=r                  when MDCR_EL3.EnPMS4 == 0
+  raise system_trap     to=EL3  mode=EL1  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2  access=r                  when MDCR_EL3.EnPMS4 == 0
+  raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0  when fgt2_clear(HDFGWTR2_EL2.nPMBMAR_EL1)
+  raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2       when FGDTState.nTT == 0 & (fgt2_clear(HDFGWTR2_EL2.nPMBMAR_EL1))
+  raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0  when MDCR_EL2.E2PB[0] == 0
+  raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2       when FGDTState.nTT == 0 & MDCR_EL2.E2PB[0] == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0  when MDCR_EL3.EnPMS4 == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2       when FGDTState.nTT == 0 & MDCR_EL3.EnPMS4 == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & rme == 0
+                                                                    when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & rme == 0
+                                                                    when FGDTState.nTT == 0 &
+                                                                         (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                          MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0)
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & rme
+                                                                    when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & rme
+                                                                    when FGDTState.nTT == 0 &
+                                                                         (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                          MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                          MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                          MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0)
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & rme == 0
+                                                                    when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & rme == 0
+                                                                    when FGDTState.nTT == 0 &
+                                                                         (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                          MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0)
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & rme
+                                                                    when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & rme
+                                                                    when FGDTState.nTT == 0 &
+                                                                         (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                          MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                          MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                          MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0)
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0  when MDCR_EL3.EnPMS4 == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2       when FGDTState.nTT == 0 & MDCR_EL3.EnPMS4 == 0
+
+register PMBMAR_EL1.FPOIndex  bits=7  at=PMBMAR_EL1@40  => s1poe2
+register PMBMAR_EL1.TIndex    bits=7  at=PMBMAR_EL1@33  => s1poe2
+register PMBMAR_EL1.TTBA      bits=1  at=PMBMAR_EL1@32  => s1poe2
+register PMBMAR_EL1.SH        bits=2  at=PMBMAR_EL1@8
+register PMBMAR_EL1.Attr      bits=8  at=PMBMAR_EL1@0
+
+register PMBPTR_EL1  bits=64  file=sysreg  number=0xc4d1  kind=system  access=rw  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMBPTR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.E2PB[0] == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_set(HDFGWTR_EL2.PMBPTR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_set(HDFGWTR_EL2.PMBPTR_EL1) &
+                                                                             (FGDTState.nH == 0 & FGDTState.nTT == 0 |
+                                                                              FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 |
+                                                                              HCR_EL2.NV == 0 & FGDTState.nTT == 0 |
+                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 |
+                                                                              HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 |
+                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL2.E2PB[0] == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when MDCR_EL2.E2PB[0] == 0 &
+                                                                             (FGDTState.nH == 0 & FGDTState.nTT == 0 |
+                                                                              FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 |
+                                                                              HCR_EL2.NV == 0 & FGDTState.nTT == 0 |
+                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 |
+                                                                              HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 |
+                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0)
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  => s1poe2 == 0 & rme == 0
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme == 0
+                                                                        when FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & rme == 0
+                                                                        when FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  => s1poe2 == 0 & rme
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme
+                                                                        when FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                               SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                               SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                               SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                               SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & rme
+                                                                        when FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             EL1.aarch32 == 1 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+
+register PMBPTR_EL1.PTR  bits=64  at=PMBPTR_EL1@0
+
+register PMBSR_EL1  bits=64  file=sysreg  number=0xc4d3  kind=system  access=rw  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMBSR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.E2PB[0] == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_set(HDFGWTR_EL2.PMBSR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_set(HDFGWTR_EL2.PMBSR_EL1) &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL2.E2PB[0] == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when MDCR_EL2.E2PB[0] == 0 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme == 0
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme == 0
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+
+register PMBSR_EL1.MSS2  bits=24  at=PMBSR_EL1@32
+register PMBSR_EL1.EC    bits=6   at=PMBSR_EL1@26
+register PMBSR_EL1.DL    bits=1   at=PMBSR_EL1@19
+register PMBSR_EL1.EA    bits=1   at=PMBSR_EL1@18
+register PMBSR_EL1.S     bits=1   at=PMBSR_EL1@17
+register PMBSR_EL1.COLL  bits=1   at=PMBSR_EL1@16
+register PMBSR_EL1.MSS   bits=16  at=PMBSR_EL1@0
+
+register PMBSR_EL2  bits=64  file=sysreg  number=0xe4d3  kind=system  access=rw  => spe_exc
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system_trap     to=EL3  mode=EL2  => rme == 0
+                                          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                               MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2  => rme
+                                          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                               MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 | MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                               MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2  when MDCR_EL3.PMSEE == 0
+
+register PMBSR_EL2.MSS2  bits=24  at=PMBSR_EL2@32
+register PMBSR_EL2.EC    bits=6   at=PMBSR_EL2@26
+register PMBSR_EL2.DL    bits=1   at=PMBSR_EL2@19
+register PMBSR_EL2.EA    bits=1   at=PMBSR_EL2@18
+register PMBSR_EL2.S     bits=1   at=PMBSR_EL2@17
+register PMBSR_EL2.COLL  bits=1   at=PMBSR_EL2@16
+register PMBSR_EL2.MSS   bits=16  at=PMBSR_EL2@0
+
+register PMBSR_EL3  bits=64  file=sysreg  number=0xf4d3  kind=system  access=rw
+  raise unknown_reason  => spe_exc == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register PMBSR_EL3.MSS2  bits=24  at=PMBSR_EL3@32
+register PMBSR_EL3.EC    bits=6   at=PMBSR_EL3@26
+register PMBSR_EL3.DL    bits=1   at=PMBSR_EL3@19
+register PMBSR_EL3.EA    bits=1   at=PMBSR_EL3@18
+register PMBSR_EL3.S     bits=1   at=PMBSR_EL3@17
+register PMBSR_EL3.COLL  bits=1   at=PMBSR_EL3@16
+register PMBSR_EL3.MSS   bits=16  at=PMBSR_EL3@0
+
+register PMSCR_EL1  bits=64  file=sysreg  number=0xc4c8  kind=system  access=rw  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMSCR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_set(HDFGWTR_EL2.PMSCR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_set(HDFGWTR_EL2.PMSCR_EL1) &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when MDCR_EL2.TPMS == 1 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme == 0
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme == 0
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+
+register PMSCR_EL1.ImpDef  bits=1  at=PMSCR_EL1@14
+register PMSCR_EL1.EnVM    bits=1  at=PMSCR_EL1@11  => spe_nvm & nv
+register PMSCR_EL1.KE      bits=1  at=PMSCR_EL1@10  => spe_exc
+register PMSCR_EL1.EE      bits=2  at=PMSCR_EL1@8   => spe_exc
+register PMSCR_EL1.PCT     bits=2  at=PMSCR_EL1@6
+register PMSCR_EL1.TS      bits=1  at=PMSCR_EL1@5
+register PMSCR_EL1.PA      bits=1  at=PMSCR_EL1@4
+register PMSCR_EL1.CX      bits=1  at=PMSCR_EL1@3
+register PMSCR_EL1.E1SPE   bits=1  at=PMSCR_EL1@1
+register PMSCR_EL1.E0SPE   bits=1  at=PMSCR_EL1@0
+
+register PMSCR_EL2  bits=64  file=sysreg  number=0xe4c8  kind=system  access=rw  => spe
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system_trap     to=EL3  mode=EL2  => rme == 0
+                                          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                               MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2  => rme
+                                          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                               MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 | MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                               MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+
+register PMSCR_EL2.ImpDef  bits=1  at=PMSCR_EL2@14
+register PMSCR_EL2.EnVM    bits=1  at=PMSCR_EL2@11  => spe_nvm
+register PMSCR_EL2.KE      bits=1  at=PMSCR_EL2@10  => spe_exc
+register PMSCR_EL2.EE      bits=2  at=PMSCR_EL2@8   => spe_exc
+register PMSCR_EL2.PCT     bits=2  at=PMSCR_EL2@6
+register PMSCR_EL2.TS      bits=1  at=PMSCR_EL2@5
+register PMSCR_EL2.PA      bits=1  at=PMSCR_EL2@4
+register PMSCR_EL2.CX      bits=1  at=PMSCR_EL2@3
+register PMSCR_EL2.E2SPE   bits=1  at=PMSCR_EL2@1
+register PMSCR_EL2.E0HSPE  bits=1  at=PMSCR_EL2@0
+
+register PMSDSFR_EL1  bits=64  file=sysreg  number=0xc4d4  kind=system  access=rw  => spe_fds
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  access=r                  when fgt2_clear(HDFGRTR2_EL2.nPMSDSFR_EL1)
+  raise system_trap     to=EL2  mode=EL1  access=r                  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL3  mode=EL1  access=r                  when MDCR_EL3.EnPMS3 == 0
+  raise system_trap     to=EL3  mode=EL1  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0  when fgt2_clear(HDFGWTR2_EL2.nPMSDSFR_EL1)
+  raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2       when (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0) &
+                                                                         (fgt2_clear(HDFGWTR2_EL2.nPMSDSFR_EL1))
+  raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2       when MDCR_EL2.TPMS == 1 & (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0  when MDCR_EL3.EnPMS3 == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2       when MDCR_EL3.EnPMS3 == 0 &
+                                                                         (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & rme == 0
+                                                                    when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & rme == 0
+                                                                    when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                         FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                         HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & rme
+                                                                    when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & rme
+                                                                    when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                         FGDTState.nH == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                         FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                         HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                         HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                         HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2            => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2            => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2                            when MDCR_EL3.EnPMS3 == 0
+
+register PMSDSFR_EL1.S63  bits=1  at=PMSDSFR_EL1@63
+register PMSDSFR_EL1.S62  bits=1  at=PMSDSFR_EL1@62
+register PMSDSFR_EL1.S61  bits=1  at=PMSDSFR_EL1@61
+register PMSDSFR_EL1.S60  bits=1  at=PMSDSFR_EL1@60
+register PMSDSFR_EL1.S59  bits=1  at=PMSDSFR_EL1@59
+register PMSDSFR_EL1.S58  bits=1  at=PMSDSFR_EL1@58
+register PMSDSFR_EL1.S57  bits=1  at=PMSDSFR_EL1@57
+register PMSDSFR_EL1.S56  bits=1  at=PMSDSFR_EL1@56
+register PMSDSFR_EL1.S55  bits=1  at=PMSDSFR_EL1@55
+register PMSDSFR_EL1.S54  bits=1  at=PMSDSFR_EL1@54
+register PMSDSFR_EL1.S53  bits=1  at=PMSDSFR_EL1@53
+register PMSDSFR_EL1.S52  bits=1  at=PMSDSFR_EL1@52
+register PMSDSFR_EL1.S51  bits=1  at=PMSDSFR_EL1@51
+register PMSDSFR_EL1.S50  bits=1  at=PMSDSFR_EL1@50
+register PMSDSFR_EL1.S49  bits=1  at=PMSDSFR_EL1@49
+register PMSDSFR_EL1.S48  bits=1  at=PMSDSFR_EL1@48
+register PMSDSFR_EL1.S47  bits=1  at=PMSDSFR_EL1@47
+register PMSDSFR_EL1.S46  bits=1  at=PMSDSFR_EL1@46
+register PMSDSFR_EL1.S45  bits=1  at=PMSDSFR_EL1@45
+register PMSDSFR_EL1.S44  bits=1  at=PMSDSFR_EL1@44
+register PMSDSFR_EL1.S43  bits=1  at=PMSDSFR_EL1@43
+register PMSDSFR_EL1.S42  bits=1  at=PMSDSFR_EL1@42
+register PMSDSFR_EL1.S41  bits=1  at=PMSDSFR_EL1@41
+register PMSDSFR_EL1.S40  bits=1  at=PMSDSFR_EL1@40
+register PMSDSFR_EL1.S39  bits=1  at=PMSDSFR_EL1@39
+register PMSDSFR_EL1.S38  bits=1  at=PMSDSFR_EL1@38
+register PMSDSFR_EL1.S37  bits=1  at=PMSDSFR_EL1@37
+register PMSDSFR_EL1.S36  bits=1  at=PMSDSFR_EL1@36
+register PMSDSFR_EL1.S35  bits=1  at=PMSDSFR_EL1@35
+register PMSDSFR_EL1.S34  bits=1  at=PMSDSFR_EL1@34
+register PMSDSFR_EL1.S33  bits=1  at=PMSDSFR_EL1@33
+register PMSDSFR_EL1.S32  bits=1  at=PMSDSFR_EL1@32
+register PMSDSFR_EL1.S31  bits=1  at=PMSDSFR_EL1@31
+register PMSDSFR_EL1.S30  bits=1  at=PMSDSFR_EL1@30
+register PMSDSFR_EL1.S29  bits=1  at=PMSDSFR_EL1@29
+register PMSDSFR_EL1.S28  bits=1  at=PMSDSFR_EL1@28
+register PMSDSFR_EL1.S27  bits=1  at=PMSDSFR_EL1@27
+register PMSDSFR_EL1.S26  bits=1  at=PMSDSFR_EL1@26
+register PMSDSFR_EL1.S25  bits=1  at=PMSDSFR_EL1@25
+register PMSDSFR_EL1.S24  bits=1  at=PMSDSFR_EL1@24
+register PMSDSFR_EL1.S23  bits=1  at=PMSDSFR_EL1@23
+register PMSDSFR_EL1.S22  bits=1  at=PMSDSFR_EL1@22
+register PMSDSFR_EL1.S21  bits=1  at=PMSDSFR_EL1@21
+register PMSDSFR_EL1.S20  bits=1  at=PMSDSFR_EL1@20
+register PMSDSFR_EL1.S19  bits=1  at=PMSDSFR_EL1@19
+register PMSDSFR_EL1.S18  bits=1  at=PMSDSFR_EL1@18
+register PMSDSFR_EL1.S17  bits=1  at=PMSDSFR_EL1@17
+register PMSDSFR_EL1.S16  bits=1  at=PMSDSFR_EL1@16
+register PMSDSFR_EL1.S15  bits=1  at=PMSDSFR_EL1@15
+register PMSDSFR_EL1.S14  bits=1  at=PMSDSFR_EL1@14
+register PMSDSFR_EL1.S13  bits=1  at=PMSDSFR_EL1@13
+register PMSDSFR_EL1.S12  bits=1  at=PMSDSFR_EL1@12
+register PMSDSFR_EL1.S11  bits=1  at=PMSDSFR_EL1@11
+register PMSDSFR_EL1.S10  bits=1  at=PMSDSFR_EL1@10
+register PMSDSFR_EL1.S9   bits=1  at=PMSDSFR_EL1@9
+register PMSDSFR_EL1.S8   bits=1  at=PMSDSFR_EL1@8
+register PMSDSFR_EL1.S7   bits=1  at=PMSDSFR_EL1@7
+register PMSDSFR_EL1.S6   bits=1  at=PMSDSFR_EL1@6
+register PMSDSFR_EL1.S5   bits=1  at=PMSDSFR_EL1@5
+register PMSDSFR_EL1.S4   bits=1  at=PMSDSFR_EL1@4
+register PMSDSFR_EL1.S3   bits=1  at=PMSDSFR_EL1@3
+register PMSDSFR_EL1.S2   bits=1  at=PMSDSFR_EL1@2
+register PMSDSFR_EL1.S1   bits=1  at=PMSDSFR_EL1@1
+register PMSDSFR_EL1.S0   bits=1  at=PMSDSFR_EL1@0
+
+register PMSEVFR_EL1  bits=64  file=sysreg  number=0xc4cd  kind=system  access=rw  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMSEVFR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_set(HDFGWTR_EL2.PMSEVFR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_set(HDFGWTR_EL2.PMSEVFR_EL1) &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when MDCR_EL2.TPMS == 1 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme == 0
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme == 0
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+
+register PMSEVFR_EL1.E[63]  bits=1  at=PMSEVFR_EL1@63
+register PMSEVFR_EL1.E[62]  bits=1  at=PMSEVFR_EL1@62
+register PMSEVFR_EL1.E[61]  bits=1  at=PMSEVFR_EL1@61
+register PMSEVFR_EL1.E[60]  bits=1  at=PMSEVFR_EL1@60
+register PMSEVFR_EL1.E[59]  bits=1  at=PMSEVFR_EL1@59
+register PMSEVFR_EL1.E[58]  bits=1  at=PMSEVFR_EL1@58
+register PMSEVFR_EL1.E[57]  bits=1  at=PMSEVFR_EL1@57
+register PMSEVFR_EL1.E[56]  bits=1  at=PMSEVFR_EL1@56
+register PMSEVFR_EL1.E[55]  bits=1  at=PMSEVFR_EL1@55
+register PMSEVFR_EL1.E[54]  bits=1  at=PMSEVFR_EL1@54
+register PMSEVFR_EL1.E[53]  bits=1  at=PMSEVFR_EL1@53
+register PMSEVFR_EL1.E[52]  bits=1  at=PMSEVFR_EL1@52
+register PMSEVFR_EL1.E[51]  bits=1  at=PMSEVFR_EL1@51
+register PMSEVFR_EL1.E[50]  bits=1  at=PMSEVFR_EL1@50
+register PMSEVFR_EL1.E[49]  bits=1  at=PMSEVFR_EL1@49
+register PMSEVFR_EL1.E[48]  bits=1  at=PMSEVFR_EL1@48
+register PMSEVFR_EL1.E[31]  bits=1  at=PMSEVFR_EL1@31
+register PMSEVFR_EL1.E[30]  bits=1  at=PMSEVFR_EL1@30
+register PMSEVFR_EL1.E[29]  bits=1  at=PMSEVFR_EL1@29
+register PMSEVFR_EL1.E[28]  bits=1  at=PMSEVFR_EL1@28
+register PMSEVFR_EL1.E[27]  bits=1  at=PMSEVFR_EL1@27
+register PMSEVFR_EL1.E[26]  bits=1  at=PMSEVFR_EL1@26
+register PMSEVFR_EL1.E[25]  bits=1  at=PMSEVFR_EL1@25
+register PMSEVFR_EL1.E[24]  bits=1  at=PMSEVFR_EL1@24  => spe_sme
+register PMSEVFR_EL1.E[23]  bits=1  at=PMSEVFR_EL1@23
+register PMSEVFR_EL1.E[22]  bits=1  at=PMSEVFR_EL1@22
+register PMSEVFR_EL1.E[21]  bits=1  at=PMSEVFR_EL1@21
+register PMSEVFR_EL1.E[20]  bits=1  at=PMSEVFR_EL1@20
+register PMSEVFR_EL1.E[19]  bits=1  at=PMSEVFR_EL1@19
+register PMSEVFR_EL1.E[18]  bits=1  at=PMSEVFR_EL1@18  => spev1p1 & (sve | sme)
+register PMSEVFR_EL1.E[17]  bits=1  at=PMSEVFR_EL1@17  => spev1p1 & (sve | sme)
+register PMSEVFR_EL1.E[15]  bits=1  at=PMSEVFR_EL1@15
+register PMSEVFR_EL1.E[14]  bits=1  at=PMSEVFR_EL1@14
+register PMSEVFR_EL1.E[13]  bits=1  at=PMSEVFR_EL1@13
+register PMSEVFR_EL1.E[12]  bits=1  at=PMSEVFR_EL1@12
+register PMSEVFR_EL1.E[11]  bits=1  at=PMSEVFR_EL1@11  => spev1p1
+register PMSEVFR_EL1.E[10]  bits=1  at=PMSEVFR_EL1@10
+register PMSEVFR_EL1.E[9]   bits=1  at=PMSEVFR_EL1@9
+register PMSEVFR_EL1.E[8]   bits=1  at=PMSEVFR_EL1@8
+register PMSEVFR_EL1.E[7]   bits=1  at=PMSEVFR_EL1@7
+register PMSEVFR_EL1.E[6]   bits=1  at=PMSEVFR_EL1@6   => spe_fne
+register PMSEVFR_EL1.E[5]   bits=1  at=PMSEVFR_EL1@5
+register PMSEVFR_EL1.E[4]   bits=1  at=PMSEVFR_EL1@4
+register PMSEVFR_EL1.E[3]   bits=1  at=PMSEVFR_EL1@3
+register PMSEVFR_EL1.E[2]   bits=1  at=PMSEVFR_EL1@2
+register PMSEVFR_EL1.E[1]   bits=1  at=PMSEVFR_EL1@1
+
+register PMSFCR_EL1  bits=64  file=sysreg  number=0xc4cc  kind=system  access=rw  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_set(HDFGRTR_EL2.PMSFCR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_set(HDFGWTR_EL2.PMSFCR_EL1)
+  raise system_trap     to=EL2  mode=EL1                when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  => rme == 0
+                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  => rme    when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 | MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+
+register PMSFCR_EL1.TYPEm    bits=5  at=PMSFCR_EL1@48
+register PMSFCR_EL1.nTOT     bits=1  at=PMSFCR_EL1@47  => spe_packfilt
+register PMSFCR_EL1.nISSUE   bits=1  at=PMSFCR_EL1@46  => spe_packfilt
+register PMSFCR_EL1.nXLAT    bits=1  at=PMSFCR_EL1@45  => spe_packfilt
+register PMSFCR_EL1.MEM      bits=1  at=PMSFCR_EL1@44  => spe_memlat
+register PMSFCR_EL1.nPBT     bits=1  at=PMSFCR_EL1@35  => spe_pbtfilt
+register PMSFCR_EL1.nVA      bits=1  at=PMSFCR_EL1@34  => spe_packfilt
+register PMSFCR_EL1.nTGT     bits=1  at=PMSFCR_EL1@33  => spe_packfilt
+register PMSFCR_EL1.nPC      bits=1  at=PMSFCR_EL1@32  => spe_packfilt
+register PMSFCR_EL1.TYPE     bits=5  at=PMSFCR_EL1@16
+register PMSFCR_EL1.nEND     bits=1  at=PMSFCR_EL1@15  => spe_packfilt
+register PMSFCR_EL1.nEV      bits=1  at=PMSFCR_EL1@14  => spe_packfilt
+register PMSFCR_EL1.nDS      bits=1  at=PMSFCR_EL1@13  => spe_packfilt
+register PMSFCR_EL1.nOPTYPE  bits=1  at=PMSFCR_EL1@12  => spe_packfilt
+register PMSFCR_EL1.FDS      bits=1  at=PMSFCR_EL1@4   => spe_fds
+register PMSFCR_EL1.FnE      bits=1  at=PMSFCR_EL1@3   => spe_fne
+register PMSFCR_EL1.FL       bits=1  at=PMSFCR_EL1@2
+register PMSFCR_EL1.FT       bits=1  at=PMSFCR_EL1@1
+register PMSFCR_EL1.FE       bits=1  at=PMSFCR_EL1@0
+
+register PMSICR_EL1  bits=64  file=sysreg  number=0xc4ca  kind=system  access=rw  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMSICR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_set(HDFGWTR_EL2.PMSICR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_set(HDFGWTR_EL2.PMSICR_EL1) &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when MDCR_EL2.TPMS == 1 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme == 0
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme == 0
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+
+register PMSICR_EL1.ECOUNT  bits=8   at=PMSICR_EL1@56  => spe_ernd
+register PMSICR_EL1.COUNT   bits=32  at=PMSICR_EL1@0
+
+register PMSIDR_EL1  bits=64  file=sysreg  number=0xc4cf  kind=system  access=ro  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      when fgt_set(HDFGRTR_EL2.PMSIDR_EL1)
+  raise system_trap     to=EL2  mode=EL1      when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  => rme == 0
+                                              when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                   MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  => rme
+                                              when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                   MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 | MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                   MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+
+register PMSIDR_EL1.PACKFILT   bits=1  at=PMSIDR_EL1@42
+register PMSIDR_EL1.MEMLAT     bits=1  at=PMSIDR_EL1@41
+register PMSIDR_EL1.PBTFILT    bits=1  at=PMSIDR_EL1@40
+register PMSIDR_EL1.SME        bits=1  at=PMSIDR_EL1@32
+register PMSIDR_EL1.ALTCLK     bits=4  at=PMSIDR_EL1@28
+register PMSIDR_EL1.FPF        bits=1  at=PMSIDR_EL1@27
+register PMSIDR_EL1.EFT        bits=1  at=PMSIDR_EL1@26
+register PMSIDR_EL1.CRR        bits=1  at=PMSIDR_EL1@25
+register PMSIDR_EL1.PBT        bits=1  at=PMSIDR_EL1@24
+register PMSIDR_EL1.Format     bits=4  at=PMSIDR_EL1@20
+register PMSIDR_EL1.CountSize  bits=4  at=PMSIDR_EL1@16
+register PMSIDR_EL1.MaxSize    bits=4  at=PMSIDR_EL1@12
+register PMSIDR_EL1.Interval   bits=4  at=PMSIDR_EL1@8
+register PMSIDR_EL1.FDS        bits=1  at=PMSIDR_EL1@7  => spev1p4
+register PMSIDR_EL1.FnE        bits=1  at=PMSIDR_EL1@6  => spe_fne
+register PMSIDR_EL1.ERnd       bits=1  at=PMSIDR_EL1@5
+register PMSIDR_EL1.LDS        bits=1  at=PMSIDR_EL1@4
+register PMSIDR_EL1.ArchInst   bits=1  at=PMSIDR_EL1@3
+register PMSIDR_EL1.FL         bits=1  at=PMSIDR_EL1@2
+register PMSIDR_EL1.FT         bits=1  at=PMSIDR_EL1@1
+register PMSIDR_EL1.FE         bits=1  at=PMSIDR_EL1@0
+
+register PMSIRR_EL1  bits=64  file=sysreg  number=0xc4cb  kind=system  access=rw  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMSIRR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_set(HDFGWTR_EL2.PMSIRR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_set(HDFGWTR_EL2.PMSIRR_EL1) &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when MDCR_EL2.TPMS == 1 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme == 0
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme == 0
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+
+register PMSIRR_EL1.INTERVAL  bits=24  at=PMSIRR_EL1@8
+register PMSIRR_EL1.RND       bits=1   at=PMSIRR_EL1@0
+
+register PMSLATFR_EL1  bits=64  file=sysreg  number=0xc4ce  kind=system  access=rw  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMSLATFR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_set(HDFGWTR_EL2.PMSLATFR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_set(HDFGWTR_EL2.PMSLATFR_EL1) &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when MDCR_EL2.TPMS == 1 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme == 0
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme == 0
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+
+register PMSLATFR_EL1.MINLAT  bits=16  at=PMSLATFR_EL1@0
+
+register PMSNEVFR_EL1  bits=64  file=sysreg  number=0xc4c9  kind=system  access=rw  => spe_fne
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_clear(HDFGRTR_EL2.nPMSNEVFR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r                  when MDCR_EL3.EnPMSN == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_clear(HDFGWTR_EL2.nPMSNEVFR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_clear(HDFGWTR_EL2.nPMSNEVFR_EL1) &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL2.TPMS == 1
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when MDCR_EL2.TPMS == 1 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme == 0
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme == 0
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & rme
+                                                                        when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & rme
+                                                                        when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL3.EnPMSN == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when MDCR_EL3.EnPMSN == 0 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL3  mode=EL2      access=w                  when MDCR_EL3.EnPMSN == 0
+
+register PMSNEVFR_EL1.E[63]  bits=1  at=PMSNEVFR_EL1@63
+register PMSNEVFR_EL1.E[62]  bits=1  at=PMSNEVFR_EL1@62
+register PMSNEVFR_EL1.E[61]  bits=1  at=PMSNEVFR_EL1@61
+register PMSNEVFR_EL1.E[60]  bits=1  at=PMSNEVFR_EL1@60
+register PMSNEVFR_EL1.E[59]  bits=1  at=PMSNEVFR_EL1@59
+register PMSNEVFR_EL1.E[58]  bits=1  at=PMSNEVFR_EL1@58
+register PMSNEVFR_EL1.E[57]  bits=1  at=PMSNEVFR_EL1@57
+register PMSNEVFR_EL1.E[56]  bits=1  at=PMSNEVFR_EL1@56
+register PMSNEVFR_EL1.E[55]  bits=1  at=PMSNEVFR_EL1@55
+register PMSNEVFR_EL1.E[54]  bits=1  at=PMSNEVFR_EL1@54
+register PMSNEVFR_EL1.E[53]  bits=1  at=PMSNEVFR_EL1@53
+register PMSNEVFR_EL1.E[52]  bits=1  at=PMSNEVFR_EL1@52
+register PMSNEVFR_EL1.E[51]  bits=1  at=PMSNEVFR_EL1@51
+register PMSNEVFR_EL1.E[50]  bits=1  at=PMSNEVFR_EL1@50
+register PMSNEVFR_EL1.E[49]  bits=1  at=PMSNEVFR_EL1@49
+register PMSNEVFR_EL1.E[48]  bits=1  at=PMSNEVFR_EL1@48
+register PMSNEVFR_EL1.E[31]  bits=1  at=PMSNEVFR_EL1@31
+register PMSNEVFR_EL1.E[30]  bits=1  at=PMSNEVFR_EL1@30
+register PMSNEVFR_EL1.E[29]  bits=1  at=PMSNEVFR_EL1@29
+register PMSNEVFR_EL1.E[28]  bits=1  at=PMSNEVFR_EL1@28
+register PMSNEVFR_EL1.E[27]  bits=1  at=PMSNEVFR_EL1@27
+register PMSNEVFR_EL1.E[26]  bits=1  at=PMSNEVFR_EL1@26
+register PMSNEVFR_EL1.E[25]  bits=1  at=PMSNEVFR_EL1@25
+register PMSNEVFR_EL1.E[24]  bits=1  at=PMSNEVFR_EL1@24  => spe_sme
+register PMSNEVFR_EL1.E[23]  bits=1  at=PMSNEVFR_EL1@23
+register PMSNEVFR_EL1.E[22]  bits=1  at=PMSNEVFR_EL1@22
+register PMSNEVFR_EL1.E[21]  bits=1  at=PMSNEVFR_EL1@21
+register PMSNEVFR_EL1.E[20]  bits=1  at=PMSNEVFR_EL1@20
+register PMSNEVFR_EL1.E[19]  bits=1  at=PMSNEVFR_EL1@19
+register PMSNEVFR_EL1.E[18]  bits=1  at=PMSNEVFR_EL1@18  => spev1p1 & (sve | sme)
+register PMSNEVFR_EL1.E[17]  bits=1  at=PMSNEVFR_EL1@17  => spev1p1 & (sve | sme)
+register PMSNEVFR_EL1.E[15]  bits=1  at=PMSNEVFR_EL1@15
+register PMSNEVFR_EL1.E[14]  bits=1  at=PMSNEVFR_EL1@14
+register PMSNEVFR_EL1.E[13]  bits=1  at=PMSNEVFR_EL1@13
+register PMSNEVFR_EL1.E[12]  bits=1  at=PMSNEVFR_EL1@12
+register PMSNEVFR_EL1.E[11]  bits=1  at=PMSNEVFR_EL1@11  => spev1p1
+register PMSNEVFR_EL1.E[10]  bits=1  at=PMSNEVFR_EL1@10
+register PMSNEVFR_EL1.E[9]   bits=1  at=PMSNEVFR_EL1@9
+register PMSNEVFR_EL1.E[8]   bits=1  at=PMSNEVFR_EL1@8
+register PMSNEVFR_EL1.E[7]   bits=1  at=PMSNEVFR_EL1@7
+register PMSNEVFR_EL1.E[6]   bits=1  at=PMSNEVFR_EL1@6   => spe_fne
+register PMSNEVFR_EL1.E[5]   bits=1  at=PMSNEVFR_EL1@5
+register PMSNEVFR_EL1.E[4]   bits=1  at=PMSNEVFR_EL1@4
+register PMSNEVFR_EL1.E[3]   bits=1  at=PMSNEVFR_EL1@3
+register PMSNEVFR_EL1.E[2]   bits=1  at=PMSNEVFR_EL1@2
+register PMSNEVFR_EL1.E[1]   bits=1  at=PMSNEVFR_EL1@1
+
+register PMBSR_EL12  bits=64  at=PMBSR_EL1@0  file=sysreg  number=0xecd3  kind=system  access=rw  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=r  => rme == 0     when HCR_EL2.E2H == 1 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0)
+  raise system_trap     to=EL3  mode=EL2      access=r  => rme          when HCR_EL2.E2H == 1 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                              MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 &
+                                                                             (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & rme == 0
+                                                                        when HCR_EL2.E2H == 1 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0)
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & rme == 0
+                                                                        when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0)
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & rme
+                                                                        when HCR_EL2.E2H == 1 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                              MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0)
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & rme
+                                                                        when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                              MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0)
+  raise system_trap     to=EL3  mode=EL3                => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0
+
+register PMBSR_EL12.MSS2  bits=24  at=PMBSR_EL12@32
+register PMBSR_EL12.EC    bits=6   at=PMBSR_EL12@26
+register PMBSR_EL12.DL    bits=1   at=PMBSR_EL12@19
+register PMBSR_EL12.EA    bits=1   at=PMBSR_EL12@18
+register PMBSR_EL12.S     bits=1   at=PMBSR_EL12@17
+register PMBSR_EL12.COLL  bits=1   at=PMBSR_EL12@16
+register PMBSR_EL12.MSS   bits=16  at=PMBSR_EL12@0
+
+register PMSCR_EL12  bits=64  at=PMSCR_EL1@0  file=sysreg  number=0xecc8  kind=system  access=rw  => spe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=r  => rme == 0     when HCR_EL2.E2H == 1 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0)
+  raise system_trap     to=EL3  mode=EL2      access=r  => rme          when HCR_EL2.E2H == 1 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                              MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 &
+                                                                             (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & rme == 0
+                                                                        when HCR_EL2.E2H == 1 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0)
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & rme == 0
+                                                                        when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0)
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & rme
+                                                                        when HCR_EL2.E2H == 1 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                              MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0)
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & rme
+                                                                        when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
+                                                                             (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                              MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0)
+  raise system_trap     to=EL3  mode=EL3                => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0
+
+register PMSCR_EL12.ImpDef  bits=1  at=PMSCR_EL12@14
+register PMSCR_EL12.EnVM    bits=1  at=PMSCR_EL12@11  => spe_nvm & nv
+register PMSCR_EL12.KE      bits=1  at=PMSCR_EL12@10  => spe_exc
+register PMSCR_EL12.EE      bits=2  at=PMSCR_EL12@8   => spe_exc
+register PMSCR_EL12.PCT     bits=2  at=PMSCR_EL12@6
+register PMSCR_EL12.TS      bits=1  at=PMSCR_EL12@5
+register PMSCR_EL12.PA      bits=1  at=PMSCR_EL12@4
+register PMSCR_EL12.CX      bits=1  at=PMSCR_EL12@3
+register PMSCR_EL12.E1SPE   bits=1  at=PMSCR_EL12@1
+register PMSCR_EL12.E0SPE   bits=1  at=PMSCR_EL12@0

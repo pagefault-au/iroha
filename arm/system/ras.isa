@@ -1,0 +1,509 @@
+register DISR_EL1  bits=64  file=sysreg  number=0xc609  kind=system  access=rw  => ras
+  raise unknown_reason  mode=EL0
+
+register DISR_EL1.A     bits=1  at=DISR_EL1@31
+register DISR_EL1.IDS   bits=1  at=DISR_EL1@24
+register DISR_EL1.WU    bits=2  at=DISR_EL1@16  => rasv2
+register DISR_EL1.AET   bits=3  at=DISR_EL1@10
+register DISR_EL1.EA    bits=1  at=DISR_EL1@9
+register DISR_EL1.WnRV  bits=1  at=DISR_EL1@7   => rasv2
+register DISR_EL1.WnR   bits=1  at=DISR_EL1@6   => rasv2
+register DISR_EL1.DFSC  bits=6  at=DISR_EL1@0
+
+register ERRIDR_EL1  bits=64  file=sysreg  number=0xc298  kind=system  access=ro  => ras
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      when HCR_EL2.TERR == 1
+  raise system_trap     to=EL2  mode=EL1      when fgt_set(HFGRTR_EL2.ERRIDR_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2  when SCR_EL3.TERR == 1
+
+register ERRIDR_EL1.NUM  bits=16  at=ERRIDR_EL1@0
+
+register ERRSELR_EL1  bits=64  file=sysreg  number=0xc299  kind=system  access=rw  => ras
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_set(HFGRTR_EL2.ERRSELR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_set(HFGWTR_EL2.ERRSELR_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+
+register ERRSELR_EL1.SEL  bits=16  at=ERRSELR_EL1@0
+
+register ERXADDR_EL1  bits=64  file=sysreg  number=0xc2a3  kind=system  access=rw  => ras
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_set(HFGRTR_EL2.ERXADDR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_set(HFGWTR_EL2.ERXADDR_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+
+register ERXADDR_EL1.ERRnADDR  bits=64  at=ERXADDR_EL1@0
+
+register ERXCTLR_EL1  bits=64  file=sysreg  number=0xc2a1  kind=system  access=rw  => ras
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_set(HFGRTR_EL2.ERXCTLR_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_set(HFGWTR_EL2.ERXCTLR_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+
+register ERXCTLR_EL1.ERRnCTLR  bits=64  at=ERXCTLR_EL1@0
+
+register ERXFR_EL1  bits=64  file=sysreg  number=0xc2a0  kind=system  access=ro  => ras
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      when HCR_EL2.TERR == 1
+  raise system_trap     to=EL2  mode=EL1      when fgt_set(HFGRTR_EL2.ERXFR_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2  when SCR_EL3.TERR == 1
+
+register ERXFR_EL1.ERRnFR  bits=64  at=ERXFR_EL1@0
+
+register ERXGSR_EL1  bits=64  file=sysreg  number=0xc29a  kind=system  access=ro  => rasv2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      when HCR_EL2.TERR == 1
+  raise system_trap     to=EL2  mode=EL1      when fgt2_clear(HFGRTR2_EL2.nERXGSR_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2  when SCR_EL3.TERR == 1
+
+register ERXGSR_EL1.S63  bits=1  at=ERXGSR_EL1@63
+register ERXGSR_EL1.S62  bits=1  at=ERXGSR_EL1@62
+register ERXGSR_EL1.S61  bits=1  at=ERXGSR_EL1@61
+register ERXGSR_EL1.S60  bits=1  at=ERXGSR_EL1@60
+register ERXGSR_EL1.S59  bits=1  at=ERXGSR_EL1@59
+register ERXGSR_EL1.S58  bits=1  at=ERXGSR_EL1@58
+register ERXGSR_EL1.S57  bits=1  at=ERXGSR_EL1@57
+register ERXGSR_EL1.S56  bits=1  at=ERXGSR_EL1@56
+register ERXGSR_EL1.S55  bits=1  at=ERXGSR_EL1@55
+register ERXGSR_EL1.S54  bits=1  at=ERXGSR_EL1@54
+register ERXGSR_EL1.S53  bits=1  at=ERXGSR_EL1@53
+register ERXGSR_EL1.S52  bits=1  at=ERXGSR_EL1@52
+register ERXGSR_EL1.S51  bits=1  at=ERXGSR_EL1@51
+register ERXGSR_EL1.S50  bits=1  at=ERXGSR_EL1@50
+register ERXGSR_EL1.S49  bits=1  at=ERXGSR_EL1@49
+register ERXGSR_EL1.S48  bits=1  at=ERXGSR_EL1@48
+register ERXGSR_EL1.S47  bits=1  at=ERXGSR_EL1@47
+register ERXGSR_EL1.S46  bits=1  at=ERXGSR_EL1@46
+register ERXGSR_EL1.S45  bits=1  at=ERXGSR_EL1@45
+register ERXGSR_EL1.S44  bits=1  at=ERXGSR_EL1@44
+register ERXGSR_EL1.S43  bits=1  at=ERXGSR_EL1@43
+register ERXGSR_EL1.S42  bits=1  at=ERXGSR_EL1@42
+register ERXGSR_EL1.S41  bits=1  at=ERXGSR_EL1@41
+register ERXGSR_EL1.S40  bits=1  at=ERXGSR_EL1@40
+register ERXGSR_EL1.S39  bits=1  at=ERXGSR_EL1@39
+register ERXGSR_EL1.S38  bits=1  at=ERXGSR_EL1@38
+register ERXGSR_EL1.S37  bits=1  at=ERXGSR_EL1@37
+register ERXGSR_EL1.S36  bits=1  at=ERXGSR_EL1@36
+register ERXGSR_EL1.S35  bits=1  at=ERXGSR_EL1@35
+register ERXGSR_EL1.S34  bits=1  at=ERXGSR_EL1@34
+register ERXGSR_EL1.S33  bits=1  at=ERXGSR_EL1@33
+register ERXGSR_EL1.S32  bits=1  at=ERXGSR_EL1@32
+register ERXGSR_EL1.S31  bits=1  at=ERXGSR_EL1@31
+register ERXGSR_EL1.S30  bits=1  at=ERXGSR_EL1@30
+register ERXGSR_EL1.S29  bits=1  at=ERXGSR_EL1@29
+register ERXGSR_EL1.S28  bits=1  at=ERXGSR_EL1@28
+register ERXGSR_EL1.S27  bits=1  at=ERXGSR_EL1@27
+register ERXGSR_EL1.S26  bits=1  at=ERXGSR_EL1@26
+register ERXGSR_EL1.S25  bits=1  at=ERXGSR_EL1@25
+register ERXGSR_EL1.S24  bits=1  at=ERXGSR_EL1@24
+register ERXGSR_EL1.S23  bits=1  at=ERXGSR_EL1@23
+register ERXGSR_EL1.S22  bits=1  at=ERXGSR_EL1@22
+register ERXGSR_EL1.S21  bits=1  at=ERXGSR_EL1@21
+register ERXGSR_EL1.S20  bits=1  at=ERXGSR_EL1@20
+register ERXGSR_EL1.S19  bits=1  at=ERXGSR_EL1@19
+register ERXGSR_EL1.S18  bits=1  at=ERXGSR_EL1@18
+register ERXGSR_EL1.S17  bits=1  at=ERXGSR_EL1@17
+register ERXGSR_EL1.S16  bits=1  at=ERXGSR_EL1@16
+register ERXGSR_EL1.S15  bits=1  at=ERXGSR_EL1@15
+register ERXGSR_EL1.S14  bits=1  at=ERXGSR_EL1@14
+register ERXGSR_EL1.S13  bits=1  at=ERXGSR_EL1@13
+register ERXGSR_EL1.S12  bits=1  at=ERXGSR_EL1@12
+register ERXGSR_EL1.S11  bits=1  at=ERXGSR_EL1@11
+register ERXGSR_EL1.S10  bits=1  at=ERXGSR_EL1@10
+register ERXGSR_EL1.S9   bits=1  at=ERXGSR_EL1@9
+register ERXGSR_EL1.S8   bits=1  at=ERXGSR_EL1@8
+register ERXGSR_EL1.S7   bits=1  at=ERXGSR_EL1@7
+register ERXGSR_EL1.S6   bits=1  at=ERXGSR_EL1@6
+register ERXGSR_EL1.S5   bits=1  at=ERXGSR_EL1@5
+register ERXGSR_EL1.S4   bits=1  at=ERXGSR_EL1@4
+register ERXGSR_EL1.S3   bits=1  at=ERXGSR_EL1@3
+register ERXGSR_EL1.S2   bits=1  at=ERXGSR_EL1@2
+register ERXGSR_EL1.S1   bits=1  at=ERXGSR_EL1@1
+register ERXGSR_EL1.S0   bits=1  at=ERXGSR_EL1@0
+
+register ERXMISC0_EL1  bits=64  file=sysreg  number=0xc2a8  kind=system  access=rw  => ras
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_set(HFGRTR_EL2.ERXMISCn_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_set(HFGWTR_EL2.ERXMISCn_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+
+register ERXMISC0_EL1.ERRnMISC0  bits=64  at=ERXMISC0_EL1@0
+
+register ERXMISC1_EL1  bits=64  file=sysreg  number=0xc2a9  kind=system  access=rw  => ras
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_set(HFGRTR_EL2.ERXMISCn_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_set(HFGWTR_EL2.ERXMISCn_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+
+register ERXMISC1_EL1.ERRnMISC1  bits=64  at=ERXMISC1_EL1@0
+
+register ERXMISC2_EL1  bits=64  file=sysreg  number=0xc2aa  kind=system  access=rw  => rasv1p1
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_set(HFGRTR_EL2.ERXMISCn_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_set(HFGWTR_EL2.ERXMISCn_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+
+register ERXMISC2_EL1.ERRnMISC2  bits=64  at=ERXMISC2_EL1@0
+
+register ERXMISC3_EL1  bits=64  file=sysreg  number=0xc2ab  kind=system  access=rw  => rasv1p1
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_set(HFGRTR_EL2.ERXMISCn_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_set(HFGWTR_EL2.ERXMISCn_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+
+register ERXMISC3_EL1.ERRnMISC3  bits=64  at=ERXMISC3_EL1@0
+
+register ERXPFGCDN_EL1  bits=64  file=sysreg  number=0xc2a6  kind=system  access=rw  => rasv1p1
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1                when HCR_EL2.FIEN == 0
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_set(HFGRTR_EL2.ERXPFGCDN_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_set(HFGWTR_EL2.ERXPFGCDN_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2            when SCR_EL3.FIEN == 0
+
+register ERXPFGCDN_EL1.ERRnPFGCDN  bits=64  at=ERXPFGCDN_EL1@0
+
+register ERXPFGCTL_EL1  bits=64  file=sysreg  number=0xc2a5  kind=system  access=rw  => rasv1p1
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1                when HCR_EL2.FIEN == 0
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_set(HFGRTR_EL2.ERXPFGCTL_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_set(HFGWTR_EL2.ERXPFGCTL_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2            when SCR_EL3.FIEN == 0
+
+register ERXPFGCTL_EL1.ERRnPFGCTL  bits=64  at=ERXPFGCTL_EL1@0
+
+register ERXPFGF_EL1  bits=64  file=sysreg  number=0xc2a4  kind=system  access=ro  => rasv1p1
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      when HCR_EL2.FIEN == 0
+  raise system_trap     to=EL2  mode=EL1      when fgt_set(HFGRTR_EL2.ERXPFGF_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2  when SCR_EL3.FIEN == 0
+
+register ERXPFGF_EL1.ERRnPFGF  bits=64  at=ERXPFGF_EL1@0
+
+register ERXSTATUS_EL1  bits=64  file=sysreg  number=0xc2a2  kind=system  access=rw  => ras
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_set(HFGRTR_EL2.ERXSTATUS_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_set(HFGWTR_EL2.ERXSTATUS_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise system_trap     to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+
+register ERXSTATUS_EL1.ERRnSTATUS  bits=64  at=ERXSTATUS_EL1@0
+
+register VDISR_EL2  bits=64  file=sysreg  number=0xe609  kind=system  access=rw  => ras
+  raise unknown_reason  mode=EL0
+  raise system_trap     mode=EL1  access=r
+                        to=EL2                              when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL1  access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise system_trap     mode=EL1  access=w
+                        to=EL2              => s1poe2 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
+  raise system_trap     mode=EL1  access=w
+                        to=EL2              => s1poe2       when HCR_EL2.NV == 1 & FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason  mode=EL1  access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason  mode=EL1  access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+
+register VDISR_EL2.A       bits=1   at=VDISR_EL2@31
+register VDISR_EL2.IDS     bits=1   at=VDISR_EL2@24
+register VDISR_EL2.AET     bits=2   at=VDISR_EL2@14
+register VDISR_EL2.ExT     bits=1   at=VDISR_EL2@12
+register VDISR_EL2.FS      bits=5   at=VDISR_EL2@10:1,VDISR_EL2@0:4
+register VDISR_EL2.LPAE    bits=1   at=VDISR_EL2@9
+register VDISR_EL2.ISS     bits=24  at=VDISR_EL2@0
+register VDISR_EL2.STATUS  bits=6   at=VDISR_EL2@0
+
+register VDISR_EL3  bits=64  file=sysreg  number=0xf609  kind=system  access=rw  => e3dse
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register VDISR_EL3.A    bits=1   at=VDISR_EL3@31
+register VDISR_EL3.IDS  bits=1   at=VDISR_EL3@24
+register VDISR_EL3.ISS  bits=24  at=VDISR_EL3@0
+
+register VSESR_EL2  bits=64  file=sysreg  number=0xe293  kind=system  access=rw  => ras
+  raise unknown_reason  mode=EL0
+  raise system_trap     mode=EL1  access=r
+                        to=EL2                              when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL1  access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise system_trap     mode=EL1  access=w
+                        to=EL2              => s1poe2 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
+  raise system_trap     mode=EL1  access=w
+                        to=EL2              => s1poe2       when HCR_EL2.NV == 1 & FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason  mode=EL1  access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason  mode=EL1  access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+
+register VSESR_EL2.IDS  bits=1   at=VSESR_EL2@24
+register VSESR_EL2.AET  bits=2   at=VSESR_EL2@14
+register VSESR_EL2.ExT  bits=1   at=VSESR_EL2@12
+register VSESR_EL2.ISS  bits=24  at=VSESR_EL2@0
+
+register VSESR_EL3  bits=64  file=sysreg  number=0xf293  kind=system  access=rw  => e3dse
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register VSESR_EL3.IDS  bits=1   at=VSESR_EL3@24
+register VSESR_EL3.ISS  bits=24  at=VSESR_EL3@0
+
+register aarch32.DISR  bits=32  file=cp15  number=0x609  kind=system  access=rw  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1  when HSTR_EL2.T12 == 1
+  raise cp15_trap       to=hyp  mode=EL1  when aarch32.HSTR.T12 == 1
+
+register aarch32.DISR.A       bits=1  at=aarch32.DISR@31
+register aarch32.DISR.ExT     bits=1  at=aarch32.DISR@12
+register aarch32.DISR.AET     bits=2  at=aarch32.DISR@10
+register aarch32.DISR.FS      bits=5  at=aarch32.DISR@10:1,aarch32.DISR@0:4
+register aarch32.DISR.EA      bits=1  at=aarch32.DISR@9
+register aarch32.DISR.LPAE    bits=1  at=aarch32.DISR@9
+register aarch32.DISR.DFSC    bits=6  at=aarch32.DISR@0
+register aarch32.DISR.STATUS  bits=6  at=aarch32.DISR@0
+
+register aarch32.ERRIDR  bits=32  file=cp15  number=0x298  kind=system  access=ro  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1      when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1      when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1      when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1      when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  when SCR_EL3.TERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3  when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2      when aarch32.SCR.TERR == 1
+
+register aarch32.ERRIDR.NUM  bits=16  at=aarch32.ERRIDR@0
+
+register aarch32.ERRSELR  bits=32  file=cp15  number=0x299  kind=system  access=rw  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERRSELR.SEL  bits=16  at=aarch32.ERRSELR@0
+
+register aarch32.ERXADDR  bits=32  file=cp15  number=0x2a3  kind=system  access=rw  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXADDR.ERRnADDRlo  bits=32  at=aarch32.ERXADDR@0
+
+register aarch32.ERXADDR2  bits=32  file=cp15  number=0x2a7  kind=system  access=rw  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXADDR2.ERRnADDRhi  bits=32  at=aarch32.ERXADDR2@0
+
+register aarch32.ERXCTLR  bits=32  file=cp15  number=0x2a1  kind=system  access=rw  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXCTLR.ERRnCTLRlo  bits=32  at=aarch32.ERXCTLR@0
+
+register aarch32.ERXCTLR2  bits=32  file=cp15  number=0x2a5  kind=system  access=rw  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXCTLR2.ERRnCTLRhi  bits=32  at=aarch32.ERXCTLR2@0
+
+register aarch32.ERXFR  bits=32  file=cp15  number=0x2a0  kind=system  access=ro  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1      when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1      when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1      when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1      when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  when SCR_EL3.TERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3  when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2      when aarch32.SCR.TERR == 1
+
+register aarch32.ERXFR.ERRnFRlo  bits=32  at=aarch32.ERXFR@0
+
+register aarch32.ERXFR2  bits=32  file=cp15  number=0x2a4  kind=system  access=ro  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1      when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1      when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1      when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1      when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  when SCR_EL3.TERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3  when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2      when aarch32.SCR.TERR == 1
+
+register aarch32.ERXFR2.ERRnFRhi  bits=32  at=aarch32.ERXFR2@0
+
+register aarch32.ERXMISC0  bits=32  file=cp15  number=0x2a8  kind=system  access=rw  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXMISC0.ERRnMISC0lo  bits=32  at=aarch32.ERXMISC0@0
+
+register aarch32.ERXMISC1  bits=32  file=cp15  number=0x2a9  kind=system  access=rw  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXMISC1.ERRnMISC0hi  bits=32  at=aarch32.ERXMISC1@0
+
+register aarch32.ERXMISC2  bits=32  file=cp15  number=0x2ac  kind=system  access=rw  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXMISC2.ERRnMISC1lo  bits=32  at=aarch32.ERXMISC2@0
+
+register aarch32.ERXMISC3  bits=32  file=cp15  number=0x2ad  kind=system  access=rw  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXMISC3.ERRnMISC1hi  bits=32  at=aarch32.ERXMISC3@0
+
+register aarch32.ERXMISC4  bits=32  file=cp15  number=0x2aa  kind=system  access=rw  => rasv1p1 & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXMISC4.ERRnMISC2lo  bits=32  at=aarch32.ERXMISC4@0
+
+register aarch32.ERXMISC5  bits=32  file=cp15  number=0x2ab  kind=system  access=rw  => rasv1p1 & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXMISC5.ERRnMISC2hi  bits=32  at=aarch32.ERXMISC5@0
+
+register aarch32.ERXMISC6  bits=32  file=cp15  number=0x2ae  kind=system  access=rw  => rasv1p1 & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXMISC6.ERRnMISC3lo  bits=32  at=aarch32.ERXMISC6@0
+
+register aarch32.ERXMISC7  bits=32  file=cp15  number=0x2af  kind=system  access=rw  => rasv1p1 & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXMISC7.ERRnMISC3hi  bits=32  at=aarch32.ERXMISC7@0
+
+register aarch32.ERXSTATUS  bits=32  file=cp15  number=0x2a2  kind=system  access=rw  => ras & aa32el1
+  raise unknown_reason          mode=EL0
+  raise cp15_trap       to=EL2  mode=EL1                when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HSTR.T5 == 1
+  raise cp15_trap       to=EL2  mode=EL1                when HCR_EL2.TERR == 1
+  raise cp15_trap       to=hyp  mode=EL1                when aarch32.HCR2.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2            when SCR_EL3.TERR == 1
+  raise cp15_trap       to=EL3  mode=EL1,EL2  access=w  when SCR_EL3.TWERR == 1
+  raise monitor_trap    to=mon  mode=EL1,EL3            when PSTATE.M != 22 & aarch32.SCR.TERR == 1
+  raise monitor_trap    to=mon  mode=EL2                when aarch32.SCR.TERR == 1
+
+register aarch32.ERXSTATUS.ERRnSTATUSlo  bits=32  at=aarch32.ERXSTATUS@0
+
+register aarch32.VDFSR  bits=32  file=cp15  number=0x2293  kind=system  access=rw  => ras & aa32el1
+  raise cp15_trap       to=EL2  mode=EL1  when HSTR_EL2.T5 == 1
+  raise cp15_trap       to=hyp  mode=EL1  when aarch32.HSTR.T5 == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise unknown_reason          mode=EL3  when aarch32.SCR.NS == 0
+
+register aarch32.VDFSR.AET  bits=2  at=aarch32.VDFSR@14
+register aarch32.VDFSR.ExT  bits=1  at=aarch32.VDFSR@12
+
+register aarch32.VDISR  bits=32  file=cp15  number=0x2609  kind=system  access=rw  => aa32el1 & ras
+  raise cp15_trap       to=EL2  mode=EL1  when HSTR_EL2.T12 == 1
+  raise cp15_trap       to=hyp  mode=EL1  when aarch32.HSTR.T12 == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise unknown_reason          mode=EL3  when aarch32.SCR.NS == 0
+
+register aarch32.VDISR.A       bits=1  at=aarch32.VDISR@31
+register aarch32.VDISR.AET     bits=2  at=aarch32.VDISR@14
+register aarch32.VDISR.ExT     bits=1  at=aarch32.VDISR@12
+register aarch32.VDISR.FS      bits=5  at=aarch32.VDISR@10:1,aarch32.VDISR@0:4
+register aarch32.VDISR.LPAE    bits=1  at=aarch32.VDISR@9
+register aarch32.VDISR.STATUS  bits=6  at=aarch32.VDISR@0

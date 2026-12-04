@@ -1,0 +1,283 @@
+instruction STL  category=store  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u32  base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 00 0 Rn (1)(1)(1)(1) (1)(1) 0 0 1 00 1 Rt  name=STL_A1
+    encoding  t32 111 0100 0110 0 Rn Rt (1)(1)(1)(1) 1 0 10 (1)(1)(1)(1)  name=STL_T1
+
+
+instruction STLEX  category=atomic  requires=aa32  group=memory32  flags=test_nzcv  rules=base_is_destination,status_is_data
+
+  form
+    syntax assembly=exclusive
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u32  base=reg2
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 00 0 Rn Rd (1)(1) 1 0 1 00 1 Rt  name=STLEX_A1
+    encoding  t32 111 0100 0110 0 Rn Rt (1)(1)(1)(1) 1 1 10 Rd  name=STLEX_T1
+
+
+instruction STREX  category=atomic  requires=aa32  group=memory32  flags=test_nzcv  rules=base_is_destination,status_is_data
+
+  form
+    syntax assembly=exclusive
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u32  base=reg2
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 00 0 Rn Rd (1)(1) 1 1 1 00 1 Rt  name=STREX_A1
+
+  form
+    syntax assembly=exclusive_offset
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u32  base=reg2  displacement=imm8.x4
+    operand   r  core:32  Rn  nopc
+    encoding  t32 111 0100 0010 0 Rn Rt Rd imm8  name=STREX_T1
+
+
+instruction LDREX  category=atomic  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u32  base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 00 1 Rn Rt (1)(1) 1 1 1 00 1 (1)(1)(1)(1)  name=LDREX_A1
+
+  form
+    syntax assembly=base_offset
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u32  base=reg1  displacement=imm8.x4
+    operand   r  core:32  Rn  nopc
+    encoding  t32 111 0100 0010 1 Rn Rt (1)(1)(1)(1) imm8  name=LDREX_T1
+
+
+instruction LDA  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u32  base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 00 1 Rn Rt (1)(1) 0 0 1 00 1 (1)(1)(1)(1)  name=LDA_A1
+    encoding  t32 111 0100 0110 1 Rn Rt (1)(1)(1)(1) 1 0 10 (1)(1)(1)(1)  name=LDA_T1
+
+
+instruction LDAEX  category=atomic  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u32  base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 00 1 Rn Rt (1)(1) 1 0 1 00 1 (1)(1)(1)(1)  name=LDAEX_A1
+    encoding  t32 111 0100 0110 1 Rn Rt (1)(1)(1)(1) 1 1 10 (1)(1)(1)(1)  name=LDAEX_T1
+
+
+instruction STLEXD  category=atomic  requires=aa32  group=memory32  flags=test_nzcv  rules=base_is_destination,status_is_data
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rt  group=2
+    operand   w  mem:u64  base=reg2
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 01 0 Rn Rd (1)(1) 1 0 1 00 1 Rt  name=STLEXD_A1  rules=odd_pair,pair_ends_at_pc,status_is_data_next
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rt  nopc
+    operand   r  core:32  Rt2  nopc
+    operand   w  mem:u64  base=reg3
+    operand   r  core:32  Rn  nopc
+    encoding  t32 111 0100 0110 0 Rn Rt Rt2 1 1 11 Rd  name=STLEXD_T1  rules=data2_is_status
+
+
+instruction STREXD  category=atomic  requires=aa32  group=memory32  flags=test_nzcv  rules=base_is_destination,status_is_data
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rt  group=2
+    operand   w  mem:u64  base=reg2
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 01 0 Rn Rd (1)(1) 1 1 1 00 1 Rt  name=STREXD_A1  rules=odd_pair,pair_ends_at_pc,status_is_data_next
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rt  nopc
+    operand   r  core:32  Rt2  nopc
+    operand   w  mem:u64  base=reg3
+    operand   r  core:32  Rn  nopc
+    encoding  t32 111 0100 0110 0 Rn Rt Rt2 01 11 Rd  name=STREXD_T1  rules=data2_is_status
+
+
+instruction LDAEXD  category=atomic  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   w  core:32  Rt  group=2
+    operand   r  mem:u64  base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 01 1 Rn Rt (1)(1) 1 0 1 00 1 (1)(1)(1)(1)  name=LDAEXD_A1  rules=odd_pair,pair_ends_at_pc
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   w  core:32  Rt2  nopc
+    operand   r  mem:u64  base=reg2
+    operand   r  core:32  Rn  nopc
+    encoding  t32 111 0100 0110 1 Rn Rt Rt2 1 1 11 (1)(1)(1)(1)  name=LDAEXD_T1  rules=ldpoverlap
+
+
+instruction LDREXD  category=atomic  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   w  core:32  Rt  group=2
+    operand   r  mem:u64  base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 01 1 Rn Rt (1)(1) 1 1 1 00 1 (1)(1)(1)(1)  name=LDREXD_A1  rules=odd_pair,pair_ends_at_pc
+
+  form
+    operand   w  core:32  Rt  nopc
+    operand   w  core:32  Rt2  nopc
+    operand   r  mem:u64  base=reg2
+    operand   r  core:32  Rn  nopc
+    encoding  t32 111 0100 0110 1 Rn Rt Rt2 01 11 (1)(1)(1)(1)  name=LDREXD_T1  rules=ldpoverlap
+
+
+instruction STLB  category=store  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u8   base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 10 0 Rn (1)(1)(1)(1) (1)(1) 0 0 1 00 1 Rt  name=STLB_A1
+    encoding  t32 111 0100 0110 0 Rn Rt (1)(1)(1)(1) 1 0 00 (1)(1)(1)(1)  name=STLB_T1
+
+
+instruction STLEXB  category=atomic  requires=aa32  group=memory32  flags=test_nzcv  rules=base_is_destination,status_is_data
+
+  form
+    syntax assembly=exclusive
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u8   base=reg2
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 10 0 Rn Rd (1)(1) 1 0 1 00 1 Rt  name=STLEXB_A1
+    encoding  t32 111 0100 0110 0 Rn Rt (1)(1)(1)(1) 1 1 00 Rd  name=STLEXB_T1
+
+
+instruction STREXB  category=atomic  requires=aa32  group=memory32  flags=test_nzcv  rules=base_is_destination,status_is_data
+
+  form
+    syntax assembly=exclusive
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u8   base=reg2
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 10 0 Rn Rd (1)(1) 1 1 1 00 1 Rt  name=STREXB_A1
+    encoding  t32 111 0100 0110 0 Rn Rt (1)(1)(1)(1) 01 00 Rd   name=STREXB_T1
+
+
+instruction LDAB  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u8   base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 10 1 Rn Rt (1)(1) 0 0 1 00 1 (1)(1)(1)(1)  name=LDAB_A1
+    encoding  t32 111 0100 0110 1 Rn Rt (1)(1)(1)(1) 1 0 00 (1)(1)(1)(1)  name=LDAB_T1
+
+
+instruction LDAEXB  category=atomic  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u8   base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 10 1 Rn Rt (1)(1) 1 0 1 00 1 (1)(1)(1)(1)  name=LDAEXB_A1
+    encoding  t32 111 0100 0110 1 Rn Rt (1)(1)(1)(1) 1 1 00 (1)(1)(1)(1)  name=LDAEXB_T1
+
+
+instruction LDREXB  category=atomic  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u8   base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 10 1 Rn Rt (1)(1) 1 1 1 00 1 (1)(1)(1)(1)  name=LDREXB_A1
+    encoding  t32 111 0100 0110 1 Rn Rt (1)(1)(1)(1) 01 00 (1)(1)(1)(1)   name=LDREXB_T1
+
+
+instruction STLH  category=store  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u16  base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 11 0 Rn (1)(1)(1)(1) (1)(1) 0 0 1 00 1 Rt  name=STLH_A1
+    encoding  t32 111 0100 0110 0 Rn Rt (1)(1)(1)(1) 1 0 01 (1)(1)(1)(1)  name=STLH_T1
+
+
+instruction STLEXH  category=atomic  requires=aa32  group=memory32  flags=test_nzcv  rules=base_is_destination,status_is_data
+
+  form
+    syntax assembly=exclusive
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u16  base=reg2
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 11 0 Rn Rd (1)(1) 1 0 1 00 1 Rt  name=STLEXH_A1
+    encoding  t32 111 0100 0110 0 Rn Rt (1)(1)(1)(1) 1 1 01 Rd  name=STLEXH_T1
+
+
+instruction STREXH  category=atomic  requires=aa32  group=memory32  flags=test_nzcv  rules=base_is_destination,status_is_data
+
+  form
+    syntax assembly=exclusive
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rt  nopc
+    operand   w  mem:u16  base=reg2
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 11 0 Rn Rd (1)(1) 1 1 1 00 1 Rt  name=STREXH_A1
+    encoding  t32 111 0100 0110 0 Rn Rt (1)(1)(1)(1) 01 01 Rd   name=STREXH_T1
+
+
+instruction LDAH  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u16  base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 11 1 Rn Rt (1)(1) 0 0 1 00 1 (1)(1)(1)(1)  name=LDAH_A1
+    encoding  t32 111 0100 0110 1 Rn Rt (1)(1)(1)(1) 1 0 01 (1)(1)(1)(1)  name=LDAH_T1
+
+
+instruction LDAEXH  category=atomic  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u16  base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 11 1 Rn Rt (1)(1) 1 0 1 00 1 (1)(1)(1)(1)  name=LDAEXH_A1
+    encoding  t32 111 0100 0110 1 Rn Rt (1)(1)(1)(1) 1 1 01 (1)(1)(1)(1)  name=LDAEXH_T1
+
+
+instruction LDREXH  category=atomic  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    syntax assembly=base
+    operand   w  core:32  Rt  nopc
+    operand   r  mem:u16  base=reg1
+    operand   r  core:32  Rn  nopc
+    encoding  a32 cond 00 01 1 11 1 Rn Rt (1)(1) 1 1 1 00 1 (1)(1)(1)(1)  name=LDREXH_A1
+    encoding  t32 111 0100 0110 1 Rn Rt (1)(1)(1)(1) 01 01 (1)(1)(1)(1)   name=LDREXH_T1

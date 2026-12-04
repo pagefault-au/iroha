@@ -1,0 +1,301 @@
+instruction CLI  category=flags  requires=i86  flags=clear_interrupt  tags=notsx
+
+  form
+    state     r?  CPL cr4
+    encoding  FA
+
+
+instruction CLTS  category=system_register  requires=i286real  tags=notsx  group=ring0
+
+  form
+    state     r    VMCS.CR0_GUEST_HOST_MASK
+    state     r?w  cr0
+    context   r  MSR.VMX_CR0_FIXED0 MSR.VMX_CR0_FIXED1 SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_0 VMCS.CR0_READ_SHADOW
+    context   r  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+    context   r  VMX.OPERATION
+    encoding  0F 06
+
+
+instruction HRESET  category=system  requires=hreset  group=ring0
+
+  form IMM8
+    operand   -  imm:u8   imm
+    operand   r  eax:u32  hidden
+    context   r  MSR.HRESET_ENABLE
+    encoding  F3 0F3A F0 C0
+
+
+instruction IBHF  category=system  requires=ibhf
+
+  form
+    encoding  F3 REX.W 0F 1E F8  when feature.ibhf == 1
+
+
+instruction RDDOITM  category=system_register  requires=doitm_instructions  tags=notsx
+
+  form GPRy
+    operand   w?  gpr:y  rm
+    state     r  CPL MSR.SPEC_CTRL MSR.UARCH_MISC_CTL
+    encoding  F3 0F 1E /6
+
+
+instruction SETDOITM  category=system_register  requires=doitm_instructions  tags=notsx
+
+  form
+    state     r     CPL
+    state     r?w?  MSR.SPEC_CTRL MSR.UARCH_MISC_CTL
+    encoding  F3 0F 1E FC
+
+
+instruction WRDOITM  category=system_register  requires=doitm_instructions  tags=notsx
+
+  form GPRy
+    operand   r?  gpr:y  rm
+    state     r     CPL
+    state     r?w?  MSR.SPEC_CTRL MSR.UARCH_MISC_CTL
+    encoding  F2 0F 1E /6
+
+
+instruction MOV_CR  category=system_register  requires=mov_special_registers  flags=control_move
+  syntax intel=mov att=mov{size}
+  state     r?  VMCS.CR0_GUEST_HOST_MASK VMCS.CR0_READ_SHADOW VMCS.CR4_GUEST_HOST_MASK VMCS.CR4_READ_SHADOW
+  context   r   SVM.GUEST_MODE VMX.NONROOT
+  context   r?  VMCB.INTERCEPT_VECTOR_0 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+
+  form CR_GPR32  tags=notsx  group=ring0,control_register_write  when not64
+    operand   w  cr:y     reg
+    operand   r  gpr:i32  rm
+    encoding  0F 22 /r  modrm=ignore_mod  default_size=ctl  rules=cr1,cr5_7,absent_cr4  when lock == 0 | feature.altmovcr8 == 0 | reg != 0
+    encoding  0F 22 /0  modrm=ignore_mod  default_size=ctl  tags+=locked  when lock == 1 & feature.altmovcr8 == 1 & feature.i386 == 1
+
+  form CR_GPR64  tags=notsx  group=ring0,control_register_write
+    operand   w  cr:y     reg
+    operand   r  gpr:i64  rm
+    encoding  0F 22 /r  modrm=ignore_mod  default_size=ctl  rules=cr1,cr5_7,absent_cr4,control_r4  when mode64 & r == 0 & (lock == 0 | feature.altmovcr8 == 0 | reg != 0)
+    encoding  0F 22 /0  modrm=ignore_mod  default_size=ctl  tags+=locked  when lock == 1 & feature.altmovcr8 == 1 & feature.i386 == 1 & mode64 & r == 0
+    encoding  0F 22 /r  modrm=ignore_mod  default_size=ctl  rules=cr9_15,control_r4  when r == 1
+
+  form GPR32_CR  when not64
+    operand   w  gpr:i32  rm
+    operand   r  cr:y     reg
+    encoding  0F 20 /r  modrm=ignore_mod  default_size=ctl  rules=cr1,cr5_7,absent_cr4  when lock == 0 | feature.altmovcr8 == 0 | reg != 0
+    encoding  0F 20 /0  modrm=ignore_mod  default_size=ctl  tags+=locked  when lock == 1 & feature.altmovcr8 == 1 & feature.i386 == 1
+
+  form GPR64_CR
+    operand   w  gpr:i64  rm
+    operand   r  cr:y     reg
+    encoding  0F 20 /r  modrm=ignore_mod  default_size=ctl  rules=cr1,cr5_7,absent_cr4,control_r4  when mode64 & r == 0 & (lock == 0 | feature.altmovcr8 == 0 | reg != 0)
+    encoding  0F 20 /0  modrm=ignore_mod  default_size=ctl  tags+=locked  when lock == 1 & feature.altmovcr8 == 1 & feature.i386 == 1 & mode64 & r == 0
+    encoding  0F 20 /r  modrm=ignore_mod  default_size=ctl  rules=cr9_15,control_r4  when r == 1
+
+
+instruction MOV_DR  category=system_register  requires=mov_special_registers  flags=control_move
+  syntax intel=mov att=mov{size}
+  state     r?w?  dr6
+  state     rw?   dr7
+  context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_1 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+
+  form DR_GPR32  tags=notsx
+    operand   w  dr:y     reg
+    operand   r  gpr:i32  rm
+    encoding  0F 23 /r  modrm=ignore_mod  default_size=ctl  when not64
+
+  form DR_GPR64  tags=notsx
+    operand   w  dr:y     reg
+    operand   r  gpr:i64  rm
+    encoding  0F 23 /r  modrm=ignore_mod  default_size=ctl  rules=dr8_15,control_r4  when mode64
+
+  form GPR32_DR
+    operand   w  gpr:i32  rm
+    operand   r  dr:y     reg
+    encoding  0F 21 /r  modrm=ignore_mod  default_size=ctl  when not64
+
+  form GPR64_DR
+    operand   w  gpr:i64  rm
+    operand   r  dr:y     reg
+    encoding  0F 21 /r  modrm=ignore_mod  default_size=ctl  rules=dr8_15,control_r4  when mode64
+
+
+instruction RDMSR  category=system_register  requires=msr  tags=notsx  group=ring0,msr_read,svm_msr
+
+  form
+    operand   w  eax  hidden
+    operand   w  edx  hidden
+    operand   r  ecx  hidden
+    encoding  0F 32
+
+  form GPR64u64_IMM32  requires=msr_imm  group=msr_imm,ring0,msr_read
+    operand   w  gpr:u64  rm
+    operand   r  imm:u32  imm
+    encoding  VEX.L0.F2.MAP7.W0 F6 /0
+
+  form GPR64u64_IMM32_APX  requires=apx_f_msr_imm  group=msr_imm,ring0,msr_read
+    operand   w  gpr:u64  rm
+    operand   r  imm:u32  imm
+    encoding  EVEX.L0.F2.MAP7.WIG.ND0.NF0 F6 /0
+
+
+instruction RDMSRLIST  category=system_register  requires=msrlist  tags=notsx  group=ring0,msr_read
+
+  form
+    operand   r    rsi:u64      hidden
+    operand   r    rdi:u64      hidden
+    operand   rw?  rcx:u64      hidden
+    operand   r?   mem:[64]u64  hidden  base=reg0
+    operand   w?   mem:[64]u64  hidden  base=reg1
+    state     rw  ip
+    encoding  F2 0F 01 C6
+
+
+instruction RSM  category=system  requires=smm
+
+  form  flags=smm_return  tags=notsx
+    operand   r?w?  ip.bitness  hidden
+    state     w?    MSR.BNDCFGS CPU.A20M CPU.HALTED CPU.SHUTDOWN CS.ATTR CS.BASE CS.LIMIT DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT
+    state     w?    FS.ATTR FS.LIMIT gdtr GS.ATTR GS.LIMIT idtr LDTR.ATTR LDTR.BASE LDTR.LIMIT NMI.BLOCKED NMI.VIRTUAL_BLOCKED
+    state     w?    SMM.INCIDENT_TO_ENCLAVE SMX.A20M_MASKED SMX.PRIVATE_OPEN SS.ATTR SS.BASE SS.LIMIT TLB.ALL_AT TR.ATTR TR.BASE TR.LIMIT
+    state     w?    VMX.CURRENT_VMCS VMX.OPERATION cr0 cr3 cr4 cs dr6 dr7 ds es fs FS.BASE gs GS.BASE ldtr r10 r11 r12 r13 r14 r15 r8 r9 rax
+    state     w?    rbp rbx rcx rdi rdx rsi rsp ss ssp tr
+    state     r?w?  CPL EFER SMBASE TLB.CLOCK
+    state     r?    SMM.REVISION_ID SMM.SAVED.CR4 SMM.SAVED.CS.ATTR SMM.SAVED.CS.BASE SMM.SAVED.CS.LIMIT SMM.SAVED.CURRENT_VMCS
+    state     r?    SMM.SAVED.DS.ATTR SMM.SAVED.DS.BASE SMM.SAVED.DS.LIMIT SMM.SAVED.ES.ATTR SMM.SAVED.ES.BASE SMM.SAVED.ES.LIMIT
+    state     r?    SMM.SAVED.FS.ATTR SMM.SAVED.FS.BASE SMM.SAVED.FS.LIMIT SMM.SAVED.GDTR.BASE SMM.SAVED.GDTR.LIMIT SMM.SAVED.GS.ATTR
+    state     r?    SMM.SAVED.GS.BASE SMM.SAVED.GS.LIMIT SMM.SAVED.IDTR.BASE SMM.SAVED.IDTR.LIMIT SMM.SAVED.IO.RAX SMM.SAVED.IO.RCX
+    state     r?    SMM.SAVED.IO.RDI SMM.SAVED.IO.RIP SMM.SAVED.IO.RSI SMM.SAVED.LDTR.ATTR SMM.SAVED.LDTR.BASE SMM.SAVED.LDTR.LIMIT
+    state     r?    SMM.SAVED.LDTR.SEL SMM.SAVED.NMI_BLOCKED SMM.SAVED.NMI_VIRTUAL_BLOCKED SMM.SAVED.SS.ATTR SMM.SAVED.SS.BASE
+    state     r?    SMM.SAVED.SS.LIMIT SMM.SAVED.SS_DPL SMM.SAVED.TR.ATTR SMM.SAVED.TR.BASE SMM.SAVED.TR.LIMIT SMM.SAVED.TXT_UNLOCKED
+    state     r?    SMM.SAVED.UNRESTRICTED_GUEST SMM.SAVED.VMXE SMM.SAVED.VMX_NONROOT SMM.SAVED.VMX_OPERATION SMX.SENTERFLAG
+    state     r?    VMX.VIRTUAL_NMIS msrs CR4.SUPPORTED
+    state     rw?   SMM VMX.NONROOT
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
+    encoding  0F AA  when feature.cyrix_smm == 0
+
+  form CYRIX  requires=cyrix_smm  flags=cyrix_smm_return  ud=v8086  group=ring0_ud,cyrix_smm
+    operand   w  eip  hidden
+    state     w    CPL CS.ATTR CS.BASE CS.LIMIT SMM cr0 cs dr7
+    state     rw?  CYRIX.CCR6
+    state     w?   NMI.BLOCKED edi esi
+    context   r  CYRIX.SMHR CYRIX.SMM_HEADER
+    encoding  NP 0F AA
+
+
+instruction SERIALIZE  category=fence  requires=serialize
+
+  form
+    encoding  NP 0F 01 E8
+
+
+instruction STI  category=flags  requires=i86  flags=set_interrupt  tags=notsx
+
+  form
+    state     r?  CPL cr4
+    state     w   SHADOW.MOV_SS SHADOW.STI
+    encoding  FB
+
+
+instruction URDMSR  category=system_register  requires=user_msr  tags=notsx
+  context   r  MSR.USER_MSR_CTL
+
+  form GPR64u64_GPR64u64
+    operand   w  gpr:u64  rm
+    operand   r  gpr:u64  reg
+    encoding  F2 0F38 F8 /r  default_size=d64
+
+  form GPR64u64_GPR64u64_APX  requires=apx_f_user_msr
+    operand   w  gpr:u64  rm
+    operand   r  gpr:u64  reg
+    encoding  EVEX.L0.F2.MAP4.W0.ND0.NF0 F8 /r
+
+  form GPR64u64_IMM32
+    operand   w  gpr:u64  rm
+    operand   r  imm:u32  imm
+    encoding  VEX.L0.F2.MAP7.W0 F8 /0
+
+  form GPR64u64_IMM32_APX  requires=apx_f_user_msr
+    operand   w  gpr:u64  rm
+    operand   r  imm:u32  imm
+    encoding  EVEX.L0.F2.MAP7.W0.ND0.NF0 F8 /0
+
+
+instruction UWRMSR  category=system_register  requires=user_msr  tags=notsx
+  state     w  msrs
+  context   r  MSR.USER_MSR_CTL
+
+  form GPR64u64_GPR64u64  group=user_msr,msr_access
+    operand   r  gpr:u64  reg
+    operand   r  gpr:u64  rm
+    encoding  F3 0F38 F8 /r  default_size=d64
+
+  form GPR64u64_GPR64u64_APX  requires=apx_f_user_msr  group=user_msr,msr_access
+    operand   r  gpr:u64  reg
+    operand   r  gpr:u64  rm
+    encoding  EVEX.L0.F3.MAP4.W0.ND0.NF0 F8 /r
+
+  form IMM32_GPR64u64  group=user_msr,msr_access
+    operand   r  imm:u32  imm
+    operand   r  gpr:u64  rm
+    encoding  VEX.L0.F3.MAP7.W0 F8 /0
+
+  form IMM32_GPR64u64_APX  requires=apx_f_user_msr  group=user_msr,msr_access
+    operand   r  imm:u32  imm
+    operand   r  gpr:u64  rm
+    encoding  EVEX.L0.F3.MAP7.W0.ND0.NF0 F8 /0
+
+
+instruction WRMSR  category=system_register  requires=msr  tags=notsx  group=ring0,msr_access,svm_msr
+
+  form
+    operand   r  eax  hidden
+    operand   r  edx  hidden
+    operand   r  ecx  hidden
+    state     w  msrs
+    encoding  0F 30
+
+
+instruction WRMSRLIST  category=system_register  requires=msrlist  tags=notsx  group=ring0,msr_access
+
+  form
+    operand   r    rsi:u64      hidden
+    operand   r    rdi:u64      hidden
+    operand   rw?  rcx:u64      hidden
+    operand   r?   mem:[64]u64  hidden  base=reg0
+    operand   r?   mem:[64]u64  hidden  base=reg1
+    state     w?  msrs
+    state     rw  ip
+    encoding  F3 0F 01 C6
+
+
+instruction WRMSRNS  category=system_register  requires=wrmsrns  tags=notsx  group=ring0,msr_access
+  state     w  msrs
+
+  form
+    operand   r  eax:u32  hidden
+    operand   r  edx:u32  hidden
+    operand   r  ecx:u32  hidden
+    encoding  NP 0F 01 C6
+
+  form IMM32_GPR64u64  requires=msr_imm  group=msr_imm,ring0,msr_access
+    operand   r  imm:u32  imm
+    operand   r  gpr:u64  rm
+    encoding  VEX.L0.F3.MAP7.W0 F6 /0
+
+  form IMM32_GPR64u64_APX  requires=apx_f_msr_imm  group=msr_imm,ring0,msr_access
+    operand   r  imm:u32  imm
+    operand   r  gpr:u64  rm
+    encoding  EVEX.L0.F3.MAP7.WIG.ND0.NF0 F6 /0
+
+
+instruction MOV_TR  category=system_register  requires=test_registers  rules=test_register_memory
+  syntax intel=mov att=mov{size}
+
+  form GPR32_TR
+    operand   w  gpr:i32  rm
+    operand   r  test:32  reg
+    encoding  0F 24 /r  modrm=ignore_mod  default_size=ctl  when feature.test_tlb_registers == 1 & reg >= 6
+    encoding  0F 24 /r  modrm=ignore_mod  default_size=ctl  when feature.test_cache_registers == 1 & reg in {3,4,5}
+
+  form TR_GPR32
+    operand   w  test:32  reg
+    operand   r  gpr:i32  rm
+    encoding  0F 26 /r  modrm=ignore_mod  default_size=ctl  when feature.test_tlb_registers == 1 & reg >= 6
+    encoding  0F 26 /r  modrm=ignore_mod  default_size=ctl  when feature.test_cache_registers == 1 & reg in {3,4,5}

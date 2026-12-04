@@ -1,0 +1,765 @@
+key mvendorid                  shape=0x{mvendorid:32}        of=vendor
+key marchid                    shape=0x{marchid:bitness}     within=mvendorid
+key mimpid                     shape=0x{mimpid:bitness}      within=mvendorid
+key misa        distinguishes  shape=0x{misa:bitness}        register=misa
+key compatible  distinguishes  shape=text                    of=processor,chip
+key revision                   shape=v{major:4d}.{minor:4d}  within=mvendorid
+
+property cbom_block_size
+property cbop_block_size
+property cboz_block_size
+property vlen             file=v
+property flen             file=f
+property pmp_entries
+
+processor rv32e  level
+  features rv32 e sm
+
+processor rv64e  level
+  features rv64 e sm
+
+processor rv32emc  extends rv32e level
+  features m zce zcmop zimop u
+
+processor rv32imc  level
+  features rv32 i m zicsr zifencei c u ?sdext ?sdtrig ?smrnmi ?zalasr
+
+processor rv32imafc  extends rv32imc level
+  features a zcf
+
+processor rv32imc_zilsd  extends rv32imc level
+  features zclsd
+
+processor rv32gc  extends rv32imafc level
+  features zcd s
+
+processor rv64gc  level
+  features rv64 i m a zifencei zcd c s ?sdext ?sdtrig ?smrnmi ?zalasr
+
+processor rv64gcq  extends rv64gc level
+  features q ?zfa ?zfh
+
+processor rvi20u32  level
+  features rv32 i ?m ?a ?c ?zifencei ?zicntr ?zihpm ?zcd ?zcf
+
+processor rvi20u64  level
+  features rv64 i ?m ?a ?c ?zifencei ?zicntr ?zihpm ?zcd
+
+processor rva20u64  level
+  features rv64 i u m a c zicntr ziccif ziccrse ziccamoa za128rs zicclsm zcd ?zihpm
+
+processor rva20s64  extends rva20u64 level
+  features zifencei svbare sv39 svade ssccptr sstvecd sstvala ?sv48 ?ssu64xl
+
+processor rva22u64  level
+  features rv64 i u m a c zicntr ziccif ziccrse ziccamoa zicclsm za64rs b zihpm zihintpause zic64b zicbom zicbop zicboz zfhmin zkt zcd ?zfh ?v ?zkn
+           ?zks
+
+processor rva22s64  extends rva22u64 level
+  features zifencei svbare sv39 svade ssccptr sstvecd sstvala sscounterenw svpbmt svinval ?sv57 ?svnapot ?ssu64xl ?sstc ?sscofpmf ?zkr ?sha
+
+processor rvb23u64  level
+  features rv64 i u m a c b zicntr zihpm ziccif ziccrse ziccamoa zicclsm za64rs zihintpause zic64b zicbom zicbop zicboz zkt zihintntl zicond zimop
+           zcmop zcb zfa zawrs zcd ?zvkng ?zvksg ?zvknc ?zvksc ?zkn ?zks ?zabha ?ziccamoc ?zama16b ?v ?zvfhmin ?zvbb ?supm ?zfh ?zbc ?zicfilp ?zicfiss
+           ?zvfh ?zvfbfwma
+
+processor rvb23s64  extends rvb23u64 level
+  features zifencei svnapot svbare sv39 svade ssccptr sstvecd sstvala sscounterenw svpbmt svinval sstc sscofpmf ssu64xl ?ssnpm ?sdtrig ?sha ?sv57
+           ?svadu ?zkr ?ssstrict ?svvptc ?sspm
+
+processor rva23u64  level
+  features rv64 i m a c b zicntr zihpm ziccif ziccrse ziccamoa zicclsm za64rs zihintpause zic64b zicbom zicbop zicboz zfhmin zkt v zvfhmin zvbb zvkt
+           zihintntl zicond zimop zcmop zcb zfa zawrs supm zcd ?zvkng ?zvksg ?zabha ?ziccamoc ?zvbc ?zama16b ?zfh ?zbc ?zicfilp ?zicfiss ?zvfh
+           ?zvfbfwma
+
+processor rva23s64  extends rva23u64 level
+  features zifencei svbare sv39 svade ssccptr sstvecd sstvala sscounterenw svpbmt svinval svnapot sstc sscofpmf ssnpm ssu64xl sha ?sdtrig ?sv57 ?zkr
+           ?svadu ?ssstrict ?svvptc ?sspm
+
+processor rva23p1s64  extends rva23s64 level
+  features ?svrsw60t59b ?ssdbltrp ?ssccfg ?ssctr ?ssqosid
+
+processor rvb23p1s64  extends rvb23s64 level
+  features ?svrsw60t59b ?ssdbltrp ?ssccfg ?ssctr ?ssqosid
+
+processor all  level every
+  features -e -zfinx -zdinx -zhinxmin -zhinx -zcmp -zcmt -zce -zclsd -xtheadvector -xtheadzvamo -xw -xcorev -xaifet
+
+vendor ainekko
+
+processor ainekko_erbium  vendor=ainekko  mvendorid=0x565  marchid=0x4554000000000001  mimpid=0x10000
+  features c f i m rv64 s
+
+vendor allwinner
+
+chip allwinner_d1  vendor=allwinner  compatible="allwinner,sun20i-d1"
+  core thead_c906
+
+chip allwinner_d1s  vendor=allwinner  compatible="allwinner,sun20i-d1s"
+  core thead_c906
+
+chip allwinner_t153  vendor=allwinner
+  core thead_e907
+
+vendor amd  mvendorid=0x49
+
+processor amd_microblaze_v  vendor=amd  bitness=32,64
+  features i sm zaamo zalrsc zca zicntr zifencei zihpm zmmul ~a ~c ~d ~e ~f ~m ~s ~u ?sv39 ?zcd ?zcf
+
+vendor andes  mvendorid=0x31e
+
+processor andes_a25  vendor=andes  marchid=0x80000a25
+  features a b c i m rv32 sv32 xandesperf zbc zcd zcf zicntr zifencei zihpm
+  policy custom andes
+
+processor andes_a27  vendor=andes  marchid=0x80000a27
+  features a c i m rv32 sm xandesperf zcd zcf zifencei
+  policy custom andes
+
+processor andes_a45  vendor=andes  marchid=0x80000a45
+  features a b c i m rv32 sv32 xandesperf zbc zcd zcf zifencei
+  policy custom andes
+
+processor andes_a46  vendor=andes  marchid=0x80000a46
+  features a b c i m rv32 sv32 zbc zcd zcf zifencei
+
+processor andes_ax25  vendor=andes  marchid=0x8000000000008a25
+  features a b c i m rv64 sv39 xandesperf zbc zcd zicntr zifencei zihpm
+  policy custom andes
+
+processor andes_ax27  vendor=andes  marchid=0x8000000000008a27
+  features a c i m rv64 sm xandesperf zcd zifencei
+  policy custom andes
+
+processor andes_ax45  vendor=andes  marchid=0x8000000000008a45
+  features a b c i m rv64 sv39 xandesperf zbc zcd zifencei
+  policy custom andes
+
+processor andes_ax45mp  vendor=andes  marchid=0x8000000000008a45  mimpid=0x500
+  features a c i m rv64 sv39 xandesperf xandespmu zicntr zifencei zihpm ~d ~f ~n ~pdraft ~sv48 ?zcd ~zfh
+  policy custom andes
+
+processor andes_ax45mpv  vendor=andes  marchid=0x8000000000008a45
+  features a c i m rv64 v sm xandesperf zcd zifencei zvl1024b
+  policy custom andes
+
+processor andes_ax46  vendor=andes  marchid=0x8000000000008a46
+  features a b c i m rv64 sv39 zbc zcd zifencei
+
+processor andes_ax65  vendor=andes  marchid=0x8000000000008a65
+  features a b c i m rv64 sv39 zbc zcd zifencei zks
+
+processor andes_d23  vendor=andes  marchid=0x80000023
+  features a b c d i m rv32 sm xandesperf zbc zcb zicbom zicbop zicboz zifencei ?zcd ?zcmp ?zcmt
+  policy custom andes
+
+processor andes_d25f  vendor=andes
+  features a b c i m rv32 sm zbc zcd zcf zifencei
+
+processor andes_d45  vendor=andes
+  features a b c i m rv32 sm zbc zcd zifencei
+
+processor andes_n22  vendor=andes
+  features a c i m rv32 sm xandesperf zicsr zifencei
+  policy custom andes
+
+processor andes_n225  vendor=andes  marchid=0x80050022
+  features a b c i m rv32 sm xandesperf zbc zcb zcmp zcmt zifencei
+  policy custom andes
+
+processor andes_n25f  vendor=andes  marchid=0x80000025
+  features a b c i m rv32 sm xandesperf zbc zcd zifencei
+  policy custom andes
+
+processor andes_n45  vendor=andes  marchid=0x80000045
+  features a b c i m rv32 sm xandesperf zbc zcd zcf zifencei
+  policy custom andes
+
+processor andes_nx25f  vendor=andes  marchid=0x8000000000008025
+  features a b c i m rv64 sm xandesperf zbc zcd zifencei
+  policy custom andes
+
+processor andes_nx45  vendor=andes  marchid=0x8000000000008045
+  features a b c i m rv64 sm xandesperf zbc zcd zifencei
+  policy custom andes
+
+processor andes_ax66  vendor=andes  marchid=0x8000000000008a66
+  features a b c i m rv64 v sha smepmp smmpm smnpm sscofpmf ssnpm sstc svade svinval svnapot svpbmt svvptc xandesperf zama16b zawrs zcb zcd zcmop zfa
+           zfh zic64b zicbom zicbop zicboz zicfilp zicfiss zicond zifencei zihintntl zihintpause zk zks zvbb zvbc zvfbfwma zvfh zvfhmin zvkng zvksg
+  policy custom andes
+
+processor andes_nx27v  vendor=andes  marchid=0x8000000000008027
+  features a b c i m rv64 u v xandesperf zbc zcd zifencei
+  policy custom andes
+
+chip andes_qilai  vendor=andes  compatible="andestech,qilai"
+  core andes_ax45mp  count=4
+
+vendor anlogic
+
+chip anlogic_dr1v90  vendor=anlogic  compatible="anlogic,dr1v90"
+  core nuclei_ux900
+
+vendor berkeley
+
+processor ucb_boom  vendor=berkeley  mvendorid=0x0  marchid=0x2
+  features a c i m rv64 sv39 zcd zifencei
+
+processor ucb_rocket  vendor=berkeley  mvendorid=0x0  marchid=0x1  mimpid=0x20181004
+  features a c i m rv64 sv39 zcd zifencei ~e ~h ~zba ~zbb ~zbs ~zfh ~zicond
+
+vendor bouffalo
+
+chip bouffalo_bl602  vendor=bouffalo
+  core sifive_e24
+
+chip bouffalo_bl702  vendor=bouffalo
+  core sifive_e24
+
+chip bouffalo_bl616  vendor=bouffalo
+  core thead_e907
+
+chip bouffalo_bl808  vendor=bouffalo
+  core thead_c906
+  core thead_e907
+  core thead_e902
+
+vendor canaan  mvendorid=0x4b5
+
+processor canaan_k210  vendor=canaan  marchid=0xe59889e6a5a04149  mimpid=0x4d41495832303030
+  features a c i m rv64 u zcd zicntr zifencei zihpm ?sv39
+
+chip canaan_k210  vendor=canaan  compatible="canaan,kendryte-k210"
+  core canaan_k210  count=2
+
+chip canaan_k230  vendor=canaan  compatible="canaan,kendryte-k230"
+  core thead_c908  count=2
+
+vendor cdac
+
+processor cdac_vega_et1031  vendor=cdac
+  features i m rv32 sm zicsr zifencei
+
+chip cdac_thejas32  vendor=cdac
+  core cdac_vega_et1031
+
+vendor esperanto
+
+processor esperanto_et_minion  vendor=esperanto  mvendorid=0x5e5  marchid=0x8000000000000001  mimpid=0x0  flen=256
+  features c f fp_mcode_emulation i m rv64 s xaifet
+  policy custom esperanto
+  lacks AIF.BITMIXB AIF.CUBEFACE.PS AIF.CUBEFACEIDX.PS AIF.CUBESGNSC.PS AIF.CUBESGNTC.PS AIF.FCVT.PS.F10 AIF.FCVT.PS.F11 AIF.FCVT.PS.UN24
+        AIF.FCVT.PS.UN16 AIF.FCVT.PS.UN10 AIF.FCVT.PS.UN8 AIF.FCVT.PS.UN2 AIF.FCVT.PS.SN16 AIF.FCVT.PS.SN8 AIF.FCVT.F11.PS AIF.FCVT.F10.PS
+        AIF.FCVT.UN24.PS AIF.FCVT.UN16.PS AIF.FCVT.UN10.PS AIF.FCVT.UN8.PS AIF.FCVT.UN2.PS AIF.FCVT.SN16.PS AIF.FCVT.SN8.PS
+
+vendor espressif  mvendorid=0x612
+
+processor espressif_esp32c3  vendor=espressif  marchid=0x80000001  mimpid=0x1,0x2  pmp_entries=16
+  features c i m rv32 u zicsr zifencei
+
+processor espressif_esp32c5  vendor=espressif  marchid=0x80000003  mimpid=0x1  pmp_entries=16
+  features a c i m n rv32 zcmt zifencei
+
+processor espressif_esp32c6  vendor=espressif  marchid=0x80000002  mimpid=0x2  pmp_entries=16
+  features a c i m rv32 u zicsr zifencei
+
+processor espressif_esp32c61  vendor=espressif  marchid=0x80000003  mimpid=0x1  pmp_entries=16
+  features a b c i m n rv32 zcb zcmp zcmt zifencei
+
+processor espressif_esp32p4  vendor=espressif  marchid=0x80000003  mimpid=0x1
+  features a c i m rv32 u xesploop zcf zcmp zcmt zifencei ?b ?xespv2p1 ?xespv2p2 ?zcb
+  policy custom espressif
+  release revision=v1  pmp_entries=16
+    features xespv2p1 zcb -b -xespv2p2 -zba -zbb -zbs
+  release revision=v3  pmp_entries=32
+    features b xespv2p2 zba zbb zbs zcb -xespv2p1
+
+processor espressif_lp_core  vendor=espressif
+  features a c i m rv32 sm zicsr zifencei
+
+chip espressif_esp32c2  vendor=espressif
+  core espressif_esp32c3
+
+chip espressif_esp32c3  vendor=espressif
+  core espressif_esp32c3
+
+chip espressif_esp32c5  vendor=espressif
+  core espressif_esp32c5
+  core espressif_lp_core
+
+chip espressif_esp32c6  vendor=espressif
+  core espressif_esp32c6
+  core espressif_lp_core
+
+chip espressif_esp32c61  vendor=espressif
+  core espressif_esp32c61
+
+chip espressif_esp32h2  vendor=espressif
+  core espressif_esp32c6
+
+chip espressif_esp32p4  vendor=espressif
+  core espressif_esp32p4  count=2
+  core espressif_lp_core
+
+vendor eswin
+
+chip eswin_eic7700x  vendor=eswin  compatible="eswin,eic7700"
+  core sifive_p550  count=4
+
+vendor gaisler  mvendorid=0x324
+
+processor gaisler_noelv  vendor=gaisler
+  features a b c i m rv64 sm zbc zcb zcd zcmop zfa zfbfmin zfh zic64b zicbom zicfiss zicntr zicond zifencei zihpm zkn zkt
+
+processor gaisler_noelv_gp  vendor=gaisler  bitness=32,64
+  features a b c i m shlcofideleg smaia smcdeleg smcntrpmf smdbltrp smepmp smmpm smnpm smrnmi smstateen ssaia ssdbltrp ssnpm sstc sv39 svadu svinval
+           svnapot svpbmt zbc zcb zcmop zicbom zicfilp zicfiss zicntr zicond zifencei zihpm zkn ~d ~f ?zcd ?zfa ?zfbfmin ?zfh
+
+processor gaisler_noelv_gp_lite  vendor=gaisler  bitness=32,64  marchid=0x8000000000000005
+  features a b c i m smcntrpmf smdbltrp smrnmi smstateen sscofpmf ssdbltrp sv39 svadu svinval svnapot svpbmt zcb zcmop zicbom zicfilp zicfiss zicntr
+           zicond zifencei zihpm ~d ~f ~sstc ?zcd ?zfa ?zfbfmin ?zfh
+
+processor gaisler_noelv_hp  vendor=gaisler  bitness=32,64  marchid=0x8000000000000005
+  features a b c i m shlcofideleg smaia smcdeleg smcntrpmf smdbltrp smepmp smmpm smnpm smrnmi smstateen ssaia ssdbltrp ssnpm sstc sv39 svadu svinval
+           svnapot svpbmt zbc zcb zcd zcmop zfa zfbfmin zfh zicbom zicfilp zicfiss zicntr zicond zifencei zihpm zkn
+
+processor gaisler_noelv_mc  vendor=gaisler  bitness=32,64  marchid=0x8000000000000005
+  features a c i m u smepmp zba zbs zcb zcmop zicntr zicond zifencei zihpm zimop ~d ~f ~zfa ~zfbfmin ~zfhmin ~zicbom
+
+processor gaisler_noelv_mc_lite  vendor=gaisler  bitness=32,64
+  features a i m u zcb zcmop zicntr zifencei zihpm zimop ~c ~zicond
+
+vendor gigadevice
+
+chip gigadevice_gd32vf103  vendor=gigadevice
+  core nuclei_n200
+
+vendor intel
+
+processor intel_niosv_g  vendor=intel
+  features a i m rv32 sm zicsr zifencei
+
+processor intel_niosv_m  vendor=intel
+  features a i rv32 sm zicsr zifencei
+
+vendor lowrisc
+
+processor lowrisc_ibex  vendor=lowrisc  mvendorid=0x0  marchid=0x16
+  features c i m rv32 u xlrbr zbkc zicntr zifencei zihpm ?b ~e ~smepmp ~zba ~zbb ~zbc ~zbs ~zcb ~zcmp
+
+chip lowrisc_earlgrey  vendor=lowrisc
+  core lowrisc_ibex
+
+vendor microchip  mvendorid=0x29
+
+processor microchip_miv_rv32  vendor=microchip  marchid=0x0  mimpid=0x540ad,0xe5010301
+  features i rv32 sm zicsr ~c ~f ~m
+
+processor microchip_miv_rv32ima_l1  vendor=microchip
+  features a i m rv32 sm zicsr zifencei
+
+processor microchip_mpfs_e51  vendor=microchip  pmp_entries=16
+  features a c i m rv64 u zicntr zifencei zihpm
+
+processor microchip_mpfs_u54  vendor=microchip  mvendorid=0x1cf  marchid=0x1  mimpid=0x0  pmp_entries=16
+  features a c i m rv64 sv39 zcd zicntr zifencei zihpm
+
+chip microchip_mpfs  vendor=microchip  compatible="microchip,mpfs"
+  core microchip_mpfs_e51
+  core microchip_mpfs_u54  count=4
+
+chip microchip_pic64gx  vendor=microchip  compatible="microchip,pic64gx"
+  core microchip_mpfs_e51
+  core microchip_mpfs_u54  count=4
+
+vendor mips  mvendorid=0x127
+
+processor mips_p8700  vendor=mips  marchid=0x8000000000000201
+  features a c i m rv64 sv48 xmipscbop xmipscmov xmipslsp xmipsmtlbwr zba zbb zcd zifencei ?xmipsexectl ?zicclsm
+  policy custom mips
+
+vendor neorv32
+
+processor neorv32  vendor=neorv32  mvendorid=0x0  marchid=0x13
+  features i rv32 sm zicsr zifencei ~c ~m ~u ~zmmul
+
+vendor nuclei  mvendorid=0x536
+
+processor nuclei_n200  vendor=nuclei
+  features a c i m rv32 sm zicsr zifencei ~u
+
+processor nuclei_ux900  vendor=nuclei  marchid=0xc900
+  features a b c i m rv64 sv39 zbc zcd zicntr zifencei zihintpause zihpm
+
+processor nuclei_e203  vendor=nuclei  marchid=0xe203  mimpid=0x1
+  features c i m rv32 sm zicsr ~a ~e
+
+processor nuclei_ux1030  vendor=nuclei  marchid=0x1000  mimpid=0x10300
+  features a b c h i m rv64 v sstc zcd
+
+vendor openhw  mvendorid=0x602
+
+processor openhw_cv32a6  vendor=openhw  marchid=0x3  mimpid=0x0
+  features a i m rv32 sm zicsr zifencei
+
+processor openhw_cv32e40p  vendor=openhw  marchid=0x4  mimpid=0x0
+  features c i m rv32 sm zicsr zifencei ~f ~xcorev ~xcvelw
+  policy custom pulp
+
+processor openhw_cv32e40p_v2  extends openhw_cv32e40p  marchid=0x4  mimpid=0x1
+  features -xcorev ~xcvalu ~xcvbi ~xcvbitmanip ~xcvhwlp ~xcvmac ~xcvmem ~xcvsimd ~zfinx
+  policy custom openhw
+
+processor openhw_cv32e40s  vendor=openhw  marchid=0x15
+  features i rv32 u zicsr zifencei ?c ~e ?m ~smepmp ~zba ~zbb ~zbc ~zbs ~zca ~zcb ~zcmp ~zcmt ~zmmul
+
+processor openhw_cv32e40x  vendor=openhw  marchid=0x14
+  features i rv32 sm zicsr zifencei ~a ?c ~e ?m ~zba ~zbb ~zbc ~zbs ~zca ~zcb ~zcmp ~zcmt ~zmmul
+
+processor openhw_cva6  vendor=openhw  marchid=0x3  mimpid=0x0
+  features a c i m rv64 sv39 zcd zicntr zifencei zihpm
+
+vendor openisa
+
+processor openisa_ri5cy  vendor=openisa
+  features c i m rv32 sm zicsr zifencei
+
+processor openisa_zero_riscy  vendor=openisa
+  features c i m rv32 sm zicsr zifencei
+
+chip openisa_rv32m1  vendor=openisa
+  core openisa_ri5cy
+  core openisa_zero_riscy
+
+vendor raspberrypi  mvendorid=0x493
+
+processor raspberrypi_hazard3  vendor=raspberrypi  marchid=0x1b  mimpid=0x86fc4e3f  pmp_entries=8
+  features a b c i m rv32 u zbkb zcb zcmp zicsr zifencei
+
+chip raspberrypi_rp2350  vendor=raspberrypi
+  core raspberrypi_hazard3  count=2
+
+vendor renesas
+
+chip renesas_r9a07g043f  vendor=renesas  compatible="renesas,r9a07g043f01"
+  core andes_ax45mp
+
+vendor shakti
+
+processor shakti_c  vendor=shakti  marchid=0xf
+  features a c i m rv64 sv39 zcd zifencei
+
+vendor sifive  mvendorid=0x489
+
+processor sifive_e20  vendor=sifive  marchid=0x80000002  mimpid=0x6211222
+  features c i m rv32 sm zba zbb zicsr zifencei
+
+processor sifive_e21  vendor=sifive  marchid=0x80000002  mimpid=0x6211222  pmp_entries=4
+  features a c i m rv32 u zba zbb zicsr zifencei
+
+processor sifive_e24  vendor=sifive  marchid=0x80000002  mimpid=0x6211222  pmp_entries=4
+  features c i m rv32 u zaamo zalrsc zba zbb zcf zifencei ?a
+
+processor sifive_e31  vendor=sifive  marchid=0x1  mimpid=0x5210714  pmp_entries=8
+  features a c i m rv32 u zicsr zifencei
+
+processor sifive_e34  vendor=sifive  marchid=0x1  mimpid=0x5210714  pmp_entries=8
+  features a c i m rv32 u zcf zifencei
+
+processor sifive_e61  vendor=sifive  marchid=0x80000007  mimpid=0x6211222  pmp_entries=8
+  features a c i m rv32 u sscofpmf zba zbb zicsr zifencei
+
+processor sifive_e76  vendor=sifive  marchid=0x80000007  mimpid=0x6211222  pmp_entries=8
+  features a c i m rv32 u sscofpmf zba zbb zcf zifencei
+
+processor sifive_p450  vendor=sifive
+  features a b c h i m rv64 sv48 za64rs zcd zfhmin zic64b zicbom zicbop zicboz ziccamoa ziccif zicclsm ziccrse zicntr zifencei zihintntl zihintpause
+           zihpm zkt
+
+processor sifive_p470  vendor=sifive  vlen=128
+  features a b c h i m rv64 v sv48 xsifivecdiscarddlone xsifivecflushdlone za64rs zcd zfhmin zic64b zicbom zicbop zicboz ziccamoa ziccif zicclsm
+           ziccrse zicntr zifencei zihintntl zihintpause zihpm zkt zvbb zvknc zvkng zvksc zvksg
+  policy custom sifive
+
+processor sifive_p550  vendor=sifive  marchid=0x8000000000000008  mimpid=0x6220425  pmp_entries=8
+  features a c i m rv64 h0p6 sscofpmf sv48 zba zbb zcd zifencei ?zicntr ?zihpm
+
+processor sifive_p650  vendor=sifive
+  features a b c h i m rv64 sv48 za64rs zcd zfhmin zic64b zicbom zicbop zicboz ziccamoa ziccif zicclsm ziccrse zicntr zihintpause zihpm zkt
+
+processor sifive_p670  vendor=sifive  vlen=128
+  features a b c h i m rv64 v sv48 za64rs zcd zfhmin zic64b zicbom zicbop zicboz ziccamoa ziccif zicclsm ziccrse zicntr zifencei zihintntl zihintpause
+           zihpm zkt zvbb zvknc zvkng zvksc zvksg
+
+processor sifive_p870  vendor=sifive  marchid=0x8000000000000109  mimpid=0x14250606  vlen=128
+  features a b c h i m rv64 v supm sv57 za64rs zama16b zawrs zcb zcd zcmop zfa zfh zic64b zicbom zicbop zicboz ziccamoa ziccif zicclsm ziccrse zicntr
+           zicond zifencei zihintntl zihintpause zihpm zimop zkr zkt zvbb zvfbfwma zvfh zvfhmin zvknc zvkng zvksc zvksg
+
+processor sifive_s21  vendor=sifive  marchid=0x8000000000000002  mimpid=0x6211222  pmp_entries=4
+  features a c i m rv64 u zba zbb zicsr zifencei
+
+processor sifive_s51  vendor=sifive  marchid=0x1  mimpid=0x5210714  pmp_entries=8
+  features a c i m rv64 u zicntr zifencei zihpm
+
+processor sifive_s54  vendor=sifive  marchid=0x1  mimpid=0x5210714  pmp_entries=8
+  features a c i m rv64 u zcd zifencei
+
+processor sifive_s61  vendor=sifive  pmp_entries=8
+  features a c i m rv64 u sscofpmf zba zbb zicsr zifencei
+
+processor sifive_s7  vendor=sifive  marchid=0x8000000000000007  mimpid=0x6211222  pmp_entries=8
+  features a c i m rv64 u zicntr zifencei zihpm ?sscofpmf ?zba ?zbb
+
+processor sifive_s76  vendor=sifive  marchid=0x8000000000000007  mimpid=0x6211222  pmp_entries=8
+  features a c i m rv64 u sscofpmf zba zbb zcd zifencei zihintpause
+
+processor sifive_u54  vendor=sifive  marchid=0x1  mimpid=0x5210714  pmp_entries=8
+  features a c i m rv64 sv39 zcd zicntr zifencei zihpm
+
+processor sifive_u64  vendor=sifive  pmp_entries=8
+  features a c i m rv64 sscofpmf sv39 zba zbb zcd zifencei
+
+processor sifive_u74  vendor=sifive  marchid=0x8000000000000007  mimpid=0x4210427,0x6211222,0x20181004  pmp_entries=8
+  features a c i m rv64 sv39 zcd zicntr zifencei zihpm ?sscofpmf ?zba ?zbb
+  release mimpid=0x4210427
+    features zba zbb
+  release mimpid=0x6211222
+    features sscofpmf zba zbb
+
+processor sifive_x160  vendor=sifive  vlen=128
+  features a b c i m rv32 u xsfcease zawrs zce zcf zcmop zfa zfh zicbom zicbop zicboz zicfilp zicond zifencei zihintntl zihintpause zihpm zimop zkt
+           zvbb zvfbfa zvfbfwma zvfh zvfhmin zvkt zvl128b ~e
+  policy custom sifive
+
+processor sifive_x180  vendor=sifive  vlen=128
+  features a b c i m rv64 u v xsfcease xsfvfbfexp16e xsfvfexp16e xsfvfexp32e xsfvfexpa xsifivecflushdlone za64rs zawrs zcb zcd zcmop zfa zfh zic64b
+           zicbom zicbop zicboz ziccamoa ziccif ziccrse zicfilp zicond zifencei zihintntl zihintpause zihpm zimop zkt zvbb zvfbfa zvfbfwma zvfh
+           zvfhmin zvkt
+  policy custom sifive
+
+processor sifive_x280  vendor=sifive  vlen=512
+  features a c i m rv64 v sscofpmf sv57 zba zbb zcd zfh zifencei zvl512b
+
+processor sifive_x390  vendor=sifive  vlen=1024
+  features a b c i m rv64 u v xsifivecdiscarddlone xsifivecflushdlone za64rs zawrs zcb zcd zcmop zfa zfh zic64b zicbom zicbop zicboz ziccamoa ziccif
+           ziccrse zicfilp zicfiss zicntr zicond zifencei zihintntl zihintpause zihpm zkr zkt zvbb zvfbfwma zvfh zvfhmin zvkt zvl1024b ~s
+  policy custom sifive
+
+chip sifive_fu540  vendor=sifive  compatible="sifive,fu540-c000"
+  core sifive_s51
+  core sifive_u54  count=4
+
+chip sifive_fu740  vendor=sifive  compatible="sifive,fu740-c000"
+  core sifive_s7
+  core sifive_u74  count=4
+
+chip sifive_fe310  vendor=sifive
+  core sifive_e31
+
+vendor sophgo
+
+chip sophgo_cv1800b  vendor=sophgo  compatible="sophgo,cv1800b"
+  core thead_c906  count=2
+
+chip sophgo_sg2042  vendor=sophgo  compatible="sophgo,sg2042"
+  core thead_c920  count=64
+
+chip sophgo_sg2044  vendor=sophgo  compatible="sophgo,sg2044"
+  core thead_c920v2  count=64
+
+chip sophgo_cv1812h  vendor=sophgo  compatible="sophgo,cv1812h"
+  core thead_c906  count=2
+
+chip sophgo_sg2000  vendor=sophgo  compatible="sophgo,sg2000"
+  core thead_c906  count=2
+
+chip sophgo_sg2002  vendor=sophgo  compatible="sophgo,sg2002"
+  core thead_c906  count=2
+
+vendor spacemit  mvendorid=0x710
+
+processor spacemit_a100  vendor=spacemit  marchid=0x8000000041000002  mimpid=0x10000000d5686200
+  features a b c i m rv64 v sdtrig sha smaia smepmp smstateen ssaia ssccptr sscofpmf sscounterenw ssnpm sspm sstc sstvala sstvecd ssu64xl supm sv39
+           svade svbare svinval svnapot svpbmt xsmtvdotii za64rs zawrs zcb zcd zcmop zfa zfh zic64b zicbom zicboz ziccamoa ziccif zicclsm ziccrse
+           zicntr zicond zifencei zihintntl zihintpause zihpm zimop zkt zvbb zvfbfwma zvfh zvfhmin zvkng zvksc zvksg zvl1024b ?zbc ?zicbop ?zvknc
+  policy custom spacemit
+
+processor spacemit_x100  vendor=spacemit  marchid=0x8000000058000002  mimpid=0x33d8a600  cbom_block_size=64  cbop_block_size=64  cboz_block_size=64
+  features a b c i m rv64 v sdtrig sha smaia smepmp smstateen ssaia ssccptr sscofpmf sscounterenw ssnpm sspm sstc sstvala sstvecd ssu64xl sv39 svade
+           svbare svinval svnapot svpbmt xsmtvdot za64rs zawrs zbc zcb zcd zcmop zfa zfh zic64b zicbom zicbop zicboz ziccamoa ziccif zicclsm ziccrse
+           zicntr zicond zifencei zihintntl zihintpause zihpm zimop zkt zvbb zvfbfwma zvfh zvfhmin zvknc zvkng zvksc zvksg zvl256b
+  policy custom spacemit
+
+processor spacemit_x60  vendor=spacemit  marchid=0x8000000058000001  mimpid=0x1000000049772200  cbom_block_size=64  cbop_block_size=64
+                        cboz_block_size=64  vlen=256
+  features a b c i m rv64 v smepmp sscofpmf sstc sv39 svbare svinval svnapot svpbmt xsmtvdot za64rs zbc zcd zfh zic64b zicbom zicbop zicboz ziccamoa
+           ziccif zicclsm ziccrse zicntr zicond zifencei zihintpause zihpm zkt zvfh zvfhmin zvkt zvl256b
+  policy custom spacemit
+
+chip spacemit_k1  vendor=spacemit  compatible="spacemit,k1"
+  core spacemit_x60  count=8
+
+chip spacemit_k3  vendor=spacemit  compatible="spacemit,k3"
+  core spacemit_x100  count=8
+  core spacemit_a100  count=8
+
+vendor spinalhdl
+
+processor spinalhdl_vexiiriscv  vendor=spinalhdl  marchid=0x2e
+  features i rv32 sm zicsr zifencei
+
+processor spinalhdl_vexriscv  vendor=spinalhdl  marchid=0x21
+  features i m rv32 sm zaamo zalrsc zca zicsr zifencei ?a ?c
+
+vendor starfive
+
+chip starfive_jh7110  vendor=starfive  compatible="starfive,jh7110"
+  core sifive_s7
+  core sifive_u74  count=4
+  core sifive_e24
+
+chip starfive_jh7100  vendor=starfive  compatible="starfive,jh7100"
+  core sifive_u74  count=2
+  core sifive_e24
+
+vendor syntacore  mvendorid=0x6bb
+
+processor syntacore_scr1  vendor=syntacore  mvendorid=0x0  marchid=0x8  mimpid=0x22011200
+  features c i rv32 sm zicsr zifencei ~e ~m
+
+processor syntacore_scr3  vendor=syntacore  bitness=32,64
+  features c i m sm zicsr zifencei ?a
+
+processor syntacore_scr4  vendor=syntacore  bitness=32,64
+  features c i m sm zcd zcf zifencei ?a
+
+processor syntacore_scr5  vendor=syntacore  bitness=32,64
+  features a b c i m sv32 sv39 zbc zbkb zbkx zcd zcf zifencei zknd zkne zknh
+
+processor syntacore_scr7  vendor=syntacore
+  features a b c i m rv64 v sha smaia smmpm smnpm smrnmi smstateen ssaia ssccptr sscofpmf sscounterenw ssnpm ssstrict sstc sstvala sstvecd ssu64xl
+           supm sv39 svade svbare svinval svnapot svpbmt za64rs zawrs zbc zcb zcd zcmop zfa zfh zic64b zicbom zicbop zicboz ziccamoa ziccif zicclsm
+           ziccrse zicntr zicond zifencei zihintntl zihintpause zihpm zimop zkn zkr zkt zvbb zvbc zvfbfwma zvfh zvfhmin zvkt zvl256b
+
+processor syntacore_scr9  vendor=syntacore
+  features a b c i m rv64 sscofpmf sv39 zbc zcd zicond zifencei
+
+vendor telink
+
+chip telink_b91  vendor=telink
+  core andes_d25f
+
+vendor tenstorrent  mvendorid=0x7a1
+
+processor tenstorrent_ascalon  vendor=tenstorrent  cbom_block_size=64  cbop_block_size=64  cboz_block_size=64  vlen=256
+  features a b c h i m rv64 v smaia smstateen ssaia sscofpmf sstc supm sv57 svade svinval svnapot svpbmt za64rs zawrs zcb zcd zcmop zfa zfh zic64b
+           zicbom zicbop zicboz ziccamoa ziccif zicclsm ziccrse zicntr zicond zifencei zihintntl zihintpause zihpm zimop zkr zkt zvbb zvbc zvfbfwma
+           zvfh zvfhmin zvkng ?sha ?smmpm ?smnpm ?smrnmi ?ssccptr ?sscounterenw ?ssnpm ?ssstrict ?sstvala ?sstvecd ?ssu64xl ?svadu ?svbare ?zvl256b
+
+chip tenstorrent_blackhole  vendor=tenstorrent  compatible="tenstorrent,blackhole"
+  core sifive_x280  count=16
+
+vendor thead  mvendorid=0x5b7
+
+processor thead_c906  vendor=thead  marchid=0x0  mimpid=0x0  compatible="thead,c906"  vlen=128
+  features a c i m rv64 sv39 xtheadba xtheadbb xtheadbs xtheadcmo xtheadcondmov xtheadfmemidx xtheadmac xtheadmemidx xtheadmempair xtheadsync zcd
+           zicntr zifencei zihpm ~xtheadvector ~xtheadzvamo ?zfh
+  policy custom thead
+
+processor thead_c908  vendor=thead  marchid=0x8d143000,0x8000000009140d00  cbom_block_size=64  cbop_block_size=64  cboz_block_size=64
+  features a b c i m rv64 smepmp sv48 svnapot svpbmt xtheadba xtheadbb xtheadbs xtheadcmo xtheadcondmov xtheadfmemidx xtheadfmv xtheadmac xtheadmemidx
+           xtheadmempair xtheadsync za64rs zbc zcd zfh zic64b zicbom zicbop zicboz ziccamoa ziccif zicclsm ziccrse zicntr zifencei zihintpause zihpm
+           zkt zve64d zvfh zvfhmin zvl128b ~v
+  policy custom thead
+
+processor thead_c910  vendor=thead  marchid=0x0  mimpid=0x0  compatible="thead,c910"
+  features a c i m rv64 sv39 xtheadba xtheadbb xtheadbs xtheadcmo xtheadcondmov xtheadfmemidx xtheadmac xtheadmemidx xtheadmempair xtheadsync zcd zfh
+           ziccrse zicntr zifencei zihpm ?xtheadvector
+  policy custom thead
+
+processor thead_c910v2  vendor=thead
+  features a b c i m rv64 ssccptr sscofpmf sscounterenw sstc sstvala sstvecd ssu64xl svade svbare svinval svnapot svpbmt xtheadba xtheadbb xtheadbs
+           xtheadcmo xtheadcondmov xtheadfmemidx xtheadmac xtheadmemidx xtheadmempair xtheadsync za64rs zawrs zbc zcb zcd zcmop zfa zfbfmin zfh zic64b
+           zicbom zicbop zicboz ziccamoa ziccif zicclsm ziccrse zicntr zicond zifencei zihintntl zihintpause zihpm zimop zkt
+  policy custom thead
+
+processor thead_c920  vendor=thead  marchid=0x0  mimpid=0x0  compatible="thead,c920"
+  features a c i m rv64 sv39 xtheadba xtheadbb xtheadbs xtheadcmo xtheadcondmov xtheadfmemidx xtheadmac xtheadmemidx xtheadmempair xtheadsync
+           xtheadvector zcd zfh ziccrse zicntr zifencei zihpm
+  policy custom thead
+
+processor thead_c920v2  vendor=thead  marchid=0x80000000090c0d00  mimpid=0x0  cbom_block_size=64  cbop_block_size=64  cboz_block_size=64  vlen=128
+  features a b c i m rv64 v sscofpmf sstc sv39 svbare svinval svnapot svpbmt xtheadba xtheadbb xtheadbs xtheadcmo xtheadcondmov xtheadfmemidx
+           xtheadmac xtheadmemidx xtheadmempair xtheadsync xtheadvdot za128rs zawrs zbc zcb zcd zfa zfh zic64b zicbom zicbop zicboz ziccrse zicntr
+           zicond zifencei zihintntl zihintpause zihpm zvfbfwma zvfh zvfhmin ?sv48
+  policy custom thead
+
+processor thead_c920v3  vendor=thead
+  features a b c i m rv64 v supm sv48 za64rs zawrs zcb zcd zcmop zfa zfhmin zic64b zicbom zicbop zicboz ziccamoa ziccif zicclsm ziccrse zicntr zicond
+           zifencei zihintntl zihintpause zihpm zimop zkt zvbb zvfhmin zvkt
+
+processor thead_c950  vendor=thead
+  features a b c i m rv64 v sha smaia smcntrpmf smcsrind smepmp smmpm smrnmi ssaia ssccptr sscofpmf sscounterenw sscsrind ssnpm sspm ssstrict sstc
+           sstvala sstvecd ssu64xl supm svade svadu svbare svinval svnapot svpbmt svvptc xxtvarith za64rs zabha zacas zawrs zbc zcb zcd zcmop zfa zfh
+           zic64b zicbom zicbop zicboz ziccamoa ziccif zicclsm ziccrse zicfilp zicfiss zicntr zicond zifencei zihintntl zihintpause zihpm zkr zkt zvbb
+           zvfbfwma zvfh zvfhmin zvknc zvkng zvksc zvksg zvl256b
+
+processor thead_e902  vendor=thead  marchid=0x0  mimpid=0x0
+  features c e rv32 u zicsr ~m
+
+processor thead_e906  vendor=thead  mvendorid=0x0,0x5b7  marchid=0x0  mimpid=0x0
+  features a c i m rv32 u xtheadba xtheadbb xtheadbs xtheadcmo xtheadcondmov xtheadint xtheadmac xtheadmemidx xtheadsync zicsr ~d ~f ~xtheadfmv
+  policy custom thead
+  lacks TH.DCACHE.CVA TH.DCACHE.CIVA TH.DCACHE.IVA TH.DCACHE.CPAL1 TH.DCACHE.CVAL1 TH.ICACHE.IALLS TH.ICACHE.IVA TH.L2CACHE.CALL TH.L2CACHE.CIALL
+        TH.L2CACHE.IALL TH.SFENCE.VMAS TH.SYNC.S TH.SYNC.IS
+
+processor thead_e907  vendor=thead
+  features a c i m rv32 sm xtheadba xtheadbb xtheadbs xtheadcmo zcd zcf zifencei
+  policy custom thead
+
+chip thead_th1520  vendor=thead  compatible="thead,th1520"
+  core thead_c910  count=4
+  core thead_c906
+  core thead_e902
+
+vendor ventana  mvendorid=0x61f
+
+processor ventana_veyron_v1  vendor=ventana  marchid=0x8000000000010000  mimpid=0x111  cbom_block_size=64  cboz_block_size=64
+  features a b c h i m rv64 smaia smstateen ssaia sscofpmf sstc sv48 svinval svnapot svpbmt xventanacondops zbc zcd zicbom zicboz zicclsm zifencei
+  policy custom ventana
+
+vendor wch
+
+processor wch_qingke_v2  vendor=wch  marchid=0xdc68d841,0xdc68d843
+  features c e rv32 u zicsr zifencei ~xw ~zmmul
+
+processor wch_qingke_v3  vendor=wch  marchid=0xdc68d861,0xdc68d862,0xdc68d863,0xdc68d866,0xdc68d876
+  features c i m rv32 u zaamo zalrsc zba zbb zbs zicsr zifencei ?a ~b ~f ~xw ~zvbb ~zve64x
+
+processor wch_qingke_v4  vendor=wch  marchid=0xdc68d881,0xdc68d882,0xdc68d883,0xdc68d886,0xdc68d88a
+  features a c i m rv32 u zicsr zifencei ~f ~xw ?zcf
+
+processor wch_qingke_v5  vendor=wch  mvendorid=0x0  marchid=0xdc68d866
+  features a b c i m rv32 u xw zcf zifencei
+
+vendor westerndigital  mvendorid=0x45
+
+processor wd_veer_eh1  vendor=westerndigital  marchid=0xb  mimpid=0x6
+  features c i m rv32 sm zicsr zifencei
+
+processor wd_veer_eh2  vendor=westerndigital  marchid=0x11  mimpid=0x3
+  features a c i m rv32 sm zba0p94 zbb0p94 zbc0p94 zbe0p94 zbf0p94 zbp0p94 zbr0p94 zbs0p94 zicsr zifencei
+
+processor wd_veer_el2  vendor=westerndigital  marchid=0x10  mimpid=0x4
+  features c i m rv32 sm zba0p94 zbb0p94 zbc0p94 zbe0p94 zbf0p94 zbp0p94 zbr0p94 zbs0p94 zicsr zifencei ~u
+
+vendor xiangshan
+
+processor xiangshan_kunminghu  vendor=xiangshan  mvendorid=0x86f  marchid=0x19  mimpid=0x0
+  features a b c h i m rv64 v smaia smcsrind smmpm smstateen ssaia sscofpmf sscsrind ssdbltrp ssnpm sspm sstc supm sv48 svade svinval svnapot svpbmt
+           zacas zawrs zbc zcb zcd zcmop zfa zfh zicbom zicbop zicboz zicclsm zicntr zicond zihintntl zihintpause zihpm zimop zkn zks zkt zvbb zvfh
+           zvfhmin zvkt ?sdtrig ?sha ?shlcofideleg ?smdbltrp ?smrnmi ?ssccptr ?sscounterenw ?ssstrict ?sstvala ?sstvecd ?ssu64xl ?svbare ?za64rs
+           ?zic64b ?ziccamoa ?ziccif ?ziccrse ?zifencei
+
+processor xiangshan_nanhu  vendor=xiangshan  mvendorid=0x0  marchid=0x19  mimpid=0x0
+  features a b c i m rv64 sv39 svinval zbc zbkb zbkx zcd zknd zkne zknh zksed zksh ?zicbom ?zicboz ?zifencei ?zkn

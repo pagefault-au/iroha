@@ -1,0 +1,137 @@
+instruction TH.VMPOPC.M  category=mask  requires=xtheadvector  group=th.vector_from_start
+
+  form
+    operand   w     gpr:xlen           rd
+    operand   r     th.vr:[vl]th.mask  rs2
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  010100 vm rs2 00000 010 rd 1010111
+
+
+instruction TH.VMFIRST.M  category=mask  requires=xtheadvector  group=th.vector_from_start
+
+  form
+    operand   w     gpr:xlen           rd
+    operand   r     th.vr:[vl]th.mask  rs2
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  010101 vm rs2 00000 010 rd 1010111
+
+
+instruction TH.VMSBF.M  category=mask  requires=xtheadvector  group=th.vector_from_start
+
+  form
+    operand   w?    th.vr:[vl]th.mask  rd
+    operand   r     th.vr:[vl]th.mask  rs2
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  010110 vm rs2 00001 010 rd 1010111  rules=th.masked_into_v0
+
+
+instruction TH.VMSOF.M  category=mask  requires=xtheadvector  group=th.vector_from_start
+
+  form
+    operand   w?    th.vr:[vl]th.mask  rd
+    operand   r     th.vr:[vl]th.mask  rs2
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  010110 vm rs2 00010 010 rd 1010111  rules=th.masked_into_v0
+
+
+instruction TH.VMSIF.M  category=mask  requires=xtheadvector  group=th.vector_from_start
+
+  form
+    operand   w?    th.vr:[vl]th.mask  rd
+    operand   r     th.vr:[vl]th.mask  rs2
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  010110 vm rs2 00011 010 rd 1010111  rules=th.masked_into_v0
+
+
+instruction TH.VIOTA.M  category=mask  requires=xtheadvector  group=th.vector_from_start
+
+  form
+    operand   w?    th.vr:[vl]th.usew  rd
+    operand   r     th.vr:[vl]th.mask  rs2
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  010110 vm rs2 10000 010 rd 1010111  rules=masked_into_v0,overlaps_source
+
+
+instruction TH.VID.V  category=mask  requires=xtheadvector
+
+  form
+    operand   w?    th.vr:[vl]th.usew  rd
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  010110 vm 00000 10001 010 rd 1010111  rules=th.masked_into_v0
+
+
+instruction TH.VMANDNOT.MM  category=mask  requires=xtheadvector
+
+  form
+    operand   w?  th.vr:[vl]th.mask  rd
+    operand   r   th.vr:[vl]th.mask  rs2
+    operand   r   th.vr:[vl]th.mask  rs1
+    encoding  011000 1 rs2 rs1 010 rd 1010111
+
+
+instruction TH.VMAND.MM  category=mask  requires=xtheadvector
+
+  form
+    operand   w?  th.vr:[vl]th.mask  rd
+    operand   r   th.vr:[vl]th.mask  rs2
+    operand   r   th.vr:[vl]th.mask  rs1
+    encoding  011001 1 rs2 rs1 010 rd 1010111
+    alias th.vmcpy.m  when rs1 == rs2
+    accept th.vmmv.m
+
+
+instruction TH.VMOR.MM  category=mask  requires=xtheadvector
+
+  form
+    operand   w?  th.vr:[vl]th.mask  rd
+    operand   r   th.vr:[vl]th.mask  rs2
+    operand   r   th.vr:[vl]th.mask  rs1
+    encoding  011010 1 rs2 rs1 010 rd 1010111
+
+
+instruction TH.VMXOR.MM  category=mask  requires=xtheadvector
+
+  form
+    operand   w?  th.vr:[vl]th.mask  rd
+    operand   r   th.vr:[vl]th.mask  rs2
+    operand   r   th.vr:[vl]th.mask  rs1
+    encoding  011011 1 rs2 rs1 010 rd 1010111
+    alias th.vmclr.m  when rs1 == rd & rs2 == rd
+
+
+instruction TH.VMORNOT.MM  category=mask  requires=xtheadvector
+
+  form
+    operand   w?  th.vr:[vl]th.mask  rd
+    operand   r   th.vr:[vl]th.mask  rs2
+    operand   r   th.vr:[vl]th.mask  rs1
+    encoding  011100 1 rs2 rs1 010 rd 1010111
+
+
+instruction TH.VMNAND.MM  category=mask  requires=xtheadvector
+
+  form
+    operand   w?  th.vr:[vl]th.mask  rd
+    operand   r   th.vr:[vl]th.mask  rs2
+    operand   r   th.vr:[vl]th.mask  rs1
+    encoding  011101 1 rs2 rs1 010 rd 1010111
+    alias th.vmnot.m  when rs1 == rs2
+
+
+instruction TH.VMNOR.MM  category=mask  requires=xtheadvector
+
+  form
+    operand   w?  th.vr:[vl]th.mask  rd
+    operand   r   th.vr:[vl]th.mask  rs2
+    operand   r   th.vr:[vl]th.mask  rs1
+    encoding  011110 1 rs2 rs1 010 rd 1010111
+
+
+instruction TH.VMXNOR.MM  category=mask  requires=xtheadvector
+
+  form
+    operand   w?  th.vr:[vl]th.mask  rd
+    operand   r   th.vr:[vl]th.mask  rs2
+    operand   r   th.vr:[vl]th.mask  rs1
+    encoding  011111 1 rs2 rs1 010 rd 1010111
+    alias th.vmset.m  when rs1 == rd & rs2 == rd

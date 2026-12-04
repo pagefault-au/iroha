@@ -1,0 +1,294 @@
+instruction NDS.BBC  category=branch  requires=xandesperf  group=jump
+
+  form
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u6    cimm
+    operand   r  rel       imm
+    operand   w  pc:xlen   hidden
+    encoding  imm[10] 0 imm[9:5] cimm[4:0] rs1 111 imm[4:1] cimm[5] 1011011  rules=bit_number_rv32
+    accept bbc
+
+
+instruction NDS.BBS  category=branch  requires=xandesperf  group=jump
+
+  form
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u6    cimm
+    operand   r  rel       imm
+    operand   w  pc:xlen   hidden
+    encoding  imm[10] 1 imm[9:5] cimm[4:0] rs1 111 imm[4:1] cimm[5] 1011011  rules=bit_number_rv32
+    accept bbs
+
+
+instruction NDS.BEQC  category=branch  requires=xandesperf  group=jump
+
+  form
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u7    cimm
+    operand   r  rel       imm
+    operand   w  pc:xlen   hidden
+    encoding  imm[10] cimm[6] imm[9:5] cimm[4:0] rs1 101 imm[4:1] cimm[5] 1011011
+    accept beqc
+
+
+instruction NDS.BNEC  category=branch  requires=xandesperf  group=jump
+
+  form
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u7    cimm
+    operand   r  rel       imm
+    operand   w  pc:xlen   hidden
+    encoding  imm[10] cimm[6] imm[9:5] cimm[4:0] rs1 110 imm[4:1] cimm[5] 1011011
+    accept bnec
+
+
+instruction NDS.BFOS  category=bit  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u6    msb
+    operand   r  imm:u6    lsb
+    encoding  msb lsb rs1 011 rd 1011011  rules=bit_field_rv32
+    accept bfos
+
+
+instruction NDS.BFOZ  category=bit  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u6    msb
+    operand   r  imm:u6    lsb
+    encoding  msb lsb rs1 010 rd 1011011  rules=bit_field_rv32
+    accept bfoz
+
+
+instruction NDS.LEA.H  category=arithmetic  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000101 rs2 rs1 000 rd 1011011
+    accept lea.h
+
+
+instruction NDS.LEA.W  category=arithmetic  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000110 rs2 rs1 000 rd 1011011
+    accept lea.w
+
+
+instruction NDS.LEA.D  category=arithmetic  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000111 rs2 rs1 000 rd 1011011
+    accept lea.d
+
+
+instruction NDS.LEA.B.ZE  category=arithmetic  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:u32   rs2
+    encoding  0001000 rs2 rs1 000 rd 1011011  when rv64
+    accept lea.b.ze
+
+
+instruction NDS.LEA.H.ZE  category=arithmetic  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:u32   rs2
+    encoding  0001001 rs2 rs1 000 rd 1011011  when rv64
+    accept lea.h.ze
+
+
+instruction NDS.LEA.W.ZE  category=arithmetic  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:u32   rs2
+    encoding  0001010 rs2 rs1 000 rd 1011011  when rv64
+    accept lea.w.ze
+
+
+instruction NDS.LEA.D.ZE  category=arithmetic  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:u32   rs2
+    encoding  0001011 rs2 rs1 000 rd 1011011  when rv64
+    accept lea.d.ze
+
+
+instruction NDS.ADDIGP  category=arithmetic  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen     rd
+    operand   r  imm:i18      imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[17] imm[10:1] imm[11] imm[14:12] imm[16:15] imm[0] 01 rd 0001011
+    accept addigp
+
+
+instruction NDS.LBGP  category=load  requires=xandesperf  group=load
+
+  form
+    operand   w  gpr:xlen     rd
+    operand   r  mem:i8       base=reg1  displacement=imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[17] imm[10:1] imm[11] imm[14:12] imm[16:15] imm[0] 00 rd 0001011
+    accept lbgp
+
+
+instruction NDS.LBUGP  category=load  requires=xandesperf  group=load
+
+  form
+    operand   w  gpr:xlen     rd
+    operand   r  mem:u8       base=reg1  displacement=imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[17] imm[10:1] imm[11] imm[14:12] imm[16:15] imm[0] 10 rd 0001011
+    accept lbugp
+
+
+instruction NDS.LHGP  category=load  requires=xandesperf  group=load
+
+  form
+    operand   w  gpr:xlen     rd
+    operand   r  mem:i16      base=reg1  displacement=imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[17] imm[10:1] imm[11] imm[14:12] imm[16:15] 001 rd 0101011
+    accept lhgp
+
+
+instruction NDS.LHUGP  category=load  requires=xandesperf  group=load
+
+  form
+    operand   w  gpr:xlen     rd
+    operand   r  mem:u16      base=reg1  displacement=imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[17] imm[10:1] imm[11] imm[14:12] imm[16:15] 101 rd 0101011
+    accept lhugp
+
+
+instruction NDS.LWGP  category=load  requires=xandesperf  group=load
+
+  form
+    operand   w  gpr:xlen     rd
+    operand   r  mem:i32      base=reg1  displacement=imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[18] imm[10:2] imm[17] imm[11] imm[14:12] imm[16:15] 010 rd 0101011
+    accept lwgp
+
+
+instruction NDS.LWUGP  category=load  requires=xandesperf  group=load
+
+  form
+    operand   w  gpr:xlen     rd
+    operand   r  mem:u32      base=reg1  displacement=imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[18] imm[10:2] imm[17] imm[11] imm[14:12] imm[16:15] 110 rd 0101011  when rv64
+    accept lwugp
+
+
+instruction NDS.LDGP  category=load  requires=xandesperf  group=load
+
+  form
+    operand   w  gpr:xlen     rd
+    operand   r  mem:i64      base=reg1  displacement=imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[19] imm[10:3] imm[18:17] imm[11] imm[14:12] imm[16:15] 011 rd 0101011  when rv64
+    accept ldgp
+
+
+instruction NDS.SBGP  category=store  requires=xandesperf  group=store
+
+  form
+    operand   r  gpr:u8       rs2
+    operand   w  mem:u8       base=reg1  displacement=imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[17] imm[10:5] rs2 imm[14:12] imm[16:15] imm[0] 11 imm[4:1] imm[11] 0001011
+    accept sbgp
+
+
+instruction NDS.SHGP  category=store  requires=xandesperf  group=store
+
+  form
+    operand   r  gpr:u16      rs2
+    operand   w  mem:u16      base=reg1  displacement=imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[17] imm[10:5] rs2 imm[14:12] imm[16:15] 000 imm[4:1] imm[11] 0101011
+    accept shgp
+
+
+instruction NDS.SWGP  category=store  requires=xandesperf  group=store
+
+  form
+    operand   r  gpr:u32      rs2
+    operand   w  mem:u32      base=reg1  displacement=imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[18] imm[10:5] rs2 imm[14:12] imm[16:15] 100 imm[4:2] imm[17] imm[11] 0101011
+    accept swgp
+
+
+instruction NDS.SDGP  category=store  requires=xandesperf  group=store
+
+  form
+    operand   r  gpr:u64      rs2
+    operand   w  mem:u64      base=reg1  displacement=imm
+    operand   r  gpr.gp:xlen  hidden
+    encoding  imm[19] imm[10:5] rs2 imm[14:12] imm[16:15] 111 imm[4:3] imm[18:17] imm[11] 0101011  when rv64
+    accept sdgp
+
+
+instruction NDS.FFB  category=bit  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0010000 rs2 rs1 000 rd 1011011
+    accept ffb
+
+
+instruction NDS.FFZMISM  category=bit  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0010001 rs2 rs1 000 rd 1011011
+    accept ffzmism
+
+
+instruction NDS.FFMISM  category=bit  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0010010 rs2 rs1 000 rd 1011011
+    accept ffmism
+
+
+instruction NDS.FLMISM  category=bit  requires=xandesperf
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0010011 rs2 rs1 000 rd 1011011
+    accept flmism

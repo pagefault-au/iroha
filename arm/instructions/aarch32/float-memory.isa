@@ -1,0 +1,421 @@
+instruction VMOV_SS  category=fp_move  requires=aa32  extension=fpsimd  group=fp32  flags=test_nzcv  rules=second_past_s31
+  syntax arm=vmov
+
+  form
+    operand   w  sreg     Sm  group=2
+    operand   r  core:32  Rt  nopc
+    operand   r  core:32  Rt2  nopc
+    encoding  a32 cond 11000 1 0 0 Rt2 Rt 10 10 00 M 1 Vm  name=VMOV_toss_A1
+    encoding  t32 111011000 1 0 0 Rt2 Rt 10 10 00 M 1 Vm   name=VMOV_toss_T1
+
+  form  rules=ldpoverlap
+    operand   w  core:32  Rt  nopc
+    operand   w  core:32  Rt2  nopc
+    operand   r  sreg     Sm  group=2
+    encoding  a32 cond 11000 1 0 1 Rt2 Rt 10 10 00 M 1 Vm  name=VMOV_ss_A1
+    encoding  t32 111011000 1 0 1 Rt2 Rt 10 10 00 M 1 Vm   name=VMOV_ss_T1
+
+
+instruction VMOV_D  category=fp_move  requires=aa32  extension=fpsimd  group=fp32  flags=test_nzcv
+  syntax arm=vmov
+
+  form
+    operand   w  dreg     Dm
+    operand   r  core:32  Rt  nopc
+    operand   r  core:32  Rt2  nopc
+    encoding  a32 cond 11000 1 0 0 Rt2 Rt 10 11 00 M 1 Vm  name=VMOV_tod_A1
+    encoding  t32 111011000 1 0 0 Rt2 Rt 10 11 00 M 1 Vm   name=VMOV_tod_T1
+
+  form  rules=ldpoverlap
+    operand   w  core:32  Rt  nopc
+    operand   w  core:32  Rt2  nopc
+    operand   r  dreg     Dm
+    encoding  a32 cond 11000 1 0 1 Rt2 Rt 10 11 00 M 1 Vm  name=VMOV_d_A1
+    encoding  t32 111011000 1 0 1 Rt2 Rt 10 11 00 M 1 Vm   name=VMOV_d_T1
+
+
+instruction VSTM  category=fp_store  requires=aa32  extension=fpsimd  group=memory32,fp32  flags=test_nzcv
+  syntax arm=vstmdb
+
+  form  rules=no_registers,list_past_s31
+    operand   rw  core:32  Rn  nopc
+    operand   r   sreg     Sd
+    operand   r   imm:u8   imm8
+    operand   w   mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 1 0 D 1 0 Rn Vd 10 10 imm8  name=VSTMDB_A2
+    encoding  t32 1110110 1 0 D 1 0 Rn Vd 10 10 imm8   name=VSTMDB_T2
+    alias vpush  when Rn == 13
+
+  form
+    syntax arm=vstm
+    operand   r  core:32  Rn
+      when W == 1 -> rw
+    operand   r  sreg     Sd
+    operand   r  imm:u8   imm8
+    operand   w  mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 0 1 D W 0 Rn Vd 10 10 imm8  name=VSTM_A2  rules=pc_writeback,no_registers,list_past_s31
+    accept vstmia
+
+  form  rules=list_out_of_range
+    operand   rw  core:32  Rn  nopc
+    operand   r   dreg     Dd
+    operand   r   imm:u7   imm8.pairs
+    operand   w   mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 1 0 D 1 0 Rn Vd 10 11 imm8[7:1] 0  name=VSTMDB_A1
+    encoding  t32 1110110 1 0 D 1 0 Rn Vd 10 11 imm8[7:1] 0   name=VSTMDB_T1
+    alias vpush  when Rn == 13
+
+  form
+    syntax arm=vstm
+    operand   r  core:32  Rn
+      when W == 1 -> rw
+    operand   r  dreg     Dd
+    operand   r  imm:u7   imm8.pairs
+    operand   w  mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 0 1 D W 0 Rn Vd 10 11 imm8[7:1] 0  name=VSTM_A1  rules=pc_writeback,list_out_of_range
+    accept vstmia
+
+  form
+    syntax arm=vstm
+    operand   r  core:32  Rn  nopc
+      when W == 1 -> rw
+    operand   r  sreg     Sd
+    operand   r  imm:u8   imm8
+    operand   w  mem:u32  hidden  base=reg0
+    encoding  t32 1110110 0 1 D W 0 Rn Vd 10 10 imm8  name=VSTM_T2  rules=no_registers,list_past_s31
+    accept vstmia
+
+  form
+    syntax arm=vstm
+    operand   r  core:32  Rn  nopc
+      when W == 1 -> rw
+    operand   r  dreg     Dd
+    operand   r  imm:u7   imm8.pairs
+    operand   w  mem:u32  hidden  base=reg0
+    encoding  t32 1110110 0 1 D W 0 Rn Vd 10 11 imm8[7:1] 0  name=VSTM_T1  rules=list_out_of_range
+    accept vstmia
+
+
+instruction FSTMX  category=fp_store  requires=aa32  extension=fpsimd  group=memory32,fp32  flags=test_nzcv  rules=list_out_of_range,list_past_d15  when imm8[0] == 1
+  syntax arm=fstmdbx
+
+  form
+    operand   rw  core:32  Rn  nopc
+    operand   r   dreg     Dd
+    operand   r   imm:u7   imm8.pairs
+    operand   w   mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 1 0 D 1 0 Rn Vd 10 11 imm8  name=FSTMDBX_A1
+    encoding  t32 1110110 1 0 D 1 0 Rn Vd 10 11 imm8   name=FSTMDBX_T1
+
+  form
+    syntax arm=fstmiax
+    operand   r  core:32  Rn
+      when W == 1 -> rw
+    operand   r  dreg     Dd
+    operand   r  imm:u7   imm8.pairs
+    operand   w  mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 0 1 D W 0 Rn Vd 10 11 imm8  name=FSTMIAX_A1  rules=pc_writeback
+
+  form
+    syntax arm=fstmiax
+    operand   r  core:32  Rn  nopc
+      when W == 1 -> rw
+    operand   r  dreg     Dd
+    operand   r  imm:u7   imm8.pairs
+    operand   w  mem:u32  hidden  base=reg0
+    encoding  t32 1110110 0 1 D W 0 Rn Vd 10 11 imm8  name=FSTMIAX_T1
+
+
+instruction VLDM  category=fp_load  requires=aa32  extension=fpsimd  group=memory32,fp32  flags=test_nzcv
+  syntax arm=vldmdb
+
+  form  rules=no_registers,list_past_s31
+    operand   rw  core:32  Rn  nopc
+    operand   w   sreg     Sd
+    operand   r   imm:u8   imm8
+    operand   r   mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 1 0 D 1 1 Rn Vd 10 10 imm8  name=VLDMDB_A2
+    encoding  t32 1110110 1 0 D 1 1 Rn Vd 10 10 imm8   name=VLDMDB_T2
+
+  form
+    syntax arm=vldm
+    operand   r  core:32  Rn
+      when W == 1 -> rw
+    operand   w  sreg     Sd
+    operand   r  imm:u8   imm8
+    operand   r  mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 0 1 D W 1 Rn Vd 10 10 imm8  name=VLDM_A2  rules=pc_writeback,no_registers,list_past_s31
+    alias vpop  when W == 1 & Rn == 13
+    accept vldmia
+
+  form  rules=list_out_of_range
+    operand   rw  core:32  Rn  nopc
+    operand   w   dreg     Dd
+    operand   r   imm:u7   imm8.pairs
+    operand   r   mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 1 0 D 1 1 Rn Vd 10 11 imm8[7:1] 0  name=VLDMDB_A1
+    encoding  t32 1110110 1 0 D 1 1 Rn Vd 10 11 imm8[7:1] 0   name=VLDMDB_T1
+
+  form
+    syntax arm=vldm
+    operand   r  core:32  Rn
+      when W == 1 -> rw
+    operand   w  dreg     Dd
+    operand   r  imm:u7   imm8.pairs
+    operand   r  mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 0 1 D W 1 Rn Vd 10 11 imm8[7:1] 0  name=VLDM_A1  rules=pc_writeback,list_out_of_range
+    alias vpop  when W == 1 & Rn == 13
+    accept vldmia
+
+  form
+    syntax arm=vldm
+    operand   r  core:32  Rn  nopc
+      when W == 1 -> rw
+    operand   w  sreg     Sd
+    operand   r  imm:u8   imm8
+    operand   r  mem:u32  hidden  base=reg0
+    encoding  t32 1110110 0 1 D W 1 Rn Vd 10 10 imm8  name=VLDM_T2  rules=no_registers,list_past_s31
+    alias vpop  when W == 1 & Rn == 13
+    accept vldmia
+
+  form
+    syntax arm=vldm
+    operand   r  core:32  Rn  nopc
+      when W == 1 -> rw
+    operand   w  dreg     Dd
+    operand   r  imm:u7   imm8.pairs
+    operand   r  mem:u32  hidden  base=reg0
+    encoding  t32 1110110 0 1 D W 1 Rn Vd 10 11 imm8[7:1] 0  name=VLDM_T1  rules=list_out_of_range
+    alias vpop  when W == 1 & Rn == 13
+    accept vldmia
+
+
+instruction FLDMX  category=fp_load  requires=aa32  extension=fpsimd  group=memory32,fp32  flags=test_nzcv  rules=list_out_of_range,list_past_d15  when imm8[0] == 1
+  syntax arm=fldmdbx
+
+  form
+    operand   rw  core:32  Rn  nopc
+    operand   w   dreg     Dd
+    operand   r   imm:u7   imm8.pairs
+    operand   r   mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 1 0 D 1 1 Rn Vd 10 11 imm8  name=FLDMDBX_A1
+    encoding  t32 1110110 1 0 D 1 1 Rn Vd 10 11 imm8   name=FLDMDBX_T1
+
+  form
+    syntax arm=fldmiax
+    operand   r  core:32  Rn
+      when W == 1 -> rw
+    operand   w  dreg     Dd
+    operand   r  imm:u7   imm8.pairs
+    operand   r  mem:u32  hidden  base=reg0
+    encoding  a32 cond 110 0 1 D W 1 Rn Vd 10 11 imm8  name=FLDMIAX_A1  rules=pc_writeback
+
+  form
+    syntax arm=fldmiax
+    operand   r  core:32  Rn  nopc
+      when W == 1 -> rw
+    operand   w  dreg     Dd
+    operand   r  imm:u7   imm8.pairs
+    operand   r  mem:u32  hidden  base=reg0
+    encoding  t32 1110110 0 1 D W 1 Rn Vd 10 11 imm8  name=FLDMIAX_T1
+
+
+instruction VSTR  category=fp_store  requires=aa32  extension=fpsimd  group=memory32,fp32  flags=test_nzcv
+
+  form  requires=fp16  flags=-
+    operand   r  sreg     Sd
+    operand   w  mem:u16  base=reg1  displacement=imm8.x2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 110 1 U D 0 0 Rn Vd 10 01 imm8  name=VSTR_A1_H  rules=conditional
+
+  form
+    operand   r  sreg     Sd
+    operand   w  mem:u16  base=reg1  displacement=imm8.x4
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 110 1 U D 0 0 Rn Vd 10 10 imm8  name=VSTR_A1_S
+
+  form
+    operand   r  dreg     Dd
+    operand   w  mem:u16  base=reg1  displacement=imm8.x4
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    encoding  a32 cond 110 1 U D 0 0 Rn Vd 10 11 imm8  name=VSTR_A1_D
+
+  form  requires=fp16  flags=-
+    operand   r  sreg     Sd
+    operand   w  mem:u16  base=reg1  displacement=imm8.x2
+    operand   r  core:32  Rn  nopc
+    operand   r  imm:u1   U
+    encoding  t32 1110110 1 U D 0 0 Rn Vd 10 01 imm8  name=VSTR_T1_H  rules=in_it_block
+
+  form
+    operand   r  sreg     Sd
+    operand   w  mem:u16  base=reg1  displacement=imm8.x4
+    operand   r  core:32  Rn  nopc
+    operand   r  imm:u1   U
+    encoding  t32 1110110 1 U D 0 0 Rn Vd 10 10 imm8  name=VSTR_T1_S
+
+  form
+    operand   r  dreg     Dd
+    operand   w  mem:u16  base=reg1  displacement=imm8.x4
+    operand   r  core:32  Rn  nopc
+    operand   r  imm:u1   U
+    encoding  t32 1110110 1 U D 0 0 Rn Vd 10 11 imm8  name=VSTR_T1_D
+
+
+instruction VLDR_I  category=fp_load  requires=aa32  extension=fpsimd  group=memory32,fp32  flags=test_nzcv  when Rn != 15
+  syntax arm=vldr
+
+  form  requires=fp16  flags=-
+    operand   w  sreg     Sd
+    operand   r  mem:u16  base=reg1  displacement=imm8.x2
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  pc       hidden
+    encoding  a32 cond 110 1 U D 0 1 Rn Vd 10 01 imm8  name=VLDR_A1_H  rules=conditional
+    encoding  t32 1110110 1 U D 0 1 Rn Vd 10 01 imm8   name=VLDR_T1_H  rules=in_it_block
+
+  form
+    operand   w  sreg     Sd
+    operand   r  mem:u16  base=reg1  displacement=imm8.x4
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  pc       hidden
+    encoding  a32 cond 110 1 U D 0 1 Rn Vd 10 10 imm8  name=VLDR_A1_S
+    encoding  t32 1110110 1 U D 0 1 Rn Vd 10 10 imm8   name=VLDR_T1_S
+
+  form
+    operand   w  dreg     Dd
+    operand   r  mem:u16  base=reg1  displacement=imm8.x4
+    operand   r  core:32  Rn
+    operand   r  imm:u1   U
+    operand   r  pc       hidden
+    encoding  a32 cond 110 1 U D 0 1 Rn Vd 10 11 imm8  name=VLDR_A1_D
+    encoding  t32 1110110 1 U D 0 1 Rn Vd 10 11 imm8   name=VLDR_T1_D
+
+
+instruction VLDR_L  category=fp_load  requires=aa32  extension=fpsimd  group=memory32,fp32  flags=test_nzcv
+  syntax arm=vldr
+
+  form  requires=fp16  flags=-
+    operand   w  sreg     Sd
+    operand   r  mem:u16  base=reg1  displacement=imm8.x2
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  a32 cond 110 1 U D 0 1 1111 Vd 10 01 imm8  name=VLDR_l_A1_H  rules=conditional
+    encoding  t32 1110110 1 U D 0 1 1111 Vd 10 01 imm8   name=VLDR_l_T1_H  rules=in_it_block
+
+  form
+    operand   w  sreg     Sd
+    operand   r  mem:u16  base=reg1  displacement=imm8.x4
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  a32 cond 110 1 U D 0 1 1111 Vd 10 10 imm8  name=VLDR_l_A1_S
+    encoding  t32 1110110 1 U D 0 1 1111 Vd 10 10 imm8   name=VLDR_l_T1_S
+
+  form
+    operand   w  dreg     Dd
+    operand   r  mem:u16  base=reg1  displacement=imm8.x4
+    operand   r  pc       hidden
+    operand   r  imm:u1   U
+    encoding  a32 cond 110 1 U D 0 1 1111 Vd 10 11 imm8  name=VLDR_l_A1_D
+    encoding  t32 1110110 1 U D 0 1 1111 Vd 10 11 imm8   name=VLDR_l_T1_D
+
+
+instruction VMOV_H  category=fp_move  requires=fp16  group=fp32
+  syntax arm=vmov
+
+  form
+    operand   rw  sreg     Sn
+    operand   rw  core:32  Rt  nopc
+    encoding  a32 cond 1110000 0 Vn Rt 1001 N (0)(0) 1 (0)(0)(0)(0)  name=VMOV_toh_A1  rules=conditional
+    encoding  t32 11101110000 0 Vn Rt 1001 N (0)(0) 1 (0)(0)(0)(0)   name=VMOV_toh_T1  rules=in_it_block
+
+  form
+    operand   rw  core:32  Rt  nopc
+    operand   rw  sreg     Sn
+    encoding  a32 cond 1110000 1 Vn Rt 1001 N (0)(0) 1 (0)(0)(0)(0)  name=VMOV_h_A1  rules=conditional
+    encoding  t32 11101110000 1 Vn Rt 1001 N (0)(0) 1 (0)(0)(0)(0)   name=VMOV_h_T1  rules=in_it_block
+
+
+instruction VMOV_S  category=fp_move  requires=aa32  extension=fpsimd  group=fp32  flags=test_nzcv
+  syntax arm=vmov
+
+  form
+    operand   rw  sreg     Sn
+    operand   rw  core:32  Rt  nopc
+    encoding  a32 cond 1110000 0 Vn Rt 1010 N (0)(0) 1 (0)(0)(0)(0)  name=VMOV_tos_A1
+    encoding  t32 11101110000 0 Vn Rt 1010 N (0)(0) 1 (0)(0)(0)(0)   name=VMOV_tos_T1
+
+  form
+    operand   rw  core:32  Rt  nopc
+    operand   r   sreg     Sn
+    encoding  a32 cond 1110000 1 Vn Rt 1010 N (0)(0) 1 (0)(0)(0)(0)  name=VMOV_s_A1
+
+  form
+    operand   rw  core:32  Rt  nopc
+    operand   rw  sreg     Sn
+    encoding  t32 11101110000 1 Vn Rt 1010 N (0)(0) 1 (0)(0)(0)(0)  name=VMOV_s_T1
+
+
+instruction VMOV_RS  category=move  requires=aa32  extension=fpsimd  group=fp32  flags=test_nzcv
+  syntax arm=vmov
+
+  form
+    operand   rw  dreg:Td.opc  Dd
+    operand   r   imm:u3       opc.index
+    operand   r   core:32      Rt  nopc
+    encoding  a32 cond 11 10 0 opc1 0 Vd Rt 1 011 D opc2 1 (0)(0)(0)(0)   name=VMOV_rs_A1  when (opc1 >= 2 | opc2 != 2)
+    encoding  t32 111 0 11 10 0 opc1 0 Vd Rt 1 011 D opc2 1 (0)(0)(0)(0)  name=VMOV_rs_T1  when opc1 >= 2 | opc2 != 2
+
+
+instruction VMOV_SR  category=move  requires=aa32  extension=fpsimd  group=fp32  flags=test_nzcv
+  syntax arm=vmov
+
+  form
+    operand   w  core:32        Rt  nopc
+    operand   r  dreg:Td.U.opc  Dn
+    operand   r  imm:u3         opc.index
+    encoding  a32 cond 11 10 U opc1 1 Vn Rt 1 011 N opc2 1 (0)(0)(0)(0)   name=VMOV_sr_A1  when (opc1 >= 2 | opc2 == 0 & U == 0 | opc2[0] == 1)
+    encoding  t32 111 0 11 10 U opc1 1 Vn Rt 1 011 N opc2 1 (0)(0)(0)(0)  name=VMOV_sr_T1  when opc1 >= 2 | opc2 == 0 & U == 0 | opc2[0] == 1
+
+
+instruction VMSR  category=system_register  requires=aa32  extension=fpsimd  group=fp32,fpsys  flags=test_nzcv  rules=unwritable_register
+  state     w?  aarch32.FPSCR
+
+  form
+    operand   r  imm:u4   reg
+    operand   r  core:32  Rt  nopc
+    encoding  a32 cond 11 10 111 0 reg Rt 1 010 (0)(0)(0) 1 (0)(0)(0)(0)   name=VMSR_A1_AS
+    encoding  t32 111 0 11 10 111 0 reg Rt 1 010 (0)(0)(0) 1 (0)(0)(0)(0)  name=VMSR_T1_AS
+
+
+instruction VMRS  category=system_register  requires=aa32  extension=fpsimd  group=fp32,fpsys  rules=unreadable_register,pc_needs_fpscr
+  state     r  aarch32.FPSCR
+
+  form
+    operand   w  core:32  Rt
+      when Rt == 15 -> -
+    operand   r  imm:u4   reg
+    state     r  N Z C V
+      when Rt == 15 -> rw
+    encoding  a32 cond 11 10 111 1 reg Rt 1 010 (0)(0)(0) 1 (0)(0)(0)(0)   name=VMRS_A1_AS
+    encoding  t32 111 0 11 10 111 1 reg Rt 1 010 (0)(0)(0) 1 (0)(0)(0)(0)  name=VMRS_T1_AS
+
+
+instruction VDUP_R  category=move  requires=aa32  extension=fpsimd  group=simd32  flags=test_nzcv
+  syntax arm=vdup
+
+  form  when (B == 0 | E == 0)
+    operand   w  qreg     Qd
+    operand   r  core:32  Rt  nopc
+    encoding  a32 cond 11101 B 1 0 Vd Rt 1011 D 0 E 1 (0)(0)(0)(0)  name=VDUP_r_A1_Q
+    encoding  t32 111011101 B 1 0 Vd Rt 1011 D 0 E 1 (0)(0)(0)(0)   name=VDUP_r_T1_Q
+
+  form
+    operand   w  dreg     Dd
+    operand   r  core:32  Rt  nopc
+    encoding  a32 cond 11101 B 0 0 Vd Rt 1011 D 0 E 1 (0)(0)(0)(0)  name=VDUP_r_A1_D  when (B == 0 | E == 0)
+    encoding  t32 111011101 B 0 0 Vd Rt 1011 D 0 E 1 (0)(0)(0)(0)   name=VDUP_r_T1_D  when B == 0 | E == 0

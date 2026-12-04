@@ -1,0 +1,2888 @@
+register apas  bits=64  file=sysop  number=0x7380  kind=operation  => rme_gpc3
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register gcspopcx  bits=64  file=sysop  number=0x43bd  kind=operation  group=-  => gcs
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => gcs == 0  when fgt_clear(HFGITR_EL2.nGCSEPP)
+
+register gcspopm  bits=64  file=sysop  number=0x5bb9  kind=operation  => gcs
+
+register gcspopx  bits=64  file=sysop  number=0x43be  kind=operation  group=-  => gcs
+  raise unknown_reason  mode=EL0
+
+register gcspushm  bits=64  file=sysop  number=0x5bb8  kind=operation  => gcs
+  raise system_trap  to=EL1  mode=EL0  => s1poe2 == 0  when GCSCRE0_EL1.PUSHMEn == 0
+  raise system_trap  to=EL1  mode=EL0  => s1poe2       when FGDTState.nGCS == 0 & GCSCRE0_EL1.PUSHMEn == 0
+  raise system_trap  to=EL1  mode=EL1                  when GCSCR_EL1.PUSHMEn == 0
+  raise system_trap  to=EL2  mode=EL1                  when fgt_clear(HFGITR_EL2.nGCSPUSHM_EL1)
+  raise system_trap  to=EL2  mode=EL2                  when GCSCR_EL2.PUSHMEn == 0
+  raise system_trap  to=EL3  mode=EL3                  when GCSCR_EL3.PUSHMEn == 0
+
+register gcspushx  bits=64  file=sysop  number=0x43bc  kind=operation  group=-  => gcs
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => gcs == 0  when fgt_clear(HFGITR_EL2.nGCSEPP)
+
+register gcsss1  bits=64  file=sysop  number=0x5bba  kind=operation  => gcs
+register gcsss2  bits=64  file=sysop  number=0x5bbb  kind=operation  => gcs
+
+register trcit  bits=64  file=sysop  number=0x5b97  kind=operation  => ite
+
+register gsb.ack  bits=64  file=sysop  number=0x4601  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+
+register plbi.alle1  bits=64  file=sysop  number=0x653c  kind=operation  => s1poe2
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.alle1  bits=64  file=sysop  number=0x643c  kind=operation
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register plbi.alle1is  bits=64  file=sysop  number=0x651c  kind=operation  => s1poe2
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.alle1is  bits=64  file=sysop  number=0x641c  kind=operation
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register plbi.alle1isnxs  bits=64  file=sysop  number=0x655c  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.alle1isnxs  bits=64  file=sysop  number=0x649c  kind=operation
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register plbi.alle1nxs  bits=64  file=sysop  number=0x657c  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.alle1nxs  bits=64  file=sysop  number=0x64bc  kind=operation
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register plbi.alle1os  bits=64  file=sysop  number=0x650c  kind=operation  => s1poe2
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.alle1os  bits=64  file=sysop  number=0x640c  kind=operation  => tlbios
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register plbi.alle1osnxs  bits=64  file=sysop  number=0x654c  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.alle1osnxs  bits=64  file=sysop  number=0x648c  kind=operation  => tlbios
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register plbi.alle2  bits=64  file=sysop  number=0x6538  kind=operation  => s1poe2
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.alle2  bits=64  file=sysop  number=0x6438  kind=operation
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register plbi.alle2is  bits=64  file=sysop  number=0x6518  kind=operation  => s1poe2
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.alle2is  bits=64  file=sysop  number=0x6418  kind=operation
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register plbi.alle2isnxs  bits=64  file=sysop  number=0x6558  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.alle2isnxs  bits=64  file=sysop  number=0x6498  kind=operation
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register plbi.alle2nxs  bits=64  file=sysop  number=0x6578  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.alle2nxs  bits=64  file=sysop  number=0x64b8  kind=operation
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register plbi.alle2os  bits=64  file=sysop  number=0x6508  kind=operation  => s1poe2
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.alle2os  bits=64  file=sysop  number=0x6408  kind=operation  => tlbios
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register plbi.alle2osnxs  bits=64  file=sysop  number=0x6548  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.alle2osnxs  bits=64  file=sysop  number=0x6488  kind=operation  => tlbios
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register plbi.alle3  bits=64  file=sysop  number=0x7538  kind=operation  => s1poe2
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.alle3  bits=64  file=sysop  number=0x7438  kind=operation
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.alle3is  bits=64  file=sysop  number=0x7518  kind=operation  => s1poe2
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.alle3is  bits=64  file=sysop  number=0x7418  kind=operation
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.alle3isnxs  bits=64  file=sysop  number=0x7558  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.alle3isnxs  bits=64  file=sysop  number=0x7498  kind=operation
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.alle3nxs  bits=64  file=sysop  number=0x7578  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.alle3nxs  bits=64  file=sysop  number=0x74b8  kind=operation
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.alle3os  bits=64  file=sysop  number=0x7508  kind=operation  => s1poe2
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.alle3os  bits=64  file=sysop  number=0x7408  kind=operation  => tlbios
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.alle3osnxs  bits=64  file=sysop  number=0x7548  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.alle3osnxs  bits=64  file=sysop  number=0x7488  kind=operation  => tlbios
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.aside1  bits=64  file=sysop  number=0x453a  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIASIDE1)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.aside1  bits=64  file=sysop  number=0x443a  kind=operation
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIASIDE1)
+
+register plbi.aside1is  bits=64  file=sysop  number=0x451a  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIASIDE1IS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.aside1is  bits=64  file=sysop  number=0x441a  kind=operation
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIASIDE1IS)
+
+register plbi.aside1isnxs  bits=64  file=sysop  number=0x455a  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIASIDE1IS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.aside1isnxs  bits=64  file=sysop  number=0x449a  kind=operation
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIASIDE1IS == 1
+
+register plbi.aside1nxs  bits=64  file=sysop  number=0x457a  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIASIDE1)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.aside1nxs  bits=64  file=sysop  number=0x44ba  kind=operation
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIASIDE1 == 1
+
+register plbi.aside1os  bits=64  file=sysop  number=0x450a  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIASIDE1OS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.aside1os  bits=64  file=sysop  number=0x440a  kind=operation  => tlbios
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIASIDE1OS)
+
+register plbi.aside1osnxs  bits=64  file=sysop  number=0x454a  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIASIDE1OS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.aside1osnxs  bits=64  file=sysop  number=0x448a  kind=operation  => tlbios
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIASIDE1OS == 1
+
+register gic.cdaff  bits=64  file=sysop  number=0x460b  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+  raise system_trap     mode=EL1
+                        to=EL2    when ICH_HFGITR_EL2.GICCDAFF == 0
+
+register gic.cddi  bits=64  file=sysop  number=0x4610  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+  raise system_trap     mode=EL1
+                        to=EL2    when ICH_HFGITR_EL2.GICCDDI == 0
+
+register gic.cddis  bits=64  file=sysop  number=0x4608  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+  raise system_trap     mode=EL1
+                        to=EL2    when ICH_HFGITR_EL2.GICCDDIS == 0
+
+register gic.cden  bits=64  file=sysop  number=0x4609  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+  raise system_trap     mode=EL1
+                        to=EL2    when ICH_HFGITR_EL2.GICCDEN == 0
+
+register gic.cdeoi  bits=64  file=sysop  number=0x460f  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+  raise system_trap     mode=EL1
+                        to=EL2    when ICH_HFGITR_EL2.GICCDEOI == 0
+
+register gic.cdhm  bits=64  file=sysop  number=0x4611  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+  raise system_trap     mode=EL1
+                        to=EL2    when ICH_HFGITR_EL2.GICCDHM == 0
+
+register gicr.cdia  bits=64  file=sysop  number=0x4618  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+  raise system_trap     mode=EL1
+                        to=EL2    when ICH_HFGITR_EL2.GICRCDIA == 0
+
+register gicr.cdnmia  bits=64  file=sysop  number=0x4619  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+  raise system_trap     mode=EL1
+                        to=EL2    when ICH_HFGITR_EL2.GICRCDNMIA == 0
+
+register gic.cdpend  bits=64  file=sysop  number=0x460c  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+  raise system_trap     mode=EL1
+                        to=EL2    when ICH_HFGITR_EL2.GICCDPEND == 0
+
+register gic.cdpri  bits=64  file=sysop  number=0x460a  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+  raise system_trap     mode=EL1
+                        to=EL2    when ICH_HFGITR_EL2.GICCDPRI == 0
+
+register gic.cdrcfg  bits=64  file=sysop  number=0x460d  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+  raise system_trap     mode=EL1
+                        to=EL2    when ICH_HFGITR_EL2.GICCDRCFG == 0
+
+register dc.cgdsw  bits=64  file=sysop  number=0x43d6  kind=operation  => mte2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.TSW == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCCSW)
+
+register dc.cgdvac  bits=64  file=sysop  number=0x5bd5  kind=operation  => mte
+
+register dc.cgdvadp  bits=64  file=sysop  number=0x5bed  kind=operation  => dpb2 & mte
+
+register dc.cgdvaoc  bits=64  file=sysop  number=0x5bdf  kind=operation  => occmo & mte
+
+register dc.cgdvap  bits=64  file=sysop  number=0x5be5  kind=operation  => mte
+
+register dc.cgsw  bits=64  file=sysop  number=0x43d4  kind=operation  => mte2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.TSW == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCCSW)
+
+register dc.cgvac  bits=64  file=sysop  number=0x5bd3  kind=operation  => mte
+
+register dc.cgvadp  bits=64  file=sysop  number=0x5beb  kind=operation  => dpb2 & mte
+
+register dc.cgvap  bits=64  file=sysop  number=0x5be3  kind=operation  => mte
+
+register dc.cigdpae  bits=64  file=sysop  number=0x63f7  kind=operation  => mec & mte2
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL2  => rme == 0
+  raise unknown_reason  mode=EL2  => rme  when SCR_EL3.NS == 0 | SCR_EL3.NSE == 0
+
+register dc.cigdpapa  bits=64  file=sysop  number=0x73f5  kind=operation  => rme & mte2
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register dc.cigdsw  bits=64  file=sysop  number=0x43f6  kind=operation  => mte2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.TSW == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCCISW)
+
+register dc.cigdvac  bits=64  file=sysop  number=0x5bf5  kind=operation  => mte
+
+register dc.cigdvaoc  bits=64  file=sysop  number=0x5bff  kind=operation  => occmo & mte
+
+register dc.cigdvaps  bits=64  file=sysop  number=0x43fd  kind=operation  => pops & mte2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.TPCP == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt2_clear(HFGITR2_EL2.nDCCIVAPS)
+
+register dc.cigsw  bits=64  file=sysop  number=0x43f4  kind=operation  => mte2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.TSW == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCCISW)
+
+register dc.cigvac  bits=64  file=sysop  number=0x5bf3  kind=operation  => mte
+
+register dc.cipae  bits=64  file=sysop  number=0x63f0  kind=operation  => mec
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL2  => rme == 0
+  raise unknown_reason  mode=EL2  => rme  when SCR_EL3.NS == 0 | SCR_EL3.NSE == 0
+
+register dc.cipapa  bits=64  file=sysop  number=0x73f1  kind=operation  => rme
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register dc.cisw  bits=64  file=sysop  number=0x43f2  kind=operation
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.TSW == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCCISW)
+
+register dc.civac  bits=64  file=sysop  number=0x5bf1  kind=operation
+
+register dc.civaoc  bits=64  file=sysop  number=0x5bf8  kind=operation  => occmo
+
+register dc.civaps  bits=64  file=sysop  number=0x43f9  kind=operation  => pops
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.TPCP == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt2_clear(HFGITR2_EL2.nDCCIVAPS)
+
+register dc.csw  bits=64  file=sysop  number=0x43d2  kind=operation
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.TSW == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCCSW)
+
+register dc.cvac  bits=64  file=sysop  number=0x5bd1  kind=operation
+
+register dc.cvadp  bits=64  file=sysop  number=0x5be9  kind=operation  => dpb2
+
+register dc.cvaoc  bits=64  file=sysop  number=0x5bd8  kind=operation  => occmo
+
+register dc.cvap  bits=64  file=sysop  number=0x5be1  kind=operation  => dpb
+
+register dc.cvau  bits=64  file=sysop  number=0x5bd9  kind=operation
+
+register dc.gbva  bits=64  file=sysop  number=0x5ba7  kind=operation  => mtetc
+  raise system_trap  to=EL1  mode=EL0  => s1poe2 == 0  when SCTLR_EL1.DZE == 0 & !in_host
+  raise system_trap  to=EL1  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & SCTLR_EL1.DZE == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when HCR_EL2.TDZ == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & HCR_EL2.TDZ == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when fgt2_set(HFGITR2_EL2.DCGBVA) & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & fgt2_set(HFGITR2_EL2.DCGBVA) & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when in_host & SCTLR_EL2.DZE == 0
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when in_host & FGDTState.nLSTG == 0 & SCTLR_EL2.DZE == 0
+  raise system_trap  to=EL2  mode=EL1  => s1poe2 == 0  when HCR_EL2.TDZ == 1
+  raise system_trap  to=EL2  mode=EL1  => s1poe2       when FGDTState.nLSTG == 0 & HCR_EL2.TDZ == 1
+  raise system_trap  to=EL2  mode=EL1  => s1poe2 == 0  when fgt2_set(HFGITR2_EL2.DCGBVA)
+  raise system_trap  to=EL2  mode=EL1  => s1poe2       when FGDTState.nLSTG == 0 & fgt2_set(HFGITR2_EL2.DCGBVA)
+
+register dc.gva  bits=64  file=sysop  number=0x5ba3  kind=operation  => mte
+  raise system_trap  to=EL1  mode=EL0  => s1poe2 == 0  when SCTLR_EL1.DZE == 0 & !in_host
+  raise system_trap  to=EL1  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & SCTLR_EL1.DZE == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when HCR_EL2.TDZ == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & HCR_EL2.TDZ == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when fgt_set(HFGITR_EL2.DCZVA) & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & fgt_set(HFGITR_EL2.DCZVA) & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when in_host & SCTLR_EL2.DZE == 0
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when in_host & FGDTState.nLSTG == 0 & SCTLR_EL2.DZE == 0
+  raise system_trap  to=EL2  mode=EL1  => s1poe2 == 0  when HCR_EL2.TDZ == 1
+  raise system_trap  to=EL2  mode=EL1  => s1poe2       when FGDTState.nLSTG == 0 & HCR_EL2.TDZ == 1
+  raise system_trap  to=EL2  mode=EL1  => s1poe2 == 0  when fgt_set(HFGITR_EL2.DCZVA)
+  raise system_trap  to=EL2  mode=EL1  => s1poe2       when FGDTState.nLSTG == 0 & fgt_set(HFGITR_EL2.DCZVA)
+
+register dc.gzva  bits=64  file=sysop  number=0x5ba4  kind=operation  => mte
+  raise system_trap  to=EL1  mode=EL0  => s1poe2 == 0  when SCTLR_EL1.DZE == 0 & !in_host
+  raise system_trap  to=EL1  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & SCTLR_EL1.DZE == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when HCR_EL2.TDZ == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & HCR_EL2.TDZ == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when fgt_set(HFGITR_EL2.DCZVA) & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & fgt_set(HFGITR_EL2.DCZVA) & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when in_host & SCTLR_EL2.DZE == 0
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when in_host & FGDTState.nLSTG == 0 & SCTLR_EL2.DZE == 0
+  raise system_trap  to=EL2  mode=EL1  => s1poe2 == 0  when HCR_EL2.TDZ == 1
+  raise system_trap  to=EL2  mode=EL1  => s1poe2       when FGDTState.nLSTG == 0 & HCR_EL2.TDZ == 1
+  raise system_trap  to=EL2  mode=EL1  => s1poe2 == 0  when fgt_set(HFGITR_EL2.DCZVA)
+  raise system_trap  to=EL2  mode=EL1  => s1poe2       when FGDTState.nLSTG == 0 & fgt_set(HFGITR_EL2.DCZVA)
+
+register brb.iall  bits=64  file=sysop  number=0x4b94  kind=operation  => brbe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      when fgt_clear(HFGITR_EL2.nBRBIALL)
+  raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+register ic.iallu  bits=64  file=sysop  number=0x43a8  kind=operation
+  raise unknown_reason  mode=EL0
+
+register ic.ialluis  bits=64  file=sysop  number=0x4388  kind=operation
+  raise unknown_reason  mode=EL0
+
+register dc.igdsw  bits=64  file=sysop  number=0x43b6  kind=operation  => mte2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.TSW == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCISW)
+
+register dc.igdvac  bits=64  file=sysop  number=0x43b5  kind=operation  => mte2
+  raise unknown_reason  mode=EL0
+
+register dc.igsw  bits=64  file=sysop  number=0x43b4  kind=operation  => mte2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.TSW == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCISW)
+
+register dc.igvac  bits=64  file=sysop  number=0x43b3  kind=operation  => mte2
+  raise unknown_reason  mode=EL0
+
+register brb.inj  bits=64  file=sysop  number=0x4b95  kind=operation  => brbe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      when fgt_clear(HFGITR_EL2.nBRBINJ)
+  raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+register tlbi.ipas2e1  bits=64  file=sysop  number=0x6421  kind=operation
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbip.ipas2e1  bits=64  file=sysop.pair  number=0x6421  kind=operation  => d128
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.ipas2e1is  bits=64  file=sysop  number=0x6401  kind=operation
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbip.ipas2e1is  bits=64  file=sysop.pair  number=0x6401  kind=operation  => d128 | tlbid
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.ipas2e1isnxs  bits=64  file=sysop  number=0x6481  kind=operation
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbip.ipas2e1isnxs  bits=64  file=sysop.pair  number=0x6481  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => xs == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.ipas2e1nxs  bits=64  file=sysop  number=0x64a1  kind=operation
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbip.ipas2e1nxs  bits=64  file=sysop.pair  number=0x64a1  kind=operation  => d128
+  raise unknown_reason                    => xs == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.ipas2e1os  bits=64  file=sysop  number=0x6420  kind=operation  => tlbios
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbip.ipas2e1os  bits=64  file=sysop.pair  number=0x6420  kind=operation  => d128 | tlbid
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.ipas2e1osnxs  bits=64  file=sysop  number=0x64a0  kind=operation  => tlbios
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbip.ipas2e1osnxs  bits=64  file=sysop.pair  number=0x64a0  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => xs == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.ipas2le1  bits=64  file=sysop  number=0x6425  kind=operation
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbip.ipas2le1  bits=64  file=sysop.pair  number=0x6425  kind=operation  => d128
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.ipas2le1is  bits=64  file=sysop  number=0x6405  kind=operation
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbip.ipas2le1is  bits=64  file=sysop.pair  number=0x6405  kind=operation  => d128 | tlbid
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.ipas2le1isnxs  bits=64  file=sysop  number=0x6485  kind=operation
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbip.ipas2le1isnxs  bits=64  file=sysop.pair  number=0x6485  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => xs == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.ipas2le1nxs  bits=64  file=sysop  number=0x64a5  kind=operation
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbip.ipas2le1nxs  bits=64  file=sysop.pair  number=0x64a5  kind=operation  => d128
+  raise unknown_reason                    => xs == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.ipas2le1os  bits=64  file=sysop  number=0x6424  kind=operation  => tlbios
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbip.ipas2le1os  bits=64  file=sysop.pair  number=0x6424  kind=operation  => d128 | tlbid
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.ipas2le1osnxs  bits=64  file=sysop  number=0x64a4  kind=operation  => tlbios
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbip.ipas2le1osnxs  bits=64  file=sysop.pair  number=0x64a4  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => xs == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register dc.isw  bits=64  file=sysop  number=0x43b2  kind=operation
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.TSW == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCISW)
+
+register dc.ivac  bits=64  file=sysop  number=0x43b1  kind=operation
+  raise unknown_reason  mode=EL0
+
+register ic.ivau  bits=64  file=sysop  number=0x5ba9  kind=operation
+
+register gic.ldaff  bits=64  file=sysop  number=0x760b  kind=operation
+  raise unknown_reason  => gcie == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register gic.lddi  bits=64  file=sysop  number=0x7610  kind=operation
+  raise unknown_reason  => gcie == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register gic.lddis  bits=64  file=sysop  number=0x7608  kind=operation
+  raise unknown_reason  => gcie == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register gic.lden  bits=64  file=sysop  number=0x7609  kind=operation
+  raise unknown_reason  => gcie == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register gic.ldhm  bits=64  file=sysop  number=0x7611  kind=operation
+  raise unknown_reason  => gcie == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register gic.ldpend  bits=64  file=sysop  number=0x760c  kind=operation
+  raise unknown_reason  => gcie == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register gic.ldpri  bits=64  file=sysop  number=0x760a  kind=operation
+  raise unknown_reason  => gcie == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register gic.ldrcfg  bits=64  file=sysop  number=0x760d  kind=operation
+  raise unknown_reason  => gcie == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.paall  bits=64  file=sysop  number=0x743c  kind=operation  => rme
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.paallos  bits=64  file=sysop  number=0x740c  kind=operation  => rme
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.permae1  bits=64  file=sysop  number=0x453b  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERMAE1)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.permae1is  bits=64  file=sysop  number=0x451b  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERMAE1IS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.permae1isnxs  bits=64  file=sysop  number=0x455b  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERMAE1IS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.permae1nxs  bits=64  file=sysop  number=0x457b  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERMAE1)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.permae1os  bits=64  file=sysop  number=0x450b  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERMAE1OS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.permae1osnxs  bits=64  file=sysop  number=0x454b  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERMAE1OS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.perme1  bits=64  file=sysop  number=0x4539  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERME1)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.perme1is  bits=64  file=sysop  number=0x4519  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERME1IS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.perme1isnxs  bits=64  file=sysop  number=0x4559  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERME1IS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.perme1nxs  bits=64  file=sysop  number=0x4579  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERME1)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.perme1os  bits=64  file=sysop  number=0x4509  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERME1OS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.perme1osnxs  bits=64  file=sysop  number=0x4549  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIPERME1OS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register plbi.perme2  bits=64  file=sysop  number=0x6539  kind=operation  => s1poe2
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register plbi.perme2is  bits=64  file=sysop  number=0x6519  kind=operation  => s1poe2
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register plbi.perme2isnxs  bits=64  file=sysop  number=0x6559  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register plbi.perme2nxs  bits=64  file=sysop  number=0x6579  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register plbi.perme2os  bits=64  file=sysop  number=0x6509  kind=operation  => s1poe2
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register plbi.perme2osnxs  bits=64  file=sysop  number=0x6549  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register plbi.perme3  bits=64  file=sysop  number=0x7539  kind=operation  => s1poe2
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.perme3is  bits=64  file=sysop  number=0x7519  kind=operation  => s1poe2
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.perme3isnxs  bits=64  file=sysop  number=0x7559  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.perme3nxs  bits=64  file=sysop  number=0x7579  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.perme3os  bits=64  file=sysop  number=0x7509  kind=operation  => s1poe2
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register plbi.perme3osnxs  bits=64  file=sysop  number=0x7549  kind=operation  => s1poe2
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register cfp.rctx  bits=64  file=sysop  number=0x5b9c  kind=operation  => specres
+  raise system_trap  to=EL1  mode=EL0  when SCTLR_EL1.EnRCTX == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  when fgt_set(HFGITR_EL2.CFPRCTX) & !in_host
+  raise system_trap  to=EL2  mode=EL0  when in_host & SCTLR_EL2.EnRCTX == 0
+  raise system_trap  to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.CFPRCTX)
+
+register cosp.rctx  bits=64  file=sysop  number=0x5b9e  kind=operation  => specres2
+  raise system_trap  to=EL1  mode=EL0  when SCTLR_EL1.EnRCTX == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  when fgt_set(HFGITR_EL2.COSPRCTX) & !in_host
+  raise system_trap  to=EL2  mode=EL0  when in_host & SCTLR_EL2.EnRCTX == 0
+  raise system_trap  to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.COSPRCTX)
+
+register cpp.rctx  bits=64  file=sysop  number=0x5b9f  kind=operation  => specres
+  raise system_trap  to=EL1  mode=EL0  when SCTLR_EL1.EnRCTX == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  when fgt_set(HFGITR_EL2.CPPRCTX) & !in_host
+  raise system_trap  to=EL2  mode=EL0  when in_host & SCTLR_EL2.EnRCTX == 0
+  raise system_trap  to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.CPPRCTX)
+
+register dvp.rctx  bits=64  file=sysop  number=0x5b9d  kind=operation  => specres
+  raise system_trap  to=EL1  mode=EL0  when SCTLR_EL1.EnRCTX == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  when fgt_set(HFGITR_EL2.DVPRCTX) & !in_host
+  raise system_trap  to=EL2  mode=EL0  when in_host & SCTLR_EL2.EnRCTX == 0
+  raise system_trap  to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DVPRCTX)
+
+register tlbip.ripas2e1  bits=64  file=sysop  number=0x6422  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2e1  bits=64  file=sysop.pair  number=0x6422  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.ripas2e1is  bits=64  file=sysop  number=0x6402  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2e1is  bits=64  file=sysop.pair  number=0x6402  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.ripas2e1isnxs  bits=64  file=sysop  number=0x6482  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2e1isnxs  bits=64  file=sysop.pair  number=0x6482  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.ripas2e1nxs  bits=64  file=sysop  number=0x64a2  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2e1nxs  bits=64  file=sysop.pair  number=0x64a2  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.ripas2e1os  bits=64  file=sysop  number=0x6423  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2e1os  bits=64  file=sysop.pair  number=0x6423  kind=operation  => tlbirange & tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.ripas2e1osnxs  bits=64  file=sysop  number=0x64a3  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise unknown_reason  => xs == 0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2e1osnxs  bits=64  file=sysop.pair  number=0x64a3  kind=operation  => tlbirange & tlbios
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.ripas2le1  bits=64  file=sysop  number=0x6426  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2le1  bits=64  file=sysop.pair  number=0x6426  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.ripas2le1is  bits=64  file=sysop  number=0x6406  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2le1is  bits=64  file=sysop.pair  number=0x6406  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.ripas2le1isnxs  bits=64  file=sysop  number=0x6486  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2le1isnxs  bits=64  file=sysop.pair  number=0x6486  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.ripas2le1nxs  bits=64  file=sysop  number=0x64a6  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2le1nxs  bits=64  file=sysop.pair  number=0x64a6  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.ripas2le1os  bits=64  file=sysop  number=0x6427  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2le1os  bits=64  file=sysop.pair  number=0x6427  kind=operation  => tlbirange & tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise system128_trap  to=EL2  mode=EL1             when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.ripas2le1osnxs  bits=64  file=sysop  number=0x64a7  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise unknown_reason  => xs == 0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.ripas2le1osnxs  bits=64  file=sysop.pair  number=0x64a7  kind=operation  => tlbirange & tlbios
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbi.rpalos  bits=64  file=sysop  number=0x7427  kind=operation  => rme
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rpaos  bits=64  file=sysop  number=0x7423  kind=operation  => rme
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbip.rvaae1  bits=64  file=sysop  number=0x4433  kind=operation  => d128
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAAE1)
+
+register tlbi.rvaae1  bits=64  file=sysop.pair  number=0x4433  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAAE1)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvaae1is  bits=64  file=sysop  number=0x4413  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAAE1IS)
+
+register tlbi.rvaae1is  bits=64  file=sysop.pair  number=0x4413  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAAE1IS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvaae1isnxs  bits=64  file=sysop  number=0x4493  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAAE1IS == 1
+
+register tlbi.rvaae1isnxs  bits=64  file=sysop.pair  number=0x4493  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAAE1IS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvaae1nxs  bits=64  file=sysop  number=0x44b3  kind=operation  => d128
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAAE1 == 1
+
+register tlbi.rvaae1nxs  bits=64  file=sysop.pair  number=0x44b3  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAAE1 == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvaae1os  bits=64  file=sysop  number=0x442b  kind=operation  => d128 | tlbid
+  raise unknown_reason            => tlbirange == 0 & tlbios == 0
+  raise unknown_reason            => tlbirange & tlbios == 0
+  raise unknown_reason            => tlbirange == 0 & tlbios
+  raise unknown_reason  mode=EL0
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                    (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     mode=EL1
+                        to=EL2                 when fgt_set(HFGITR_EL2.TLBIRVAAE1OS)
+
+register tlbi.rvaae1os  bits=64  file=sysop.pair  number=0x442b  kind=operation  => tlbirange & tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAAE1OS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvaae1osnxs  bits=64  file=sysop  number=0x44ab  kind=operation  => d128 | tlbid
+  raise unknown_reason            => tlbirange == 0 & tlbios == 0
+  raise unknown_reason            => tlbirange & tlbios == 0
+  raise unknown_reason            => tlbirange == 0 & tlbios
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                    (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     mode=EL1
+                        to=EL2                 when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAAE1OS == 1
+
+register tlbi.rvaae1osnxs  bits=64  file=sysop.pair  number=0x44ab  kind=operation  => tlbirange & tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAAE1OS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvaale1  bits=64  file=sysop  number=0x4437  kind=operation  => d128
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAALE1)
+
+register tlbi.rvaale1  bits=64  file=sysop.pair  number=0x4437  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAALE1)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvaale1is  bits=64  file=sysop  number=0x4417  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAALE1IS)
+
+register tlbi.rvaale1is  bits=64  file=sysop.pair  number=0x4417  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAALE1IS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvaale1isnxs  bits=64  file=sysop  number=0x4497  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAALE1IS == 1
+
+register tlbi.rvaale1isnxs  bits=64  file=sysop.pair  number=0x4497  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAALE1IS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvaale1nxs  bits=64  file=sysop  number=0x44b7  kind=operation  => d128
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAALE1 == 1
+
+register tlbi.rvaale1nxs  bits=64  file=sysop.pair  number=0x44b7  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAALE1 == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvaale1os  bits=64  file=sysop  number=0x442f  kind=operation  => d128 | tlbid
+  raise unknown_reason            => tlbirange == 0 & tlbios == 0
+  raise unknown_reason            => tlbirange & tlbios == 0
+  raise unknown_reason            => tlbirange == 0 & tlbios
+  raise unknown_reason  mode=EL0
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                    (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     mode=EL1
+                        to=EL2                 when fgt_set(HFGITR_EL2.TLBIRVAALE1OS)
+
+register tlbi.rvaale1os  bits=64  file=sysop.pair  number=0x442f  kind=operation  => tlbirange & tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAALE1OS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvaale1osnxs  bits=64  file=sysop  number=0x44af  kind=operation  => d128 | tlbid
+  raise unknown_reason            => tlbirange == 0 & tlbios == 0
+  raise unknown_reason            => tlbirange & tlbios == 0
+  raise unknown_reason            => tlbirange == 0 & tlbios
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                    (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     mode=EL1
+                        to=EL2                 when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAALE1OS == 1
+
+register tlbi.rvaale1osnxs  bits=64  file=sysop.pair  number=0x44af  kind=operation  => tlbirange & tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAALE1OS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvae1  bits=64  file=sysop  number=0x4431  kind=operation  => d128
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAE1)
+
+register tlbi.rvae1  bits=64  file=sysop.pair  number=0x4431  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAE1)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvae1is  bits=64  file=sysop  number=0x4411  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAE1IS)
+
+register tlbi.rvae1is  bits=64  file=sysop.pair  number=0x4411  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAE1IS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvae1isnxs  bits=64  file=sysop  number=0x4491  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAE1IS == 1
+
+register tlbi.rvae1isnxs  bits=64  file=sysop.pair  number=0x4491  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAE1IS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvae1nxs  bits=64  file=sysop  number=0x44b1  kind=operation  => d128
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAE1 == 1
+
+register tlbi.rvae1nxs  bits=64  file=sysop.pair  number=0x44b1  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAE1 == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvae1os  bits=64  file=sysop  number=0x4429  kind=operation  => d128 | tlbid
+  raise unknown_reason            => tlbirange == 0 & tlbios == 0
+  raise unknown_reason            => tlbirange & tlbios == 0
+  raise unknown_reason            => tlbirange == 0 & tlbios
+  raise unknown_reason  mode=EL0
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                    (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     mode=EL1
+                        to=EL2                 when fgt_set(HFGITR_EL2.TLBIRVAE1OS)
+
+register tlbi.rvae1os  bits=64  file=sysop.pair  number=0x4429  kind=operation  => tlbirange & tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVAE1OS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvae1osnxs  bits=64  file=sysop  number=0x44a9  kind=operation  => d128 | tlbid
+  raise unknown_reason            => tlbirange == 0 & tlbios == 0
+  raise unknown_reason            => tlbirange & tlbios == 0
+  raise unknown_reason            => tlbirange == 0 & tlbios
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                    (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     mode=EL1
+                        to=EL2                 when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAE1OS == 1
+
+register tlbi.rvae1osnxs  bits=64  file=sysop.pair  number=0x44a9  kind=operation  => tlbirange & tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVAE1OS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvae2  bits=64  file=sysop  number=0x6431  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvae2  bits=64  file=sysop.pair  number=0x6431  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvae2is  bits=64  file=sysop  number=0x6411  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvae2is  bits=64  file=sysop.pair  number=0x6411  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvae2isnxs  bits=64  file=sysop  number=0x6491  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvae2isnxs  bits=64  file=sysop.pair  number=0x6491  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvae2nxs  bits=64  file=sysop  number=0x64b1  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvae2nxs  bits=64  file=sysop.pair  number=0x64b1  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvae2os  bits=64  file=sysop  number=0x6429  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvae2os  bits=64  file=sysop.pair  number=0x6429  kind=operation  => tlbirange & tlbios
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvae2osnxs  bits=64  file=sysop  number=0x64a9  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise unknown_reason  => xs == 0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3          when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvae2osnxs  bits=64  file=sysop.pair  number=0x64a9  kind=operation  => tlbirange & tlbios
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvae3  bits=64  file=sysop  number=0x7431  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvae3  bits=64  file=sysop.pair  number=0x7431  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.rvae3is  bits=64  file=sysop  number=0x7411  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvae3is  bits=64  file=sysop.pair  number=0x7411  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.rvae3isnxs  bits=64  file=sysop  number=0x7491  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvae3isnxs  bits=64  file=sysop.pair  number=0x7491  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.rvae3nxs  bits=64  file=sysop  number=0x74b1  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvae3nxs  bits=64  file=sysop.pair  number=0x74b1  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.rvae3os  bits=64  file=sysop  number=0x7429  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvae3os  bits=64  file=sysop.pair  number=0x7429  kind=operation  => tlbirange & tlbios
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.rvae3osnxs  bits=64  file=sysop  number=0x74a9  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvae3osnxs  bits=64  file=sysop.pair  number=0x74a9  kind=operation  => tlbirange & tlbios
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.rvale1  bits=64  file=sysop  number=0x4435  kind=operation  => d128
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVALE1)
+
+register tlbi.rvale1  bits=64  file=sysop.pair  number=0x4435  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVALE1)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvale1is  bits=64  file=sysop  number=0x4415  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVALE1IS)
+
+register tlbi.rvale1is  bits=64  file=sysop.pair  number=0x4415  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVALE1IS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvale1isnxs  bits=64  file=sysop  number=0x4495  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVALE1IS == 1
+
+register tlbi.rvale1isnxs  bits=64  file=sysop.pair  number=0x4495  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVALE1IS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvale1nxs  bits=64  file=sysop  number=0x44b5  kind=operation  => d128
+  raise unknown_reason                    => tlbirange == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVALE1 == 1
+
+register tlbi.rvale1nxs  bits=64  file=sysop.pair  number=0x44b5  kind=operation  => tlbirange
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVALE1 == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvale1os  bits=64  file=sysop  number=0x442d  kind=operation  => d128 | tlbid
+  raise unknown_reason            => tlbirange == 0 & tlbios == 0
+  raise unknown_reason            => tlbirange & tlbios == 0
+  raise unknown_reason            => tlbirange == 0 & tlbios
+  raise unknown_reason  mode=EL0
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                    (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     mode=EL1
+                        to=EL2                 when fgt_set(HFGITR_EL2.TLBIRVALE1OS)
+
+register tlbi.rvale1os  bits=64  file=sysop.pair  number=0x442d  kind=operation  => tlbirange & tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIRVALE1OS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvale1osnxs  bits=64  file=sysop  number=0x44ad  kind=operation  => d128 | tlbid
+  raise unknown_reason            => tlbirange == 0 & tlbios == 0
+  raise unknown_reason            => tlbirange & tlbios == 0
+  raise unknown_reason            => tlbirange == 0 & tlbios
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                    (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     mode=EL1
+                        to=EL2                 when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVALE1OS == 1
+
+register tlbi.rvale1osnxs  bits=64  file=sysop.pair  number=0x44ad  kind=operation  => tlbirange & tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIRVALE1OS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.rvale2  bits=64  file=sysop  number=0x6435  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvale2  bits=64  file=sysop.pair  number=0x6435  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvale2is  bits=64  file=sysop  number=0x6415  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvale2is  bits=64  file=sysop.pair  number=0x6415  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvale2isnxs  bits=64  file=sysop  number=0x6495  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvale2isnxs  bits=64  file=sysop.pair  number=0x6495  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvale2nxs  bits=64  file=sysop  number=0x64b5  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvale2nxs  bits=64  file=sysop.pair  number=0x64b5  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvale2os  bits=64  file=sysop  number=0x642d  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvale2os  bits=64  file=sysop.pair  number=0x642d  kind=operation  => tlbirange & tlbios
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvale2osnxs  bits=64  file=sysop  number=0x64ad  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise unknown_reason  => xs == 0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3          when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.rvale2osnxs  bits=64  file=sysop.pair  number=0x64ad  kind=operation  => tlbirange & tlbios
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.rvale3  bits=64  file=sysop  number=0x7435  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvale3  bits=64  file=sysop.pair  number=0x7435  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.rvale3is  bits=64  file=sysop  number=0x7415  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvale3is  bits=64  file=sysop.pair  number=0x7415  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.rvale3isnxs  bits=64  file=sysop  number=0x7495  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvale3isnxs  bits=64  file=sysop.pair  number=0x7495  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.rvale3nxs  bits=64  file=sysop  number=0x74b5  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvale3nxs  bits=64  file=sysop.pair  number=0x74b5  kind=operation  => tlbirange
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.rvale3os  bits=64  file=sysop  number=0x742d  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvale3os  bits=64  file=sysop.pair  number=0x742d  kind=operation  => tlbirange & tlbios
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.rvale3osnxs  bits=64  file=sysop  number=0x74ad  kind=operation  => d128
+  raise unknown_reason  => tlbirange == 0 & tlbios == 0
+  raise unknown_reason  => tlbirange & tlbios == 0
+  raise unknown_reason  => tlbirange == 0 & tlbios
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.rvale3osnxs  bits=64  file=sysop.pair  number=0x74ad  kind=operation  => tlbirange & tlbios
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register at.s12e0r  bits=64  file=sysop  number=0x63c6  kind=operation
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+
+register at.s12e0w  bits=64  file=sysop  number=0x63c7  kind=operation
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+
+register at.s12e1r  bits=64  file=sysop  number=0x63c4  kind=operation
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+
+register at.s12e1w  bits=64  file=sysop  number=0x63c5  kind=operation
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+
+register at.s1e0r  bits=64  file=sysop  number=0x43c2  kind=operation
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.AT == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.ATS1E0R)
+  raise unknown_reason          mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+
+register at.s1e0w  bits=64  file=sysop  number=0x43c3  kind=operation
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.AT == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.ATS1E0W)
+  raise unknown_reason          mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+
+register at.s1e1a  bits=64  file=sysop  number=0x43ca  kind=operation  => ats1a
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.AT == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.ATS1E1A)
+  raise unknown_reason          mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+
+register at.s1e1r  bits=64  file=sysop  number=0x43c0  kind=operation
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.AT == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.ATS1E1R)
+  raise unknown_reason          mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+
+register at.s1e1rp  bits=64  file=sysop  number=0x43c8  kind=operation  => pan2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.AT == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.ATS1E1RP)
+  raise unknown_reason          mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+
+register at.s1e1w  bits=64  file=sysop  number=0x43c1  kind=operation
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.AT == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.ATS1E1W)
+  raise unknown_reason          mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+
+register at.s1e1wp  bits=64  file=sysop  number=0x43c9  kind=operation  => pan2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.AT == 1
+  raise system_trap     to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.ATS1E1WP)
+  raise unknown_reason          mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+
+register at.s1e2a  bits=64  file=sysop  number=0x63ca  kind=operation  => ats1a
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register at.s1e2r  bits=64  file=sysop  number=0x63c0  kind=operation
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register at.s1e2w  bits=64  file=sysop  number=0x63c1  kind=operation
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.NSE == 1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register at.s1e3a  bits=64  file=sysop  number=0x73ca  kind=operation  => ats1a
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register at.s1e3r  bits=64  file=sysop  number=0x73c0  kind=operation
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register at.s1e3w  bits=64  file=sysop  number=0x73c1  kind=operation
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register gsb.sys  bits=64  file=sysop  number=0x4600  kind=operation  => gcie
+  raise unknown_reason  mode=EL0
+  raise unknown_reason  mode=EL1  when HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1
+
+register tlbip.vaae1  bits=64  file=sysop  number=0x443b  kind=operation  => d128
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAAE1)
+
+register tlbi.vaae1  bits=64  file=sysop.pair  number=0x443b  kind=operation
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAAE1)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vaae1is  bits=64  file=sysop  number=0x441b  kind=operation  => d128 | tlbid
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAAE1IS)
+
+register tlbi.vaae1is  bits=64  file=sysop.pair  number=0x441b  kind=operation
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAAE1IS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vaae1isnxs  bits=64  file=sysop  number=0x449b  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAAE1IS == 1
+
+register tlbi.vaae1isnxs  bits=64  file=sysop.pair  number=0x449b  kind=operation
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAAE1IS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vaae1nxs  bits=64  file=sysop  number=0x44bb  kind=operation  => d128
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAAE1 == 1
+
+register tlbi.vaae1nxs  bits=64  file=sysop.pair  number=0x44bb  kind=operation
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAAE1 == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vaae1os  bits=64  file=sysop  number=0x440b  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbios == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAAE1OS)
+
+register tlbi.vaae1os  bits=64  file=sysop.pair  number=0x440b  kind=operation  => tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAAE1OS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vaae1osnxs  bits=64  file=sysop  number=0x448b  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbios == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAAE1OS == 1
+
+register tlbi.vaae1osnxs  bits=64  file=sysop.pair  number=0x448b  kind=operation  => tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAAE1OS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vaale1  bits=64  file=sysop  number=0x443f  kind=operation  => d128
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAALE1)
+
+register tlbi.vaale1  bits=64  file=sysop.pair  number=0x443f  kind=operation
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAALE1)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vaale1is  bits=64  file=sysop  number=0x441f  kind=operation  => d128 | tlbid
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAALE1IS)
+
+register tlbi.vaale1is  bits=64  file=sysop.pair  number=0x441f  kind=operation
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAALE1IS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vaale1isnxs  bits=64  file=sysop  number=0x449f  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAALE1IS == 1
+
+register tlbi.vaale1isnxs  bits=64  file=sysop.pair  number=0x449f  kind=operation
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAALE1IS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vaale1nxs  bits=64  file=sysop  number=0x44bf  kind=operation  => d128
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAALE1 == 1
+
+register tlbi.vaale1nxs  bits=64  file=sysop.pair  number=0x44bf  kind=operation
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAALE1 == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vaale1os  bits=64  file=sysop  number=0x440f  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbios == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAALE1OS)
+
+register tlbi.vaale1os  bits=64  file=sysop.pair  number=0x440f  kind=operation  => tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAALE1OS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vaale1osnxs  bits=64  file=sysop  number=0x448f  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbios == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAALE1OS == 1
+
+register tlbi.vaale1osnxs  bits=64  file=sysop.pair  number=0x448f  kind=operation  => tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAALE1OS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vae1  bits=64  file=sysop  number=0x4439  kind=operation  => d128
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAE1)
+
+register tlbi.vae1  bits=64  file=sysop.pair  number=0x4439  kind=operation
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAE1)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vae1is  bits=64  file=sysop  number=0x4419  kind=operation  => d128 | tlbid
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAE1IS)
+
+register tlbi.vae1is  bits=64  file=sysop.pair  number=0x4419  kind=operation
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAE1IS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vae1isnxs  bits=64  file=sysop  number=0x4499  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAE1IS == 1
+
+register tlbi.vae1isnxs  bits=64  file=sysop.pair  number=0x4499  kind=operation
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAE1IS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vae1nxs  bits=64  file=sysop  number=0x44b9  kind=operation  => d128
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAE1 == 1
+
+register tlbi.vae1nxs  bits=64  file=sysop.pair  number=0x44b9  kind=operation
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAE1 == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vae1os  bits=64  file=sysop  number=0x4409  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbios == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAE1OS)
+
+register tlbi.vae1os  bits=64  file=sysop.pair  number=0x4409  kind=operation  => tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVAE1OS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vae1osnxs  bits=64  file=sysop  number=0x4489  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbios == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAE1OS == 1
+
+register tlbi.vae1osnxs  bits=64  file=sysop.pair  number=0x4489  kind=operation  => tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVAE1OS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vae2  bits=64  file=sysop  number=0x6439  kind=operation  => d128
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vae2  bits=64  file=sysop.pair  number=0x6439  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vae2is  bits=64  file=sysop  number=0x6419  kind=operation  => d128 | tlbid
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vae2is  bits=64  file=sysop.pair  number=0x6419  kind=operation
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vae2isnxs  bits=64  file=sysop  number=0x6499  kind=operation  => d128 | tlbid
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vae2isnxs  bits=64  file=sysop.pair  number=0x6499  kind=operation
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vae2nxs  bits=64  file=sysop  number=0x64b9  kind=operation  => d128
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vae2nxs  bits=64  file=sysop.pair  number=0x64b9  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vae2os  bits=64  file=sysop  number=0x6409  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbios == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vae2os  bits=64  file=sysop.pair  number=0x6409  kind=operation  => tlbios
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vae2osnxs  bits=64  file=sysop  number=0x6489  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbios == 0
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vae2osnxs  bits=64  file=sysop.pair  number=0x6489  kind=operation  => tlbios
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vae3  bits=64  file=sysop  number=0x7439  kind=operation  => d128
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vae3  bits=64  file=sysop.pair  number=0x7439  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.vae3is  bits=64  file=sysop  number=0x7419  kind=operation  => d128
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vae3is  bits=64  file=sysop.pair  number=0x7419  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.vae3isnxs  bits=64  file=sysop  number=0x7499  kind=operation  => d128
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vae3isnxs  bits=64  file=sysop.pair  number=0x7499  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.vae3nxs  bits=64  file=sysop  number=0x74b9  kind=operation  => d128
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vae3nxs  bits=64  file=sysop.pair  number=0x74b9  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.vae3os  bits=64  file=sysop  number=0x7409  kind=operation  => d128
+  raise unknown_reason  => tlbios == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vae3os  bits=64  file=sysop.pair  number=0x7409  kind=operation  => tlbios
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.vae3osnxs  bits=64  file=sysop  number=0x7489  kind=operation  => d128
+  raise unknown_reason  => tlbios == 0
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vae3osnxs  bits=64  file=sysop.pair  number=0x7489  kind=operation  => tlbios
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.vale1  bits=64  file=sysop  number=0x443d  kind=operation  => d128
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVALE1)
+
+register tlbi.vale1  bits=64  file=sysop.pair  number=0x443d  kind=operation
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVALE1)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vale1is  bits=64  file=sysop  number=0x441d  kind=operation  => d128 | tlbid
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVALE1IS)
+
+register tlbi.vale1is  bits=64  file=sysop.pair  number=0x441d  kind=operation
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVALE1IS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vale1isnxs  bits=64  file=sysop  number=0x449d  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVALE1IS == 1
+
+register tlbi.vale1isnxs  bits=64  file=sysop.pair  number=0x449d  kind=operation
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVALE1IS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vale1nxs  bits=64  file=sysop  number=0x44bd  kind=operation  => d128
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVALE1 == 1
+
+register tlbi.vale1nxs  bits=64  file=sysop.pair  number=0x44bd  kind=operation
+  raise unknown_reason                    => d128 == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVALE1 == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vale1os  bits=64  file=sysop  number=0x440d  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbios == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVALE1OS)
+
+register tlbi.vale1os  bits=64  file=sysop.pair  number=0x440d  kind=operation  => tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVALE1OS)
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vale1osnxs  bits=64  file=sysop  number=0x448d  kind=operation  => d128 | tlbid
+  raise unknown_reason                    => tlbios == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVALE1OS == 1
+
+register tlbi.vale1osnxs  bits=64  file=sysop.pair  number=0x448d  kind=operation  => tlbios
+  raise unknown_reason                    => d128 == 0 & tlbid == 0
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system128_trap  to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system128_trap  to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system128_trap  to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVALE1OS == 1
+  raise system128_trap  to=EL3  mode=EL3  => s1poe2    when FGDTState.E0 == 1
+
+register tlbip.vale2  bits=64  file=sysop  number=0x643d  kind=operation  => d128
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vale2  bits=64  file=sysop.pair  number=0x643d  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vale2is  bits=64  file=sysop  number=0x641d  kind=operation  => d128 | tlbid
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vale2is  bits=64  file=sysop.pair  number=0x641d  kind=operation
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vale2isnxs  bits=64  file=sysop  number=0x649d  kind=operation  => d128 | tlbid
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vale2isnxs  bits=64  file=sysop.pair  number=0x649d  kind=operation
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vale2nxs  bits=64  file=sysop  number=0x64bd  kind=operation  => d128
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vale2nxs  bits=64  file=sysop.pair  number=0x64bd  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vale2os  bits=64  file=sysop  number=0x640d  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbios == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vale2os  bits=64  file=sysop.pair  number=0x640d  kind=operation  => tlbios
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vale2osnxs  bits=64  file=sysop  number=0x648d  kind=operation  => d128 | tlbid
+  raise unknown_reason  => tlbios == 0
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3  when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbi.vale2osnxs  bits=64  file=sysop.pair  number=0x648d  kind=operation  => tlbios
+  raise unknown_reason            => d128 == 0 & tlbid == 0
+  raise unknown_reason            => xs == 0
+  raise system128_trap  mode=EL1
+                        to=EL2               when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+  raise unknown_reason  mode=EL3             when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register tlbip.vale3  bits=64  file=sysop  number=0x743d  kind=operation  => d128
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vale3  bits=64  file=sysop.pair  number=0x743d  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.vale3is  bits=64  file=sysop  number=0x741d  kind=operation  => d128
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vale3is  bits=64  file=sysop.pair  number=0x741d  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.vale3isnxs  bits=64  file=sysop  number=0x749d  kind=operation  => d128
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vale3isnxs  bits=64  file=sysop.pair  number=0x749d  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.vale3nxs  bits=64  file=sysop  number=0x74bd  kind=operation  => d128
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vale3nxs  bits=64  file=sysop.pair  number=0x74bd  kind=operation
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.vale3os  bits=64  file=sysop  number=0x740d  kind=operation  => d128
+  raise unknown_reason  => tlbios == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vale3os  bits=64  file=sysop.pair  number=0x740d  kind=operation  => tlbios
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register tlbip.vale3osnxs  bits=64  file=sysop  number=0x748d  kind=operation  => d128
+  raise unknown_reason  => tlbios == 0
+  raise unknown_reason  => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+
+register tlbi.vale3osnxs  bits=64  file=sysop.pair  number=0x748d  kind=operation  => tlbios
+  raise unknown_reason            => d128 == 0
+  raise unknown_reason            => xs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system128_trap  mode=EL3
+                        to=EL3    => s1poe2  when FGDTState.E0 == 1
+
+register gic.vdaff  bits=64  file=sysop  number=0x660b  kind=operation
+  raise unknown_reason            => gcie == 0
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy == 0  when HCR_EL2.NV == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy       when HCR_EL2.NV == 1 & ICH_VCTLR_EL2.V3 == 0
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3                       when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register gic.vddi  bits=64  file=sysop  number=0x6610  kind=operation
+  raise unknown_reason            => gcie == 0
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy == 0  when HCR_EL2.NV == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy       when HCR_EL2.NV == 1 & ICH_VCTLR_EL2.V3 == 0
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3                       when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register gic.vddis  bits=64  file=sysop  number=0x6608  kind=operation
+  raise unknown_reason            => gcie == 0
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy == 0  when HCR_EL2.NV == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy       when HCR_EL2.NV == 1 & ICH_VCTLR_EL2.V3 == 0
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3                       when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register gic.vden  bits=64  file=sysop  number=0x6609  kind=operation
+  raise unknown_reason            => gcie == 0
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy == 0  when HCR_EL2.NV == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy       when HCR_EL2.NV == 1 & ICH_VCTLR_EL2.V3 == 0
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3                       when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register gic.vdhm  bits=64  file=sysop  number=0x6611  kind=operation
+  raise unknown_reason            => gcie == 0
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy == 0  when HCR_EL2.NV == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy       when HCR_EL2.NV == 1 & ICH_VCTLR_EL2.V3 == 0
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3                       when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register gic.vdpend  bits=64  file=sysop  number=0x660c  kind=operation
+  raise unknown_reason            => gcie == 0
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy == 0  when HCR_EL2.NV == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy       when HCR_EL2.NV == 1 & ICH_VCTLR_EL2.V3 == 0
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3                       when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register gic.vdpri  bits=64  file=sysop  number=0x660a  kind=operation
+  raise unknown_reason            => gcie == 0
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy == 0  when HCR_EL2.NV == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy       when HCR_EL2.NV == 1 & ICH_VCTLR_EL2.V3 == 0
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3                       when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register gic.vdrcfg  bits=64  file=sysop  number=0x660d  kind=operation
+  raise unknown_reason            => gcie == 0
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy == 0  when HCR_EL2.NV == 1
+  raise system_trap     mode=EL1
+                        to=EL2    => gcie_legacy       when HCR_EL2.NV == 1 & ICH_VCTLR_EL2.V3 == 0
+  raise unknown_reason  mode=EL0,EL1
+  raise unknown_reason  mode=EL3                       when SCR_EL3.NS == 0 & SCR_EL3.EEL2 == 0
+
+register plbi.vmalle1  bits=64  file=sysop  number=0x4538  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIVMALLE1)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.vmalle1  bits=64  file=sysop  number=0x4438  kind=operation
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVMALLE1)
+
+register plbi.vmalle1is  bits=64  file=sysop  number=0x4518  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIVMALLE1IS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.vmalle1is  bits=64  file=sysop  number=0x4418  kind=operation
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVMALLE1IS)
+
+register plbi.vmalle1isnxs  bits=64  file=sysop  number=0x4558  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIVMALLE1IS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.vmalle1isnxs  bits=64  file=sysop  number=0x4498  kind=operation
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBIS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBIS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVMALLE1IS == 1
+
+register plbi.vmalle1nxs  bits=64  file=sysop  number=0x4578  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIVMALLE1)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.vmalle1nxs  bits=64  file=sysop  number=0x44b8  kind=operation
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.TTLB == 1 & (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLB == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVMALLE1 == 1
+
+register plbi.vmalle1os  bits=64  file=sysop  number=0x4508  kind=operation  => s1poe2
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIVMALLE1OS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.vmalle1os  bits=64  file=sysop  number=0x4408  kind=operation  => tlbios
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when fgt_set(HFGITR_EL2.TLBIVMALLE1OS)
+
+register plbi.vmalle1osnxs  bits=64  file=sysop  number=0x4548  kind=operation  => s1poe2
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1               when fgt2_set(HFGITR2_EL2.PLBIVMALLE1OS)
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.NV == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when HCR_EL2.NV == 1 & (HCRX_EL2.NVTGE == 0 | NVHCR_EL2.TGE == 0)
+
+register tlbi.vmalle1osnxs  bits=64  file=sysop  number=0x4488  kind=operation  => tlbios
+  raise unknown_reason                    => xs == 0
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1  => nv3 == 0  when HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1
+  raise system_trap     to=EL2  mode=EL1  => nv3       when (HCR_EL2.TTLBOS == 1 | HCR_EL2.TTLB == 1) &
+                                                            (HCRX_EL2.NVTGE == 0 | HCRX_EL2.NVnTTLBOS == 0 | NVHCR_EL2.TGE == 0)
+  raise system_trap     to=EL2  mode=EL1               when SCR_EL3.FGTEn == 1 & HCRX_EL2.FGTnXS == 0 & HFGITR_EL2.TLBIVMALLE1OS == 1
+
+register tlbi.vmalls12e1  bits=64  file=sysop  number=0x643e  kind=operation
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.vmalls12e1is  bits=64  file=sysop  number=0x641e  kind=operation
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.vmalls12e1isnxs  bits=64  file=sysop  number=0x649e  kind=operation
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.vmalls12e1nxs  bits=64  file=sysop  number=0x64be  kind=operation
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.vmalls12e1os  bits=64  file=sysop  number=0x640e  kind=operation  => tlbios
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.vmalls12e1osnxs  bits=64  file=sysop  number=0x648e  kind=operation  => tlbios
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.vmallws2e1  bits=64  file=sysop  number=0x6432  kind=operation  => tlbiw
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.vmallws2e1is  bits=64  file=sysop  number=0x6412  kind=operation  => tlbiw
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.vmallws2e1isnxs  bits=64  file=sysop  number=0x6492  kind=operation  => tlbiw
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.vmallws2e1nxs  bits=64  file=sysop  number=0x64b2  kind=operation  => tlbiw
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register tlbi.vmallws2e1os  bits=64  file=sysop  number=0x642a  kind=operation  => tlbiw
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+
+register tlbi.vmallws2e1osnxs  bits=64  file=sysop  number=0x64aa  kind=operation  => tlbiw
+  raise unknown_reason  => xs == 0
+  raise system_trap     mode=EL1
+                        to=EL2    when HCR_EL2.NV == 1
+  raise unknown_reason  mode=EL0,EL1
+
+register dc.zgbva  bits=64  file=sysop  number=0x5ba5  kind=operation  => mtetc
+  raise system_trap  to=EL1  mode=EL0  => s1poe2 == 0  when SCTLR_EL1.DZE == 0 & !in_host
+  raise system_trap  to=EL1  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & SCTLR_EL1.DZE == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when HCR_EL2.TDZ == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & HCR_EL2.TDZ == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when fgt2_set(HFGITR2_EL2.DCGBVA) & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when FGDTState.nLSTG == 0 & fgt2_set(HFGITR2_EL2.DCGBVA) & !in_host
+  raise system_trap  to=EL2  mode=EL0  => s1poe2 == 0  when in_host & SCTLR_EL2.DZE == 0
+  raise system_trap  to=EL2  mode=EL0  => s1poe2       when in_host & FGDTState.nLSTG == 0 & SCTLR_EL2.DZE == 0
+  raise system_trap  to=EL2  mode=EL1  => s1poe2 == 0  when HCR_EL2.TDZ == 1
+  raise system_trap  to=EL2  mode=EL1  => s1poe2       when FGDTState.nLSTG == 0 & HCR_EL2.TDZ == 1
+  raise system_trap  to=EL2  mode=EL1  => s1poe2 == 0  when fgt2_set(HFGITR2_EL2.DCGBVA)
+  raise system_trap  to=EL2  mode=EL1  => s1poe2       when FGDTState.nLSTG == 0 & fgt2_set(HFGITR2_EL2.DCGBVA)
+
+register dc.zva  bits=64  file=sysop  number=0x5ba1  kind=operation  group=-
+  raise system_trap  to=EL1  mode=EL0  when SCTLR_EL1.DZE == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  when HCR_EL2.TDZ == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL0  when fgt_set(HFGITR_EL2.DCZVA) & !in_host
+  raise system_trap  to=EL2  mode=EL0  when in_host & SCTLR_EL2.DZE == 0
+  raise system_trap  to=EL2  mode=EL1  when HCR_EL2.TDZ == 1
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCZVA)

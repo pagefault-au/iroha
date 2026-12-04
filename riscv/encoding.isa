@@ -1,0 +1,507 @@
+enum space     compressed base
+enum bitness   32 64
+enum bank      none gpr fpr vr csr pair qr mr
+enum kind      reg imm mem agen rel
+enum hint      standard custom
+enum elements  one vl
+
+enum category
+  arithmetic multiply divide logic shift bit compare conditional move convert address load store atomic stack
+  branch jump cfi fence cache hint wait system system_register configuration crypto fixed_point permute
+  reduce mask fp_arithmetic fp_compare fp_convert fp_move fp_sign fp_classify fp_load fp_store mop
+
+field quadrant  => parcel[1:0]
+field wider     => parcel[4:2]
+field opcode    => inst[6:0]
+field op        => cinst[1:0]
+field funct3    => inst[14:12] | cinst[15:13]
+
+field space                        enum=space    error=unallocated
+field bitness          of=caller   enum=bitness  error=mode
+field bank             of=operand  enum=bank
+field register_number  of=slot                   bits=5
+field stride           of=operand                bits=8
+field elements         of=operand  enum=elements
+
+field frm          of=register  bits=3
+field vtype.vlmul  of=register  bits=3
+field vtype.vsew   of=register  bits=3
+field vl           of=register  bits=64
+field vstart       of=register  bits=64
+field vlenb        of=register  bits=64
+field ratio        of=ratio     bits=3
+
+field feature.e            bits=1  error=feature  initial=0
+field feature.zcd          bits=1  error=feature  initial=0
+field feature.zcmop        bits=1  error=feature  initial=0
+field feature.zclsd        bits=1  error=feature  initial=0
+field feature.zfinx        bits=1  error=feature  initial=0
+field feature.v            bits=1  error=feature  initial=0
+field feature.zbb          bits=1  error=feature  initial=0
+field feature.zicbop       bits=1  error=feature  initial=0
+field feature.zicfilp      bits=1  error=feature  initial=0
+field feature.zicfiss      bits=1  error=feature  initial=0
+field feature.zihintntl    bits=1  error=feature  initial=0
+field feature.zihintpause  bits=1  error=feature  initial=0
+field feature.zvknhb       bits=1  error=feature  initial=0
+field feature.zve32x       bits=1  error=feature  initial=0
+
+field rd         => inst[11:7] | cinst[11:7]
+field rs1        => inst[19:15] | cinst[11:7]
+field rs2        => inst[24:20] | cinst[6:2]
+field rs3        => inst[31:27]
+field rm         => inst[14:12]
+field imm12      => inst[31:20]
+field imm20      => inst[31:12]
+field fm         => inst[31:28]
+field pred       => inst[27:24]
+field succ       => inst[23:20]
+field aq         => inst[26]
+field rl         => inst[25]
+field csr        => inst[31:20]
+field csr.level  => inst[29:28]
+field csr.fixed  => inst[31:30]
+field csr.page   => inst[31:25]
+field bs         => inst[31:30]
+field rnum       => inst[23:20]
+
+field vm     => inst[25]
+field nf     => inst[31:29]  when opcode in {0x07,0x27} & funct3 in {0,5,6,7}
+field vlmul  => inst[22:20]
+field vsew   => inst[25:23]
+field vta    => inst[26]
+field vma    => inst[27]
+
+field rd_p     => cinst[4:2]
+field rs1_p    => cinst[9:7]
+field rs2_p    => cinst[4:2]
+field c_rlist  => cinst[7:4]
+field c_spimm  => cinst[3:2]
+field c_sreg1  => cinst[9:7]
+field c_sreg2  => cinst[4:2]
+field c_index  => cinst[9:2]
+field c_mop    => cinst[10:8]
+
+field cimm                 => inst
+field esp.rm               => inst
+field esp.sel              => inst
+field esp.upd              => inst
+field imm      signed=yes  => inst | cinst
+field mop                  => inst
+field nzimm    signed=yes  => cinst
+field nzuimm               => cinst
+field shamt                => inst | cinst
+field uimm                 => inst | cinst
+field zimm                 => inst
+
+enum custom  none thead andes sifive ventana mips spacemit espressif openhw pulp esperanto
+
+field custom  enum=custom  error=feature  => 0
+
+field imm2                 => inst[26:25]
+field imm5                 => inst[24:20]
+field msb                  => inst[31:26]
+field lsb                  => inst[25:20]
+field csr.block            => inst[31:26]
+field csr.bank             => inst[31:28]
+field feature.xmipsexectl  bits=1  error=feature  initial=0
+field feature.zbp0p94      bits=1  error=feature  initial=0
+field feature.xcorev       bits=1  error=feature  initial=0
+field feature.xaifet       bits=1  error=feature  initial=0
+
+field pref.hint  => inst[11:7]
+field level      => inst[22:20]
+
+field is2           => inst[24:20]
+field is3           => inst[29:25]
+field loop          => inst[7]
+field pulp.ignored  => inst
+
+field aif.md   => inst[9:7]
+field aif.ms1  => inst[17:15]
+field aif.ms2  => inst[22:20]
+field aif.idx  => inst[22:20]
+
+field vtype.altfmt           bits=1
+                             of=register
+field feature.zvfh           bits=1  error=feature  initial=0
+field feature.xsfvfexp16e    bits=1  error=feature  initial=0
+field feature.xsfvfexp32e    bits=1  error=feature  initial=0
+field feature.xsfvfbfexp16e  bits=1  error=feature  initial=0
+field feature.xsfvfexpa64e   bits=1  error=feature  initial=0
+
+field th.vtype.vlmul  of=register  bits=2
+field th.vtype.vsew   of=register  bits=3
+field th.ratio        of=th.ratio  bits=3
+field th.mlen         of=th.mlen   bits=3
+field th.vlmul        => inst[21:20]
+field th.vsew         => inst[24:22]
+field th.vediv        => inst[26:25]
+field wd              => inst[26]
+
+field feature.xw  bits=1  error=feature  initial=0
+field qk.sp.imm   => cinst[10:7]
+
+field smt.vd   => inst[11:8]
+field smt.vs1  => inst[19:16]
+
+field esp.cmul.ld.sat       => inst[22]
+field esp.cmul.ld.sel4      => inst[21:20]
+field esp.cmul.rm           => inst[12:10]
+field esp.cmul.sat          => inst[17]
+field esp.cmul.sel4         => inst[16:15]
+field esp.fft.ams.ld.sat    => inst[14]
+field esp.fft.ams.ld.sel2   => inst[23]
+field esp.fft.ams.st.sat    => inst[13]
+field esp.fft.ams.st.sel2   => inst[14]
+field esp.fft.cmul.sat      => inst[25]
+field esp.fft.cmul.sel8     => inst[9:7]
+field esp.fft.cmul.upd4     => inst[14:13]
+field esp.fft.r2bf.sel2     => inst[18]
+field esp.fft.r2bf.sel4     => inst[11:10]
+field esp.fft.r2bf.st.sat   => inst[12]
+field esp.fft.vst.sel2      => inst[31]
+field esp.ldxq.sel4         => inst[22:21]
+field esp.movi.q.sel4       => inst[10:9]
+field esp.movi.sel16        => inst[10:7]
+field esp.qu                => inst[12:10]
+field esp.qv                => inst[22:20]
+field esp.qx                => inst[31:29]
+field esp.qy                => inst[28:26]
+field esp.qz                => inst[9:7]
+field esp.qw                => inst
+field esp.rd                => inst
+field esp.rs1               => inst
+field esp.rs2               => inst
+field esp.srcmb.q.rm        => inst[22:20]
+field esp.srcmb.rm          => inst[28:26]
+field esp.srcmb.sat         => inst[29]
+field esp.srs.sat           => inst[27]
+field esp.vadd.ld.sat       => inst[19]
+field esp.vadd.sat          => inst[16]
+field esp.vcmulas.ld.sat    => inst[23]
+field esp.vmul.ld.rm        => inst[21:19]
+field esp.vmul.s8xs8.rm     => inst[18:16]
+field esp.vmulas.ld.sat     => inst[21]
+field esp.vmulas.sat        => inst[15]
+field esp.vmulas.xp.sat     => inst[8]
+field esp.vrelu.sat         => inst[24]
+field esp.vsadds.sat        => inst[26]
+field esp.vsmulas.ld.sel16  => inst[22:19]
+field esp.vsmulas.sat       => inst[20]
+field esp.vsmulas.sel16     => inst[18:15]
+field esp21.fft.cmul.sel4   => inst[25:24]
+field esp21.fft.r2bf.sel4   => inst[23:22]
+field esp21.ldxq.sel4       => inst[30:29]
+field esp21.ldxq.sel8       => inst[28:26]
+field esp21.srcmb.q.sel2    => inst[26]
+field esp21.srcmb.sel2      => inst[29]
+field esp.lp.unused         => inst[11:8]
+field feature.xespv2p1      bits=1  error=feature  initial=0
+
+stage length
+  unit parcel  bits=16  over=inst
+
+stage instruction
+  unit cinst  bits=16  endian=little  over=inst  => space=compressed  when length == 16
+  unit inst   bits=32  endian=little             => space=base        when length == 32
+
+pattern compressed  unit=cinst  key=op,funct3
+pattern base        unit=inst   key=opcode
+
+relation length
+  compressed  short=truncated  => 16
+    when quadrant != 3
+  standard    short=truncated  => 32
+    when wider != 7
+  custom      short=truncated  => 32
+    when custom in {espressif,esperanto}
+  longer      error=length
+
+relation operand.implicit  kinds=mem
+  fixed  file=operand  => register_number
+
+relation operand.rd
+  embedded  error=register
+    when feature.e == 1 & bank in {gpr,pair} & rd >= 16
+  odd       error=reserved
+    when bank == pair & rd[0] == 1
+  group     error=reserved
+    when bank == vr & (emul == 0 | emul == 16 & rd[0] == 1 | emul == 32 & rd[1:0] != 0 | emul == 64 & rd[2:0] != 0)
+  segment   error=reserved
+    when bank == vr & elements == vl & ((nf + 1) * (emul + 7 >> 3) > 8 | rd + (nf + 1) * (emul + 7 >> 3) > 32)
+  default   file=operand  => rd
+
+relation operand.rs1  kinds=mem,agen
+  embedded  error=register
+    when feature.e == 1 & bank in {gpr,pair} & rs1 >= 16
+  odd       error=reserved
+    when bank == pair & rs1[0] == 1
+  group     error=reserved
+    when bank == vr & (emul == 0 | emul == 16 & rs1[0] == 1 | emul == 32 & rs1[1:0] != 0 | emul == 64 & rs1[2:0] != 0)
+  default   file=operand  => rs1
+
+relation operand.rs2  kinds=mem
+  embedded  error=register
+    when feature.e == 1 & bank in {gpr,pair} & rs2 >= 16
+  odd       error=reserved
+    when bank == pair & rs2[0] == 1
+  group     error=reserved
+    when bank == vr & (emul == 0 | emul == 16 & rs2[0] == 1 | emul == 32 & rs2[1:0] != 0 | emul == 64 & rs2[2:0] != 0)
+  default   file=operand  => rs2
+
+relation operand.rs3
+  embedded  error=register
+    when feature.e == 1 & bank in {gpr,pair} & rs3 >= 16
+  odd       error=reserved
+    when bank == pair & rs3[0] == 1
+  default   file=operand  => rs3
+
+relation operand.rd_p
+  odd      error=reserved
+    when bank == pair & rd_p[0] == 1
+  default  file=operand  => {0b01, rd_p}
+
+relation operand.rs1_p  kinds=mem
+  default  file=operand  => {0b01, rs1_p}
+
+relation operand.rs2_p
+  odd      error=reserved
+    when bank == pair & rs2_p[0] == 1
+  default  file=operand  => {0b01, rs2_p}
+
+relation operand.c_sreg1
+  embedded  error=register
+    when feature.e == 1 & c_sreg1 > 1
+  default   file=operand  values=8,9,18,19,20,21,22,23  => lut{c_sreg1}
+
+relation operand.c_sreg2
+  embedded  error=register
+    when feature.e == 1 & c_sreg2 > 1
+  default   file=operand  values=8,9,18,19,20,21,22,23  => lut{c_sreg2}
+
+relation csr.custom
+  yes  => 0b1
+    when csr.bank == 8 | csr.block in {0x17,0x1b,0x1f,0x27,0x2b,0x2f,0x33,0x37,0x3b,0x3f}
+  no   => 0b0
+
+relation operand.csr
+  thead        file=csr.thead        error=register  => csr
+    when custom == thead & csr.custom
+  andes        file=csr.andes        error=register  => csr
+    when custom == andes & csr.custom
+  openhw       file=csr.openhw       error=register  => csr
+    when custom == openhw & csr.custom
+  pulp         file=csr.pulp         error=register  => csr
+    when custom == pulp & csr.custom
+  esperanto    file=csr.esperanto    error=register  => csr
+    when custom == esperanto & csr.custom
+  espressif    file=csr.espressif    error=register  => csr
+    when custom == espressif & csr.custom
+  theadvector  file=csr.theadvector  error=register  => csr
+    when custom == thead & feature.zve32x == 0 & csr in {0x008,0x009,0x00a,0xc20,0xc21,0xc22}
+  default      file=operand          error=register  => csr
+
+relation operand.rm  kinds=imm
+  reserved  error=reserved
+    when rm in {5,6}
+  dynamic   error=reserved
+    when dynamic_rounding & frm >= 5
+  default   names=0=rne,1=rtz,2=rdn,3=rup,4=rmm,7=dyn  => rm
+
+relation operand.pred  kinds=imm
+  default  names=1=w,2=r,3=rw,4=o,5=ow,6=or,7=orw,8=i,9=iw,10=ir,11=irw,12=io,13=iow,14=ior,15=iorw  => pred
+
+relation operand.succ  kinds=imm
+  default  names=1=w,2=r,3=rw,4=o,5=ow,6=or,7=orw,8=i,9=iw,10=ir,11=irw,12=io,13=iow,14=ior,15=iorw  => succ
+
+relation operand.rm.rtz  kinds=imm
+  default  names=1=rtz  => inst[14:12]
+
+relation operand.fli  kinds=imm
+  default  names=0=-1.0,1=min,2=1.52587890625e-05,3=3.0517578125e-05,4=0.00390625,5=0.0078125,6=0.0625,7=0.125,8=0.25,9=0.3125,10=0.375,11=0.4375
+                 ,12=0.5,13=0.625,14=0.75,15=0.875,16=1.0,17=1.25,18=1.5,19=1.75,20=2.0,21=2.5,22=3.0,23=4.0,24=8.0,25=16.0,26=128.0,27=256.0
+                 ,28=32768.0,29=65536.0,30=inf,31=nan
+           => rs1
+
+relation operand.c_rlist  kinds=imm
+  default  names=4=ra,5=ra/s0,6=ra/s0-s1,7=ra/s0-s2,8=ra/s0-s3,9=ra/s0-s4,10=ra/s0-s5,11=ra/s0-s6,12=ra/s0-s7,13=ra/s0-s8,14=ra/s0-s9,15=ra/s0-s11
+           => c_rlist
+
+relation operand.c_spimm  kinds=imm
+  rv32  values=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,32,48,64,16,32,48,64,16,32,48,64,16,32,48,64,32,48,64,80,32,48,64,80,32,48,64,80,32,48,64,80,48,64
+               ,80,96,48,64,80,96,48,64,80,96,64,80,96,112
+        => lut{c_rlist, c_spimm}
+    when rv32
+  rv64  values=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,32,48,64,16,32,48,64,32,48,64,80,32,48,64,80,48,64,80,96,48,64,80,96,64,80,96,112,64,80,96,112,80,96
+               ,112,128,80,96,112,128,96,112,128,144,112,128,144,160
+        => lut{c_rlist, c_spimm}
+
+relation ratio
+  byte    values=3,2,1,0,0,0,0,0  => lut{vtype.vsew}
+    when stride == 8
+  half    values=4,3,2,1,0,0,0,0  => lut{vtype.vsew}
+    when stride == 16
+  word    values=5,4,3,2,0,0,0,0  => lut{vtype.vsew}
+    when stride == 32
+  double  values=6,5,4,3,0,0,0,0  => lut{vtype.vsew}
+    when stride == 64
+
+relation lmul
+  default  values=8,16,32,64,0,1,2,4  => lut{vtype.vlmul}
+
+relation emul
+  single                                                                                      => 8
+    when elements == one | stride == 1
+  thead   values=1,2,4,8,2,4,8,16,4,8,16,32,8,16,32,64,16,32,64,0,32,64,0,0,64,0,0,0,0,0,0,0  => lut{th.ratio, th.vtype.vlmul}
+    when custom == thead & feature.zve32x == 0
+  group   values=1,2,4,8,0,0,0,0,2,4,8,16,0,0,0,1,4,8,16,32,0,0,1,2,8,16,32,64,0,1,2,4,16,32,64,0,0,2,4,8,32,64,0,0,0,4,8,16,64,0,0,0,0,8,16,32,0,0,0
+                 ,0,0,0,0,0                                                                   => lut{ratio, vtype.vlmul}
+
+relation counter  result=name
+  default  names=0=CY,1=TM,2=IR,3=HPM3,4=HPM4,5=HPM5,6=HPM6,7=HPM7,8=HPM8,9=HPM9,10=HPM10,11=HPM11,12=HPM12,13=HPM13,14=HPM14,15=HPM15,16=HPM16
+                 ,17=HPM17,18=HPM18,19=HPM19,20=HPM20,21=HPM21,22=HPM22,23=HPM23,24=HPM24,25=HPM25,26=HPM26,27=HPM27,28=HPM28,29=HPM29,30=HPM30
+                 ,31=HPM31
+           => csr[4:0]
+
+relation ordering  result=name
+  default  names=1=rl,2=aq,3=aqrl  => {aq, rl}
+
+relation segment.fields
+  default  => nf + 1
+
+relation vtype.lmul  result=name
+  default  names=0=m1,1=m2,2=m4,3=m8,5=mf8,6=mf4,7=mf2  => vlmul
+
+relation vtype.sew  result=name
+  default  names=0=e8,1=e16,2=e32,3=e64  => vsew
+
+relation vtype.tail  result=name
+  default  names=0=tu,1=ta  => vta
+
+relation vtype.mask  result=name
+  default  names=0=mu,1=ma  => vma
+
+relation mop.c
+  default  => {c_mop, 0b1}
+
+relation operand.imm5  kinds=imm
+  default  signed=yes  => imm5
+
+relation th.scale
+  default  => 1 << imm2
+
+relation operand.step.offset  kinds=mem
+  default  signed=yes  scale=th.scale  => imm5
+
+relation th.ratio
+  bit     values=0,7,7,7,7,7,7,7  => lut{th.vtype.vsew}
+    when stride == 1
+  two     values=1,0,7,7,7,7,7,7  => lut{th.vtype.vsew}
+    when stride == 2
+  four    values=2,1,0,7,7,7,7,7  => lut{th.vtype.vsew}
+    when stride == 4
+  byte    values=3,2,1,0,7,7,7,7  => lut{th.vtype.vsew}
+    when stride == 8
+  half    values=4,3,2,1,7,7,7,7  => lut{th.vtype.vsew}
+    when stride == 16
+  word    values=5,4,3,2,7,7,7,7  => lut{th.vtype.vsew}
+    when stride == 32
+  double  values=6,5,4,3,7,7,7,7  => lut{th.vtype.vsew}
+    when stride == 64
+
+relation th.mlen
+  default  values=3,2,1,0,4,3,2,1,5,4,3,2,6,5,4,3,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7  => lut{th.vtype.vsew, th.vtype.vlmul}
+
+relation th.vtype.sew  result=name
+  default  names=0=e8,1=e16,2=e32,3=e64,4=e128,5=e256,6=e512,7=e1024  => th.vsew
+
+relation th.vtype.lmul  result=name
+  default  names=0=m1,1=m2,2=m4,3=m8  => th.vlmul
+
+relation th.vtype.ediv  result=name
+  default  names=0=d1,1=d2,2=d4,3=d8  => th.vediv
+
+relation operand.smt.vd
+  default  file=operand  => {smt.vd, 0b0}
+
+relation operand.smt.vs1
+  default  file=operand  => {smt.vs1, 0b0}
+
+relation operand.smt.vmask
+  default  file=operand  => {0b0000, vm}
+
+relation operand.esp.rd
+  default  file=operand  => {esp.rd[3], 0b1, esp.rd[2:0]}
+
+relation operand.esp.rs1
+  default  file=operand  => {esp.rs1[3], 0b1, esp.rs1[2:0]}
+
+relation operand.esp.rs2
+  default  file=operand  => {esp.rs2[3], 0b1, esp.rs2[2:0]}
+
+prefer length order  space=compressed,base
+
+error none         "No failure."
+error truncated    "The parcels end before the instruction does."
+error unallocated  weak "No instruction has this bit pattern."
+error reserved     "A field has a value that the instruction reserves."
+error register     "A register number that the register class does not have."
+error feature      "The selected processor does not have the instruction."
+error mode         weak "The instruction does not exist in this mode, code size or instruction set."
+error length       "The parcel announces an instruction longer than 32 bits, and none is defined."
+
+reject longer_than_32                     error=length       after=length  when length == 0
+reject shift_amount             attached  error=reserved                   when rv32 & shamt >= 32
+reject c_shift_amount           attached  error=unallocated                when rv32 & shamt[5] == 1
+reject zero_stack_offset        attached  error=reserved                   when nzuimm == 0
+reject zero_stack_adjustment    attached  error=reserved                   when nzimm == 0
+reject zero_upper_immediate     attached  error=reserved                   when nzimm == 0
+reject c_zero_destination       attached  error=reserved                   when rd == 0
+reject c_zero_source            attached  error=reserved                   when rs1 == 0
+reject c_register_list          attached  error=reserved                   when c_rlist < 4 | feature.e == 1 & c_rlist > 6
+reject c_same_saved             attached  error=reserved     differ=c_sreg1,c_sreg2
+reject odd_destination          attached  error=reserved                   when rd[0] == 1
+reject odd_pair                 attached  error=reserved                   when rd[0] == 1 | rs2[0] == 1
+reject group_of_four            attached  error=reserved                   when rd[1:0] != 0
+reject group_of_eight           attached  error=reserved                   when rd[2:0] != 0
+reject groups_of_four           attached  error=reserved                   when rd[1:0] != 0 | rs2[1:0] != 0
+reject groups_of_eight          attached  error=reserved                   when rd[2:0] != 0 | rs2[2:0] != 0
+reject aes_round                attached  error=reserved                   when rnum > 10
+reject masked_into_v0           attached  error=reserved                   when vm == 0 & rd == 0
+reject overlaps_source          attached  error=reserved     differ=operand.rd,operand.rs2
+reject overlaps_sources         attached  error=reserved     differ=operand.rd,operand.rs2,operand.rs1
+reject group_overlap                      error=reserved     after=instruction  overlap=vr
+reject element_width_16         attached  error=reserved                   when vtype.vsew != 1
+reject element_width_32         attached  error=reserved                   when vtype.vsew != 2
+reject element_width_64         attached  error=reserved                   when vtype.vsew != 3
+reject element_width_sha2       attached  error=reserved                   when vtype.vsew != 2 & (vtype.vsew != 3 | feature.zvknhb == 0)
+reject high_product_64          attached  error=reserved                   when vtype.vsew == 3 & feature.v == 0
+reject element_groups_of_four   attached  error=reserved                   when vl[1:0] != 0 | vstart[1:0] != 0
+reject element_groups_of_eight  attached  error=reserved                   when vl[2:0] != 0 | vstart[2:0] != 0
+
+reject th.same_base              attached  error=reserved  differ=rd,rs1
+reject th.pair_overlap           attached  error=reserved  differ=rd,rs2,rs1
+reject bit_number_rv32           attached  error=reserved  when rv32 & cimm[5] == 1
+reject bit_field_rv32            attached  error=reserved  when rv32 & (msb >= 32 | lsb >= 32)
+reject shuffle_amount            attached  error=reserved  when rv32 & shamt >= 16
+reject exp_element_width         attached  error=reserved  when vtype.vsew in {0,3} |
+                                                                vtype.vsew == 2 & (feature.xsfvfexp32e == 0 | vtype.altfmt == 1) |
+                                                                vtype.vsew == 1 & vtype.altfmt == 0 & feature.xsfvfexp16e == 0 |
+                                                                vtype.vsew == 1 & vtype.altfmt == 1 & feature.xsfvfbfexp16e == 0
+reject exp_approx_element_width  attached  error=reserved  when vtype.vsew == 0 | vtype.vsew == 1 & feature.zvfh == 0 |
+                                                                vtype.vsew == 3 & feature.xsfvfexpa64e == 0
+reject th.masked_into_v0         attached  error=reserved  when vm == 0 & rd == 0 & th.vtype.vlmul != 0
+reject th.v0_group               attached  error=reserved  when rd == 0 & th.vtype.vlmul != 0
+reject th.overlaps_narrow        attached  error=reserved  differ=operand.rd,operand.rs1
+reject th.element_width_16       attached  error=reserved  when th.vtype.vsew == 0
+reject th.element_width_32       attached  error=reserved  when th.vtype.vsew < 2
+reject th.amo_word               attached  error=reserved  when th.vtype.vsew < 2 | th.vtype.vsew > 3 | rv32 & th.vtype.vsew == 3
+reject th.amo_double             attached  error=reserved  when th.vtype.vsew != 3
+reject smt.overlap               attached  error=reserved  differ=operand.smt.vd,operand.rs1,operand.rs2
+reject smt.slide_overlap         attached  error=reserved  differ=operand.smt.vd,operand.smt.vs1,operand.rs2
+
+condition rv64              => bitness == 64
+condition rv32              => bitness == 32
+condition dynamic_rounding  => rm == 7
+condition ordered           => aq == 1 | rl == 1

@@ -1,0 +1,258 @@
+instruction CLDEMOTE  category=cache  requires=cldemote
+  syntax mem=byte
+
+  form MEMu8
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  NP 0F 1C /0
+
+
+instruction CLFLUSH  category=cache  requires=clfsh  tags=notsx
+  syntax mem=byte
+
+  form MEMmprefetch
+    operand   r  mem:u8  rm  value_kind=address
+    encoding  NP 0F AE /7
+
+
+instruction CLFLUSHOPT  category=cache  requires=clflushopt  tags=prefetch
+  syntax mem=byte
+
+  form MEMmprefetch
+    operand   r  mem:u8  rm  value_kind=address
+    encoding  66 0F AE /7
+
+
+instruction CLWB  category=cache  requires=clwb  tags=prefetch
+  syntax mem=byte
+
+  form MEMmprefetch
+    operand   r  mem:u8  rm  value_kind=address
+    encoding  66 0F AE /6
+
+
+instruction CLZERO  category=cache  requires=clzero
+  syntax operands=-
+
+  form
+    operand   r  gpr.ax:asz  implicit
+    operand   w  mem:[64]u8  hidden  base=reg0  fixed_segment=ds  overridable=true
+    encoding  0F 01 FC      when not64
+    encoding  NFx 0F 01 FC  when mode64
+    encoding  F3 0F 01 FC   when mode64 & feature.rmpchkd == 0
+    encoding  F2 0F 01 FC   when mode64 & feature.rmpopt == 0
+
+
+instruction INVD  category=cache  requires=i486real  tags=notsx  group=ring0
+
+  form
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3 VMX.NONROOT
+    encoding  0F 08
+
+
+instruction INVLPG  category=system  requires=i486real  tags=att_operand_order_exception,byteop,notsx  group=ring0
+
+  form MEMb
+    operand   -  mem:u8  rm
+    state     r?w?  TLB.CLOCK
+    state     r?    cr0 cr3
+    state     r     cr4
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+    encoding  0F 01 /7
+
+
+instruction INVLPGB  category=system  requires=amd_invlpgb
+
+  form
+    operand   r  gpr.ax:asz  hidden
+    operand   r  edx         hidden
+    operand   r  ecx         hidden
+    state     r   SVM.GUEST_MODE
+    state     w   TLB.BROADCAST_INVALIDATE
+    state     r?  VMCB.GUEST_ASID
+    context   r  CPUID.80000008.0.EDX CPUID.8000000A.0.EBX EFER VMCB.INTERCEPT_VECTOR_5 cr0
+    encoding  NP 0F 01 FE
+
+
+instruction INVPCID  category=system  requires=invpcid  tags=notsx
+  state     w?    TLB.ALL_AT TLB.NONGLOBAL_AT
+  state     r?w?  TLB.CLOCK
+  state     r     cr4
+  context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_5 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+  context   r  VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+
+  form GPR32_MEMdq
+    operand   r  gpr:i32     reg
+    operand   r  mem:[4]i32  rm
+    encoding  66 0F38 82 /r  default_size=ctl  when not64
+
+  form GPR64_MEMdq
+    operand   r  gpr:i64     reg
+    operand   r  mem:[4]i32  rm
+    encoding  66 0F38 82 /r  default_size=ctl  when mode64
+
+  form GPR64i64_MEMi128_APX  requires=apx_f_invpcid  group=ring0
+    operand   r  gpr:i64   reg
+    operand   r  mem:i128  rm
+    encoding  EVEX.L0.F3.MAP4.WIG.ND0.NF0 F2 /r
+
+
+instruction LFENCE  category=fence  requires=sse2  tags=ignores_osfxsr
+
+  form  group=-
+    encoding  NP 0F AE /5  when mod == 3
+
+
+instruction MCOMMIT  category=fence  requires=mcommit  flags=carry_only
+
+  form
+    state     r  MCOMMIT.ERROR
+    context   r  EFER SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_5
+    encoding  F3 0F 01 FA
+
+
+instruction MFENCE  category=fence  requires=sse2  tags=ignores_osfxsr
+
+  form  group=-
+    encoding  NP 0F AE /6  when mod == 3
+
+
+instruction PCOMMIT  category=cache  requires=pcommit
+
+  form
+    context   r  VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+    encoding  66 0F AE F8
+
+
+instruction PREFETCHIT0  category=hint  requires=icache_prefetch  tags=prefetch
+  syntax mem=byte
+
+  form MEMu8
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 18 3D
+
+
+instruction PREFETCHIT1  category=hint  requires=icache_prefetch  tags=prefetch
+  syntax mem=byte
+
+  form MEMu8
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 18 35
+
+
+instruction PREFETCHNTA  category=hint  requires=sse_prefetch  tags=nontemporal,prefetch
+  syntax mem=byte
+
+  form MEMmprefetch
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 18 /0  when feature.ct_superstate == 0
+
+
+instruction PREFETCHRST2  category=hint  requires=movrs  tags=prefetch  group=legacy_prefetch
+  syntax mem=byte
+
+  form MEMu8
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 18 /4
+
+
+instruction PREFETCHT0  category=hint  requires=sse_prefetch  tags=prefetch
+  syntax mem=byte
+
+  form MEMmprefetch
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 18 /1
+
+
+instruction PREFETCHT1  category=hint  requires=sse_prefetch  tags=prefetch
+  syntax mem=byte
+
+  form MEMmprefetch
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 18 /2
+
+
+instruction PREFETCHT2  category=hint  requires=sse_prefetch  tags=prefetch
+  syntax mem=byte
+
+  form MEMmprefetch
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 18 /3
+
+
+instruction PREFETCHW  category=hint  requires=prefetch_nop  tags=prefetch
+
+  form 0F0Dr1
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 0D /1
+    syntax mem=byte
+
+  form 0F0Dr3
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 0D /3
+
+
+instruction PREFETCHWT1  category=hint  requires=prefetchwt1  tags=prefetch
+  syntax mem=byte
+
+  form MEMu8
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 0D /2
+
+
+instruction PREFETCH_EXCLUSIVE  category=hint  requires=prefetch_nop  tags=prefetch
+  syntax intel=prefetch
+  syntax mem=byte
+
+  form MEMmprefetch
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 0D /0
+
+
+instruction PREFETCH_RESERVED  category=hint  requires=prefetch_nop  tags=prefetch
+  syntax intel=prefetch
+
+  form 0F0Dr4
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 0D /4
+
+  form 0F0Dr5
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 0D /5
+
+  form 0F0Dr6
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 0D /6
+
+  form 0F0Dr7
+    operand   -  mem:u8  rm  value_kind=address
+    encoding  0F 0D /7
+
+
+instruction SFENCE  category=fence  requires=sfence  tags=ignores_osfxsr
+
+  form
+    encoding  NP 0F AE /7  when mod == 3
+
+
+instruction TLBSYNC  category=system  requires=amd_invlpgb
+
+  form
+    context   r  MSR.SEV_STATUS SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_5 VMCB.INVLPGB_ENABLE
+    encoding  NP 0F 01 FF
+
+
+instruction WBINVD  category=cache  requires=i486real  tags=notsx  group=ring0
+
+  form
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+    context   r  VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+    encoding  0F 09  when feature.wbnoinvd == 0
+    encoding  0F 09  when feature.wbnoinvd == 1 & rep in {0,3}
+
+
+instruction WBNOINVD  category=cache  requires=wbnoinvd  tags=notsx  group=ring0
+
+  form
+    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+    context   r  VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+    encoding  F3 0F 09

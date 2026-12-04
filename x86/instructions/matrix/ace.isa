@@ -1,0 +1,312 @@
+instruction BSRINIT  category=configuration  requires=ace_1  group=ace_e5  tags=notsx
+
+  form BSR0
+    operand   w  bsr0:[16]u64  implicit
+    encoding  VEX.L0.F2.0F38.W1 49 C0  when r == 0
+
+
+instruction BSRMOVF  category=move  requires=ace_1  group=ace_e2  tags=notsx  when r == 0 & r4 == 0
+
+  form BSR0_ZMMu64_MEMu64
+    operand   w  bsr0:[16]u64  implicit
+    operand   r  zmm:[8]u64    vvvv
+    operand   r  mem:[8]u64    rm
+    encoding  EVEX.512.NP.MAP6.W1 95 /0
+
+  form BSR0_ZMMu64_ZMMu64
+    operand   w  bsr0:[16]u64  implicit
+    operand   r  zmm:[8]u64    vvvv
+    operand   r  zmm:[8]u64    rm
+    encoding  EVEX.512.NP.MAP6.W1 95 /0
+
+
+instruction BSRMOVH  category=move  requires=ace_1  group=ace_e3  tags=notsx  when r == 0 & r4 == 0
+
+  form BSR0_MEMu64
+    operand   w  bsr0:[16]u64  implicit
+    operand   r  mem:[8]u64    rm
+    encoding  EVEX.512.F2.MAP6.W1 95 /0
+
+  form BSR0_ZMMu64
+    operand   w  bsr0:[16]u64  implicit
+    operand   r  zmm:[8]u64    rm
+    encoding  EVEX.512.F2.MAP6.W1 95 /0
+
+  form MEMu64_BSR0
+    operand   w  mem:[8]u64    rm
+    operand   r  bsr0:[16]u64  implicit
+    encoding  EVEX.512.F2.MAP6.W0 95 /0
+
+  form ZMMu64_BSR0
+    operand   w  zmm:[8]u64    rm
+    operand   r  bsr0:[16]u64  implicit
+    encoding  EVEX.512.F2.MAP6.W0 95 /0
+
+
+instruction BSRMOVL  category=move  requires=ace_1  group=ace_e3  tags=notsx  when r == 0 & r4 == 0
+
+  form BSR0_MEMu64
+    operand   w  bsr0:[16]u64  implicit
+    operand   r  mem:[8]u64    rm
+    encoding  EVEX.512.F3.MAP6.W1 95 /0
+
+  form BSR0_ZMMu64
+    operand   w  bsr0:[16]u64  implicit
+    operand   r  zmm:[8]u64    rm
+    encoding  EVEX.512.F3.MAP6.W1 95 /0
+
+  form MEMu64_BSR0
+    operand   w  mem:[8]u64    rm
+    operand   r  bsr0:[16]u64  implicit
+    encoding  EVEX.512.F3.MAP6.W0 95 /0
+
+  form ZMMu64_BSR0
+    operand   w  zmm:[8]u64    rm
+    operand   r  bsr0:[16]u64  implicit
+    encoding  EVEX.512.F3.MAP6.W0 95 /0
+
+
+instruction TILEMOVCOL  category=move  requires=ace_1  tags=notsx
+  state     rw  TILECFG
+
+  form TMMu32_ZMMu32_GPR32u32  group=ace_e6
+    operand   rw  tmm:tile<u32>  reg
+    operand   r?  zmm:[16]u32    rm
+    operand   r   gpr:u32        vvvv
+    encoding  EVEX.512.66.0F38.W1 4B /r
+
+  form TMMu32_ZMMu32_IMM8  group=ace_e1
+    operand   rw  tmm:tile<u32>  reg
+    operand   r?  zmm:[16]u32    rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.512.66.0F3A.W1 2F /r
+
+
+instruction TOP1PD  category=fp_arithmetic  requires=ace_op_fp64  group=ace_e8  tags=notsx  when rm[0] == 0
+
+  form TMMf64_ZMMf64_ZMMf64
+    operand   rw  tmm:tile<f64>  reg
+    operand   r   zmm:[8]f64     rm  group=2
+    operand   r   zmm:[8]f64     vvvv
+    state     r       TILECFG
+    state     fp.sae  mxcsr
+    encoding  EVEX.512.F2.0F38.W1 48 /r
+    encoding  EVEX.LIG.F2.0F38.W1 48 /r  vector=512  round=rc
+
+
+instruction TOP1PS  category=fp_arithmetic  requires=ace_op_fp32  group=ace_e7  tags=notsx
+
+  form TMMf32_ZMMf32_ZMMf32
+    operand   rw  tmm:tile<f32>  reg
+    operand   r   zmm:[16]f32    rm
+    operand   r   zmm:[16]f32    vvvv
+    state     r       TILECFG
+    state     fp.sae  mxcsr
+    encoding  EVEX.512.NP.0F38.W0 48 /r
+    encoding  EVEX.LIG.NP.0F38.W0 48 /r  vector=512  round=rc
+
+
+instruction TOP2BF16PS  category=fp_arithmetic  requires=ace_1  tags=notsx
+
+  form TMMf32_ZMMbf16_ZMMbf16
+    operand   rw  tmm:tile<f32>  reg
+    operand   r   zmm:[32]bf16   rm
+    operand   r   zmm:[32]bf16   vvvv
+    encoding  EVEX.512.F3.0F38.W0 5C /r
+
+
+instruction TOP2PHPS  category=fp_arithmetic  requires=ace_op_fp16  group=ace_e4  tags=notsx
+
+  form TMMf32_ZMMf16_ZMMf16
+    operand   rw  tmm:tile<f32>  reg
+    operand   r   zmm:[32]f16    rm
+    operand   r   zmm:[32]f16    vvvv
+    state     r  TILECFG
+    encoding  EVEX.512.F2.0F38.W0 5C /r
+
+
+instruction TOP4BSSD  category=multiply  requires=ace_1  tags=notsx
+
+  form TMMu32_ZMMi8_ZMMi8
+    operand   rw  tmm:tile<u32>  reg
+    operand   r   zmm:[64]i8     rm
+    operand   r   zmm:[64]i8     vvvv
+    encoding  EVEX.512.F2.0F38.W0 5E /r
+
+
+instruction TOP4BSUD  category=multiply  requires=ace_1  tags=notsx
+
+  form TMMu32_ZMMi8_ZMMu8
+    operand   rw  tmm:tile<u32>  reg
+    operand   r   zmm:[64]i8     rm
+    operand   r   zmm:[64]u8     vvvv
+    encoding  EVEX.512.F3.0F38.W0 5E /r
+
+
+instruction TOP4BUSD  category=multiply  requires=ace_1  tags=notsx
+
+  form TMMu32_ZMMu8_ZMMi8
+    operand   rw  tmm:tile<u32>  reg
+    operand   r   zmm:[64]u8     rm
+    operand   r   zmm:[64]i8     vvvv
+    encoding  EVEX.512.66.0F38.W0 5E /r
+
+
+instruction TOP4BUUD  category=multiply  requires=ace_1  tags=notsx
+
+  form TMMu32_ZMMu8_ZMMu8
+    operand   rw  tmm:tile<u32>  reg
+    operand   r   zmm:[64]u8     rm
+    operand   r   zmm:[64]u8     vvvv
+    encoding  EVEX.512.NP.0F38.W0 5E /r
+
+
+instruction TOP4MXBF8PS  category=fp_arithmetic  requires=ace_1  tags=notsx
+
+  form TMMf32_ZMMbf8_ZMMbf8_IMM8
+    operand   r?w  tmm:tile<f32>  reg
+    operand   r?   zmm:[64]bf8    rm
+    operand   r?   zmm:[64]bf8    vvvv
+    operand   r    imm:u8         imm
+    operand   r    bsr0:[16]u64   hidden
+    encoding  EVEX.512.NP.0F3A.W0 8D /r
+
+
+instruction TOP4MXBHF8PS  category=fp_arithmetic  requires=ace_1  tags=notsx
+
+  form TMMf32_ZMMbf8_ZMMhf8_IMM8
+    operand   r?w  tmm:tile<f32>  reg
+    operand   r?   zmm:[64]bf8    rm
+    operand   r?   zmm:[64]hf8    vvvv
+    operand   r    imm:u8         imm
+    operand   r    bsr0:[16]u64   hidden
+    encoding  EVEX.512.F2.0F3A.W0 8D /r
+
+
+instruction TOP4MXBSSPS  category=multiply  requires=ace_1  tags=notsx
+
+  form TMMf32_ZMMi8_ZMMi8_IMM8
+    operand   r?w  tmm:tile<f32>  reg
+    operand   r?   zmm:[64]i8     rm
+    operand   r?   zmm:[64]i8     vvvv
+    operand   r    imm:u8         imm
+    operand   r    bsr0:[16]u64   hidden
+    encoding  EVEX.512.F2.0F3A.W0 8F /r
+
+
+instruction TOP4MXBSUPS  category=multiply  requires=ace_v2  tags=notsx
+
+  form TMMf32_ZMMi8_ZMMu8_IMM8
+    operand   rw  tmm:tile<f32>  reg
+    operand   r   zmm:[64]i8     rm
+    operand   r   zmm:[64]u8     vvvv
+    operand   r   imm:u8         imm
+    operand   r   bsr0:[16]u64   hidden
+    state     r  TILECFG
+    encoding  EVEX.512.F3.0F3A.W0 8F /r
+
+
+instruction TOP4MXBUSPS  category=multiply  requires=ace_v2  tags=notsx
+
+  form TMMf32_ZMMu8_ZMMi8_IMM8
+    operand   rw  tmm:tile<f32>  reg
+    operand   r   zmm:[64]u8     rm
+    operand   r   zmm:[64]i8     vvvv
+    operand   r   imm:u8         imm
+    operand   r   bsr0:[16]u64   hidden
+    state     r  TILECFG
+    encoding  EVEX.512.66.0F3A.W0 8F /r
+
+
+instruction TOP4MXBUUPS  category=multiply  requires=ace_v2  tags=notsx
+
+  form TMMf32_ZMMu8_ZMMu8_IMM8
+    operand   rw  tmm:tile<f32>  reg
+    operand   r   zmm:[64]u8     rm
+    operand   r   zmm:[64]u8     vvvv
+    operand   r   imm:u8         imm
+    operand   r   bsr0:[16]u64   hidden
+    state     r  TILECFG
+    encoding  EVEX.512.NP.0F3A.W0 8F /r
+
+
+instruction TOP4MXHBF8PS  category=fp_arithmetic  requires=ace_1  tags=notsx
+
+  form TMMf32_ZMMhf8_ZMMbf8_IMM8
+    operand   r?w  tmm:tile<f32>  reg
+    operand   r?   zmm:[64]hf8    rm
+    operand   r?   zmm:[64]bf8    vvvv
+    operand   r    imm:u8         imm
+    operand   r    bsr0:[16]u64   hidden
+    encoding  EVEX.512.F3.0F3A.W0 8D /r
+
+
+instruction TOP4MXHF8PS  category=fp_arithmetic  requires=ace_1  tags=notsx
+
+  form TMMf32_ZMMhf8_ZMMhf8_IMM8
+    operand   r?w  tmm:tile<f32>  reg
+    operand   r    zmm:[64]hf8    rm
+    operand   r    zmm:[64]hf8    vvvv
+    operand   r    imm:u8         imm
+    operand   r    bsr0:[16]u64   hidden
+    encoding  EVEX.512.66.0F3A.W0 8D /r
+
+
+instruction TOP8FMXBF4PS  category=fp_arithmetic  requires=ace_v2  tags=notsx
+
+  form TMMf32_ZMMbf4_ZMMbf4_IMM8
+    operand   rw  tmm:tile<f32>  reg
+    operand   r   zmm:[128]bf4   rm
+    operand   r   zmm:[128]bf4   vvvv
+    operand   r   imm:u8         imm
+    operand   r   bsr0:[16]u64   hidden
+    state     r  TILECFG
+    encoding  EVEX.512.F3.0F3A.W0 8C /r
+
+
+instruction TOP8FMXNSSPS  category=multiply  requires=ace_v2  tags=notsx
+
+  form TMMf32_ZMMi4_ZMMi4_IMM8
+    operand   rw  tmm:tile<f32>  reg
+    operand   r   zmm:[128]i4    rm
+    operand   r   zmm:[128]i4    vvvv
+    operand   r   imm:u8         imm
+    operand   r   bsr0:[16]u64   hidden
+    state     r  TILECFG
+    encoding  EVEX.512.F2.0F3A.W0 8E /r
+
+
+instruction TOP8FMXNSUPS  category=multiply  requires=ace_v2  tags=notsx
+
+  form TMMf32_ZMMi4_ZMMu4_IMM8
+    operand   rw  tmm:tile<f32>  reg
+    operand   r   zmm:[128]i4    rm
+    operand   r   zmm:[128]u4    vvvv
+    operand   r   imm:u8         imm
+    operand   r   bsr0:[16]u64   hidden
+    state     r  TILECFG
+    encoding  EVEX.512.F3.0F3A.W0 8E /r
+
+
+instruction TOP8FMXNUSPS  category=multiply  requires=ace_v2  tags=notsx
+
+  form TMMf32_ZMMu4_ZMMi4_IMM8
+    operand   rw  tmm:tile<f32>  reg
+    operand   r   zmm:[128]u4    rm
+    operand   r   zmm:[128]i4    vvvv
+    operand   r   imm:u8         imm
+    operand   r   bsr0:[16]u64   hidden
+    state     r  TILECFG
+    encoding  EVEX.512.66.0F3A.W0 8E /r
+
+
+instruction TOP8FMXNUUPS  category=multiply  requires=ace_v2  tags=notsx
+
+  form TMMf32_ZMMu4_ZMMu4_IMM8
+    operand   rw  tmm:tile<f32>  reg
+    operand   r   zmm:[128]u4    rm
+    operand   r   zmm:[128]u4    vvvv
+    operand   r   imm:u8         imm
+    operand   r   bsr0:[16]u64   hidden
+    state     r  TILECFG
+    encoding  EVEX.512.NP.0F3A.W0 8E /r

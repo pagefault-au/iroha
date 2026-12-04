@@ -1,0 +1,309 @@
+instruction C.ADDI4SPN  category=arithmetic  requires=zca
+
+  form
+    operand   w  gpr:xlen     rd_p
+    operand   r  gpr.sp:xlen  implicit
+    operand   r  imm:u10      nzuimm
+    encoding  000 nzuimm[5:4|9:6|2|3] rd_p 00  rules=zero_stack_offset
+
+
+instruction C.LW  category=load  requires=zca  group=load
+
+  form
+    operand   w  gpr:xlen  rd_p
+    operand   r  mem:i32   rs1_p  displacement=uimm
+    encoding  010 uimm[5:3] rs1_p uimm[2|6] rd_p 00
+
+
+instruction C.SW  category=store  requires=zca  group=store
+
+  form
+    operand   r  gpr:u32  rs2_p
+    operand   w  mem:u32  rs1_p  displacement=uimm
+    encoding  110 uimm[5:3] rs1_p uimm[2|6] rs2_p 00
+
+
+instruction C.NOP  category=arithmetic  requires=zca
+
+  form
+    operand   -  imm:i6  imm
+    encoding  000 imm[5] 00000 imm[4:0] 01
+    alias c.nop  when imm == 0
+    hint standard  when imm != 0
+
+
+instruction C.ADDI  category=arithmetic  requires=zca
+
+  form
+    operand   rw  gpr:xlen  rd
+    operand   r   imm:i6    imm
+    encoding  000 imm[5] rd imm[4:0] 01  otherwise
+    hint standard  when imm == 0
+
+
+instruction C.LI  category=arithmetic  requires=zca
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  imm:i6    imm
+    encoding  010 imm[5] rd imm[4:0] 01
+    hint standard  when rd == 0
+
+
+instruction C.ADDI16SP  category=arithmetic  requires=zca
+
+  form
+    operand   rw  gpr.sp:xlen  implicit
+    operand   r   imm:i10      nzimm
+    encoding  011 nzimm[9] 00010 nzimm[4|6|8:7|5] 01  rules=zero_stack_adjustment
+
+
+instruction C.LUI  category=move  requires=zca
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  imm:i18   nzimm  written=17:12
+    encoding  011 nzimm[17] rd nzimm[16:12] 01  otherwise  rules=zero_upper_immediate
+    hint standard  when rd == 0
+
+
+instruction C.ANDI  category=logic  requires=zca
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    operand   r   imm:i6    imm
+    encoding  100 imm[5] 10 rs1_p imm[4:0] 01
+
+
+instruction C.SUB  category=arithmetic  requires=zca
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    operand   r   gpr:xlen  rs2_p
+    encoding  100 011 rs1_p 00 rs2_p 01
+
+
+instruction C.XOR  category=logic  requires=zca
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    operand   r   gpr:xlen  rs2_p
+    encoding  100 011 rs1_p 01 rs2_p 01
+
+
+instruction C.OR  category=logic  requires=zca
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    operand   r   gpr:xlen  rs2_p
+    encoding  100 011 rs1_p 10 rs2_p 01
+
+
+instruction C.AND  category=logic  requires=zca
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    operand   r   gpr:xlen  rs2_p
+    encoding  100 011 rs1_p 11 rs2_p 01
+
+
+instruction C.J  category=jump  requires=zca  group=jump
+
+  form
+    operand   r   rel:i12  imm
+    operand   rw  pc:xlen  hidden
+    encoding  101 imm[11|4|9:8|10|6|7|3:1|5] 01
+
+
+instruction C.BEQZ  category=branch  requires=zca  group=jump
+
+  form
+    operand   r    gpr:xlen  rs1_p
+    operand   r    rel:i9    imm
+    operand   rw?  pc:xlen   hidden
+    encoding  110 imm[8|4:3] rs1_p imm[7:6|2:1|5] 01
+
+
+instruction C.BNEZ  category=branch  requires=zca  group=jump
+
+  form
+    operand   r    gpr:xlen  rs1_p
+    operand   r    rel:i9    imm
+    operand   rw?  pc:xlen   hidden
+    encoding  111 imm[8|4:3] rs1_p imm[7:6|2:1|5] 01
+
+
+instruction C.LWSP  category=load  requires=zca  group=load
+
+  form
+    operand   w  gpr:xlen     rd
+    operand   r  mem:i32      base=reg1  displacement=uimm
+    operand   r  gpr.sp:xlen  hidden
+    encoding  010 uimm[5] rd uimm[4:2|7:6] 10  rules=c_zero_destination
+
+
+instruction C.JR  category=jump  requires=zca  group=indirect_jump
+
+  form
+    operand   r  gpr:xlen  rs1
+    operand   w  pc:xlen   hidden
+    encoding  100 0 rs1 00000 10  rules=c_zero_source
+
+
+instruction C.MV  category=arithmetic  requires=zca
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs2
+    encoding  100 0 rd rs2 10  when rs2 != 0
+    hint standard  when rd == 0
+
+
+instruction C.EBREAK  category=system  requires=zca  group=ebreak
+
+  form
+    encoding  100 10000000000 10
+
+
+instruction C.JALR  category=jump  requires=zca  group=indirect_jump
+
+  form
+    operand   r  gpr:xlen     rs1
+    operand   w  gpr.ra:xlen  hidden
+    operand   w  pc:xlen      hidden
+    encoding  100 1 rs1 00000 10  when rs1 != 0
+
+
+instruction C.ADD  category=arithmetic  requires=zca
+
+  form
+    operand   rw  gpr:xlen  rd
+    operand   r   gpr:xlen  rs2
+    encoding  100 1 rd rs2 10  otherwise
+    hint standard  when rd == 0
+
+
+instruction C.SWSP  category=store  requires=zca  group=store
+
+  form
+    operand   r  gpr:u32      rs2
+    operand   w  mem:u32      base=reg1  displacement=uimm
+    operand   r  gpr.sp:xlen  hidden
+    encoding  110 uimm[5:2|7:6] rs2 10
+
+
+instruction C.JAL  category=jump  requires=zca  group=jump
+
+  form
+    operand   r   rel:i12      imm
+    operand   w   gpr.ra:xlen  hidden
+    operand   rw  pc:xlen      hidden
+    encoding  001 imm[11|4|9:8|10|6|7|3:1|5] 01  when rv32
+
+
+instruction C.LD  category=load  requires=zca  group=load
+
+  form
+    operand   w  gpr:xlen  rd_p
+    operand   r  mem:i64   rs1_p  displacement=uimm
+    encoding  011 uimm[5:3] rs1_p uimm[7:6] rd_p 00  when rv64
+
+  form RV32  requires=zclsd
+    operand   w  gpr.pair:i64  rd_p
+    operand   r  mem:i64       rs1_p  displacement=uimm
+    encoding  011 uimm[5:3] rs1_p uimm[7:6] rd_p 00
+
+
+instruction C.SD  category=store  requires=zca  group=store
+
+  form
+    operand   r  gpr:xlen  rs2_p
+    operand   w  mem:u64   rs1_p  displacement=uimm
+    encoding  111 uimm[5:3] rs1_p uimm[7:6] rs2_p 00  when rv64
+
+  form RV32  requires=zclsd
+    operand   r  gpr.pair:u64  rs2_p
+    operand   w  mem:u64       rs1_p  displacement=uimm
+    encoding  111 uimm[5:3] rs1_p uimm[7:6] rs2_p 00
+
+
+instruction C.ADDIW  category=arithmetic  requires=zca
+
+  form
+    operand   rw  gpr:i32  rd
+    operand   r   imm:i6   imm
+    encoding  001 imm[5] rd imm[4:0] 01  rules=c_zero_destination  when rv64
+    alias c.sext.w  when imm == 0
+
+
+instruction C.SRLI  category=shift  requires=zca
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    operand   r   imm:u6    shamt
+    encoding  100 shamt[5] 00 rs1_p shamt[4:0] 01  rules=c_shift_amount
+    hint custom  when shamt == 0
+
+
+instruction C.SRAI  category=shift  requires=zca
+
+  form
+    operand   rw  gpr:xlen  rs1_p
+    operand   r   imm:u6    shamt
+    encoding  100 shamt[5] 01 rs1_p shamt[4:0] 01  rules=c_shift_amount
+    hint custom  when shamt == 0
+
+
+instruction C.SUBW  category=arithmetic  requires=zca
+
+  form
+    operand   rw  gpr:i32  rs1_p
+    operand   r   gpr:i32  rs2_p
+    encoding  100 111 rs1_p 00 rs2_p 01  when rv64
+
+
+instruction C.ADDW  category=arithmetic  requires=zca
+
+  form
+    operand   rw  gpr:i32  rs1_p
+    operand   r   gpr:i32  rs2_p
+    encoding  100 111 rs1_p 01 rs2_p 01  when rv64
+
+
+instruction C.SLLI  category=shift  requires=zca
+
+  form
+    operand   rw  gpr:xlen  rd
+    operand   r   imm:u6    shamt
+    encoding  000 shamt[5] rd shamt[4:0] 10  rules=c_shift_amount
+    hint custom  when rd == 0 | shamt == 0
+
+
+instruction C.LDSP  category=load  requires=zca  group=load  rules=c_zero_destination
+
+  form
+    operand   w  gpr:xlen     rd
+    operand   r  mem:i64      base=reg1  displacement=uimm
+    operand   r  gpr.sp:xlen  hidden
+    encoding  011 uimm[5] rd uimm[4:3|8:6] 10  when rv64
+
+  form RV32  requires=zclsd
+    operand   w  gpr.pair:i64  rd
+    operand   r  mem:i64       base=reg1  displacement=uimm
+    operand   r  gpr.sp:xlen   hidden
+    encoding  011 uimm[5] rd uimm[4:3|8:6] 10
+
+
+instruction C.SDSP  category=store  requires=zca  group=store
+
+  form
+    operand   r  gpr:xlen     rs2
+    operand   w  mem:u64      base=reg1  displacement=uimm
+    operand   r  gpr.sp:xlen  hidden
+    encoding  111 uimm[5:3|8:6] rs2 10  when rv64
+
+  form RV32  requires=zclsd
+    operand   r  gpr.pair:u64  rs2
+    operand   w  mem:u64       base=reg1  displacement=uimm
+    operand   r  gpr.sp:xlen   hidden
+    encoding  111 uimm[5:3|8:6] rs2 10

@@ -1,0 +1,160 @@
+instruction FDISI8087_NOP  category=hint  requires=x87  tags=nop,notsx,undocumented
+  syntax intel=fdisi8087
+
+  form  group=-
+    encoding  DB E1  when feature.fpu_irq_mask == 0
+
+
+instruction FENI8087_NOP  category=hint  requires=x87  tags=nop,notsx,undocumented
+  syntax intel=feni8087
+
+  form  group=-
+    encoding  DB E0  when feature.fpu_irq_mask == 0
+
+
+instruction FLDCW  category=configuration  requires=x87  group=x87_emulation,x87_pending  tags=notsx,x87_control
+
+  form MEMmem16
+    operand   r  mem:fcw  rm
+    state     w    FCW
+    state     rw?  FSW
+    encoding  D9 /5
+
+
+instruction FLDENV  category=configuration  requires=x87  group=x87_emulation,x87_pending  tags=notsx,x87_control
+  state     w  FCW FDP FIP FOP FPU.CS FPU.DS FSW FTW
+
+  form MEMmem14
+    operand   r  mem:x87_env14  rm
+    encoding  o16 D9 /4
+
+  form MEMmem28
+    operand   r  mem:x87_env28  rm
+    encoding  o32 D9 /4  default_size=nw
+
+
+instruction FNCLEX  category=configuration  requires=x87  group=x87_emulation  tags=notsx,x87_control,x87_nowait
+
+  form
+    state     rw  FSW
+    encoding  DB E2
+
+
+instruction FNDISI  category=configuration  requires=x87_irq_mask
+
+  form
+    state     rw  FCW
+    encoding  DB E1
+
+
+instruction FNENI  category=configuration  requires=x87_irq_mask
+
+  form
+    state     rw  FCW
+    encoding  DB E0
+
+
+instruction FNINIT  category=configuration  requires=x87  group=x87_emulation  tags=notsx,x87_control,x87_mmx_state_w,x87_nowait
+
+  form
+    state     w  FCW FDP FIP FOP FPU.CS FPU.DS FSW FTW
+    encoding  DB E3
+
+
+instruction FNOP  category=hint  requires=x87  group=x87_pointers  tags=nop,notsx,x87_control
+
+  form
+    state     rw?  FSW
+    encoding  D9 D0
+
+
+instruction FNSAVE  category=configuration  requires=x87  group=x87_emulation  tags=notsx,x87_control,x87_mmx_state_r,x87_mmx_state_w,x87_nowait
+  state     rw   FCW FDP FIP FOP FSW FTW
+  state     r?w  FPU.CS FPU.DS
+  state     r    CPU.X87.DEPRECATED_SELECTORS FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7
+
+  form MEMmem108
+    operand   w  mem:x87_save108  rm
+    encoding  o32 DD /6  default_size=nw
+
+  form MEMmem94
+    operand   w  mem:x87_save94  rm
+    encoding  o16 DD /6
+
+
+instruction FNSTCW  category=configuration  requires=x87  group=x87_emulation  tags=notsx,x87_control,x87_nowait
+
+  form MEMmem16
+    operand   w  mem:fcw  rm
+    state     r    FCW
+    state     rw?  FSW
+    encoding  D9 /7
+
+
+instruction FNSTENV  category=configuration  requires=x87  group=x87_emulation  tags=notsx,x87_control,x87_nowait
+  state     rw?  FSW
+  state     rw   FCW
+  state     r?   FPU.CS FPU.DS
+  state     r    CPU.X87.DEPRECATED_SELECTORS FDP FIP FOP FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 FTW
+
+  form MEMmem14
+    operand   w  mem:x87_env14  rm
+    encoding  o16 D9 /6
+
+  form MEMmem28
+    operand   w  mem:x87_env28  rm
+    encoding  o32 D9 /6  default_size=nw
+
+
+instruction FNSTSW  category=configuration  requires=x87_status_ax  group=x87_emulation  tags=notsx,x87_control,x87_nowait
+  state     rw?  FSW
+
+  form AX
+    operand   w  ax  implicit
+    encoding  DF E0
+
+  form MEMmem16  requires=x87
+    operand   w  mem:fsw  rm
+    encoding  DD /7
+
+
+instruction FRSTOR  category=configuration  requires=x87  group=x87_emulation,x87_pending  tags=notsx,x87_control,x87_mmx_state_w
+  state     w   FCW FDP FIP FOP FPU.CS FPU.DS FSW FTW
+  state     w?  FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7
+
+  form MEMmem108
+    operand   r  mem:x87_save108  rm
+    encoding  o32 DD /4  default_size=nw
+
+  form MEMmem94
+    operand   r  mem:x87_save94  rm
+    encoding  o16 DD /4
+
+
+instruction FRSTPM  category=configuration  requires=x87_rstpm
+
+  form
+    state     w  X87.PROTECTED_MODE
+    encoding  DB E5  when feature.fpu_rstpm == 1
+
+
+instruction FSETPM  category=configuration  requires=x87_setpm
+
+  form
+    state     w  X87.PROTECTED_MODE
+    encoding  DB E4  when feature.fpu_setpm == 1
+
+
+instruction FSETPM287_NOP  category=hint  requires=x87_status_ax  tags=nop,notsx,undocumented
+  syntax intel=fsetpm287
+
+  form
+    encoding  DB E4  when feature.fpu_setpm == 0
+
+
+instruction FWAIT  category=wait  requires=x87  group=x87_wait  tags=notsx,x87_control
+  syntax intel=wait
+
+  form
+    state     rw?  FSW
+    encoding  9B

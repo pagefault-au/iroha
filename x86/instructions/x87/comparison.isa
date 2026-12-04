@@ -1,0 +1,182 @@
+instruction FCOM  category=fp_compare  requires=x87  tags=notsx
+  state     r  FTW
+
+  form ST0_MEMm64real  group=x87_memory
+    operand   r  st0:f80  hidden
+    operand   r  mem:f64  rm
+    encoding  DC /2
+    syntax att=fcoml
+
+  form ST0_MEMmem32real  group=x87_memory
+    operand   r  st0:f80  hidden
+    operand   r  mem:f32  rm
+    encoding  D8 /2
+    syntax att=fcoms
+
+  form ST0_X87
+    operand   r  st0:f80  hidden
+    operand   r  x87:f80  rm
+    encoding  D8 /2
+
+  form ST0_X87_DCD0  tags=notsx,undocumented
+    operand   r  st0:f80  hidden
+    operand   r  x87:f80  rm
+    encoding  DC /2
+
+
+instruction FCOMI  category=fp_compare  requires=fcomi  flags=fp_compare  tags=notsx
+
+  form ST0_X87
+    operand   r  st0:f80  implicit
+    operand   r  x87:f80  rm
+    state     r  FTW
+    encoding  DB /6  when feature.iit_fpu == 0
+
+
+instruction FCOMIP  category=fp_compare  requires=fcomi  flags=fp_compare  tags=notsx
+
+  form ST0_X87
+    operand   r  st0:f80  implicit
+    operand   r  x87:f80  rm
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  DF /6
+
+
+instruction FCOMP  category=fp_compare  requires=x87  tags=notsx
+  state     -    x87pop
+  state     rw?  FTW
+
+  form ST0_MEMm64real  group=x87_memory
+    operand   r  st0:f80  hidden
+    operand   r  mem:f64  rm
+    encoding  DC /3
+    syntax att=fcompl
+
+  form ST0_MEMmem32real  group=x87_memory
+    operand   r  st0:f80  hidden
+    operand   r  mem:f32  rm
+    encoding  D8 /3
+    syntax att=fcomps
+
+  form ST0_X87
+    operand   r  st0:f80  hidden
+    operand   r  x87:f80  rm
+    encoding  D8 /3
+
+  form ST0_X87_DCD1  tags=notsx,undocumented
+    operand   r  st0:f80  hidden
+    operand   r  x87:f80  rm
+    encoding  DC /3
+
+  form ST0_X87_DED0  tags=notsx,undocumented
+    operand   r  st0:f80  hidden
+    operand   r  x87:f80  rm
+    encoding  DE /2
+
+
+instruction FCOMPP  category=fp_compare  requires=x87  tags=notsx
+
+  form
+    operand   r  st0:f80  hidden
+    operand   r  st1:f80  hidden
+    state     -    x87pop2
+    state     rw?  FTW
+    encoding  DE D9
+
+
+instruction FICOM  category=fp_compare  requires=x87  group=x87_memory  tags=notsx
+  syntax att=ficoms
+  state     r  FTW
+
+  form ST0_MEMmem16int
+    operand   r  st0:f80  hidden
+    operand   r  mem:i16  rm
+    encoding  DE /2
+
+  form ST0_MEMmem32int
+    operand   r  st0:f80  hidden
+    operand   r  mem:i32  rm
+    encoding  DA /2
+    syntax att=ficoml
+
+
+instruction FICOMP  category=fp_compare  requires=x87  group=x87_memory  tags=notsx
+  syntax att=ficomps
+  state     -    x87pop
+  state     rw?  FTW
+
+  form ST0_MEMmem16int
+    operand   r  st0:f80  hidden
+    operand   r  mem:i16  rm
+    encoding  DE /3
+
+  form ST0_MEMmem32int
+    operand   r  st0:f80  hidden
+    operand   r  mem:i32  rm
+    encoding  DA /3
+    syntax att=ficompl
+
+
+instruction FTST  category=fp_compare  requires=x87  tags=notsx
+
+  form
+    operand   r  st0:f80  hidden
+    state     r  FTW
+    encoding  D9 E4
+
+
+instruction FUCOM  category=fp_compare  requires=x87_387  tags=notsx
+
+  form ST0_X87
+    operand   r  st0:f80  hidden
+    operand   r  x87:f80  rm
+    state     r  FTW
+    encoding  DD /4
+
+
+instruction FUCOMI  category=fp_compare  requires=fcomi  flags=fp_compare  tags=notsx
+
+  form ST0_X87
+    operand   r  st0:f80  implicit
+    operand   r  x87:f80  rm
+    state     r  FTW
+    encoding  DB /5  when feature.iit_fpu == 0
+
+
+instruction FUCOMIP  category=fp_compare  requires=fcomi  flags=fp_compare  tags=notsx
+
+  form ST0_X87
+    operand   r  st0:f80  implicit
+    operand   r  x87:f80  rm
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  DF /5
+
+
+instruction FUCOMP  category=fp_compare  requires=x87_387  tags=notsx
+
+  form ST0_X87
+    operand   r  st0:f80  hidden
+    operand   r  x87:f80  rm
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  DD /5
+
+
+instruction FUCOMPP  category=fp_compare  requires=x87_387  tags=notsx
+
+  form
+    operand   r  st0:f80  hidden
+    operand   r  st1:f80  hidden
+    state     -    x87pop2
+    state     rw?  FTW
+    encoding  DA E9
+
+
+instruction FXAM  category=fp_classify  requires=x87  tags=notsx
+
+  form
+    operand   r  st0:f80  hidden
+    state     r  FTW
+    encoding  D9 E5

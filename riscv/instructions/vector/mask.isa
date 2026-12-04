@@ -1,0 +1,139 @@
+instruction VMANDN.MM  category=mask  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]b1  rd
+    operand   r   vr:[vl]b1  rs2
+    operand   r   vr:[vl]b1  rs1
+    encoding  011000 1 rs2 rs1 010 rd 1010111
+    accept vmandnot.mm
+
+
+instruction VMAND.MM  category=mask  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]b1  rd
+    operand   r   vr:[vl]b1  rs2
+    operand   r   vr:[vl]b1  rs1
+    encoding  011001 1 rs2 rs1 010 rd 1010111
+    alias vmmv.m  when rs1 == rs2
+
+
+instruction VMOR.MM  category=mask  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]b1  rd
+    operand   r   vr:[vl]b1  rs2
+    operand   r   vr:[vl]b1  rs1
+    encoding  011010 1 rs2 rs1 010 rd 1010111
+
+
+instruction VMXOR.MM  category=mask  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]b1  rd
+    operand   r   vr:[vl]b1  rs2
+    operand   r   vr:[vl]b1  rs1
+    encoding  011011 1 rs2 rs1 010 rd 1010111
+    alias vmclr.m  when rs1 == rd & rs2 == rd
+
+
+instruction VMORN.MM  category=mask  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]b1  rd
+    operand   r   vr:[vl]b1  rs2
+    operand   r   vr:[vl]b1  rs1
+    encoding  011100 1 rs2 rs1 010 rd 1010111
+    accept vmornot.mm
+
+
+instruction VMNAND.MM  category=mask  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]b1  rd
+    operand   r   vr:[vl]b1  rs2
+    operand   r   vr:[vl]b1  rs1
+    encoding  011101 1 rs2 rs1 010 rd 1010111
+    alias vmnot.m  when rs1 == rs2
+
+
+instruction VMNOR.MM  category=mask  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]b1  rd
+    operand   r   vr:[vl]b1  rs2
+    operand   r   vr:[vl]b1  rs1
+    encoding  011110 1 rs2 rs1 010 rd 1010111
+
+
+instruction VMXNOR.MM  category=mask  requires=zve32x
+
+  form
+    operand   w?  vr:[vl]b1  rd
+    operand   r   vr:[vl]b1  rs2
+    operand   r   vr:[vl]b1  rs1
+    encoding  011111 1 rs2 rs1 010 rd 1010111
+    alias vmset.m  when rs1 == rd & rs2 == rd
+
+
+instruction VMSBF.M  category=mask  requires=zve32x  group=vector_from_start
+
+  form
+    operand   w?    vr:[vl]b1     rd
+    operand   r     vr:[vl]b1     rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010100 vm rs2 00001 010 rd 1010111  rules=masked_into_v0,overlaps_source
+
+
+instruction VMSOF.M  category=mask  requires=zve32x  group=vector_from_start
+
+  form
+    operand   w?    vr:[vl]b1     rd
+    operand   r     vr:[vl]b1     rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010100 vm rs2 00010 010 rd 1010111  rules=masked_into_v0,overlaps_source
+
+
+instruction VMSIF.M  category=mask  requires=zve32x  group=vector_from_start
+
+  form
+    operand   w?    vr:[vl]b1     rd
+    operand   r     vr:[vl]b1     rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010100 vm rs2 00011 010 rd 1010111  rules=masked_into_v0,overlaps_source
+
+
+instruction VIOTA.M  category=mask  requires=zve32x  group=vector_from_start
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   r     vr:[vl]b1     rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010100 vm rs2 10000 010 rd 1010111  rules=masked_into_v0,overlaps_source
+
+
+instruction VID.V  category=mask  requires=zve32x
+
+  form
+    operand   w?    vr:[vl]usew   rd
+    operand   mask  vr.v0:[vl]b1
+    encoding  010100 vm 00000 10001 010 rd 1010111  rules=masked_into_v0
+
+
+instruction VCPOP.M  category=mask  requires=zve32x  group=vector_from_start
+
+  form
+    operand   w     gpr:xlen      rd
+    operand   r     vr:[vl]b1     rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010000 vm rs2 10000 010 rd 1010111
+    accept vpopc.m
+
+
+instruction VFIRST.M  category=mask  requires=zve32x  group=vector_from_start
+
+  form
+    operand   w     gpr:xlen      rd
+    operand   r     vr:[vl]b1     rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010000 vm rs2 10001 010 rd 1010111

@@ -1,0 +1,197 @@
+each cc  in  conditions
+  instruction J{cc}  category=branch  requires=i86  flags=test.{cc.base}
+    syntax intel=j{printed[cc]} when {printed[cc] != cc:lower}
+
+    form RELBRb  tags=mpx_prefix_able
+      operand   r   rel:i8
+      operand   rw  ip.branch  hidden
+      encoding  {0x70 + cc.code:X}  default_size=near_branch  hint_prefix=branch
+
+    form RELBRb_I86_ALIAS  tags=undocumented
+      operand   r   rel:i8
+      operand   rw  ip.branch  hidden
+      encoding  {0x60 + cc.code:X}  when i86_aliases == 1
+
+    form RELBRd  tags=mpx_prefix_able
+      operand   r   rel:i32
+      operand   rw  ip.branch  hidden
+      encoding  o64 0F {0x80 + cc.code:X}  default_size=near_branch  hint_prefix=branch
+
+    form RELBRz  tags=mpx_prefix_able,scalable
+      operand   r   rel:z
+      operand   rw  ip.branch  hidden
+      encoding  0F {0x80 + cc.code:X}  default_size=near_branch  hint_prefix=branch  when operand_size != 64
+
+
+instruction JCXZ  category=branch  requires=i86  flags=unchanged
+
+  form RELBRb
+    operand   r   rel:i8
+    operand   r   cx         hidden
+    operand   rw  ip.branch  hidden
+    encoding  E3  when easz == 16
+
+
+instruction JECXZ  category=branch  requires=i386  flags=unchanged
+
+  form RELBRb
+    operand   r   rel:i8
+    operand   r   ecx        hidden
+    operand   rw  ip.branch  hidden
+    encoding  E3  default_size=near_branch  when easz == 32
+
+
+instruction JMP  category=jump  requires=i86
+  syntax att=jmp{size}
+
+  form GPRv  tags=indirect_branch,mpx_prefix_able,scalable
+    operand   r  gpr:v      rm
+    operand   w  ip.branch  hidden
+    state     r?w?  MSR.S_CET MSR.U_CET
+    context   r  CPL
+    encoding  FF /4  default_size=near_branch  hint_prefix=notrack
+
+  form MEMb_FEr4  tags=byteop,undocumented
+    operand   r  mem:u8  rm
+    operand   w  ip      hidden
+    encoding  FE /4  when i86_aliases == 1
+
+  form GPR16_FEr4  tags=byteop,undocumented
+    operand   r  gpr.abcd:u16  rm
+    operand   w  ip            hidden
+    encoding  FE /4  when i86_aliases == 1
+
+  form MEMv  tags=indirect_branch,mpx_prefix_able,scalable
+    operand   r  mem:v      rm
+    operand   w  ip.branch  hidden
+    state     r?w?  MSR.S_CET MSR.U_CET
+    encoding  FF /4  default_size=near_branch  hint_prefix=notrack
+
+  form RELBRb
+    operand   r   rel:i8
+    operand   rw  ip.branch  hidden
+    encoding  EB  default_size=near_branch
+    syntax att=jmp
+
+  form RELBRd  tags=mpx_prefix_able
+    operand   r   rel:i32
+    operand   rw  ip.branch  hidden
+    encoding  o64 E9  default_size=near_branch
+    syntax att=jmp
+
+  form RELBRz  tags=mpx_prefix_able,scalable
+    operand   r   rel:z
+    operand   rw  ip.branch  hidden
+    encoding  E9  default_size=near_branch  when operand_size != 64
+    syntax att=jmp
+
+
+instruction JMPABS  category=jump  requires=apx_f  extension=apxlegacy  ud=-
+
+  form ABSBRu64_APX
+    operand   r  abs:u64
+    operand   w  ip       hidden
+    encoding  NP W0 A1  when asz == 0 & rex2 == 1
+
+
+instruction JMP_FAR  category=jump  requires=i86  group=enclave_illegal  tags=far_xfer,indirect_branch,notsx,scalable
+  syntax intel=ljmp att=ljmp{size}
+  state     w?    CS.ATTR CS.BASE
+  state     rw?   CS.LIMIT
+  state     r     cr4 ssp
+  state     r?w?  MSR.S_CET MSR.U_CET
+
+  form MEMb_FEr5  tags=byteop,far_xfer,indirect_branch,undocumented
+    operand   r  mem:[2]u8  rm  stride=16
+    operand   w  ip         hidden
+    state     w  cs
+    encoding  FE /5  when i86_aliases == 1
+
+  form GPR8_FEr5  tags=byteop,far_xfer,indirect_branch,undocumented
+    operand   -  gpr:u8  rm
+    operand   w  ip      hidden  value_kind=undefined
+    operand   r  mem:u8  hidden  fixed_segment=ds  overridable=true
+    state     w  cs
+    encoding  FE /5  when i86_aliases == 1
+
+  form GPR16_FFr5  tags=far_xfer,indirect_branch,undocumented
+    operand   -  gpr:u16  rm
+    operand   w  ip       hidden  value_kind=undefined
+    operand   r  mem:u16  hidden  fixed_segment=ds  overridable=true
+    state     w  cs
+    encoding  FF /5  when i86_aliases == 1
+
+  form MEMp2  group=enclave_illegal,far_transfer
+    operand   r     mem:p64    rm
+    operand   r?w?  ip.branch  hidden
+    state     rw?   CPL
+    state     r?    gdtr
+    state     w?    SS.ATTR SS.BASE SS.LIMIT
+    state     r?w?  LDTR.ATTR LDTR.BASE LDTR.LIMIT TR.ATTR TR.BASE TR.LIMIT cs rsp ss
+    encoding  FF /5  when (!mode64 | w == 0 | amd_branch == 0)
+    syntax intel=ljmp  when operand_size != 32
+    syntax intel=jmp
+    syntax mem=-
+
+  form MEMp2_W1  group=enclave_illegal,far_transfer
+    operand   r     mem:p      rm
+    operand   r?w?  ip.branch  hidden
+    state     rw?   CPL
+    state     r?    gdtr
+    state     w?    SS.ATTR SS.BASE SS.LIMIT
+    state     r?w?  LDTR.ATTR LDTR.BASE LDTR.LIMIT TR.ATTR TR.BASE TR.LIMIT cs rsp ss
+    encoding  REX.W FF /5  when amd_branch == 1
+    syntax intel=ljmp  when operand_size != 32
+    syntax intel=jmp
+    syntax mem=-
+
+  form PTRp_IMMw  tags=far_xfer,notsx,scalable  group=enclave_illegal,far_transfer
+    operand   r     ptr:p
+    operand   r?w?  ip.branch  hidden
+    state     rw?   CPL LDTR.ATTR LDTR.BASE LDTR.LIMIT
+    state     w?    SS.ATTR SS.BASE SS.LIMIT
+    state     r     gdtr
+    state     r?w?  TR.ATTR TR.BASE TR.LIMIT cs rsp ss
+    encoding  EA  when not64
+
+
+instruction JRCXZ  category=branch  requires=longmode  extension=base  flags=unchanged
+
+  form RELBRb
+    operand   r   rel:i8
+    operand   r   rcx        hidden
+    operand   rw  ip.branch  hidden
+    encoding  E3  default_size=near_branch  when easz == 64
+
+
+instruction LOOP  category=branch  requires=i86  flags=unchanged
+
+  form RELBRb
+    operand   r   rel:i8
+    operand   rw  gpr.cx:asz  hidden
+    operand   rw  ip.branch   hidden
+    encoding  E2  default_size=near_branch
+
+
+instruction LOOPE  category=branch  requires=i86  flags=test.Z
+
+  form RELBRb
+    operand   r   rel:i8
+    operand   rw  gpr.cx:asz  hidden
+    operand   rw  ip.branch   hidden
+    encoding  E1      default_size=near_branch  when pentium_rep_loop == 0
+    encoding  F3 E0   default_size=f64  tags+=undocumented  alternate  when pentium_rep_loop == 1
+    encoding  NFx E1  default_size=f64  when pentium_rep_loop == 1
+    encoding  F3 E1   default_size=f64  when pentium_rep_loop == 1
+
+
+instruction LOOPNE  category=branch  requires=i86  flags=test.Z
+
+  form RELBRb
+    operand   r   rel:i8
+    operand   rw  gpr.cx:asz  hidden
+    operand   rw  ip.branch   hidden
+    encoding  E0      default_size=near_branch  when pentium_rep_loop == 0
+    encoding  NFx E0  default_size=f64  when pentium_rep_loop == 1
+    encoding  F2 E0   default_size=f64  when pentium_rep_loop == 1
+    encoding  F2 E1   default_size=f64  tags+=undocumented  alternate  when pentium_rep_loop == 1

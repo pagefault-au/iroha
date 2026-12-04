@@ -1,0 +1,176 @@
+instruction CALL_FAR  category=jump  requires=i86  group=enclave_illegal  tags=far_xfer,fixed_base1,indirect_branch,notsx,scalable,stackpush1
+  syntax intel=lcall att=lcall{size}
+  state     rw?   CPL CS.LIMIT SS.ATTR SS.LIMIT ssp
+  state     r?    CPUID.MAXLINADDR msrs
+  state     w?    CS.ATTR MSR.PL3_SSP
+  state     r     cr4
+  state     r?w?  MSR.S_CET MSR.U_CET cs ss
+
+  form MEMp2  group=enclave_illegal,far_transfer
+    operand   r     mem:p64         rm
+    operand   -     stackpush:pair  hidden
+    operand   r?w?  ip.branch       hidden
+    operand   r?w?  mem:pair        hidden  base=reg2  fixed_segment=ss
+    operand   rw?   gpr.sp:ssz      hidden
+    state     r?    gdtr
+    state     r?w?  CS.BASE LDTR.ATTR LDTR.BASE LDTR.LIMIT SS.BASE TR.ATTR
+    state     rw?   TR.BASE TR.LIMIT
+    encoding  FF /3  when (!mode64 | w == 0 | amd_branch == 0)
+    syntax intel=lcall  when operand_size != 32
+    syntax intel=call
+    syntax mem=-
+
+  form MEMb_FEr3  tags=byteop,far_xfer,indirect_branch,undocumented
+    operand   r   mem:[2]u8     rm  stride=16
+    operand   -   stackpush:32  hidden
+    operand   w   mem:[2]u8     hidden  base=reg1  fixed_segment=ss  stride=16
+    operand   rw  gpr.sp:ssz    hidden
+    operand   rw  ip            hidden
+    state     rw  CS.BASE
+    encoding  FE /3  when i86_aliases == 1
+
+  form GPR8_FEr3  tags=byteop,far_xfer,indirect_branch,undocumented
+    operand   -   gpr:u8        rm
+    operand   -   stackpush:32  hidden
+    operand   w   mem:[2]u8     hidden  base=reg1  fixed_segment=ss  stride=16
+    operand   rw  gpr.sp:ssz    hidden
+    operand   rw  ip            hidden  value_kind=undefined
+    operand   r   mem:u8        hidden  fixed_segment=ds  overridable=true
+    encoding  FE /3  when i86_aliases == 1
+
+  form GPR16_FFr3  tags=far_xfer,indirect_branch,undocumented
+    operand   -   gpr:u16       rm
+    operand   -   stackpush:32  hidden
+    operand   w   mem:[2]u16    hidden  base=reg1  fixed_segment=ss
+    operand   rw  gpr.sp:ssz    hidden
+    operand   rw  ip            hidden  value_kind=undefined
+    operand   r   mem:u16       hidden  fixed_segment=ds  overridable=true
+    encoding  FF /3  when i86_aliases == 1
+
+  form MEMp2_W1  group=enclave_illegal,far_transfer
+    operand   r     mem:p           rm
+    operand   -     stackpush:pair  hidden
+    operand   r?w?  ip.branch       hidden
+    operand   r?w?  mem:pair        hidden  base=reg2  fixed_segment=ss
+    operand   rw?   gpr.sp:ssz      hidden
+    state     r?    gdtr
+    state     r?w?  CS.BASE LDTR.ATTR LDTR.BASE LDTR.LIMIT SS.BASE TR.ATTR
+    state     rw?   TR.BASE TR.LIMIT
+    encoding  REX.W FF /3  when amd_branch == 1
+    syntax intel=lcall  when operand_size != 32
+    syntax intel=call
+    syntax mem=-
+
+  form PTRp_IMMw  tags=far_xfer,fixed_base0,notsx,scalable,stackpush0  group=enclave_illegal,far_transfer
+    operand   r     ptr:p
+    operand   -     stackpush:pair  hidden
+    operand   r?w?  ip.branch       hidden
+    operand   r?w?  mem:pair        hidden  base=reg2  fixed_segment=ss
+    operand   rw?   gpr.sp:ssz      hidden
+    state     r?w?  CS.BASE SS.BASE
+    state     r     gdtr
+    state     rw?   LDTR.ATTR LDTR.BASE LDTR.LIMIT TR.ATTR TR.BASE TR.LIMIT
+    encoding  9A  when not64
+
+
+instruction CALL_NEAR  category=jump  requires=i86
+  syntax intel=call att=call{size}
+  state     r?w?  ssp
+
+  form GPRv  tags=fixed_base0,indirect_branch,mpx_prefix_able,scalable,stackpush0
+    operand   r   gpr:v        rm
+    operand   -   stackpush:v  hidden
+    operand   rw  ip.branch    hidden
+    operand   w   mem:v        hidden  base=reg3  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    state     r?w?  MSR.S_CET MSR.U_CET
+    encoding  FF /2  default_size=near_branch  hint_prefix=notrack
+
+  form MEMb_FEr2  tags=byteop,undocumented
+    operand   r   mem:u8        rm
+    operand   -   stackpush:16  hidden
+    operand   rw  ip            hidden
+    operand   w   mem:u8        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz    hidden
+    encoding  FE /2  when i86_aliases == 1
+
+  form GPR16_FEr2  tags=byteop,undocumented
+    operand   r   gpr.abcd:u16  rm
+    operand   -   stackpush:16  hidden
+    operand   rw  ip            hidden
+    operand   w   mem:u8        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz    hidden
+    encoding  FE /2  when i86_aliases == 1
+
+  form MEMv  tags=fixed_base1,indirect_branch,mpx_prefix_able,scalable,stackpush1
+    operand   r   mem:v        rm
+    operand   -   stackpush:v  hidden
+    operand   rw  ip.branch    hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    state     r?w?  MSR.S_CET MSR.U_CET
+    encoding  FF /2  default_size=near_branch  hint_prefix=notrack
+
+  form RELBRd  tags=fixed_base0,mpx_prefix_able,scalable,stackpush0
+    operand   r   rel:i32
+    operand   -   stackpush:v  hidden
+    operand   rw  ip.branch    hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    context   r?  MSR.S_CET MSR.U_CET
+    encoding  o64 E8  default_size=near_branch
+
+  form RELBRz  tags=fixed_base0,mpx_prefix_able,scalable,stackpush0
+    operand   r   rel:z
+    operand   -   stackpush:v  hidden
+    operand   rw  ip.branch    hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    context   r?  MSR.S_CET MSR.U_CET
+    encoding  E8  default_size=near_branch  when operand_size != 64
+
+
+instruction RET_FAR  category=jump  requires=i86  group=enclave_illegal  tags=far_xfer,fixed_base0,notsx,scalable,stackpop0
+  syntax att=lret{size}
+  syntax intel=retfq  when operand_size == 64
+  syntax intel=retf
+
+  form  group=enclave_illegal,far_return
+    operand   -    stackpop:pair  hidden
+    operand   w?   ip.branch      hidden
+    operand   r    mem:pair       hidden  base=reg2  fixed_segment=ss
+    operand   rw?  gpr.sp:ssz     hidden
+    encoding  CB
+    encoding  C9  alternate  when i86_aliases == 1
+
+  form IMMw  group=enclave_illegal,far_return
+    operand   r    imm:u16        imm
+    operand   -    stackpop:pair  hidden
+    operand   w?   ip.branch      hidden
+    operand   r    mem:pair       hidden  base=reg2  fixed_segment=ss
+    operand   rw?  gpr.sp:ssz     hidden
+    encoding  CA
+    encoding  C8  alternate  when i86_aliases == 1
+
+
+instruction RET_NEAR  category=jump  requires=i86  tags=fixed_base0,mpx_prefix_able,scalable,stackpop0
+  syntax intel=ret att=ret{size}
+  state     r?w?  ssp
+  context   r?  MSR.S_CET MSR.U_CET SGX.ENCLAVE
+
+  form
+    operand   -   stackpop:v  hidden
+    operand   w   ip.branch   hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    encoding  C3  default_size=near_branch
+    encoding  C1  alternate  default_size=near_branch  when i86_aliases == 1
+
+  form IMMw
+    operand   r   imm:u16     imm
+    operand   -   stackpop:v  hidden
+    operand   w   ip.branch   hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    encoding  C2  default_size=near_branch
+    encoding  C0  alternate  default_size=near_branch  when i86_aliases == 1

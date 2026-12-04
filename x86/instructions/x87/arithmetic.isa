@@ -1,0 +1,461 @@
+instruction F2XM1  category=fp_arithmetic  requires=x87  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    state     rw?  FTW
+    encoding  D9 F0
+
+
+instruction FABS  category=fp_sign  requires=x87  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    state     rw?  FTW
+    encoding  D9 E1
+
+
+instruction FADD  category=fp_arithmetic  requires=x87  tags=notsx
+  state     rw?  FTW
+
+  form MEMm64real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f64  rm
+    encoding  DC /0
+    syntax att=faddl
+
+  form MEMmem32real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f32  rm
+    encoding  D8 /0
+    syntax att=fadds
+
+  form ST0_X87
+    operand   rw?  st0:f80  implicit
+    operand   r    x87:f80  rm
+    encoding  D8 /0
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    encoding  DC /0
+
+
+instruction FADDP  category=fp_arithmetic  requires=x87  tags=notsx
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  DE /0
+
+
+instruction FCHS  category=fp_sign  requires=x87  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    state     rw?  FTW
+    encoding  D9 E0
+
+
+instruction FCOS  category=fp_arithmetic  requires=x87_387  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    state     rw?  FTW
+    encoding  D9 FF
+
+
+instruction FDIV  category=fp_arithmetic  requires=x87  tags=notsx
+  state     rw?  FTW
+
+  form ST0_MEMm64real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f64  rm
+    encoding  DC /6
+    syntax att=fdivl
+
+  form ST0_MEMmem32real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f32  rm
+    encoding  D8 /6
+    syntax att=fdivs
+
+  form ST0_X87
+    operand   rw?  st0:f80  implicit
+    operand   r    x87:f80  rm
+    encoding  D8 /6
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    encoding  DC /7
+    syntax att=fdivr
+
+
+instruction FDIVP  category=fp_arithmetic  requires=x87  tags=notsx
+  syntax att=fdivrp
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  DE /7
+
+
+instruction FDIVR  category=fp_arithmetic  requires=x87  tags=notsx
+  state     rw?  FTW
+
+  form ST0_MEMm64real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f64  rm
+    encoding  DC /7
+    syntax att=fdivrl
+
+  form ST0_MEMmem32real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f32  rm
+    encoding  D8 /7
+    syntax att=fdivrs
+
+  form ST0_X87
+    operand   rw?  st0:f80  implicit
+    operand   r    x87:f80  rm
+    encoding  D8 /7
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    encoding  DC /6
+    syntax att=fdiv
+
+
+instruction FDIVRP  category=fp_arithmetic  requires=x87  tags=notsx
+  syntax att=fdivp
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  DE /6
+
+
+instruction FIADD  category=fp_arithmetic  requires=x87  group=x87_memory  tags=notsx
+  syntax att=fiadds
+  state     rw?  FTW
+
+  form ST0_MEMmem16int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i16  rm
+    encoding  DE /0
+
+  form ST0_MEMmem32int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i32  rm
+    encoding  DA /0
+    syntax att=fiaddl
+
+
+instruction FIDIV  category=fp_arithmetic  requires=x87  group=x87_memory  tags=notsx
+  syntax att=fidivs
+  state     rw?  FTW
+
+  form ST0_MEMmem16int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i16  rm
+    encoding  DE /6
+
+  form ST0_MEMmem32int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i32  rm
+    encoding  DA /6
+    syntax att=fidivl
+
+
+instruction FIDIVR  category=fp_arithmetic  requires=x87  group=x87_memory  tags=notsx
+  syntax att=fidivrs
+  state     rw?  FTW
+
+  form ST0_MEMmem16int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i16  rm
+    encoding  DE /7
+
+  form ST0_MEMmem32int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i32  rm
+    encoding  DA /7
+    syntax att=fidivrl
+
+
+instruction FIMUL  category=fp_arithmetic  requires=x87  group=x87_memory  tags=notsx
+  syntax att=fimuls
+  state     rw?  FTW
+
+  form ST0_MEMmem16int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i16  rm
+    encoding  DE /1
+
+  form ST0_MEMmem32int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i32  rm
+    encoding  DA /1
+    syntax att=fimull
+
+
+instruction FISUB  category=fp_arithmetic  requires=x87  group=x87_memory  tags=notsx
+  syntax att=fisubs
+  state     rw?  FTW
+
+  form ST0_MEMmem16int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i16  rm
+    encoding  DE /4
+
+  form ST0_MEMmem32int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i32  rm
+    encoding  DA /4
+    syntax att=fisubl
+
+
+instruction FISUBR  category=fp_arithmetic  requires=x87  group=x87_memory  tags=notsx
+  syntax att=fisubrs
+  state     rw?  FTW
+
+  form ST0_MEMmem16int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i16  rm
+    encoding  DE /5
+
+  form ST0_MEMmem32int
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:i32  rm
+    encoding  DA /5
+    syntax att=fisubrl
+
+
+instruction FMUL  category=fp_arithmetic  requires=x87  tags=notsx
+  state     rw?  FTW
+
+  form ST0_MEMm64real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f64  rm
+    encoding  DC /1
+    syntax att=fmull
+
+  form ST0_MEMmem32real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f32  rm
+    encoding  D8 /1
+    syntax att=fmuls
+
+  form ST0_X87
+    operand   rw?  st0:f80  implicit
+    operand   r    x87:f80  rm
+    encoding  D8 /1
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    encoding  DC /1
+
+
+instruction FMULP  category=fp_arithmetic  requires=x87  tags=notsx
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  DE /1
+
+
+instruction FPATAN  category=fp_arithmetic  requires=x87  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    operand   rw?  st1:f80  hidden
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  D9 F3
+
+
+instruction FPREM  category=fp_arithmetic  requires=x87  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    operand   r    st1:f80  hidden
+    state     rw?  FTW
+    encoding  D9 F8
+
+
+instruction FPREM1  category=fp_arithmetic  requires=x87_387  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    operand   r    st1:f80  hidden
+    state     rw?  FTW
+    encoding  D9 F5
+
+
+instruction FPTAN  category=fp_arithmetic  requires=x87  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    operand   w?   st1:f80  hidden
+    state     -    x87push
+    state     rw?  FTW
+    encoding  D9 F2
+
+
+instruction FRNDINT  category=fp_convert  requires=x87  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    state     rw?  FTW
+    encoding  D9 FC
+
+
+instruction FSCALE  category=fp_arithmetic  requires=x87  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    operand   r    st1:f80  hidden
+    state     rw?  FTW
+    encoding  D9 FD
+
+
+instruction FSIN  category=fp_arithmetic  requires=x87_387  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    state     rw?  FTW
+    encoding  D9 FE
+
+
+instruction FSINCOS  category=fp_arithmetic  requires=x87_387  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    operand   w?   st1:f80  hidden
+    state     -    x87push
+    state     rw?  FTW
+    encoding  D9 FB
+
+
+instruction FSQRT  category=fp_arithmetic  requires=x87  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    state     rw?  FTW
+    encoding  D9 FA
+
+
+instruction FSUB  category=fp_arithmetic  requires=x87  tags=notsx
+  state     rw?  FTW
+
+  form ST0_MEMm64real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f64  rm
+    encoding  DC /4
+    syntax att=fsubl
+
+  form ST0_MEMmem32real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f32  rm
+    encoding  D8 /4
+    syntax att=fsubs
+
+  form ST0_X87
+    operand   rw?  st0:f80  implicit
+    operand   r    x87:f80  rm
+    encoding  D8 /4
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    encoding  DC /5
+    syntax att=fsubr
+
+
+instruction FSUBP  category=fp_arithmetic  requires=x87  tags=notsx
+  syntax att=fsubrp
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  DE /5
+
+
+instruction FSUBR  category=fp_arithmetic  requires=x87  tags=notsx
+  state     rw?  FTW
+
+  form ST0_MEMm64real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f64  rm
+    encoding  DC /5
+    syntax att=fsubrl
+
+  form ST0_MEMmem32real  group=x87_memory
+    operand   rw?  st0:f80  hidden
+    operand   r    mem:f32  rm
+    encoding  D8 /5
+    syntax att=fsubrs
+
+  form ST0_X87
+    operand   rw?  st0:f80  implicit
+    operand   r    x87:f80  rm
+    encoding  D8 /5
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    encoding  DC /4
+    syntax att=fsub
+
+
+instruction FSUBRP  category=fp_arithmetic  requires=x87  tags=notsx
+  syntax att=fsubp
+
+  form X87_ST0
+    operand   rw?  x87:f80  rm
+    operand   r    st0:f80  implicit
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  DE /4
+
+
+instruction FXTRACT  category=fp_arithmetic  requires=x87  tags=notsx
+
+  form
+    operand   rw?  st0:f80  hidden
+    operand   -    st1:f80  hidden
+    state     -    x87push
+    state     rw?  FTW
+    encoding  D9 F4
+
+
+instruction FYL2X  category=fp_arithmetic  requires=x87  tags=notsx
+
+  form
+    operand   r    st0:f80  hidden
+    operand   rw?  st1:f80  hidden
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  D9 F1
+
+
+instruction FYL2XP1  category=fp_arithmetic  requires=x87  tags=notsx
+
+  form
+    operand   r    st0:f80  hidden
+    operand   rw?  st1:f80  hidden
+    state     -    x87pop
+    state     rw?  FTW
+    encoding  D9 F9

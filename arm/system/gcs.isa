@@ -1,0 +1,132 @@
+register GCSCR_EL1  bits=64  file=sysreg  number=0xc128  kind=system  access=rw  => gcs
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_clear(HFGRTR_EL2.nGCS_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r                  when SCR_EL3.GCSEn == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_clear(HFGWTR_EL2.nGCS_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_clear(HFGWTR_EL2.nGCS_EL1) &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0  when SCR_EL3.GCSEn == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when SCR_EL3.GCSEn == 0 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL2      access=w                  when SCR_EL3.GCSEn == 0
+
+register GCSCR_EL1.STREn     bits=1  at=GCSCR_EL1@9
+register GCSCR_EL1.PUSHMEn   bits=1  at=GCSCR_EL1@8
+register GCSCR_EL1.EXLOCKEN  bits=1  at=GCSCR_EL1@6
+register GCSCR_EL1.RVCHKEN   bits=1  at=GCSCR_EL1@5
+register GCSCR_EL1.PCRSEL    bits=1  at=GCSCR_EL1@0
+
+register GCSCR_EL2  bits=64  file=sysreg  number=0xe128  kind=system  access=rw  => gcs
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system_trap     to=EL3  mode=EL2  when SCR_EL3.GCSEn == 0
+
+register GCSCR_EL2.STREn     bits=1  at=GCSCR_EL2@9
+register GCSCR_EL2.PUSHMEn   bits=1  at=GCSCR_EL2@8
+register GCSCR_EL2.EXLOCKEN  bits=1  at=GCSCR_EL2@6
+register GCSCR_EL2.RVCHKEN   bits=1  at=GCSCR_EL2@5
+register GCSCR_EL2.PCRSEL    bits=1  at=GCSCR_EL2@0
+
+register GCSCR_EL3  bits=64  file=sysreg  number=0xf128  kind=system  access=rw
+  raise unknown_reason            => gcs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system_trap     mode=EL3
+                        to=EL3  access=w
+                                  => fgwte3  when FGWTE3_EL3.GCSCR_EL3 == 1
+
+register GCSCR_EL3.STREn     bits=1  at=GCSCR_EL3@9
+register GCSCR_EL3.PUSHMEn   bits=1  at=GCSCR_EL3@8
+register GCSCR_EL3.EXLOCKEN  bits=1  at=GCSCR_EL3@6
+register GCSCR_EL3.RVCHKEN   bits=1  at=GCSCR_EL3@5
+register GCSCR_EL3.PCRSEL    bits=1  at=GCSCR_EL3@0
+
+register GCSCRE0_EL1  bits=64  file=sysreg  number=0xc12a  kind=system  access=rw  => gcs
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_clear(HFGRTR_EL2.nGCS_EL0)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_clear(HFGWTR_EL2.nGCS_EL0)
+  raise system_trap     to=EL3  mode=EL1,EL2            when SCR_EL3.GCSEn == 0
+
+register GCSCRE0_EL1.nTR      bits=1  at=GCSCRE0_EL1@10
+register GCSCRE0_EL1.STREn    bits=1  at=GCSCRE0_EL1@9
+register GCSCRE0_EL1.PUSHMEn  bits=1  at=GCSCRE0_EL1@8
+register GCSCRE0_EL1.RVCHKEN  bits=1  at=GCSCRE0_EL1@5
+register GCSCRE0_EL1.PCRSEL   bits=1  at=GCSCRE0_EL1@0
+
+register GCSPR_EL0  bits=64  file=sysreg  number=0xd929  kind=system  access=rw  => gcs
+  raise system_trap     to=EL1  mode=EL0          access=r  when GCSCRE0_EL1.nTR == 0
+  raise system_trap     to=EL2  mode=EL0          access=r  when fgt_clear(HFGRTR_EL2.nGCS_EL0) & !in_host
+  raise system_trap     to=EL2  mode=EL1          access=r  when fgt_clear(HFGRTR_EL2.nGCS_EL0)
+  raise system_trap     to=EL3  mode=EL0,EL1,EL2  access=r  when SCR_EL3.GCSEn == 0
+  raise unknown_reason          mode=EL0          access=w
+  raise system_trap     to=EL2  mode=EL1          access=w  when fgt_clear(HFGWTR_EL2.nGCS_EL0)
+  raise system_trap     to=EL3  mode=EL1,EL2      access=w  when SCR_EL3.GCSEn == 0
+
+register GCSPR_EL0.PTR[63:3]  bits=61  at=GCSPR_EL0@3
+
+register GCSPR_EL1  bits=64  file=sysreg  number=0xc129  kind=system  access=rw  => gcs
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_clear(HFGRTR_EL2.nGCS_EL1)
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r                  when SCR_EL3.GCSEn == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_clear(HFGWTR_EL2.nGCS_EL1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_clear(HFGWTR_EL2.nGCS_EL1) &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0  when SCR_EL3.GCSEn == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when SCR_EL3.GCSEn == 0 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL2      access=w                  when SCR_EL3.GCSEn == 0
+
+register GCSPR_EL1.PTR[63:3]  bits=61  at=GCSPR_EL1@3
+
+register GCSPR_EL2  bits=64  file=sysreg  number=0xe129  kind=system  access=rw  => gcs
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system_trap     to=EL3  mode=EL2  when SCR_EL3.GCSEn == 0
+
+register GCSPR_EL2.PTR[63:3]  bits=61  at=GCSPR_EL2@3
+
+register GCSPR_EL3  bits=64  file=sysreg  number=0xf129  kind=system  access=rw
+  raise unknown_reason            => gcs == 0
+  raise unknown_reason  mode=EL0,EL1,EL2
+  raise system_trap     mode=EL3
+                        to=EL3  access=w
+                                  => fgwte3  when FGWTE3_EL3.GCSPR_EL3 == 1
+
+register GCSPR_EL3.PTR[63:3]  bits=61  at=GCSPR_EL3@3
+
+register GCSCR_EL12  bits=64  at=GCSCR_EL1@0  file=sysreg  number=0xe928  kind=system  access=rw  => gcs
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=r                  when HCR_EL2.E2H == 1 & SCR_EL3.GCSEn == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 &
+                                                                             (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0  when HCR_EL2.E2H == 1 & SCR_EL3.GCSEn == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.nH == 0 & SCR_EL3.GCSEn == 0
+  raise system_trap     to=EL3  mode=EL3                => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0
+
+register GCSCR_EL12.STREn     bits=1  at=GCSCR_EL12@9
+register GCSCR_EL12.PUSHMEn   bits=1  at=GCSCR_EL12@8
+register GCSCR_EL12.EXLOCKEN  bits=1  at=GCSCR_EL12@6
+register GCSCR_EL12.RVCHKEN   bits=1  at=GCSCR_EL12@5
+register GCSCR_EL12.PCRSEL    bits=1  at=GCSCR_EL12@0
+
+register GCSPR_EL12  bits=64  at=GCSPR_EL1@0  file=sysreg  number=0xe929  kind=system  access=rw  => gcs
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=r                  when HCR_EL2.E2H == 1 & SCR_EL3.GCSEn == 0
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 &
+                                                                             (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0  when HCR_EL2.E2H == 1 & SCR_EL3.GCSEn == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.nH == 0 & SCR_EL3.GCSEn == 0
+  raise system_trap     to=EL3  mode=EL3                => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0
+
+register GCSPR_EL12.PTR[63:3]  bits=61  at=GCSPR_EL12@3

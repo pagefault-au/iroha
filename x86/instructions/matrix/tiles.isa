@@ -1,0 +1,346 @@
+instruction LDTILECFG  category=configuration  requires=amx_tile_base  tags=notsx
+  syntax mem=-
+  state     w   TILECFG tmm0 tmm1 tmm2 tmm3 tmm4 tmm5 tmm6 tmm7
+  state     w?  bsr0
+
+  form MEM  group=amx_e1
+    operand   r  mem:tilecfg  rm
+    encoding  VEX.L0.NP.0F38.W0 49 /0
+
+  form MEM_APX  requires=apx_f_amx_base  group=amx_e1_evex
+    operand   r  mem:tilecfg  rm
+    encoding  EVEX.L0.NP.0F38.W0 49 /0
+
+
+instruction STTILECFG  category=configuration  requires=amx_tile_base  tags=notsx
+  syntax mem=-
+  state     r  TILECFG
+
+  form MEM  group=amx_e2
+    operand   w  mem:tilecfg  rm
+    encoding  VEX.L0.66.0F38.W0 49 /0
+
+  form MEM_APX  requires=apx_f_amx_base  group=amx_e2_evex
+    operand   w  mem:tilecfg  rm
+    encoding  EVEX.L0.66.0F38.W0 49 /0
+
+
+instruction TCMMIMFP16PS  category=fp_arithmetic  requires=amx_complex  tags=no_reg_match,notsx
+
+  form TMMf32_TMM2f16_TMM2f16
+    operand   r?w  tmm:tile<f32>    reg
+    operand   r?   tmm:tile<f16x2>  rm
+    operand   r?   tmm:tile<f16x2>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.66.0F38.W0 6C /r  rules=tile_registers
+
+
+instruction TCMMRLFP16PS  category=fp_arithmetic  requires=amx_complex  tags=no_reg_match,notsx
+
+  form TMMf32_TMM2f16_TMM2f16
+    operand   r?w  tmm:tile<f32>    reg
+    operand   r?   tmm:tile<f16x2>  rm
+    operand   r?   tmm:tile<f16x2>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.NP.0F38.W0 6C /r  rules=tile_registers
+
+
+instruction TCVTROWD2PS  category=fp_convert  requires=amx_avx512  tags=notsx  when x == 0
+  state     rw  TILECFG
+
+  form ZMMf32_TMMu32_GPR32u32
+    operand   w   zmm:[16]f32    reg
+    operand   r?  tmm:tile<u32>  rm
+    operand   r   gpr:u32        vvvv
+    encoding  EVEX.512.F3.0F38.W0 4A /r
+
+  form ZMMf32_TMMu32_IMM8  group=amx_e7_evex
+    operand   w   zmm:[16]f32    reg
+    operand   r?  tmm:tile<u32>  rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.512.F3.0F3A.W0 07 /r
+
+
+instruction TCVTROWPS2BF16H  category=fp_convert  requires=amx_avx512  tags=notsx  when x == 0
+  state     rw  TILECFG
+
+  form ZMMbf16_TMMf32_GPR32u32
+    operand   w   zmm:[16]bf16   reg  stride=32  at=16
+    operand   r?  tmm:tile<f32>  rm
+    operand   r   gpr:u32        vvvv
+    encoding  EVEX.512.F2.0F38.W0 6D /r
+
+  form ZMMbf16_TMMf32_IMM8  group=amx_e7_evex
+    operand   w   zmm:[16]bf16   reg  stride=32  at=16
+    operand   r?  tmm:tile<f32>  rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.512.F2.0F3A.W0 07 /r
+
+
+instruction TCVTROWPS2BF16L  category=fp_convert  requires=amx_avx512  tags=notsx  when x == 0
+  state     rw  TILECFG
+
+  form ZMMbf16_TMMf32_GPR32u32
+    operand   w   zmm:[16]bf16   reg  stride=32
+    operand   r?  tmm:tile<f32>  rm
+    operand   r   gpr:u32        vvvv
+    encoding  EVEX.512.F3.0F38.W0 6D /r
+
+  form ZMMbf16_TMMf32_IMM8  group=amx_e7_evex
+    operand   w   zmm:[16]bf16   reg  stride=32
+    operand   r?  tmm:tile<f32>  rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.512.F3.0F3A.W0 77 /r
+
+
+instruction TCVTROWPS2PHH  category=fp_convert  requires=amx_avx512  tags=notsx  when x == 0
+  state     rw  TILECFG
+
+  form ZMMf16_TMMf32_GPR32u32
+    operand   w   zmm:[16]f16    reg  stride=32  at=16
+    operand   r?  tmm:tile<f32>  rm
+    operand   r   gpr:u32        vvvv
+    encoding  EVEX.512.NP.0F38.W0 6D /r
+
+  form ZMMf16_TMMf32_IMM8  group=amx_e7_evex
+    operand   w   zmm:[16]f16    reg  stride=32  at=16
+    operand   r?  tmm:tile<f32>  rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.512.NP.0F3A.W0 07 /r
+
+
+instruction TCVTROWPS2PHL  category=fp_convert  requires=amx_avx512  tags=notsx  when x == 0
+  state     rw  TILECFG
+
+  form ZMMf16_TMMf32_GPR32u32
+    operand   w   zmm:[16]f16    reg  stride=32
+    operand   r?  tmm:tile<f32>  rm
+    operand   r   gpr:u32        vvvv
+    encoding  EVEX.512.66.0F38.W0 6D /r
+
+  form ZMMf16_TMMf32_IMM8  group=amx_e7_evex
+    operand   w   zmm:[16]f16    reg  stride=32
+    operand   r?  tmm:tile<f32>  rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.512.F2.0F3A.W0 77 /r
+
+
+instruction TDPBF16PS  category=fp_arithmetic  requires=amx_bf16  group=amx_e4  tags=no_reg_match,notsx
+
+  form TMMf32_TMM2bf16_TMM2bf16
+    operand   r?w  tmm:tile<f32>     reg
+    operand   r?   tmm:tile<bf16x2>  rm
+    operand   r?   tmm:tile<bf16x2>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.F3.0F38.W0 5C /r  rules=tile_registers
+
+
+instruction TDPBF8PS  category=fp_arithmetic  requires=amx_fp8  tags=fixed_rounding_rne,no_reg_match,notsx
+
+  form TMMf32_TMM4bf8_TMM4bf8
+    operand   r?w  tmm:tile<f32>    reg
+    operand   r?   tmm:tile<bf8x4>  rm
+    operand   r?   tmm:tile<bf8x4>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.NP.MAP5.W0 FD /r  rules=tile_registers
+
+
+instruction TDPBHF8PS  category=fp_arithmetic  requires=amx_fp8  tags=fixed_rounding_rne,no_reg_match,notsx
+
+  form TMMf32_TMM4bf8_TMM4hf8
+    operand   r?w  tmm:tile<f32>    reg
+    operand   r?   tmm:tile<bf8x4>  rm
+    operand   r?   tmm:tile<hf8x4>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.F2.MAP5.W0 FD /r  rules=tile_registers
+
+
+instruction TDPBSSD  category=multiply  requires=amx_int8  tags=no_reg_match,notsx
+
+  form TMMi32_TMM4i8_TMM4i8
+    operand   r?w  tmm:tile<i32>   reg
+    operand   r?   tmm:tile<i8x4>  rm
+    operand   r?   tmm:tile<i8x4>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.F2.0F38.W0 5E /r  rules=tile_registers
+
+
+instruction TDPBSUD  category=multiply  requires=amx_int8  tags=no_reg_match,notsx
+
+  form TMMi32_TMM4i8_TMM4u8
+    operand   r?w  tmm:tile<i32>   reg
+    operand   r?   tmm:tile<i8x4>  rm
+    operand   r?   tmm:tile<u8x4>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.F3.0F38.W0 5E /r  rules=tile_registers
+
+
+instruction TDPBUSD  category=multiply  requires=amx_int8  tags=no_reg_match,notsx
+
+  form TMMi32_TMM4u8_TMM4i8
+    operand   r?w  tmm:tile<i32>   reg
+    operand   r?   tmm:tile<u8x4>  rm
+    operand   r?   tmm:tile<i8x4>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.66.0F38.W0 5E /r  rules=tile_registers
+
+
+instruction TDPBUUD  category=multiply  requires=amx_int8  tags=no_reg_match,notsx
+
+  form TMMu32_TMM4u8_TMM4u8
+    operand   r?w  tmm:tile<u32>   reg
+    operand   r?   tmm:tile<u8x4>  rm
+    operand   r?   tmm:tile<u8x4>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.NP.0F38.W0 5E /r  rules=tile_registers
+
+
+instruction TDPFP16PS  category=fp_arithmetic  requires=amx_fp16  group=amx_e4  tags=no_reg_match,notsx
+
+  form TMMf32_TMM2f16_TMM2f16
+    operand   r?w  tmm:tile<f32>    reg
+    operand   r?   tmm:tile<f16x2>  rm
+    operand   r?   tmm:tile<f16x2>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.F2.0F38.W0 5C /r  rules=tile_registers
+
+
+instruction TDPHBF8PS  category=fp_arithmetic  requires=amx_fp8  tags=fixed_rounding_rne,no_reg_match,notsx
+
+  form TMMf32_TMM4hf8_TMM4bf8
+    operand   r?w  tmm:tile<f32>    reg
+    operand   r?   tmm:tile<hf8x4>  rm
+    operand   r?   tmm:tile<bf8x4>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.F3.MAP5.W0 FD /r  rules=tile_registers
+
+
+instruction TDPHF8PS  category=fp_arithmetic  requires=amx_fp8  tags=fixed_rounding_rne,no_reg_match,notsx
+
+  form TMMf32_TMM4hf8_TMM4hf8
+    operand   r?w  tmm:tile<f32>    reg
+    operand   r?   tmm:tile<hf8x4>  rm
+    operand   r?   tmm:tile<hf8x4>  vvvv
+    state     rw  TILECFG
+    encoding  VEX.L0.66.MAP5.W0 FD /r  rules=tile_registers
+
+
+instruction TILELOADD  category=load  requires=amx_tile  tags=notsx,special_agen_required  when rm == 4
+  state     rw  TILECFG
+
+  form TMMu32_MEMu32
+    operand   r?w?  tmm:tile<u32>       reg
+    operand   r?    mem:tile_rows<u32>  rm  width_source=reg0
+    encoding  VEX.L0.F2.0F38.W0 4B /r
+
+  form TMMu32_MEMu32_APX  requires=apx_f_amx
+    operand   r?w?  tmm:tile<u32>       reg
+    operand   r?    mem:tile_rows<u32>  rm  width_source=reg0
+    encoding  EVEX.L0.F2.0F38.W0 4B /r
+    syntax mem=-
+
+
+instruction TILELOADDRS  category=load  requires=amx_movrs  tags=notsx,special_agen_required  when rm == 4
+  state     rw  TILECFG
+
+  form TMMu32_MEMu32
+    operand   r?w?  tmm:tile<u32>       reg
+    operand   r?    mem:tile_rows<u32>  rm  width_source=reg0
+    encoding  VEX.L0.F2.0F38.W0 4A /r
+
+  form TMMu32_MEMu32_APX  requires=apx_f_amx_movrs
+    operand   r?w?  tmm:tile<u32>       reg
+    operand   r?    mem:tile_rows<u32>  rm  width_source=reg0
+    encoding  EVEX.L0.F2.0F38.W0 4A /r
+    syntax mem=-
+
+
+instruction TILELOADDRST1  category=load  requires=amx_movrs  tags=notsx,special_agen_required  when rm == 4
+  state     rw  TILECFG
+
+  form TMMu32_MEMu32
+    operand   r?w?  tmm:tile<u32>       reg
+    operand   r?    mem:tile_rows<u32>  rm  width_source=reg0
+    encoding  VEX.L0.66.0F38.W0 4A /r
+
+  form TMMu32_MEMu32_APX  requires=apx_f_amx_movrs
+    operand   r?w?  tmm:tile<u32>       reg
+    operand   r?    mem:tile_rows<u32>  rm  width_source=reg0
+    encoding  EVEX.L0.66.0F38.W0 4A /r
+    syntax mem=-
+
+
+instruction TILELOADDT1  category=load  requires=amx_tile  tags=notsx,special_agen_required  when rm == 4
+  state     rw  TILECFG
+
+  form TMMu32_MEMu32
+    operand   r?w?  tmm:tile<u32>       reg
+    operand   r?    mem:tile_rows<u32>  rm  width_source=reg0
+    encoding  VEX.L0.66.0F38.W0 4B /r
+
+  form TMMu32_MEMu32_APX  requires=apx_f_amx
+    operand   r?w?  tmm:tile<u32>       reg
+    operand   r?    mem:tile_rows<u32>  rm  width_source=reg0
+    encoding  EVEX.L0.66.0F38.W0 4B /r
+    syntax mem=-
+
+
+instruction TILEMOVROW  category=move  requires=ace_1  tags=notsx
+
+  form TMMu32_ZMMu32_GPR32u32  group=ace_e6
+    operand   rw  tmm:tile<u32>  reg
+    operand   r?  zmm:[16]u32    rm
+    operand   r   gpr:u32        vvvv
+    state     rw?  TILECFG
+    encoding  EVEX.512.66.0F38.W1 4A /r
+
+  form TMMu32_ZMMu32_IMM8  group=ace_e1
+    operand   rw  tmm:tile<u32>  reg
+    operand   r?  zmm:[16]u32    rm
+    operand   r   imm:u8         imm
+    state     rw?  TILECFG
+    encoding  EVEX.512.66.0F3A.W1 07 /r
+
+  form ZMMu8_TMMu8_GPR32u32  requires=amx_avx512
+    operand   w   zmm:[64]u8    reg
+    operand   r?  tmm:tile<u8>  rm
+    operand   r   gpr:u32       vvvv
+    state     rw  TILECFG
+    encoding  EVEX.512.66.0F38.W0 4A /r  when x == 0
+
+  form ZMMu8_TMMu8_IMM8  requires=amx_avx512  group=amx_e7_evex
+    operand   w   zmm:[64]u8    reg
+    operand   r?  tmm:tile<u8>  rm
+    operand   r   imm:u8        imm
+    state     rw  TILECFG
+    encoding  EVEX.512.66.0F3A.W0 07 /r  when x == 0
+
+
+instruction TILERELEASE  category=configuration  requires=amx_tile_base  group=amx_e6  tags=notsx
+
+  form
+    state     w  TILECFG tmm0 tmm1 tmm2 tmm3 tmm4 tmm5 tmm6 tmm7
+    encoding  VEX.L0.NP.0F38.W0 49 C0
+
+
+instruction TILESTORED  category=store  requires=amx_tile  tags=notsx,special_agen_required  when rm == 4
+  state     rw  TILECFG
+
+  form MEMu32_TMMu32
+    operand   w?  mem:tile_rows<u32>  rm  width_source=reg0
+    operand   r?  tmm:tile<u32>       reg
+    encoding  VEX.L0.F3.0F38.W0 4B /r
+
+  form MEMu32_TMMu32_APX  requires=apx_f_amx
+    operand   w?  mem:tile_rows<u32>  rm  width_source=reg0
+    operand   r?  tmm:tile<u32>       reg
+    encoding  EVEX.L0.F3.0F38.W0 4B /r
+    syntax mem=-
+
+
+instruction TILEZERO  category=move  requires=amx_tile_base  group=amx_e5  tags=notsx
+
+  form TMMu32
+    operand   w  tmm:tile<u32>  reg
+    state     rw  TILECFG
+    encoding  VEX.L0.F2.0F38.W0 49 /r  when mod == 3 & rm == 0

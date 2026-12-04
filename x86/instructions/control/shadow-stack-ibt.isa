@@ -1,0 +1,137 @@
+instruction CLRSSBSY  category=cfi  requires=cet  group=supervisor_shadow_stack,fred_legacy,ring0  flags=carry_only
+  syntax mem=-
+
+  form MEMu64
+    operand   rw  mem:u64  rm
+    state     w  ssp
+    encoding  F3 0F AE /6
+
+
+instruction ENDBR32  category=cfi  requires=ibt
+
+  form
+    noop when mode64
+    state     r     CPL cr4
+    state     r?w?  MSR.S_CET MSR.U_CET
+    encoding  F3 0F 1E FB
+
+
+instruction ENDBR64  category=cfi  requires=ibt
+
+  form
+    noop when !mode64
+    state     r     CPL cr4
+    state     r?w?  MSR.S_CET MSR.U_CET
+    encoding  F3 0F 1E FA
+
+
+instruction INCSSPD  category=cfi  requires=cet
+
+  form GPR32u8
+    operand   r   gpr:[4]u8  rm
+    operand   rw  ssp:u64    hidden
+    encoding  F3 W0 0F AE /5
+
+
+instruction INCSSPQ  category=cfi  requires=cet
+
+  form GPR64u8
+    operand   r   gpr:[8]u8  rm
+    operand   rw  ssp:u64    hidden
+    encoding  F3 REX.W 0F AE /5
+
+
+instruction RDSSPD  category=cfi  requires=cet  ud=-
+
+  form GPR32u32  group=-
+    operand   w?  gpr:u32  rm
+    operand   r?  ssp:u64  hidden
+    state     r   CPL cr4
+    state     r?  MSR.S_CET MSR.U_CET
+    encoding  F3 W0 0F 1E /1  when feature.cet == 1
+
+
+instruction RDSSPQ  category=cfi  requires=cet  ud=-
+
+  form GPR64u64  group=-
+    operand   w?  gpr:u64  rm
+    operand   r?  ssp:u64  hidden
+    state     r   CPL cr4
+    state     r?  MSR.S_CET MSR.U_CET
+    encoding  F3 REX.W 0F 1E /1  when feature.cet == 1
+
+
+instruction RSTORSSP  category=cfi  requires=cet  flags=carry_only
+  syntax mem=-
+
+  form MEMu64
+    operand   rw   mem:u64  rm
+    operand   r?w  ssp:u64  hidden
+    encoding  F3 0F 01 /5
+
+
+instruction SAVEPREVSSP  category=cfi  requires=cet  flags=test.B
+
+  form
+    operand   rw  ssp:u64  hidden
+    encoding  F3 0F 01 EA
+
+
+instruction SETSSBSY  category=cfi  requires=cet  group=supervisor_shadow_stack,fred_legacy,ring0
+
+  form
+    state     r  MSR.PL0_SSP
+    state     w  ssp
+    encoding  F3 0F 01 E8
+
+
+instruction WRSSD  category=cfi  requires=cet  group=cet_enabled,shadow_stack_writes
+
+  form MEMu32_GPR32u32
+    operand   w  mem:u32  rm
+    operand   r  gpr:u32  reg
+    encoding  NP W0 0F38 F6 /r
+
+  form MEMu32_GPR32u32_APX  requires=apx_f_cet  group=apx_evex_cet_wrss
+    operand   w  mem:u32  rm
+    operand   r  gpr:u32  reg
+    encoding  EVEX.L0.NP.MAP4.W0.ND0.NF0 66 /r
+
+
+instruction WRSSQ  category=cfi  requires=cet  group=cet_enabled,shadow_stack_writes
+
+  form MEMu64_GPR64u64
+    operand   w  mem:u64  rm
+    operand   r  gpr:u64  reg
+    encoding  NP REX.W 0F38 F6 /r
+
+  form MEMu64_GPR64u64_APX  requires=apx_f_cet  group=apx_evex_cet_wrss
+    operand   w  mem:u64  rm
+    operand   r  gpr:u64  reg
+    encoding  EVEX.L0.NP.MAP4.W1.ND0.NF0 66 /r
+
+
+instruction WRUSSD  category=cfi  requires=cet  group=cet_enabled,ring0
+
+  form MEMu32_GPR32u32
+    operand   w  mem:u32  rm
+    operand   r  gpr:u32  reg
+    encoding  66 W0 0F38 F5 /r
+
+  form MEMu32_GPR32u32_APX  requires=apx_f_cet  group=apx_evex_cet_wruss,ring0
+    operand   w  mem:u32  rm
+    operand   r  gpr:u32  reg
+    encoding  EVEX.L0.66.MAP4.W0.ND0.NF0 65 /r
+
+
+instruction WRUSSQ  category=cfi  requires=cet  group=cet_enabled,ring0
+
+  form MEMu64_GPR64u64
+    operand   w  mem:u64  rm
+    operand   r  gpr:u64  reg
+    encoding  66 REX.W 0F38 F5 /r
+
+  form MEMu64_GPR64u64_APX  requires=apx_f_cet  group=apx_evex_cet_wruss,ring0
+    operand   w  mem:u64  rm
+    operand   r  gpr:u64  reg
+    encoding  EVEX.L0.66.MAP4.W1.ND0.NF0 65 /r

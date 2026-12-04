@@ -1,0 +1,65 @@
+instruction CM.PUSH  category=stack  requires=zcmp  group=store
+
+  form
+    operand   r   imm:u4       c_rlist
+    operand   r   imm:u8       c_spimm
+    operand   w   mem          base=reg0  hidden
+    operand   rw  gpr.sp:xlen  hidden
+    state     r?  x1 x8 x9 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27
+    encoding  101 11000 c_rlist c_spimm 10  rules=c_register_list
+
+
+instruction CM.POP  category=stack  requires=zcmp
+
+  form
+    operand   r   imm:u4       c_rlist
+    operand   r   imm:u8       c_spimm
+    operand   r   mem          base=reg0  hidden
+    operand   rw  gpr.sp:xlen  hidden
+    state     w?  x1 x8 x9 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27
+    encoding  101 11010 c_rlist c_spimm 10  rules=c_register_list
+
+
+instruction CM.POPRETZ  category=stack  requires=zcmp
+
+  form
+    operand   r   imm:u4       c_rlist
+    operand   r   imm:u8       c_spimm
+    operand   r   mem          base=reg0  hidden
+    operand   rw  gpr.sp:xlen  hidden
+    operand   w   gpr.a0:xlen  hidden
+    operand   w   pc:xlen      hidden
+    state     w?  x1 x8 x9 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27
+    encoding  101 11100 c_rlist c_spimm 10  rules=c_register_list
+
+
+instruction CM.POPRET  category=stack  requires=zcmp
+
+  form
+    operand   r   imm:u4       c_rlist
+    operand   r   imm:u8       c_spimm
+    operand   r   mem          base=reg0  hidden
+    operand   rw  gpr.sp:xlen  hidden
+    operand   w   pc:xlen      hidden
+    state     w?  x1 x8 x9 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27
+    encoding  101 11110 c_rlist c_spimm 10  rules=c_register_list
+
+
+instruction CM.MVSA01  category=move  requires=zcmp
+
+  form  group=-
+    operand   w  gpr:xlen     c_sreg1
+    operand   w  gpr:xlen     c_sreg2
+    operand   r  gpr.a0:xlen  hidden
+    operand   r  gpr.a1:xlen  hidden
+    encoding  101 011 c_sreg1 01 c_sreg2 10  rules=c_same_saved
+
+
+instruction CM.MVA01S  category=move  requires=zcmp
+
+  form  group=-
+    operand   r  gpr:xlen     c_sreg1
+    operand   r  gpr:xlen     c_sreg2
+    operand   w  gpr.a0:xlen  hidden
+    operand   w  gpr.a1:xlen  hidden
+    encoding  101 011 c_sreg1 11 c_sreg2 10

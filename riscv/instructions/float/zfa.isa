@@ -1,0 +1,305 @@
+instruction FLI.S  category=fp_move  requires=zfa
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  imm:u5   fli
+    encoding  1111000 00001 rs1 000 rd 1010011
+
+
+instruction FMINM.S  category=fp_compare  requires=zfa  flags=fp_invalid
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    encoding  0010100 rs2 rs1 010 rd 1010011
+
+
+instruction FMAXM.S  category=fp_compare  requires=zfa  flags=fp_invalid
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  fpr:f32  rs2
+    encoding  0010100 rs2 rs1 011 rd 1010011
+
+
+instruction FROUND.S  category=fp_convert  requires=zfa  flags=fp_invalid
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  0100000 00100 rs1 rm rd 1010011
+    alias fround.s  when dynamic_rounding
+
+
+instruction FROUNDNX.S  category=fp_convert  requires=zfa  flags=fp_to_integer
+
+  form
+    operand   w  fpr:f32  rd
+    operand   r  fpr:f32  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  0100000 00101 rs1 rm rd 1010011
+    alias froundnx.s  when dynamic_rounding
+
+
+instruction FLEQ.S  category=fp_compare  requires=zfa  flags=fp_invalid
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f32   rs1
+    operand   r  fpr:f32   rs2
+    encoding  1010000 rs2 rs1 100 rd 1010011
+
+
+instruction FLTQ.S  category=fp_compare  requires=zfa  flags=fp_invalid
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f32   rs1
+    operand   r  fpr:f32   rs2
+    encoding  1010000 rs2 rs1 101 rd 1010011
+
+
+instruction FLI.D  category=fp_move  requires=zfa_d
+
+  form
+    operand   w  fpr:f64  rd
+    operand   r  imm:u5   fli
+    encoding  1111001 00001 rs1 000 rd 1010011
+
+
+instruction FMINM.D  category=fp_compare  requires=zfa_d  flags=fp_invalid
+
+  form
+    operand   w  fpr:f64  rd
+    operand   r  fpr:f64  rs1
+    operand   r  fpr:f64  rs2
+    encoding  0010101 rs2 rs1 010 rd 1010011
+
+
+instruction FMAXM.D  category=fp_compare  requires=zfa_d  flags=fp_invalid
+
+  form
+    operand   w  fpr:f64  rd
+    operand   r  fpr:f64  rs1
+    operand   r  fpr:f64  rs2
+    encoding  0010101 rs2 rs1 011 rd 1010011
+
+
+instruction FROUND.D  category=fp_convert  requires=zfa_d  flags=fp_invalid
+
+  form
+    operand   w  fpr:f64  rd
+    operand   r  fpr:f64  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  0100001 00100 rs1 rm rd 1010011
+    alias fround.d  when dynamic_rounding
+
+
+instruction FROUNDNX.D  category=fp_convert  requires=zfa_d  flags=fp_to_integer
+
+  form
+    operand   w  fpr:f64  rd
+    operand   r  fpr:f64  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  0100001 00101 rs1 rm rd 1010011
+    alias froundnx.d  when dynamic_rounding
+
+
+instruction FCVTMOD.W.D  category=fp_convert  requires=zfa_d  flags=fp_to_integer
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  fpr:f64  rs1
+    operand   r  imm:u3   rm.rtz
+    encoding  1100001 01000 rs1 001 rd 1010011
+
+
+instruction FLEQ.D  category=fp_compare  requires=zfa_d  flags=fp_invalid
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f64   rs1
+    operand   r  fpr:f64   rs2
+    encoding  1010001 rs2 rs1 100 rd 1010011
+
+
+instruction FLTQ.D  category=fp_compare  requires=zfa_d  flags=fp_invalid
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f64   rs1
+    operand   r  fpr:f64   rs2
+    encoding  1010001 rs2 rs1 101 rd 1010011
+
+
+instruction FMVH.X.D  category=fp_move  requires=zfa_d
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  fpr:u32  rs1  at=32
+    encoding  1110001 00001 rs1 000 rd 1010011  when rv32
+
+
+instruction FMVP.D.X  category=fp_move  requires=zfa_d
+
+  form
+    operand   w  fpr:f64  rd
+    operand   r  gpr:u32  rs1
+    operand   r  gpr:u32  rs2
+    encoding  1011001 rs2 rs1 000 rd 1010011  when rv32
+
+
+instruction FLI.Q  category=fp_move  requires=zfa_q
+
+  form
+    operand   w  fpr:f128  rd
+    operand   r  imm:u5    fli
+    encoding  1111011 00001 rs1 000 rd 1010011
+
+
+instruction FMINM.Q  category=fp_compare  requires=zfa_q  flags=fp_invalid
+
+  form
+    operand   w  fpr:f128  rd
+    operand   r  fpr:f128  rs1
+    operand   r  fpr:f128  rs2
+    encoding  0010111 rs2 rs1 010 rd 1010011
+
+
+instruction FMAXM.Q  category=fp_compare  requires=zfa_q  flags=fp_invalid
+
+  form
+    operand   w  fpr:f128  rd
+    operand   r  fpr:f128  rs1
+    operand   r  fpr:f128  rs2
+    encoding  0010111 rs2 rs1 011 rd 1010011
+
+
+instruction FROUND.Q  category=fp_convert  requires=zfa_q  flags=fp_invalid
+
+  form
+    operand   w  fpr:f128  rd
+    operand   r  fpr:f128  rs1
+    operand   r  imm:u3    rm
+    state     dynamic  frm
+    encoding  0100011 00100 rs1 rm rd 1010011
+    alias fround.q  when dynamic_rounding
+
+
+instruction FROUNDNX.Q  category=fp_convert  requires=zfa_q  flags=fp_to_integer
+
+  form
+    operand   w  fpr:f128  rd
+    operand   r  fpr:f128  rs1
+    operand   r  imm:u3    rm
+    state     dynamic  frm
+    encoding  0100011 00101 rs1 rm rd 1010011
+    alias froundnx.q  when dynamic_rounding
+
+
+instruction FLEQ.Q  category=fp_compare  requires=zfa_q  flags=fp_invalid
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f128  rs1
+    operand   r  fpr:f128  rs2
+    encoding  1010011 rs2 rs1 100 rd 1010011
+
+
+instruction FLTQ.Q  category=fp_compare  requires=zfa_q  flags=fp_invalid
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f128  rs1
+    operand   r  fpr:f128  rs2
+    encoding  1010011 rs2 rs1 101 rd 1010011
+
+
+instruction FMVH.X.Q  category=fp_move  requires=zfa_q
+
+  form
+    operand   w  gpr:i64  rd
+    operand   r  fpr:u64  rs1  at=64
+    encoding  1110011 00001 rs1 000 rd 1010011  when rv64
+
+
+instruction FMVP.Q.X  category=fp_move  requires=zfa_q
+
+  form
+    operand   w  fpr:f128  rd
+    operand   r  gpr:u64   rs1
+    operand   r  gpr:u64   rs2
+    encoding  1011011 rs2 rs1 000 rd 1010011  when rv64
+
+
+instruction FLI.H  category=fp_move  requires=zfa_zfhmin  group=fp
+
+  form
+    operand   w  fpr:f16  rd
+    operand   r  imm:u5   fli
+    encoding  1111010 00001 rs1 000 rd 1010011
+
+
+instruction FMINM.H  category=fp_compare  requires=zfa_zfh  flags=fp_invalid
+
+  form
+    operand   w  fpr:f16  rd
+    operand   r  fpr:f16  rs1
+    operand   r  fpr:f16  rs2
+    encoding  0010110 rs2 rs1 010 rd 1010011
+
+
+instruction FMAXM.H  category=fp_compare  requires=zfa_zfh  flags=fp_invalid
+
+  form
+    operand   w  fpr:f16  rd
+    operand   r  fpr:f16  rs1
+    operand   r  fpr:f16  rs2
+    encoding  0010110 rs2 rs1 011 rd 1010011
+
+
+instruction FROUND.H  category=fp_convert  requires=zfa_zfh  flags=fp_invalid
+
+  form
+    operand   w  fpr:f16  rd
+    operand   r  fpr:f16  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  0100010 00100 rs1 rm rd 1010011
+    alias fround.h  when dynamic_rounding
+
+
+instruction FROUNDNX.H  category=fp_convert  requires=zfa_zfh  flags=fp_to_integer
+
+  form
+    operand   w  fpr:f16  rd
+    operand   r  fpr:f16  rs1
+    operand   r  imm:u3   rm
+    state     dynamic  frm
+    encoding  0100010 00101 rs1 rm rd 1010011
+    alias froundnx.h  when dynamic_rounding
+
+
+instruction FLEQ.H  category=fp_compare  requires=zfa_zfh  flags=fp_invalid
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f16   rs1
+    operand   r  fpr:f16   rs2
+    encoding  1010010 rs2 rs1 100 rd 1010011
+
+
+instruction FLTQ.H  category=fp_compare  requires=zfa_zfh  flags=fp_invalid
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  fpr:f16   rs1
+    operand   r  fpr:f16   rs2
+    encoding  1010010 rs2 rs1 101 rd 1010011

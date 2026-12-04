@@ -1,0 +1,626 @@
+instruction VGATHERDPD  category=load
+
+  form XMMf64_MASKmskw_MEMf64_AVX512_VL128  requires=avx512f_128  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  xmm:[2]f64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f64      rm
+    encoding  EVEX.128.66.0F38.W1 92 /r  tuple=one  element=64  vsib=xmm  rules=gather_evex
+
+  form XMMf64_MEMf64_XMMi64_VL128  requires=avx2gather  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  xmm:[2]f64  reg
+    operand   r?    mem:f64     rm
+    operand   rw    xmm:[2]i64  vvvv
+    encoding  VEX.128.66.0F38.W1 92 /r  vsib=xmm  rules=gather_vex
+
+  form YMMf64_MASKmskw_MEMf64_AVX512_VL256  requires=avx512f_256  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  ymm:[4]f64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f64      rm
+    encoding  EVEX.256.66.0F38.W1 92 /r  tuple=one  element=64  vsib=xmm  rules=gather_evex
+
+  form YMMf64_MEMf64_YMMi64_VL256  requires=avx2gather  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  ymm:[4]f64  reg
+    operand   r?    mem:f64     rm
+    operand   rw    ymm:[4]i64  vvvv
+    encoding  VEX.256.66.0F38.W1 92 /r  vsib=xmm  rules=gather_vex
+
+  form ZMMf64_MASKmskw_MEMf64_AVX512_VL512  requires=avx512f_512  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  zmm:[8]f64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f64      rm
+    encoding  EVEX.512.66.0F38.W1 92 /r  tuple=one  element=64  vsib=ymm  rules=gather_evex
+
+  form ZMM_K1_MVT_MEM0_KNC  requires=knc  tags=gather,memory_fault_suppression,mvex_evict
+    operand   r?w?  zmm:[8]f64   reg
+    operand   rw    mask:[16]i1  aaa
+    operand   r?    mem:f64      rm
+    encoding  MVEX.66.0F38.W1 92 /r  tuple=mvex8  vsib=zmm  when aaa != 0 & mvex_sss == 0
+
+
+instruction VGATHERDPS  category=load
+
+  form XMMf32_MASKmskw_MEMf32_AVX512_VL128  requires=avx512f_128  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  xmm:[4]f32   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f32      rm
+    encoding  EVEX.128.66.0F38.W0 92 /r  tuple=one  element=32  vsib=xmm  rules=gather_evex
+
+  form XMMf32_MEMf32_XMMi32_VL128  requires=avx2gather  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  xmm:[4]f32  reg
+    operand   r?    mem:f32     rm
+    operand   rw    xmm:[4]i32  vvvv
+    encoding  VEX.128.66.0F38.W0 92 /r  vsib=xmm  rules=gather_vex
+
+  form YMMf32_MASKmskw_MEMf32_AVX512_VL256  requires=avx512f_256  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  ymm:[8]f32   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f32      rm
+    encoding  EVEX.256.66.0F38.W0 92 /r  tuple=one  element=32  vsib=ymm  rules=gather_evex
+
+  form YMMf32_MEMf32_YMMi32_VL256  requires=avx2gather  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  ymm:[8]f32  reg
+    operand   r?    mem:f32     rm
+    operand   rw    ymm:[8]i32  vvvv
+    encoding  VEX.256.66.0F38.W0 92 /r  vsib=ymm  rules=gather_vex
+
+  form ZMMf32_MASKmskw_MEMf32_AVX512_VL512  requires=avx512f_512  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  zmm:[16]f32  reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f32      rm
+    encoding  EVEX.512.66.0F38.W0 92 /r  tuple=one  element=32  vsib=zmm  rules=gather_evex
+
+  form ZMM_K1_MVT_MEM_KNC  requires=knc  tags=gather,memory_fault_suppression,mvex_evict
+    operand   r?w?  zmm:[16]f32           reg
+    operand   rw    mask:[16]i1           aaa
+    operand   r?    mem:mvex.element.f32  rm
+    encoding  MVEX.66.0F38.W0 92 /r  vsib=zmm  when aaa != 0
+
+
+instruction VGATHERPF0DPD  category=hint  requires=avx512pf_512  tags=dword_indices,gather,memory_fault_suppression,prefetch,special_agen_required
+
+  form MEMf64_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f64      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W1 C6 /1  tuple=one  element=64  vsib=ymm
+
+
+instruction VGATHERPF0DPS  category=hint
+
+  form MEMf32_MASKmskw_AVX512PF_VL512  requires=avx512pf_512  tags=dword_indices,gather,memory_fault_suppression,prefetch,special_agen_required
+    operand   -  mem:f32      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W0 C6 /1  tuple=one  element=32  vsib=zmm
+
+  form MVT_K1_MEM_KNC  requires=knc  tags=mvex_evict,prefetch
+    operand   -   mem:mvex.element.f32  rm  value_kind=address
+    operand   rw  mask:[16]i1           aaa
+    encoding  MVEX.66.0F38.W0 C6 /1  vsib=zmm  when aaa != 0
+
+
+instruction VGATHERPF0QPD  category=hint  requires=avx512pf_512  tags=gather,memory_fault_suppression,prefetch,qword_indices,special_agen_required
+
+  form MEMf64_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f64      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W1 C7 /1  tuple=one  element=64  vsib=zmm
+
+
+instruction VGATHERPF0QPS  category=hint  requires=avx512pf_512  tags=gather,memory_fault_suppression,prefetch,qword_indices,special_agen_required
+
+  form MEMf32_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f32      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W0 C7 /1  tuple=one  element=32  vsib=zmm
+
+
+instruction VGATHERPF1DPD  category=hint  requires=avx512pf_512  tags=dword_indices,gather,memory_fault_suppression,prefetch,special_agen_required
+
+  form MEMf64_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f64      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W1 C6 /2  tuple=one  element=64  vsib=ymm
+
+
+instruction VGATHERPF1DPS  category=hint
+
+  form MEMf32_MASKmskw_AVX512PF_VL512  requires=avx512pf_512  tags=dword_indices,gather,memory_fault_suppression,prefetch,special_agen_required
+    operand   -  mem:f32      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W0 C6 /2  tuple=one  element=32  vsib=zmm
+
+  form MVT_K1_MEM_KNC  requires=knc  tags=mvex_evict,prefetch
+    operand   -   mem:mvex.element.f32  rm  value_kind=address
+    operand   rw  mask:[16]i1           aaa
+    encoding  MVEX.66.0F38.W0 C6 /2  vsib=zmm  when aaa != 0
+
+
+instruction VGATHERPF1QPD  category=hint  requires=avx512pf_512  tags=gather,memory_fault_suppression,prefetch,qword_indices,special_agen_required
+
+  form MEMf64_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f64      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W1 C7 /2  tuple=one  element=64  vsib=zmm
+
+
+instruction VGATHERPF1QPS  category=hint  requires=avx512pf_512  tags=gather,memory_fault_suppression,prefetch,qword_indices,special_agen_required
+
+  form MEMf32_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f32      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W0 C7 /2  tuple=one  element=32  vsib=zmm
+
+
+instruction VGATHERQPD  category=load  group=avx512_e12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+
+  form XMMf64_MASKmskw_MEMf64_AVX512_VL128  requires=avx512f_128
+    operand   r?w?  xmm:[2]f64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f64      rm
+    encoding  EVEX.128.66.0F38.W1 93 /r  tuple=one  element=64  vsib=xmm  rules=gather_evex
+
+  form XMMf64_MEMf64_XMMi64_VL128  requires=avx2gather  group=avx_type_12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+    operand   r?w?  xmm:[2]f64  reg
+    operand   r?    mem:f64     rm
+    operand   rw    xmm:[2]i64  vvvv
+    encoding  VEX.128.66.0F38.W1 93 /r  vsib=xmm  rules=gather_vex
+
+  form YMMf64_MASKmskw_MEMf64_AVX512_VL256  requires=avx512f_256
+    operand   r?w?  ymm:[4]f64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f64      rm
+    encoding  EVEX.256.66.0F38.W1 93 /r  tuple=one  element=64  vsib=ymm  rules=gather_evex
+
+  form YMMf64_MEMf64_YMMi64_VL256  requires=avx2gather  group=avx_type_12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+    operand   r?w?  ymm:[4]f64  reg
+    operand   r?    mem:f64     rm
+    operand   rw    ymm:[4]i64  vvvv
+    encoding  VEX.256.66.0F38.W1 93 /r  vsib=ymm  rules=gather_vex
+
+  form ZMMf64_MASKmskw_MEMf64_AVX512_VL512  requires=avx512f_512
+    operand   r?w?  zmm:[8]f64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f64      rm
+    encoding  EVEX.512.66.0F38.W1 93 /r  tuple=one  element=64  vsib=zmm  rules=gather_evex
+
+
+instruction VGATHERQPS  category=load  group=avx512_e12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+
+  form XMMf32_MASKmskw_MEMf32_AVX512_VL128  requires=avx512f_128
+    operand   r?w?  xmm:[2]f32   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f32      rm
+    encoding  EVEX.128.66.0F38.W0 93 /r  tuple=one  element=32  vsib=xmm  rules=gather_evex
+
+  form XMMf32_MASKmskw_MEMf32_AVX512_VL256  requires=avx512f_256
+    operand   r?w?  xmm:[4]f32   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f32      rm
+    encoding  EVEX.256.66.0F38.W0 93 /r  tuple=one  element=32  vsib=ymm  rules=gather_evex
+
+  form XMMf32_MEMf32_XMMi32_VL128  requires=avx2gather  group=avx_type_12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+    operand   r?w?  xmm:[2]f32  reg
+    operand   r?    mem:f32     rm
+    operand   rw    xmm:[2]i32  vvvv
+    encoding  VEX.128.66.0F38.W0 93 /r  vsib=xmm  rules=gather_vex
+
+  form XMMf32_MEMf32_XMMi32_VL256  requires=avx2gather  group=avx_type_12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+    operand   r?w?  xmm:[4]f32  reg
+    operand   r?    mem:f32     rm
+    operand   rw    xmm:[4]i32  vvvv
+    encoding  VEX.256.66.0F38.W0 93 /r  vsib=ymm  rules=gather_vex
+
+  form YMMf32_MASKmskw_MEMf32_AVX512_VL512  requires=avx512f_512
+    operand   r?w?  ymm:[8]f32   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:f32      rm
+    encoding  EVEX.512.66.0F38.W0 93 /r  tuple=one  element=32  vsib=zmm  rules=gather_evex
+
+
+instruction VPGATHERDD  category=load
+
+  form XMMu32_MASKmskw_MEMu32_AVX512_VL128  requires=avx512f_128  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  xmm:[4]u32   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u32      rm
+    encoding  EVEX.128.66.0F38.W0 90 /r  tuple=one  element=32  vsib=xmm  rules=gather_evex
+
+  form XMMu32_MEMd_XMMi32_VL128  requires=avx2gather  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  xmm:[4]u32  reg
+    operand   r?    mem:u32     rm
+    operand   rw    xmm:[4]i32  vvvv
+    encoding  VEX.128.66.0F38.W0 90 /r  vsib=xmm  rules=gather_vex
+
+  form YMMu32_MASKmskw_MEMu32_AVX512_VL256  requires=avx512f_256  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  ymm:[8]u32   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u32      rm
+    encoding  EVEX.256.66.0F38.W0 90 /r  tuple=one  element=32  vsib=ymm  rules=gather_evex
+
+  form YMMu32_MEMd_YMMi32_VL256  requires=avx2gather  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  ymm:[8]u32  reg
+    operand   r?    mem:u32     rm
+    operand   rw    ymm:[8]i32  vvvv
+    encoding  VEX.256.66.0F38.W0 90 /r  vsib=ymm  rules=gather_vex
+
+  form ZMMu32_MASKmskw_MEMu32_AVX512_VL512  requires=avx512f_512  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  zmm:[16]u32  reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u32      rm
+    encoding  EVEX.512.66.0F38.W0 90 /r  tuple=one  element=32  vsib=zmm  rules=gather_evex
+
+  form ZMM_K1_MVT_MEM_KNC  requires=knc  tags=gather,memory_fault_suppression,mvex_evict
+    operand   r?w?  zmm:[16]i32           reg
+    operand   rw    mask:[16]i1           aaa
+    operand   r?    mem:mvex.element.i32  rm
+    encoding  MVEX.66.0F38.W0 90 /r  vsib=zmm  when aaa != 0
+
+
+instruction VPGATHERDQ  category=load
+
+  form XMMu64_MASKmskw_MEMu64_AVX512_VL128  requires=avx512f_128  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  xmm:[2]u64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u64      rm
+    encoding  EVEX.128.66.0F38.W1 90 /r  tuple=one  element=64  vsib=xmm  rules=gather_evex
+
+  form XMMu64_MEMq_XMMi64_VL128  requires=avx2gather  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  xmm:[2]u64  reg
+    operand   r?    mem:u64     rm
+    operand   rw    xmm:[2]i64  vvvv
+    encoding  VEX.128.66.0F38.W1 90 /r  vsib=xmm  rules=gather_vex
+
+  form YMMu64_MASKmskw_MEMu64_AVX512_VL256  requires=avx512f_256  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  ymm:[4]u64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u64      rm
+    encoding  EVEX.256.66.0F38.W1 90 /r  tuple=one  element=64  vsib=xmm  rules=gather_evex
+
+  form YMMu64_MEMq_YMMi64_VL256  requires=avx2gather  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  ymm:[4]u64  reg
+    operand   r?    mem:u64     rm
+    operand   rw    ymm:[4]i64  vvvv
+    encoding  VEX.256.66.0F38.W1 90 /r  vsib=xmm  rules=gather_vex
+
+  form ZMMu64_MASKmskw_MEMu64_AVX512_VL512  requires=avx512f_512  group=avx512_e12  tags=dword_indices,gather,memory_fault_suppression,special_agen_required
+    operand   r?w?  zmm:[8]u64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u64      rm
+    encoding  EVEX.512.66.0F38.W1 90 /r  tuple=one  element=64  vsib=ymm  rules=gather_evex
+
+  form ZMM_K1_MVT_MEM0_KNC  requires=knc  tags=gather,memory_fault_suppression,mvex_evict
+    operand   r?w?  zmm:[8]i64   reg
+    operand   rw    mask:[16]i1  aaa
+    operand   r?    mem:i64      rm
+    encoding  MVEX.66.0F38.W1 90 /r  tuple=mvex8  vsib=zmm  when aaa != 0 & mvex_sss == 0
+
+
+instruction VPGATHERQD  category=load  group=avx512_e12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+
+  form XMMu32_MASKmskw_MEMu32_AVX512_VL128  requires=avx512f_128
+    operand   r?w?  xmm:[2]u32   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u32      rm
+    encoding  EVEX.128.66.0F38.W0 91 /r  tuple=one  element=32  vsib=xmm  rules=gather_evex
+
+  form XMMu32_MASKmskw_MEMu32_AVX512_VL256  requires=avx512f_256
+    operand   r?w?  xmm:[4]u32   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u32      rm
+    encoding  EVEX.256.66.0F38.W0 91 /r  tuple=one  element=32  vsib=ymm  rules=gather_evex
+
+  form XMMu32_MEMd_XMMi32_VL128  requires=avx2gather  group=avx_type_12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+    operand   r?w?  xmm:[2]u32  reg
+    operand   r?    mem:u32     rm
+    operand   rw    xmm:[2]i32  vvvv
+    encoding  VEX.128.66.0F38.W0 91 /r  vsib=xmm  rules=gather_vex
+
+  form XMMu32_MEMd_XMMi32_VL256  requires=avx2gather  group=avx_type_12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+    operand   r?w?  xmm:[4]u32  reg
+    operand   r?    mem:u32     rm
+    operand   rw    xmm:[4]i32  vvvv
+    encoding  VEX.256.66.0F38.W0 91 /r  vsib=ymm  rules=gather_vex
+
+  form YMMu32_MASKmskw_MEMu32_AVX512_VL512  requires=avx512f_512
+    operand   r?w?  ymm:[8]u32   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u32      rm
+    encoding  EVEX.512.66.0F38.W0 91 /r  tuple=one  element=32  vsib=zmm  rules=gather_evex
+
+
+instruction VPGATHERQQ  category=load  group=avx512_e12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+
+  form XMMu64_MASKmskw_MEMu64_AVX512_VL128  requires=avx512f_128
+    operand   r?w?  xmm:[2]u64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u64      rm
+    encoding  EVEX.128.66.0F38.W1 91 /r  tuple=one  element=64  vsib=xmm  rules=gather_evex
+
+  form XMMu64_MEMq_XMMi64_VL128  requires=avx2gather  group=avx_type_12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+    operand   r?w?  xmm:[2]u64  reg
+    operand   r?    mem:u64     rm
+    operand   rw    xmm:[2]i64  vvvv
+    encoding  VEX.128.66.0F38.W1 91 /r  vsib=xmm  rules=gather_vex
+
+  form YMMu64_MASKmskw_MEMu64_AVX512_VL256  requires=avx512f_256
+    operand   r?w?  ymm:[4]u64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u64      rm
+    encoding  EVEX.256.66.0F38.W1 91 /r  tuple=one  element=64  vsib=ymm  rules=gather_evex
+
+  form YMMu64_MEMq_YMMi64_VL256  requires=avx2gather  group=avx_type_12  tags=gather,memory_fault_suppression,qword_indices,special_agen_required
+    operand   r?w?  ymm:[4]u64  reg
+    operand   r?    mem:u64     rm
+    operand   rw    ymm:[4]i64  vvvv
+    encoding  VEX.256.66.0F38.W1 91 /r  vsib=ymm  rules=gather_vex
+
+  form ZMMu64_MASKmskw_MEMu64_AVX512_VL512  requires=avx512f_512
+    operand   r?w?  zmm:[8]u64   reg
+    operand   rw    mask:[64]i1  aaa  merge  nonzero
+    operand   r?    mem:u64      rm
+    encoding  EVEX.512.66.0F38.W1 91 /r  tuple=one  element=64  vsib=zmm  rules=gather_evex
+
+
+instruction VPSCATTERDD  category=store  group=avx512_e12
+
+  form MEMu32_MASKmskw_XMMu32_AVX512_VL128  requires=avx512f_128  tags=dword_indices,memory_fault_suppression,scatter,special_agen_required
+    operand   w?  mem:u32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  xmm:[4]u32   reg
+    encoding  EVEX.128.66.0F38.W0 A0 /r  tuple=one  element=32  vsib=xmm
+
+  form MEMu32_MASKmskw_YMMu32_AVX512_VL256  requires=avx512f_256  tags=dword_indices,memory_fault_suppression,scatter,special_agen_required
+    operand   w?  mem:u32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  ymm:[8]u32   reg
+    encoding  EVEX.256.66.0F38.W0 A0 /r  tuple=one  element=32  vsib=ymm
+
+  form MEMu32_MASKmskw_ZMMu32_AVX512_VL512  requires=avx512f_512  tags=dword_indices,memory_fault_suppression,scatter,special_agen_required
+    operand   w?  mem:u32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  zmm:[16]u32  reg
+    encoding  EVEX.512.66.0F38.W0 A0 /r  tuple=one  element=32  vsib=zmm
+
+  form MVT_K1_ZMM_MEM_KNC  requires=knc  group=knc  tags=memory_fault_suppression,mvex_evict,scatter
+    operand   w?  mem:mvex.element.i32  rm
+    operand   rw  mask:[16]i1           aaa
+    operand   r?  zmm:[16]i32           reg
+    encoding  MVEX.66.0F38.W0 A0 /r  vsib=zmm  when aaa != 0
+
+
+instruction VPSCATTERDQ  category=store  requires=avx512f_128  group=avx512_e12  tags=dword_indices,memory_fault_suppression,scatter,special_agen_required
+
+  form MEMu64_MASKmskw_XMMu64_AVX512_VL128
+    operand   w?  mem:u64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  xmm:[2]u64   reg
+    encoding  EVEX.128.66.0F38.W1 A0 /r  tuple=one  element=64  vsib=xmm
+
+  form MEMu64_MASKmskw_YMMu64_AVX512_VL256  requires=avx512f_256
+    operand   w?  mem:u64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  ymm:[4]u64   reg
+    encoding  EVEX.256.66.0F38.W1 A0 /r  tuple=one  element=64  vsib=xmm
+
+  form MEMu64_MASKmskw_ZMMu64_AVX512_VL512  requires=avx512f_512
+    operand   w?  mem:u64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  zmm:[8]u64   reg
+    encoding  EVEX.512.66.0F38.W1 A0 /r  tuple=one  element=64  vsib=ymm
+
+  form MVT_K1_ZMM_MEM0_KNC  requires=knc  group=knc  tags=memory_fault_suppression,mvex_evict,scatter
+    operand   w?  mem:i64      rm
+    operand   rw  mask:[16]i1  aaa
+    operand   r?  zmm:[8]i64   reg
+    encoding  MVEX.66.0F38.W1 A0 /r  tuple=mvex8  vsib=zmm  when aaa != 0 & mvex_sss == 0
+
+
+instruction VPSCATTERQD  category=store  requires=avx512f_128  group=avx512_e12  tags=memory_fault_suppression,qword_indices,scatter,special_agen_required
+
+  form MEMu32_MASKmskw_XMMu32_AVX512_VL128
+    operand   w?  mem:u32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  xmm:[2]u32   reg
+    encoding  EVEX.128.66.0F38.W0 A1 /r  tuple=one  element=32  vsib=xmm
+
+  form MEMu32_MASKmskw_XMMu32_AVX512_VL256  requires=avx512f_256
+    operand   w?  mem:u32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  xmm:[4]u32   reg
+    encoding  EVEX.256.66.0F38.W0 A1 /r  tuple=one  element=32  vsib=ymm
+
+  form MEMu32_MASKmskw_YMMu32_AVX512_VL512  requires=avx512f_512
+    operand   w?  mem:u32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  ymm:[8]u32   reg
+    encoding  EVEX.512.66.0F38.W0 A1 /r  tuple=one  element=32  vsib=zmm
+
+
+instruction VPSCATTERQQ  category=store  requires=avx512f_128  group=avx512_e12  tags=memory_fault_suppression,qword_indices,scatter,special_agen_required
+
+  form MEMu64_MASKmskw_XMMu64_AVX512_VL128
+    operand   w?  mem:u64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  xmm:[2]u64   reg
+    encoding  EVEX.128.66.0F38.W1 A1 /r  tuple=one  element=64  vsib=xmm
+
+  form MEMu64_MASKmskw_YMMu64_AVX512_VL256  requires=avx512f_256
+    operand   w?  mem:u64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  ymm:[4]u64   reg
+    encoding  EVEX.256.66.0F38.W1 A1 /r  tuple=one  element=64  vsib=ymm
+
+  form MEMu64_MASKmskw_ZMMu64_AVX512_VL512  requires=avx512f_512
+    operand   w?  mem:u64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  zmm:[8]u64   reg
+    encoding  EVEX.512.66.0F38.W1 A1 /r  tuple=one  element=64  vsib=zmm
+
+
+instruction VSCATTERDPD  category=store  requires=avx512f_128  group=avx512_e12  tags=dword_indices,memory_fault_suppression,scatter,special_agen_required
+
+  form MEMf64_MASKmskw_XMMf64_AVX512_VL128
+    operand   w?  mem:f64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  xmm:[2]f64   reg
+    encoding  EVEX.128.66.0F38.W1 A2 /r  tuple=one  element=64  vsib=xmm
+
+  form MEMf64_MASKmskw_YMMf64_AVX512_VL256  requires=avx512f_256
+    operand   w?  mem:f64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  ymm:[4]f64   reg
+    encoding  EVEX.256.66.0F38.W1 A2 /r  tuple=one  element=64  vsib=xmm
+
+  form MEMf64_MASKmskw_ZMMf64_AVX512_VL512  requires=avx512f_512
+    operand   w?  mem:f64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  zmm:[8]f64   reg
+    encoding  EVEX.512.66.0F38.W1 A2 /r  tuple=one  element=64  vsib=ymm
+
+  form MVT_K1_ZMM_MEM0_KNC  requires=knc  group=knc  tags=memory_fault_suppression,mvex_evict,scatter
+    operand   w?  mem:f64      rm
+    operand   rw  mask:[16]i1  aaa
+    operand   r?  zmm:[8]f64   reg
+    encoding  MVEX.66.0F38.W1 A2 /r  tuple=mvex8  vsib=zmm  when aaa != 0 & mvex_sss == 0
+
+
+instruction VSCATTERDPS  category=store  group=avx512_e12
+
+  form MEMf32_MASKmskw_XMMf32_AVX512_VL128  requires=avx512f_128  tags=dword_indices,memory_fault_suppression,scatter,special_agen_required
+    operand   w?  mem:f32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  xmm:[4]f32   reg
+    encoding  EVEX.128.66.0F38.W0 A2 /r  tuple=one  element=32  vsib=xmm
+
+  form MEMf32_MASKmskw_YMMf32_AVX512_VL256  requires=avx512f_256  tags=dword_indices,memory_fault_suppression,scatter,special_agen_required
+    operand   w?  mem:f32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  ymm:[8]f32   reg
+    encoding  EVEX.256.66.0F38.W0 A2 /r  tuple=one  element=32  vsib=ymm
+
+  form MEMf32_MASKmskw_ZMMf32_AVX512_VL512  requires=avx512f_512  tags=dword_indices,memory_fault_suppression,scatter,special_agen_required
+    operand   w?  mem:f32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  zmm:[16]f32  reg
+    encoding  EVEX.512.66.0F38.W0 A2 /r  tuple=one  element=32  vsib=zmm
+
+  form MVT_K1_ZMM_MEM_KNC  requires=knc  group=knc  tags=memory_fault_suppression,mvex_evict,scatter
+    operand   w?  mem:mvex.element.f32  rm
+    operand   rw  mask:[16]i1           aaa
+    operand   r?  zmm:[16]f32           reg
+    encoding  MVEX.66.0F38.W0 A2 /r  vsib=zmm  when aaa != 0
+
+
+instruction VSCATTERPF0DPD  category=hint  requires=avx512pf_512  tags=dword_indices,memory_fault_suppression,prefetch,scatter,special_agen_required
+
+  form MEMf64_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f64      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W1 C6 /5  tuple=one  element=64  vsib=ymm
+
+
+instruction VSCATTERPF0DPS  category=hint
+
+  form MEMf32_MASKmskw_AVX512PF_VL512  requires=avx512pf_512  tags=dword_indices,memory_fault_suppression,prefetch,scatter,special_agen_required
+    operand   -  mem:f32      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W0 C6 /5  tuple=one  element=32  vsib=zmm
+
+  form MVT_K1_MEM_KNC  requires=knc  tags=mvex_evict,prefetch
+    operand   -   mem:mvex.element.f32  rm  value_kind=address
+    operand   rw  mask:[16]i1           aaa
+    encoding  MVEX.66.0F38.W0 C6 /5  vsib=zmm  when aaa != 0
+
+
+instruction VSCATTERPF0QPD  category=hint  requires=avx512pf_512  tags=memory_fault_suppression,prefetch,qword_indices,scatter,special_agen_required
+
+  form MEMf64_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f64      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W1 C7 /5  tuple=one  element=64  vsib=zmm
+
+
+instruction VSCATTERPF0QPS  category=hint  requires=avx512pf_512  tags=memory_fault_suppression,prefetch,qword_indices,scatter,special_agen_required
+
+  form MEMf32_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f32      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W0 C7 /5  tuple=one  element=32  vsib=zmm
+
+
+instruction VSCATTERPF1DPD  category=hint  requires=avx512pf_512  tags=dword_indices,memory_fault_suppression,prefetch,scatter,special_agen_required
+
+  form MEMf64_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f64      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W1 C6 /6  tuple=one  element=64  vsib=ymm
+
+
+instruction VSCATTERPF1DPS  category=hint
+
+  form MEMf32_MASKmskw_AVX512PF_VL512  requires=avx512pf_512  tags=dword_indices,memory_fault_suppression,prefetch,scatter,special_agen_required
+    operand   -  mem:f32      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W0 C6 /6  tuple=one  element=32  vsib=zmm
+
+  form MVT_K1_MEM_KNC  requires=knc  tags=mvex_evict,prefetch
+    operand   -   mem:mvex.element.f32  rm  value_kind=address
+    operand   rw  mask:[16]i1           aaa
+    encoding  MVEX.66.0F38.W0 C6 /6  vsib=zmm  when aaa != 0
+
+
+instruction VSCATTERPF1QPD  category=hint  requires=avx512pf_512  tags=memory_fault_suppression,prefetch,qword_indices,scatter,special_agen_required
+
+  form MEMf64_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f64      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W1 C7 /6  tuple=one  element=64  vsib=zmm
+
+
+instruction VSCATTERPF1QPS  category=hint  requires=avx512pf_512  tags=memory_fault_suppression,prefetch,qword_indices,scatter,special_agen_required
+
+  form MEMf32_MASKmskw_AVX512PF_VL512
+    operand   -  mem:f32      rm  value_kind=address
+    operand   r  mask:[64]i1  aaa  merge  nonzero
+    encoding  EVEX.L2.66.0F38.W0 C7 /6  tuple=one  element=32  vsib=zmm
+
+
+instruction VSCATTERQPD  category=store  requires=avx512f_128  group=avx512_e12  tags=memory_fault_suppression,qword_indices,scatter,special_agen_required
+
+  form MEMf64_MASKmskw_XMMf64_AVX512_VL128
+    operand   w?  mem:f64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  xmm:[2]f64   reg
+    encoding  EVEX.128.66.0F38.W1 A3 /r  tuple=one  element=64  vsib=xmm
+
+  form MEMf64_MASKmskw_YMMf64_AVX512_VL256  requires=avx512f_256
+    operand   w?  mem:f64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  ymm:[4]f64   reg
+    encoding  EVEX.256.66.0F38.W1 A3 /r  tuple=one  element=64  vsib=ymm
+
+  form MEMf64_MASKmskw_ZMMf64_AVX512_VL512  requires=avx512f_512
+    operand   w?  mem:f64      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  zmm:[8]f64   reg
+    encoding  EVEX.512.66.0F38.W1 A3 /r  tuple=one  element=64  vsib=zmm
+
+
+instruction VSCATTERQPS  category=store  requires=avx512f_128  group=avx512_e12  tags=memory_fault_suppression,qword_indices,scatter,special_agen_required
+
+  form MEMf32_MASKmskw_XMMf32_AVX512_VL128
+    operand   w?  mem:f32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  xmm:[2]f32   reg
+    encoding  EVEX.128.66.0F38.W0 A3 /r  tuple=one  element=32  vsib=xmm
+
+  form MEMf32_MASKmskw_XMMf32_AVX512_VL256  requires=avx512f_256
+    operand   w?  mem:f32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  xmm:[4]f32   reg
+    encoding  EVEX.256.66.0F38.W0 A3 /r  tuple=one  element=32  vsib=ymm
+
+  form MEMf32_MASKmskw_YMMf32_AVX512_VL512  requires=avx512f_512
+    operand   w?  mem:f32      rm
+    operand   rw  mask:[64]i1  aaa  merge  nonzero
+    operand   r?  ymm:[8]f32   reg
+    encoding  EVEX.512.66.0F38.W0 A3 /r  tuple=one  element=32  vsib=zmm

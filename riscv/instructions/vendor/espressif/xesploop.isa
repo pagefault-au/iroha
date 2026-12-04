@@ -1,0 +1,70 @@
+instruction LP.SETUPI  category=branch  requires=xesploop
+  syntax gnu=esp.lp.setupi
+
+  form
+    operand   r  imm:u1   loop
+    operand   r  imm:u12  imm12
+    operand   r  rel      uimm
+    operand   r  pc:xlen  hidden
+    state     loop0  esp.mhwloop0_start_addr esp.mhwloop0_end_addr esp.mhwloop0_count
+    state     loop1  esp.mhwloop1_start_addr esp.mhwloop1_end_addr esp.mhwloop1_count
+    encoding  imm12 uimm[5:1] 101 uimm[9:6] loop 0101011
+
+
+instruction LP.SETUP  category=branch  requires=xesploop
+  syntax gnu=esp.lp.setup
+
+  form
+    operand   r  imm:u1    loop
+    operand   r  gpr:xlen  rs1
+    operand   r  rel       uimm
+    operand   r  pc:xlen   hidden
+    state     loop0  esp.mhwloop0_start_addr esp.mhwloop0_end_addr esp.mhwloop0_count
+    state     loop1  esp.mhwloop1_start_addr esp.mhwloop1_end_addr esp.mhwloop1_count
+    encoding  uimm[12:1] rs1 100 esp.lp.unused loop 0101011
+
+
+instruction LP.STARTI  category=branch  requires=xesploop
+  syntax gnu=esp.lp.starti
+
+  form
+    operand   r  imm:u1   loop
+    operand   r  rel      uimm
+    operand   r  pc:xlen  hidden
+    state     loop0  esp.mhwloop0_start_addr
+    state     loop1  esp.mhwloop1_start_addr
+    encoding  uimm[12:1] rs1 000 esp.lp.unused loop 0101011
+
+
+instruction LP.ENDI  category=branch  requires=xesploop
+  syntax gnu=esp.lp.endi
+
+  form
+    operand   r  imm:u1   loop
+    operand   r  rel      uimm
+    operand   r  pc:xlen  hidden
+    state     loop0  esp.mhwloop0_end_addr
+    state     loop1  esp.mhwloop1_end_addr
+    encoding  uimm[12:1] rs1 001 esp.lp.unused loop 0101011
+
+
+instruction LP.COUNT  category=branch  requires=xesploop
+  syntax gnu=esp.lp.count
+
+  form
+    operand   r  imm:u1    loop
+    operand   r  gpr:xlen  rs1
+    state     loop0  esp.mhwloop0_count
+    state     loop1  esp.mhwloop1_count
+    encoding  imm12 rs1 010 esp.lp.unused loop 0101011
+
+
+instruction LP.COUNTI  category=branch  requires=xesploop
+  syntax gnu=esp.lp.counti
+
+  form
+    operand   r  imm:u1   loop
+    operand   r  imm:u12  imm12
+    state     loop0  esp.mhwloop0_count
+    state     loop1  esp.mhwloop1_count
+    encoding  imm12 rs1 011 esp.lp.unused loop 0101011

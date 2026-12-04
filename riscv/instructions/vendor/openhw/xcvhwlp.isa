@@ -1,0 +1,132 @@
+instruction CV.STARTI  category=branch  requires=xcvhwlp
+
+  form
+    operand   r  imm:u1   loop
+    operand   r  rel      uimm
+    operand   r  pc:xlen  hidden
+    encoding  uimm[13:2] 00000 100 0000 loop 0101011
+    state     loop0  cv.lpstart0
+    state     loop1  cv.lpstart1
+
+  form V1  requires=xcorev
+    operand   r  imm:u1   loop
+    operand   r  rel      uimm
+    operand   r  pc:xlen  hidden
+    encoding  uimm[12:1] 00000 000 0000 loop 1111011
+    state     loop0  lpstart0
+    state     loop1  lpstart1
+
+
+instruction CV.START  category=branch  requires=xcvhwlp
+
+  form
+    operand   r  imm:u1    loop
+    operand   r  gpr:xlen  rs1
+    encoding  000000000000 rs1 100 0001 loop 0101011
+    state     loop0  cv.lpstart0
+    state     loop1  cv.lpstart1
+
+
+instruction CV.ENDI  category=branch  requires=xcvhwlp
+
+  form
+    operand   r  imm:u1   loop
+    operand   r  rel      uimm
+    operand   r  pc:xlen  hidden
+    encoding  uimm[13:2] 00000 100 0010 loop 0101011
+    state     loop0  cv.lpend0
+    state     loop1  cv.lpend1
+
+  form V1  requires=xcorev
+    operand   r  imm:u1   loop
+    operand   r  rel      uimm
+    operand   r  pc:xlen  hidden
+    encoding  uimm[12:1] 00000 001 0000 loop 1111011
+    state     loop0  lpend0
+    state     loop1  lpend1
+
+
+instruction CV.END  category=branch  requires=xcvhwlp
+
+  form
+    operand   r  imm:u1    loop
+    operand   r  gpr:xlen  rs1
+    encoding  000000000000 rs1 100 0011 loop 0101011
+    state     loop0  cv.lpend0
+    state     loop1  cv.lpend1
+
+
+instruction CV.COUNTI  category=branch  requires=xcvhwlp
+
+  form
+    operand   r  imm:u1   loop
+    operand   r  imm:u12  imm12
+    encoding  imm12 00000 100 0100 loop 0101011
+    state     loop0  cv.lpcount0
+    state     loop1  cv.lpcount1
+
+  form V1  requires=xcorev
+    operand   r  imm:u1   loop
+    operand   r  imm:u12  imm12
+    encoding  imm12 00000 011 0000 loop 1111011
+    state     loop0  lpcount0
+    state     loop1  lpcount1
+
+
+instruction CV.COUNT  category=branch  requires=xcvhwlp
+
+  form
+    operand   r  imm:u1    loop
+    operand   r  gpr:xlen  rs1
+    encoding  000000000000 rs1 100 0101 loop 0101011
+    state     loop0  cv.lpcount0
+    state     loop1  cv.lpcount1
+
+  form V1  requires=xcorev
+    operand   r  imm:u1    loop
+    operand   r  gpr:xlen  rs1
+    encoding  000000000000 rs1 010 0000 loop 1111011
+    state     loop0  lpcount0
+    state     loop1  lpcount1
+
+
+instruction CV.SETUPI  category=branch  requires=xcvhwlp
+
+  form
+    operand   r  imm:u1   loop
+    operand   r  imm:u12  imm12
+    operand   r  rel      uimm
+    operand   r  pc:xlen  hidden
+    encoding  imm12 uimm[6:2] 100 0110 loop 0101011
+    state     loop0  cv.lpstart0 cv.lpend0 cv.lpcount0
+    state     loop1  cv.lpstart1 cv.lpend1 cv.lpcount1
+
+  form V1  requires=xcorev
+    operand   r  imm:u1   loop
+    operand   r  imm:u12  imm12
+    operand   r  rel      uimm
+    operand   r  pc:xlen  hidden
+    encoding  imm12 uimm[5:1] 101 0000 loop 1111011
+    state     loop0  lpstart0 lpend0 lpcount0
+    state     loop1  lpstart1 lpend1 lpcount1
+
+
+instruction CV.SETUP  category=branch  requires=xcvhwlp
+
+  form
+    operand   r  imm:u1    loop
+    operand   r  gpr:xlen  rs1
+    operand   r  rel       uimm
+    operand   r  pc:xlen   hidden
+    encoding  uimm[13:2] rs1 100 0111 loop 0101011
+    state     loop0  cv.lpstart0 cv.lpend0 cv.lpcount0
+    state     loop1  cv.lpstart1 cv.lpend1 cv.lpcount1
+
+  form V1  requires=xcorev
+    operand   r  imm:u1    loop
+    operand   r  gpr:xlen  rs1
+    operand   r  rel       uimm
+    operand   r  pc:xlen   hidden
+    encoding  uimm[12:1] rs1 100 0000 loop 1111011
+    state     loop0  lpstart0 lpend0 lpcount0
+    state     loop1  lpstart1 lpend1 lpcount1

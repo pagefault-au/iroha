@@ -1,0 +1,43 @@
+instruction EXTRQ  category=bit  requires=sse4a  tags=att_operand_order_exception  when feature.cyrix_smm == 0
+
+  form XMMq_IMMb_IMMb
+    operand   rw  xmm:i64  rm
+    operand   r   imm:u8   imm
+    operand   r   imm:u8   imm1
+    encoding  66 0F 78 /0
+
+  form XMMq_XMMdq
+    operand   rw  xmm:i64     reg
+    operand   r   xmm:[4]i32  rm
+    encoding  66 0F 79 /r
+
+
+instruction INSERTQ  category=bit  requires=sse4a  tags=att_operand_order_exception  when feature.cyrix_smm == 0
+
+  form XMMq_XMMdq
+    operand   rw  xmm:i64     reg
+    operand   r   xmm:[4]i32  rm
+    encoding  F2 0F 79 /r
+
+  form XMMq_XMMq_IMMb_IMMb
+    operand   rw  xmm:i64  reg
+    operand   r   xmm:i64  rm
+    operand   r   imm:u8   imm
+    operand   r   imm:u8   imm1
+    encoding  F2 0F 78 /r
+
+
+instruction MOVNTSD  category=store  requires=sse4a  tags=nontemporal
+
+  form MEMq_XMMq
+    operand   w  mem:f64  rm
+    operand   r  xmm:f64  reg
+    encoding  F2 0F 2B /r
+
+
+instruction MOVNTSS  category=store  requires=sse4a  tags=nontemporal
+
+  form MEMd_XMMd
+    operand   w  mem:f32  rm
+    operand   r  xmm:f32  reg
+    encoding  F3 0F 2B /r

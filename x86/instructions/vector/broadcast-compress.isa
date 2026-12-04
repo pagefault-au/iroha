@@ -1,0 +1,826 @@
+instruction VBCSTNEBF162PS  category=fp_convert  requires=avx_ne_convert  group=avx_type_5
+
+  each  vl=128,256  vec=xmm,ymm  VEC=XMM,YMM
+    form {VEC}f32_MEMbf16
+      operand   w  {vec}:[{vl >> 5}]f32  reg
+      operand   r  mem:bf16              rm
+      encoding  VEX.{vl}.F3.0F38.W0 B1 /r
+
+
+instruction VBCSTNESH2PS  category=fp_convert  requires=avx_ne_convert  group=avx_type_5
+
+  each  vl=128,256  vec=xmm,ymm  VEC=XMM,YMM
+    form {VEC}f32_MEMf16
+      operand   w  {vec}:[{vl >> 5}]f32  reg
+      operand   r  mem:f16               rm
+      encoding  VEX.{vl}.66.0F38.W0 B1 /r
+
+
+instruction VBROADCASTF128  category=permute  requires=avx  group=avx_type_6
+
+  form YMMqq_MEMdq
+    operand   w  ymm:[4]f64  reg
+    operand   r  mem:[2]f64  rm
+    encoding  VEX.256.66.0F38.W0 1A /r
+
+
+instruction VBROADCASTF32X2  category=permute  requires=avx512dq_256  group=avx512_e6
+
+  form YMMf32_MASKmskw_MEMf32_AVX512  tags=memory_fault_suppression
+    operand   w.masked  ymm:[8]f32  reg
+    operand   r.masked  mem:[2]f32  rm
+    encoding  EVEX.256.66.0F38.W0 19 /r  tuple=tuple2  element=32
+
+  form YMMf32_MASKmskw_XMMf32_AVX512
+    operand   w.masked  ymm:[8]f32  reg
+    operand   r.masked  xmm:[4]f32  rm
+    encoding  EVEX.256.66.0F38.W0 19 /r
+
+  form ZMMf32_MASKmskw_MEMf32_AVX512  requires=avx512dq_512  tags=memory_fault_suppression
+    operand   w.masked  zmm:[16]f32  reg
+    operand   r.masked  mem:[2]f32   rm
+    encoding  EVEX.512.66.0F38.W0 19 /r  tuple=tuple2  element=32
+
+  form ZMMf32_MASKmskw_XMMf32_AVX512  requires=avx512dq_512
+    operand   w.masked  zmm:[16]f32  reg
+    operand   r.masked  xmm:[4]f32   rm
+    encoding  EVEX.512.66.0F38.W0 19 /r
+
+
+instruction VBROADCASTF32X4  category=permute  group=avx512_e6
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}f32_MASKmskw_MEMf32_AVX512  requires=avx512f_{vl}  tags=memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 5}]f32  reg
+      operand   r.masked  mem:[4]f32            rm
+      encoding  EVEX.{vl}.66.0F38.W0 1A /r  tuple=tuple4  element=32
+
+  form ZMM_K1_MT_MEM_KNC  requires=knc  group=knc  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]f32              reg
+    operand   mask      mask:[16]i1              aaa
+    operand   r.masked  mem:mvex.broadcast4.f32  rm
+    encoding  MVEX.66.0F38.W0 1A /r
+
+
+instruction VBROADCASTF32X8  category=permute  requires=avx512dq_512  group=avx512_e6  tags=memory_fault_suppression
+
+  form ZMMf32_MASKmskw_MEMf32_AVX512
+    operand   w.masked  zmm:[16]f32  reg
+    operand   r.masked  mem:[8]f32   rm
+    encoding  EVEX.512.66.0F38.W0 1B /r  tuple=tuple8  element=32
+
+
+instruction VBROADCASTF64X2  category=permute  requires=avx512dq_256  group=avx512_e6  tags=memory_fault_suppression
+
+  form YMMf64_MASKmskw_MEMf64_AVX512
+    operand   w.masked  ymm:[4]f64  reg
+    operand   r.masked  mem:[2]f64  rm
+    encoding  EVEX.256.66.0F38.W1 1A /r  tuple=tuple2  element=64
+
+  form ZMMf64_MASKmskw_MEMf64_AVX512  requires=avx512dq_512
+    operand   w.masked  zmm:[8]f64  reg
+    operand   r.masked  mem:[2]f64  rm
+    encoding  EVEX.512.66.0F38.W1 1A /r  tuple=tuple2  element=64
+
+
+instruction VBROADCASTF64X4  category=permute  requires=avx512f_512
+
+  form ZMMf64_MASKmskw_MEMf64_AVX512  group=avx512_e6  tags=memory_fault_suppression
+    operand   w.masked  zmm:[8]f64  reg
+    operand   r.masked  mem:[4]f64  rm
+    encoding  EVEX.512.66.0F38.W1 1B /r  tuple=tuple4  element=64
+
+  form ZMM_K1_MT_MEM_KNC  requires=knc  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[8]f64               reg
+    operand   mask      mask:[16]i1              aaa
+    operand   r.masked  mem:mvex.broadcast4.f64  rm
+    encoding  MVEX.66.0F38.W1 1B /r
+
+
+instruction VBROADCASTI128  category=permute  requires=avx2  group=avx_type_6
+
+  form YMMqq_MEMdq
+    operand   w  ymm:[2]u128  reg
+    operand   r  mem:u128     rm
+    encoding  VEX.256.66.0F38.W0 5A /r
+
+
+instruction VBROADCASTI32X2  category=permute  requires=avx512dq_128  group=avx512_e6
+
+  form XMMu32_MASKmskw_MEMu32_AVX512  tags=memory_fault_suppression
+    operand   w.masked  xmm:[4]u32  reg
+    operand   r.masked  mem:[2]u32  rm
+    encoding  EVEX.128.66.0F38.W0 59 /r  tuple=tuple2  element=32
+
+  form XMMu32_MASKmskw_XMMu32_AVX512
+    operand   w.masked  xmm:[4]u32  reg
+    operand   r.masked  xmm:[4]u32  rm
+    encoding  EVEX.128.66.0F38.W0 59 /r
+
+  form YMMu32_MASKmskw_MEMu32_AVX512  requires=avx512dq_256  tags=memory_fault_suppression
+    operand   w.masked  ymm:[8]u32  reg
+    operand   r.masked  mem:[2]u32  rm
+    encoding  EVEX.256.66.0F38.W0 59 /r  tuple=tuple2  element=32
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u32_MASKmskw_XMMu32_AVX512  requires=avx512dq_{vl}
+      operand   w.masked  {vec}:[{vl >> 5}]u32  reg
+      operand   r.masked  xmm:[4]u32            rm
+      encoding  EVEX.{vl}.66.0F38.W0 59 /r
+
+  form ZMMu32_MASKmskw_MEMu32_AVX512  requires=avx512dq_512  tags=memory_fault_suppression
+    operand   w.masked  zmm:[16]u32  reg
+    operand   r.masked  mem:[2]u32   rm
+    encoding  EVEX.512.66.0F38.W0 59 /r  tuple=tuple2  element=32
+
+
+instruction VBROADCASTI32X4  category=permute  group=avx512_e6
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u32_MASKmskw_MEMu32_AVX512  requires=avx512f_{vl}  tags=memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 5}]u32  reg
+      operand   r.masked  mem:[4]u32            rm
+      encoding  EVEX.{vl}.66.0F38.W0 5A /r  tuple=tuple4  element=32
+
+  form ZMM_K1_MT_MEM_KNC  requires=knc  group=knc  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]i32              reg
+    operand   mask      mask:[16]i1              aaa
+    operand   r.masked  mem:mvex.broadcast4.i32  rm
+    encoding  MVEX.66.0F38.W0 5A /r
+
+
+instruction VBROADCASTI32X8  category=permute  requires=avx512dq_512  group=avx512_e6  tags=memory_fault_suppression
+
+  form ZMMu32_MASKmskw_MEMu32_AVX512
+    operand   w.masked  zmm:[16]u32  reg
+    operand   r.masked  mem:[8]u32   rm
+    encoding  EVEX.512.66.0F38.W0 5B /r  tuple=tuple8  element=32
+
+
+instruction VBROADCASTI64X2  category=permute  requires=avx512dq_256  group=avx512_e6  tags=memory_fault_suppression
+
+  form YMMu64_MASKmskw_MEMu64_AVX512
+    operand   w.masked  ymm:[4]u64  reg
+    operand   r.masked  mem:[2]u64  rm
+    encoding  EVEX.256.66.0F38.W1 5A /r  tuple=tuple2  element=64
+
+  form ZMMu64_MASKmskw_MEMu64_AVX512  requires=avx512dq_512
+    operand   w.masked  zmm:[8]u64  reg
+    operand   r.masked  mem:[2]u64  rm
+    encoding  EVEX.512.66.0F38.W1 5A /r  tuple=tuple2  element=64
+
+
+instruction VBROADCASTI64X4  category=permute  requires=avx512f_512
+
+  form ZMMu64_MASKmskw_MEMu64_AVX512  group=avx512_e6  tags=memory_fault_suppression
+    operand   w.masked  zmm:[8]u64  reg
+    operand   r.masked  mem:[4]u64  rm
+    encoding  EVEX.512.66.0F38.W1 5B /r  tuple=tuple4  element=64
+
+  form ZMM_K1_MT_MEM_KNC  requires=knc  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[8]i64               reg
+    operand   mask      mask:[16]i1              aaa
+    operand   r.masked  mem:mvex.broadcast4.f64  rm
+    encoding  MVEX.66.0F38.W1 5B /r
+
+
+instruction VBROADCASTSD  category=permute  requires=avx512f_256
+
+  form YMMf64_MASKmskw_MEMf64_AVX512  group=avx512_e6  tags=memory_fault_suppression
+    operand   w.masked  ymm:[4]f64  reg
+    operand   r.masked  mem:f64     rm
+    encoding  EVEX.256.66.0F38.W1 19 /r  tuple=one  element=64
+
+  form YMMf64_MASKmskw_XMMf64_AVX512  group=avx512_e6
+    operand   w.masked  ymm:[4]f64  reg
+    operand   r.masked  xmm:[2]f64  rm
+    encoding  EVEX.256.66.0F38.W1 19 /r
+
+  form YMMqq_MEMq  requires=avx  group=avx_type_6
+    operand   w  ymm:[4]f64  reg
+    operand   r  mem:f64     rm
+    encoding  VEX.256.66.0F38.W0 19 /r
+
+  form YMMqq_XMMdq  requires=avx2  group=avx_type_6
+    operand   w  ymm:[4]f64  reg
+    operand   r  xmm:[2]f64  rm
+    encoding  VEX.256.66.0F38.W0 19 /r
+
+  form ZMMf64_MASKmskw_MEMf64_AVX512  requires=avx512f_512  group=avx512_e6  tags=memory_fault_suppression
+    operand   w.masked  zmm:[8]f64  reg
+    operand   r.masked  mem:f64     rm
+    encoding  EVEX.512.66.0F38.W1 19 /r  tuple=one  element=64
+
+  form ZMMf64_MASKmskw_XMMf64_AVX512  requires=avx512f_512  group=avx512_e6
+    operand   w.masked  zmm:[8]f64  reg
+    operand   r.masked  xmm:[2]f64  rm
+    encoding  EVEX.512.66.0F38.W1 19 /r
+
+  form ZMM_K1_MT_MEM_KNC  requires=knc  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[8]f64               reg
+    operand   mask      mask:[16]i1              aaa
+    operand   r.masked  mem:mvex.broadcast1.f64  rm
+    encoding  MVEX.66.0F38.W1 19 /r
+
+
+instruction VBROADCASTSS  category=permute
+
+  form XMMdq_MEMd  requires=avx  group=avx_type_6
+    operand   w  xmm:[4]f32  reg
+    operand   r  mem:f32     rm
+    encoding  VEX.128.66.0F38.W0 18 /r
+
+  form XMMdq_XMMdq  requires=avx2  group=avx_type_6
+    operand   w  xmm:[4]f32  reg
+    operand   r  xmm:[4]f32  rm
+    encoding  VEX.128.66.0F38.W0 18 /r
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}f32_MASKmskw_MEMf32_AVX512  requires=avx512f_{vl}  group=avx512_e6  tags=memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 5}]f32  reg
+      operand   r.masked  mem:f32               rm
+      encoding  EVEX.{vl}.66.0F38.W0 18 /r  tuple=one  element=32
+
+  form XMMf32_MASKmskw_XMMf32_AVX512  requires=avx512f_128  group=avx512_e6
+    operand   w.masked  xmm:[4]f32  reg
+    operand   r.masked  xmm:[4]f32  rm
+    encoding  EVEX.128.66.0F38.W0 18 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}f32_MASKmskw_XMMf32_AVX512  requires=avx512f_{vl}  group=avx512_e6
+      operand   w.masked  {vec}:[{vl >> 5}]f32  reg
+      operand   r.masked  xmm:[4]f32            rm
+      encoding  EVEX.{vl}.66.0F38.W0 18 /r
+
+  form YMMqq_MEMd  requires=avx  group=avx_type_6
+    operand   w  ymm:[8]f32  reg
+    operand   r  mem:f32     rm
+    encoding  VEX.256.66.0F38.W0 18 /r
+
+  form YMMqq_XMMdq  requires=avx2  group=avx_type_6
+    operand   w  ymm:[8]f32  reg
+    operand   r  xmm:[4]f32  rm
+    encoding  VEX.256.66.0F38.W0 18 /r
+
+  form ZMM_K1_MT_MEM_KNC  requires=knc  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]f32              reg
+    operand   mask      mask:[16]i1              aaa
+    operand   r.masked  mem:mvex.broadcast1.f32  rm
+    encoding  MVEX.66.0F38.W0 18 /r
+
+
+instruction VCOMPRESSPD  category=permute  requires=avx512f_128
+
+  form MEMf64_MASKmskw_XMMf64_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  mem:[2]f64   rm
+    operand   mask      mask:[64]i1  aaa  merge
+    operand   r.masked  xmm:[2]f64   reg
+    encoding  EVEX.128.66.0F38.W1 8A /r  tuple=one  element=64
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form MEMf64_MASKmskw_{VEC}f64_AVX512  requires=avx512f_{vl}  tags=mask_variable_memop,memory_fault_suppression
+      operand   w.masked  mem:[{vl >> 6}]f64    rm
+      operand   mask      mask:[64]i1           aaa  merge
+      operand   r.masked  {vec}:[{vl >> 6}]f64  reg
+      encoding  EVEX.{vl}.66.0F38.W1 8A /r  tuple=one  element=64
+
+  form XMMf64_MASKmskw_XMMf64_AVX512
+    operand   w.masked  xmm:[2]f64  rm
+    operand   r.masked  xmm:[2]f64  reg
+    encoding  EVEX.128.66.0F38.W1 8A /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}f64_MASKmskw_{VEC}f64_AVX512  requires=avx512f_{vl}
+      operand   w.masked  {vec}:[{vl >> 6}]f64  rm
+      operand   r.masked  {vec}:[{vl >> 6}]f64  reg
+      encoding  EVEX.{vl}.66.0F38.W1 8A /r
+
+
+instruction VCOMPRESSPS  category=permute  requires=avx512f_128
+
+  form MEMf32_MASKmskw_XMMf32_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  mem:[4]f32   rm
+    operand   mask      mask:[64]i1  aaa  merge
+    operand   r.masked  xmm:[4]f32   reg
+    encoding  EVEX.128.66.0F38.W0 8A /r  tuple=one  element=32
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form MEMf32_MASKmskw_{VEC}f32_AVX512  requires=avx512f_{vl}  tags=mask_variable_memop,memory_fault_suppression
+      operand   w.masked  mem:[{vl >> 5}]f32    rm
+      operand   mask      mask:[64]i1           aaa  merge
+      operand   r.masked  {vec}:[{vl >> 5}]f32  reg
+      encoding  EVEX.{vl}.66.0F38.W0 8A /r  tuple=one  element=32
+
+  form XMMf32_MASKmskw_XMMf32_AVX512
+    operand   w.masked  xmm:[4]f32  rm
+    operand   r.masked  xmm:[4]f32  reg
+    encoding  EVEX.128.66.0F38.W0 8A /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}f32_MASKmskw_{VEC}f32_AVX512  requires=avx512f_{vl}
+      operand   w.masked  {vec}:[{vl >> 5}]f32  rm
+      operand   r.masked  {vec}:[{vl >> 5}]f32  reg
+      encoding  EVEX.{vl}.66.0F38.W0 8A /r
+
+
+instruction VEXPANDPD  category=permute  requires=avx512f_128
+
+  form XMMf64_MASKmskw_MEMf64_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  xmm:[2]f64  reg
+    operand   r.masked  mem:[2]f64  rm
+    encoding  EVEX.128.66.0F38.W1 88 /r  tuple=one  element=64
+
+  form XMMf64_MASKmskw_XMMf64_AVX512
+    operand   w.masked  xmm:[2]f64  reg
+    operand   r.masked  xmm:[2]f64  rm
+    encoding  EVEX.128.66.0F38.W1 88 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}f64_MASKmskw_MEMf64_AVX512  requires=avx512f_{vl}  tags=mask_variable_memop,memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 6}]f64  reg
+      operand   r.masked  mem:[{vl >> 6}]f64    rm
+      encoding  EVEX.{vl}.66.0F38.W1 88 /r  tuple=one  element=64
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}f64_MASKmskw_{VEC}f64_AVX512  requires=avx512f_{vl}
+      operand   w.masked  {vec}:[{vl >> 6}]f64  reg
+      operand   r.masked  {vec}:[{vl >> 6}]f64  rm
+      encoding  EVEX.{vl}.66.0F38.W1 88 /r
+
+
+instruction VEXPANDPS  category=permute  requires=avx512f_128
+
+  form XMMf32_MASKmskw_MEMf32_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  xmm:[4]f32  reg
+    operand   r.masked  mem:[4]f32  rm
+    encoding  EVEX.128.66.0F38.W0 88 /r  tuple=one  element=32
+
+  form XMMf32_MASKmskw_XMMf32_AVX512
+    operand   w.masked  xmm:[4]f32  reg
+    operand   r.masked  xmm:[4]f32  rm
+    encoding  EVEX.128.66.0F38.W0 88 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}f32_MASKmskw_MEMf32_AVX512  requires=avx512f_{vl}  tags=mask_variable_memop,memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 5}]f32  reg
+      operand   r.masked  mem:[{vl >> 5}]f32    rm
+      encoding  EVEX.{vl}.66.0F38.W0 88 /r  tuple=one  element=32
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}f32_MASKmskw_{VEC}f32_AVX512  requires=avx512f_{vl}
+      operand   w.masked  {vec}:[{vl >> 5}]f32  reg
+      operand   r.masked  {vec}:[{vl >> 5}]f32  rm
+      encoding  EVEX.{vl}.66.0F38.W0 88 /r
+
+
+instruction VPBROADCASTB  category=move  requires=avx2
+
+  form XMMdq_MEMb  group=avx_type_6
+    operand   w  xmm:[16]u8  reg
+    operand   r  mem:u8      rm
+    encoding  VEX.128.66.0F38.W0 78 /r
+
+  form XMMdq_XMMb  group=avx_type_6
+    operand   w  xmm:[16]u8  reg
+    operand   r  xmm:u8      rm
+    encoding  VEX.128.66.0F38.W0 78 /r
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u8_MASKmskw_GPR32u8_AVX512  requires=avx512bw_{vl}  group=avx512_e7nm
+      operand   w.masked  {vec}:[{vl >> 3}]u8  reg
+      operand   r.masked  gpr:[4]u8            rm
+      encoding  EVEX.{vl}.66.0F38.W0 7A /r
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u8_MASKmskw_MEMu8_AVX512  requires=avx512bw_{vl}  group=avx512_e6  tags=memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 3}]u8  reg
+      operand   r.masked  mem:u8               rm
+      encoding  EVEX.{vl}.66.0F38.W0 78 /r  tuple=one  element=8
+
+  form XMMu8_MASKmskw_XMMu8_AVX512  requires=avx512bw_128  group=avx512_e6
+    operand   w.masked  xmm:[16]u8  reg
+    operand   r.masked  xmm:[16]u8  rm
+    encoding  EVEX.128.66.0F38.W0 78 /r
+
+  form YMMqq_MEMb  group=avx_type_6
+    operand   w  ymm:[32]u8  reg
+    operand   r  mem:u8      rm
+    encoding  VEX.256.66.0F38.W0 78 /r
+
+  form YMMqq_XMMb  group=avx_type_6
+    operand   w  ymm:[32]u8  reg
+    operand   r  xmm:u8      rm
+    encoding  VEX.256.66.0F38.W0 78 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u8_MASKmskw_XMMu8_AVX512  requires=avx512bw_{vl}  group=avx512_e6
+      operand   w.masked  {vec}:[{vl >> 3}]u8  reg
+      operand   r.masked  xmm:[16]u8           rm
+      encoding  EVEX.{vl}.66.0F38.W0 78 /r
+
+
+instruction VPBROADCASTD  category=move
+
+  form XMMdq_MEMd  requires=avx2  group=avx_type_6
+    operand   w  xmm:[4]u32  reg
+    operand   r  mem:u32     rm
+    encoding  VEX.128.66.0F38.W0 58 /r
+
+  form XMMdq_XMMd  requires=avx2  group=avx_type_6
+    operand   w  xmm:[4]u32  reg
+    operand   r  xmm:u32     rm
+    encoding  VEX.128.66.0F38.W0 58 /r
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u32_MASKmskw_GPR32u32_AVX512  requires=avx512f_{vl}  group=avx512_e7nm
+      operand   w.masked  {vec}:[{vl >> 5}]u32  reg
+      operand   r.masked  gpr:u32               rm
+      encoding  EVEX.{vl}.66.0F38.W0in64 7C /r
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u32_MASKmskw_MEMu32_AVX512  requires=avx512f_{vl}  group=avx512_e6  tags=memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 5}]u32  reg
+      operand   r.masked  mem:u32               rm
+      encoding  EVEX.{vl}.66.0F38.W0 58 /r  tuple=one  element=32
+
+  form XMMu32_MASKmskw_XMMu32_AVX512  requires=avx512f_128  group=avx512_e6
+    operand   w.masked  xmm:[4]u32  reg
+    operand   r.masked  xmm:[4]u32  rm
+    encoding  EVEX.128.66.0F38.W0 58 /r
+
+  form YMMqq_MEMd  requires=avx2  group=avx_type_6
+    operand   w  ymm:[8]u32  reg
+    operand   r  mem:u32     rm
+    encoding  VEX.256.66.0F38.W0 58 /r
+
+  form YMMqq_XMMd  requires=avx2  group=avx_type_6
+    operand   w  ymm:[8]u32  reg
+    operand   r  xmm:u32     rm
+    encoding  VEX.256.66.0F38.W0 58 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u32_MASKmskw_XMMu32_AVX512  requires=avx512f_{vl}  group=avx512_e6
+      operand   w.masked  {vec}:[{vl >> 5}]u32  reg
+      operand   r.masked  xmm:[4]u32            rm
+      encoding  EVEX.{vl}.66.0F38.W0 58 /r
+
+  form ZMM_K1_MT_MEM_KNC  requires=knc  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[16]i32              reg
+    operand   mask      mask:[16]i1              aaa
+    operand   r.masked  mem:mvex.broadcast1.i32  rm
+    encoding  MVEX.66.0F38.W0 58 /r
+
+
+instruction VPBROADCASTMB2Q  category=mask  requires=avx512cd_128  group=avx512_e6nf
+
+  form XMMu64_MASKu64_AVX512
+    operand   w  xmm:[2]u64  reg
+    operand   r  mask:[8]i1  rm
+    encoding  EVEX.128.F3.0F38.W1 2A /r
+
+  form YMMu64_MASKu64_AVX512  requires=avx512cd_256
+    operand   w  ymm:[4]u64  reg
+    operand   r  mask:[8]i1  rm
+    encoding  EVEX.256.F3.0F38.W1 2A /r
+
+  form ZMMu64_MASKu64_AVX512CD  requires=avx512cd_512
+    operand   w  zmm:[8]u64  reg
+    operand   r  mask:[8]i1  rm
+    encoding  EVEX.512.F3.0F38.W1 2A /r
+
+
+instruction VPBROADCASTMW2D  category=mask  requires=avx512cd_128  group=avx512_e6nf
+
+  form XMMu32_MASKu32_AVX512
+    operand   w  xmm:[4]u32   reg
+    operand   r  mask:[16]i1  rm
+    encoding  EVEX.128.F3.0F38.W0 3A /r
+
+  form YMMu32_MASKu32_AVX512  requires=avx512cd_256
+    operand   w  ymm:[8]u32   reg
+    operand   r  mask:[16]i1  rm
+    encoding  EVEX.256.F3.0F38.W0 3A /r
+
+  form ZMMu32_MASKu32_AVX512CD  requires=avx512cd_512
+    operand   w  zmm:[16]u32  reg
+    operand   r  mask:[16]i1  rm
+    encoding  EVEX.512.F3.0F38.W0 3A /r
+
+
+instruction VPBROADCASTQ  category=move  requires=avx2
+
+  form XMMdq_MEMq  group=avx_type_6
+    operand   w  xmm:[2]u64  reg
+    operand   r  mem:u64     rm
+    encoding  VEX.128.66.0F38.W0 59 /r
+
+  form XMMdq_XMMq  group=avx_type_6
+    operand   w  xmm:[2]u64  reg
+    operand   r  xmm:u64     rm
+    encoding  VEX.128.66.0F38.W0 59 /r
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u64_MASKmskw_GPR64u64_AVX512  requires=avx512f_{vl}  group=avx512_e7nm
+      operand   w.masked  {vec}:[{vl >> 6}]u64  reg
+      operand   r.masked  gpr:u64               rm
+      encoding  EVEX.{vl}.66.0F38.W1 7C /r  when mode64
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u64_MASKmskw_MEMu64_AVX512  requires=avx512f_{vl}  group=avx512_e6  tags=memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 6}]u64  reg
+      operand   r.masked  mem:u64               rm
+      encoding  EVEX.{vl}.66.0F38.W1 59 /r  tuple=one  element=64
+
+  form XMMu64_MASKmskw_XMMu64_AVX512  requires=avx512f_128  group=avx512_e6
+    operand   w.masked  xmm:[2]u64  reg
+    operand   r.masked  xmm:[2]u64  rm
+    encoding  EVEX.128.66.0F38.W1 59 /r
+
+  form YMMqq_MEMq  group=avx_type_6
+    operand   w  ymm:[4]u64  reg
+    operand   r  mem:u64     rm
+    encoding  VEX.256.66.0F38.W0 59 /r
+
+  form YMMqq_XMMq  group=avx_type_6
+    operand   w  ymm:[4]u64  reg
+    operand   r  xmm:u64     rm
+    encoding  VEX.256.66.0F38.W0 59 /r
+
+  form YMMu64_MASKmskw_XMMu64_AVX512  requires=avx512f_256  group=avx512_e6
+    operand   w.masked  ymm:[4]u64  reg
+    operand   r.masked  xmm:[2]u64  rm
+    encoding  EVEX.256.66.0F38.W1 59 /r
+
+  form ZMMu64_MASKmskw_XMMu64_AVX512  requires=avx512f_512  group=avx512_e6
+    operand   w.masked  zmm:[8]u64  reg
+    operand   r.masked  xmm:[2]u64  rm
+    encoding  EVEX.512.66.0F38.W1 59 /r
+
+  form ZMM_K1_MT_MEM_KNC  requires=knc  tags=memory_fault_suppression,mvex_evict
+    operand   w.masked  zmm:[8]i64               reg
+    operand   mask      mask:[16]i1              aaa
+    operand   r.masked  mem:mvex.broadcast1.f64  rm
+    encoding  MVEX.66.0F38.W1 59 /r
+
+
+instruction VPBROADCASTW  category=move  requires=avx2
+
+  form XMMdq_MEMw  group=avx_type_6
+    operand   w  xmm:[8]u16  reg
+    operand   r  mem:u16     rm
+    encoding  VEX.128.66.0F38.W0 79 /r
+
+  form XMMdq_XMMw  group=avx_type_6
+    operand   w  xmm:[8]u16  reg
+    operand   r  xmm:u16     rm
+    encoding  VEX.128.66.0F38.W0 79 /r
+
+  each  vl=128,256  vec=xmm,ymm  VEC=XMM,YMM
+    form {VEC}u16_MASKmskw_GPR32u16_AVX512  requires=avx512bw_{vl}  group=avx512_e7nm
+      operand   w.masked  {vec}:[{vl >> 4}]u16  reg
+      operand   r.masked  gpr:[2]u16            rm
+      encoding  EVEX.{vl}.66.0F38.W0 7B /r
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u16_MASKmskw_MEMu16_AVX512  requires=avx512bw_{vl}  group=avx512_e6  tags=memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 4}]u16  reg
+      operand   r.masked  mem:u16               rm
+      encoding  EVEX.{vl}.66.0F38.W0 79 /r  tuple=one  element=16
+
+  form XMMu16_MASKmskw_XMMu16_AVX512  requires=avx512bw_128  group=avx512_e6
+    operand   w.masked  xmm:[8]u16  reg
+    operand   r.masked  xmm:[8]u16  rm
+    encoding  EVEX.128.66.0F38.W0 79 /r
+
+  form YMMqq_MEMw  group=avx_type_6
+    operand   w  ymm:[16]u16  reg
+    operand   r  mem:u16      rm
+    encoding  VEX.256.66.0F38.W0 79 /r
+
+  form YMMqq_XMMw  group=avx_type_6
+    operand   w  ymm:[16]u16  reg
+    operand   r  xmm:u16      rm
+    encoding  VEX.256.66.0F38.W0 79 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u16_MASKmskw_XMMu16_AVX512  requires=avx512bw_{vl}  group=avx512_e6
+      operand   w.masked  {vec}:[{vl >> 4}]u16  reg
+      operand   r.masked  xmm:[8]u16            rm
+      encoding  EVEX.{vl}.66.0F38.W0 79 /r
+
+  form ZMMu16_MASKmskw_GPR32u16_AVX512  requires=avx512bw_512  group=avx512_e7nm
+    operand   w.masked  zmm:[32]u16  reg
+    operand   r.masked  gpr:[2]u16   rm
+    encoding  EVEX.512.66.0F38.W0 7B /r
+
+
+instruction VPCOMPRESSB  category=permute  requires=avx512_vbmi2_128
+
+  form MEMu8_MASKmskw_XMMu8_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  mem:[16]u8   rm
+    operand   mask      mask:[64]i1  aaa  merge
+    operand   r.masked  xmm:[16]u8   reg
+    encoding  EVEX.128.66.0F38.W0 63 /r  tuple=one  element=8
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form MEMu8_MASKmskw_{VEC}u8_AVX512  requires=avx512_vbmi2_{vl}  tags=mask_variable_memop,memory_fault_suppression
+      operand   w.masked  mem:[{vl >> 3}]u8    rm
+      operand   mask      mask:[64]i1          aaa  merge
+      operand   r.masked  {vec}:[{vl >> 3}]u8  reg
+      encoding  EVEX.{vl}.66.0F38.W0 63 /r  tuple=one  element=8
+
+  form XMMu8_MASKmskw_XMMu8_AVX512
+    operand   w.masked  xmm:[16]u8  rm
+    operand   r.masked  xmm:[16]u8  reg
+    encoding  EVEX.128.66.0F38.W0 63 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u8_MASKmskw_{VEC}u8_AVX512  requires=avx512_vbmi2_{vl}
+      operand   w.masked  {vec}:[{vl >> 3}]u8  rm
+      operand   r.masked  {vec}:[{vl >> 3}]u8  reg
+      encoding  EVEX.{vl}.66.0F38.W0 63 /r
+
+
+instruction VPCOMPRESSD  category=permute  requires=avx512f_128
+
+  form MEMu32_MASKmskw_XMMu32_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  mem:[4]u32   rm
+    operand   mask      mask:[64]i1  aaa  merge
+    operand   r.masked  xmm:[4]u32   reg
+    encoding  EVEX.128.66.0F38.W0 8B /r  tuple=one  element=32
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form MEMu32_MASKmskw_{VEC}u32_AVX512  requires=avx512f_{vl}  tags=mask_variable_memop,memory_fault_suppression
+      operand   w.masked  mem:[{vl >> 5}]u32    rm
+      operand   mask      mask:[64]i1           aaa  merge
+      operand   r.masked  {vec}:[{vl >> 5}]u32  reg
+      encoding  EVEX.{vl}.66.0F38.W0 8B /r  tuple=one  element=32
+
+  form XMMu32_MASKmskw_XMMu32_AVX512
+    operand   w.masked  xmm:[4]u32  rm
+    operand   r.masked  xmm:[4]u32  reg
+    encoding  EVEX.128.66.0F38.W0 8B /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u32_MASKmskw_{VEC}u32_AVX512  requires=avx512f_{vl}
+      operand   w.masked  {vec}:[{vl >> 5}]u32  rm
+      operand   r.masked  {vec}:[{vl >> 5}]u32  reg
+      encoding  EVEX.{vl}.66.0F38.W0 8B /r
+
+
+instruction VPCOMPRESSQ  category=permute  requires=avx512f_128
+
+  form MEMu64_MASKmskw_XMMu64_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  mem:[2]u64   rm
+    operand   mask      mask:[64]i1  aaa  merge
+    operand   r.masked  xmm:[2]u64   reg
+    encoding  EVEX.128.66.0F38.W1 8B /r  tuple=one  element=64
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form MEMu64_MASKmskw_{VEC}u64_AVX512  requires=avx512f_{vl}  tags=mask_variable_memop,memory_fault_suppression
+      operand   w.masked  mem:[{vl >> 6}]u64    rm
+      operand   mask      mask:[64]i1           aaa  merge
+      operand   r.masked  {vec}:[{vl >> 6}]u64  reg
+      encoding  EVEX.{vl}.66.0F38.W1 8B /r  tuple=one  element=64
+
+  form XMMu64_MASKmskw_XMMu64_AVX512
+    operand   w.masked  xmm:[2]u64  rm
+    operand   r.masked  xmm:[2]u64  reg
+    encoding  EVEX.128.66.0F38.W1 8B /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u64_MASKmskw_{VEC}u64_AVX512  requires=avx512f_{vl}
+      operand   w.masked  {vec}:[{vl >> 6}]u64  rm
+      operand   r.masked  {vec}:[{vl >> 6}]u64  reg
+      encoding  EVEX.{vl}.66.0F38.W1 8B /r
+
+
+instruction VPCOMPRESSW  category=permute  requires=avx512_vbmi2_128
+
+  form MEMu16_MASKmskw_XMMu16_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  mem:[8]u16   rm
+    operand   mask      mask:[64]i1  aaa  merge
+    operand   r.masked  xmm:[8]u16   reg
+    encoding  EVEX.128.66.0F38.W1 63 /r  tuple=one  element=16
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form MEMu16_MASKmskw_{VEC}u16_AVX512  requires=avx512_vbmi2_{vl}  tags=mask_variable_memop,memory_fault_suppression
+      operand   w.masked  mem:[{vl >> 4}]u16    rm
+      operand   mask      mask:[64]i1           aaa  merge
+      operand   r.masked  {vec}:[{vl >> 4}]u16  reg
+      encoding  EVEX.{vl}.66.0F38.W1 63 /r  tuple=one  element=16
+
+  form XMMu16_MASKmskw_XMMu16_AVX512
+    operand   w.masked  xmm:[8]u16  rm
+    operand   r.masked  xmm:[8]u16  reg
+    encoding  EVEX.128.66.0F38.W1 63 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u16_MASKmskw_{VEC}u16_AVX512  requires=avx512_vbmi2_{vl}
+      operand   w.masked  {vec}:[{vl >> 4}]u16  rm
+      operand   r.masked  {vec}:[{vl >> 4}]u16  reg
+      encoding  EVEX.{vl}.66.0F38.W1 63 /r
+
+
+instruction VPEXPANDB  category=permute  requires=avx512_vbmi2_128
+
+  form XMMu8_MASKmskw_MEMu8_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  xmm:[16]u8  reg
+    operand   r.masked  mem:[16]u8  rm
+    encoding  EVEX.128.66.0F38.W0 62 /r  tuple=one  element=8
+
+  form XMMu8_MASKmskw_XMMu8_AVX512
+    operand   w.masked  xmm:[16]u8  reg
+    operand   r.masked  xmm:[16]u8  rm
+    encoding  EVEX.128.66.0F38.W0 62 /r
+
+  form YMMu8_MASKmskw_MEMu8_AVX512  requires=avx512_vbmi2_256  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  ymm:[32]u8  reg
+    operand   r.masked  mem:[32]u8  rm
+    encoding  EVEX.256.66.0F38.W0 62 /r  tuple=one  element=8
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u8_MASKmskw_{VEC}u8_AVX512  requires=avx512_vbmi2_{vl}
+      operand   w.masked  {vec}:[{vl >> 3}]u8  reg
+      operand   r.masked  {vec}:[{vl >> 3}]u8  rm
+      encoding  EVEX.{vl}.66.0F38.W0 62 /r
+
+  form ZMMu8_MASKmskw_MEMu8_AVX512  requires=avx512_vbmi2_512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  zmm:[64]u8  reg
+    operand   r?        mem:[64]u8  rm
+    encoding  EVEX.512.66.0F38.W0 62 /r  tuple=one  element=8
+
+
+instruction VPEXPANDD  category=permute  requires=avx512f_128
+
+  form XMMu32_MASKmskw_MEMu32_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  xmm:[4]u32  reg
+    operand   r.masked  mem:[4]u32  rm
+    encoding  EVEX.128.66.0F38.W0 89 /r  tuple=one  element=32
+
+  form XMMu32_MASKmskw_XMMu32_AVX512
+    operand   w.masked  xmm:[4]u32  reg
+    operand   r.masked  xmm:[4]u32  rm
+    encoding  EVEX.128.66.0F38.W0 89 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u32_MASKmskw_MEMu32_AVX512  requires=avx512f_{vl}  tags=mask_variable_memop,memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 5}]u32  reg
+      operand   r.masked  mem:[{vl >> 5}]u32    rm
+      encoding  EVEX.{vl}.66.0F38.W0 89 /r  tuple=one  element=32
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u32_MASKmskw_{VEC}u32_AVX512  requires=avx512f_{vl}
+      operand   w.masked  {vec}:[{vl >> 5}]u32  reg
+      operand   r.masked  {vec}:[{vl >> 5}]u32  rm
+      encoding  EVEX.{vl}.66.0F38.W0 89 /r
+
+
+instruction VPEXPANDQ  category=permute  requires=avx512f_128
+
+  form XMMu64_MASKmskw_MEMu64_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  xmm:[2]u64  reg
+    operand   r.masked  mem:[2]u64  rm
+    encoding  EVEX.128.66.0F38.W1 89 /r  tuple=one  element=64
+
+  form XMMu64_MASKmskw_XMMu64_AVX512
+    operand   w.masked  xmm:[2]u64  reg
+    operand   r.masked  xmm:[2]u64  rm
+    encoding  EVEX.128.66.0F38.W1 89 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u64_MASKmskw_MEMu64_AVX512  requires=avx512f_{vl}  tags=mask_variable_memop,memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 6}]u64  reg
+      operand   r.masked  mem:[{vl >> 6}]u64    rm
+      encoding  EVEX.{vl}.66.0F38.W1 89 /r  tuple=one  element=64
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u64_MASKmskw_{VEC}u64_AVX512  requires=avx512f_{vl}
+      operand   w.masked  {vec}:[{vl >> 6}]u64  reg
+      operand   r.masked  {vec}:[{vl >> 6}]u64  rm
+      encoding  EVEX.{vl}.66.0F38.W1 89 /r
+
+
+instruction VPEXPANDW  category=permute  requires=avx512_vbmi2_128
+
+  form XMMu16_MASKmskw_MEMu16_AVX512  tags=mask_variable_memop,memory_fault_suppression
+    operand   w.masked  xmm:[8]u16  reg
+    operand   r.masked  mem:[8]u16  rm
+    encoding  EVEX.128.66.0F38.W1 62 /r  tuple=one  element=16
+
+  form XMMu16_MASKmskw_XMMu16_AVX512
+    operand   w.masked  xmm:[8]u16  reg
+    operand   r.masked  xmm:[8]u16  rm
+    encoding  EVEX.128.66.0F38.W1 62 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u16_MASKmskw_MEMu16_AVX512  requires=avx512_vbmi2_{vl}  tags=mask_variable_memop,memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 4}]u16  reg
+      operand   r.masked  mem:[{vl >> 4}]u16    rm
+      encoding  EVEX.{vl}.66.0F38.W1 62 /r  tuple=one  element=16
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u16_MASKmskw_{VEC}u16_AVX512  requires=avx512_vbmi2_{vl}
+      operand   w.masked  {vec}:[{vl >> 4}]u16  reg
+      operand   r.masked  {vec}:[{vl >> 4}]u16  rm
+      encoding  EVEX.{vl}.66.0F38.W1 62 /r

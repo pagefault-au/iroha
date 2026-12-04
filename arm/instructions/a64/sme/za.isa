@@ -1,0 +1,945 @@
+instruction MOVA_ZA_P_RZ  category=move  requires=sme
+  syntax arm=mova
+
+  form
+    operand   rw    za0.b:[vl][vl]i8
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u4            off4
+    operand   mask  p                 Pg
+    operand   r     z:[vl]i8          Zn
+    encoding  a64 1 10 0000 0 00 000 0 0 0 V Rs:2 Pg Zn 0 off4  name=mova_za_p_rz_b
+    alias mov
+
+  form
+    operand   rw    za.h:[vl][vl]i16  ZAd
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u3            off3
+    operand   mask  p                 Pg
+    operand   r     z:[vl]i16         Zn
+    encoding  a64 1 10 0000 0 01 000 0 0 0 V Rs:2 Pg Zn 0 ZAd off3  name=mova_za_p_rz_h
+    alias mov
+
+  form
+    operand   rw    za.s:[vl][vl]i32  ZAd
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u2            off2
+    operand   mask  p                 Pg
+    operand   r     z:[vl]i32         Zn
+    encoding  a64 1 10 0000 0 10 000 0 0 0 V Rs:2 Pg Zn 0 ZAd:2 off2  name=mova_za_p_rz_w
+    alias mov
+
+  form
+    operand   rw    za.d:[vl][vl]i64  ZAd
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u1            o1
+    operand   mask  p                 Pg
+    operand   r     z:[vl]i64         Zn
+    encoding  a64 1 10 0000 0 11 000 0 0 0 V Rs:2 Pg Zn 0 ZAd:3 o1  name=mova_za_p_rz_d
+    alias mov
+
+  form
+    operand   rw    za.q:[vl][vl]i128  ZAd
+    operand   r     imm:u1             V
+    operand   r     gpr:32             Rs.w12
+    operand   mask  p                  Pg
+    operand   r     z:[vl]i128         Zn
+    encoding  a64 1 10 0000 0 11 000 0 0 1 V Rs:2 Pg Zn 0 ZAd:4  name=mova_za_p_rz_q
+    alias mov
+
+
+instruction MOVA_Z_P_RZA  category=move  requires=sme
+  syntax arm=mova
+
+  form
+    operand   rw    z:[vl]i8          Zd
+    operand   mask  p                 Pg
+    operand   r     za0.b:[vl][vl]i8
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u4            off4
+    encoding  a64 1 10 0000 0 00 000 0 1 0 V Rs:2 Pg 0 off4 Zd  name=mova_z_p_rza_b
+    alias mov
+
+  form
+    operand   rw    z:[vl]i16         Zd
+    operand   mask  p                 Pg
+    operand   r     za.h:[vl][vl]i16  ZAn
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u3            off3
+    encoding  a64 1 10 0000 0 01 000 0 1 0 V Rs:2 Pg 0 ZAn off3 Zd  name=mova_z_p_rza_h
+    alias mov
+
+  form
+    operand   rw    z:[vl]i32         Zd
+    operand   mask  p                 Pg
+    operand   r     za.s:[vl][vl]i32  ZAn
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u2            off2
+    encoding  a64 1 10 0000 0 10 000 0 1 0 V Rs:2 Pg 0 ZAn:2 off2 Zd  name=mova_z_p_rza_w
+    alias mov
+
+  form
+    operand   rw    z:[vl]i64         Zd
+    operand   mask  p                 Pg
+    operand   r     za.d:[vl][vl]i64  ZAn
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u1            o1
+    encoding  a64 1 10 0000 0 11 000 0 1 0 V Rs:2 Pg 0 ZAn:3 o1 Zd  name=mova_z_p_rza_d
+    alias mov
+
+  form
+    operand   rw    z:[vl]i128         Zd
+    operand   mask  p                  Pg
+    operand   r     za.q:[vl][vl]i128  ZAn
+    operand   r     imm:u1             V
+    operand   r     gpr:32             Rs.w12
+    encoding  a64 1 10 0000 0 11 000 0 1 1 V Rs:2 Pg 0 ZAn:4 Zd  name=mova_z_p_rza_q
+    alias mov
+
+
+instruction ZERO_ZA_I  category=move  requires=sme  group=fp,sme,za
+  syntax arm=zero
+
+  form
+    operand   r  imm:u8  imm8
+    encoding  a64 1 10 0000 0000010 0000000000 imm8  name=zero_za_i_
+
+
+instruction ADDHA_ZA_PP_Z  category=arithmetic  requires=sme
+  syntax arm=addha
+
+  form
+    operand   rw  za.s:[vl][vl]i32  ZAda
+    operand   r   p                 Pn
+    operand   r   p                 Pm
+    operand   r   z:[vl]i32         Zn
+    encoding  a64 1 10 0000 0 1 0 010 00 0 Pm:3 Pn:3 Zn 0 0 0 ZAda  name=addha_za_pp_z_32
+
+  form  requires=sme_i16i64
+    operand   rw  za.d:[vl][vl]i64  ZAda
+    operand   r   p                 Pn
+    operand   r   p                 Pm
+    operand   r   z:[vl]i64         Zn
+    encoding  a64 1 10 0000 0 1 1 010 00 0 Pm:3 Pn:3 Zn 0 0 ZAda:3  name=addha_za_pp_z_64
+
+
+instruction ADDVA_ZA_PP_Z  category=arithmetic  requires=sme
+  syntax arm=addva
+
+  form
+    operand   rw  za.s:[vl][vl]i32  ZAda
+    operand   r   p                 Pn
+    operand   r   p                 Pm
+    operand   r   z:[vl]i32         Zn
+    encoding  a64 1 10 0000 0 1 0 010 00 1 Pm:3 Pn:3 Zn 0 0 0 ZAda  name=addva_za_pp_z_32
+
+  form  requires=sme_i16i64
+    operand   rw  za.d:[vl][vl]i64  ZAda
+    operand   r   p                 Pn
+    operand   r   p                 Pm
+    operand   r   z:[vl]i64         Zn
+    encoding  a64 1 10 0000 0 1 1 010 00 1 Pm:3 Pn:3 Zn 0 0 ZAda:3  name=addva_za_pp_z_64
+
+
+instruction LD1B_ZA_P_RRR  category=load  requires=sme  group=memory,sp,fp,sme,streaming,za
+  syntax arm=ld1b
+
+  form
+    operand   w     za0.b:[vl][vl]i8
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u4            off4
+    operand   mask  p                 Pg
+    operand   r     mem:[vl]u8        base=reg3  index=reg4
+    operand   r     gprsp:64          Rn
+    operand   r     gpr:64            Rm
+    encoding  a64 1 11 0000 0 00 0 Rm V Rs:2 Pg Rn 0 off4  name=ld1b_za_p_rrr_
+
+
+instruction LD1H_ZA_P_RRR  category=load  requires=sme  group=memory,sp,fp,sme,streaming,za
+  syntax arm=ld1h
+
+  form
+    operand   w     za.h:[vl][vl]i16  ZAt
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u3            off3
+    operand   mask  p                 Pg
+    operand   r     mem:[vl]u16       base=reg3  index=reg4
+    operand   r     gprsp:64          Rn
+    operand   r     gpr:64            Rm
+    encoding  a64 1 11 0000 0 01 0 Rm V Rs:2 Pg Rn 0 ZAt off3  name=ld1h_za_p_rrr_
+
+
+instruction LD1W_ZA_P_RRR  category=load  requires=sme  group=memory,sp,fp,sme,streaming,za
+  syntax arm=ld1w
+
+  form
+    operand   w     za.s:[vl][vl]i32  ZAt
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u2            off2
+    operand   mask  p                 Pg
+    operand   r     mem:[vl]u32       base=reg3  index=reg4
+    operand   r     gprsp:64          Rn
+    operand   r     gpr:64            Rm
+    encoding  a64 1 11 0000 0 10 0 Rm V Rs:2 Pg Rn 0 ZAt:2 off2  name=ld1w_za_p_rrr_
+
+
+instruction LD1D_ZA_P_RRR  category=load  requires=sme  group=memory,sp,fp,sme,streaming,za
+  syntax arm=ld1d
+
+  form
+    operand   w     za.d:[vl][vl]i64  ZAt
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u1            o1
+    operand   mask  p                 Pg
+    operand   r     mem:[vl]u64       base=reg3  index=reg4
+    operand   r     gprsp:64          Rn
+    operand   r     gpr:64            Rm
+    encoding  a64 1 11 0000 0 11 0 Rm V Rs:2 Pg Rn 0 ZAt:3 o1  name=ld1d_za_p_rrr_
+
+
+instruction ST1B_ZA_P_RRR  category=store  requires=sme  group=memory,sp,fp,sme,streaming,za
+  syntax arm=st1b
+
+  form
+    operand   r     za0.b:[vl][vl]i8
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u4            off4
+    operand   mask  p                 Pg
+    operand   w     mem:[vl]u8        base=reg3  index=reg4
+    operand   r     gprsp:64          Rn
+    operand   r     gpr:64            Rm
+    encoding  a64 1 11 0000 0 00 1 Rm V Rs:2 Pg Rn 0 off4  name=st1b_za_p_rrr_
+
+
+instruction ST1H_ZA_P_RRR  category=store  requires=sme  group=memory,sp,fp,sme,streaming,za
+  syntax arm=st1h
+
+  form
+    operand   r     za.h:[vl][vl]i16  ZAt
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u3            off3
+    operand   mask  p                 Pg
+    operand   w     mem:[vl]u16       base=reg3  index=reg4
+    operand   r     gprsp:64          Rn
+    operand   r     gpr:64            Rm
+    encoding  a64 1 11 0000 0 01 1 Rm V Rs:2 Pg Rn 0 ZAt off3  name=st1h_za_p_rrr_
+
+
+instruction ST1W_ZA_P_RRR  category=store  requires=sme  group=memory,sp,fp,sme,streaming,za
+  syntax arm=st1w
+
+  form
+    operand   r     za.s:[vl][vl]i32  ZAt
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u2            off2
+    operand   mask  p                 Pg
+    operand   w     mem:[vl]u32       base=reg3  index=reg4
+    operand   r     gprsp:64          Rn
+    operand   r     gpr:64            Rm
+    encoding  a64 1 11 0000 0 10 1 Rm V Rs:2 Pg Rn 0 ZAt:2 off2  name=st1w_za_p_rrr_
+
+
+instruction ST1D_ZA_P_RRR  category=store  requires=sme  group=memory,sp,fp,sme,streaming,za
+  syntax arm=st1d
+
+  form
+    operand   r     za.d:[vl][vl]i64  ZAt
+    operand   r     imm:u1            V
+    operand   r     gpr:32            Rs.w12
+    operand   r     imm:u1            o1
+    operand   mask  p                 Pg
+    operand   w     mem:[vl]u64       base=reg3  index=reg4
+    operand   r     gprsp:64          Rn
+    operand   r     gpr:64            Rm
+    encoding  a64 1 11 0000 0 11 1 Rm V Rs:2 Pg Rn 0 ZAt:3 o1  name=st1d_za_p_rrr_
+
+
+instruction LDR_ZA_RI  category=load  requires=sme  group=memory,sp,fp,sme,za
+  syntax arm=ldr
+
+  form
+    operand   w  za
+    operand   r  gpr:32    Rv.w12
+    operand   r  imm:u4    off4
+    operand   r  mem:u64   base=reg2  displacement=off4
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 11 0000 100 0 00000 0 Rv 000 Rn 0 off4  name=ldr_za_ri_
+
+
+instruction STR_ZA_RI  category=store  requires=sme  group=memory,sp,fp,sme,za
+  syntax arm=str
+
+  form
+    operand   r  za
+    operand   r  gpr:32    Rv.w12
+    operand   r  imm:u4    off4
+    operand   w  mem:u64   base=reg2  displacement=off4
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 11 0000 100 1 00000 0 Rv 000 Rn 0 off4  name=str_za_ri_
+
+
+instruction LD1Q_ZA_P_RRR  category=load  requires=sme  group=memory,sp,fp,sme,streaming,za
+  syntax arm=ld1q
+
+  form
+    operand   w     za.q:[vl][vl]i128  ZAt
+    operand   r     imm:u1             V
+    operand   r     gpr:32             Rs.w12
+    operand   mask  p                  Pg
+    operand   r     mem:[vl]u128       base=reg3  index=reg4
+    operand   r     gprsp:64           Rn
+    operand   r     gpr:64             Rm
+    encoding  a64 1 11 0000 1110 Rm V Rs:2 Pg Rn 0 ZAt:4  name=ld1q_za_p_rrr_
+
+
+instruction ST1Q_ZA_P_RRR  category=store  requires=sme  group=memory,sp,fp,sme,streaming,za
+  syntax arm=st1q
+
+  form
+    operand   r     za.q:[vl][vl]i128  ZAt
+    operand   r     imm:u1             V
+    operand   r     gpr:32             Rs.w12
+    operand   mask  p                  Pg
+    operand   w     mem:[vl]u128       base=reg3  index=reg4
+    operand   r     gprsp:64           Rn
+    operand   r     gpr:64             Rm
+    encoding  a64 1 11 0000 1111 Rm V Rs:2 Pg Rn 0 ZAt:4  name=st1q_za_p_rrr_
+
+
+instruction MOVA_ZA2_Z  category=move  requires=sme2
+  syntax arm=mova
+
+  form
+    operand   w  za0.b:[vl][vl]i8
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  imm:u4            off3.x2
+    operand   r  imm:u4            off3.x2p1
+    operand   r  z:[vl]i8          Zn.x2  group=2
+    encoding  a64 1 10 0000 0 00 000 1 0 0 V Rs:2 000 Zn:4 0 0 0 off3  name=mova_za2_z_b1
+    alias mov
+
+  form
+    operand   w  za.h:[vl][vl]i16  ZAd
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  imm:u3            off2.x2
+    operand   r  imm:u3            off2.x2p1
+    operand   r  z:[vl]i16         Zn.x2  group=2
+    encoding  a64 1 10 0000 0 01 000 1 0 0 V Rs:2 000 Zn:4 0 0 0 ZAd off2  name=mova_za2_z_h1
+    alias mov
+
+  form
+    operand   w  za.s:[vl][vl]i32  ZAd
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  imm:u2            o1.x2
+    operand   r  imm:u2            o1.x2p1
+    operand   r  z:[vl]i32         Zn.x2  group=2
+    encoding  a64 1 10 0000 0 10 000 1 0 0 V Rs:2 000 Zn:4 0 0 0 ZAd:2 o1  name=mova_za2_z_w1
+    alias mov
+
+  form
+    operand   w  za.d:[vl][vl]i64  ZAd
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  z:[vl]i64         Zn.x2  group=2
+    encoding  a64 1 10 0000 0 11 000 1 0 0 V Rs:2 000 Zn:4 0 0 0 ZAd:3  name=mova_za2_z_d1
+    alias mov
+
+
+instruction MOVA_ZA4_Z  category=move  requires=sme2
+  syntax arm=mova
+
+  form
+    operand   w  za0.b:[vl][vl]i8
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  imm:u4            off2.x4
+    operand   r  imm:u4            off2.x4p3
+    operand   r  z:[vl]i8          Zn.x4  group=4
+    encoding  a64 1 10 0000 0 00 000 1 0 0 V Rs:2 001 Zn:3 00 0 0 0 off2  name=mova_za4_z_b1
+    alias mov
+
+  form
+    operand   w  za.h:[vl][vl]i16  ZAd
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  imm:u3            o1.x4
+    operand   r  imm:u3            o1.x4p3
+    operand   r  z:[vl]i16         Zn.x4  group=4
+    encoding  a64 1 10 0000 0 01 000 1 0 0 V Rs:2 001 Zn:3 00 0 0 0 ZAd o1  name=mova_za4_z_h1
+    alias mov
+
+  form
+    operand   w  za.s:[vl][vl]i32  ZAd
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  z:[vl]i32         Zn.x4  group=4
+    encoding  a64 1 10 0000 0 10 000 1 0 0 V Rs:2 001 Zn:3 00 0 0 0 ZAd:2  name=mova_za4_z_w1
+    alias mov
+
+  form
+    operand   w  za.d:[vl][vl]i64  ZAd
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  z:[vl]i64         Zn.x4  group=4
+    encoding  a64 1 10 0000 0 11 000 1 0 0 V Rs:2 001 Zn:3 00 0 0 ZAd:3  name=mova_za4_z_d1
+    alias mov
+
+
+instruction MOVA_ZA_MZ2  category=move  requires=sme2
+  syntax arm=mova
+
+  form
+    operand   w  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u3          off3
+    operand   r  z:[vl]i64       Zn.x2  group=2
+    encoding  a64 1 10 0000 0 00 000 1 0 00 Rv 010 Zn:4 0 0 0 off3  name=mova_za_mz2_1
+    alias mov
+
+
+instruction MOVA_ZA_MZ4  category=move  requires=sme2
+  syntax arm=mova
+
+  form
+    operand   w  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u3          off3
+    operand   r  z:[vl]i64       Zn.x4  group=4
+    encoding  a64 1 10 0000 0 00 000 1 0 00 Rv 011 Zn:3 00 0 0 off3  name=mova_za_mz4_1
+    alias mov
+
+
+instruction MOVA_MZ2_ZA  category=move  requires=sme2
+  syntax arm=mova
+
+  form
+    operand   w  z:[vl]i8          Zd.x2  group=2
+    operand   r  za0.b:[vl][vl]i8
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  imm:u4            off3.x2
+    operand   r  imm:u4            off3.x2p1
+    encoding  a64 1 10 0000 0 00 000 1 1 0 V Rs:2 000 00 off3 Zd:4 0  name=mova_mz2_za_b1
+    alias mov
+
+  form
+    operand   w  z:[vl]i16         Zd.x2  group=2
+    operand   r  za.h:[vl][vl]i16  ZAn
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  imm:u3            off2.x2
+    operand   r  imm:u3            off2.x2p1
+    encoding  a64 1 10 0000 0 01 000 1 1 0 V Rs:2 000 00 ZAn off2 Zd:4 0  name=mova_mz2_za_h1
+    alias mov
+
+  form
+    operand   w  z:[vl]i32         Zd.x2  group=2
+    operand   r  za.s:[vl][vl]i32  ZAn
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  imm:u2            o1.x2
+    operand   r  imm:u2            o1.x2p1
+    encoding  a64 1 10 0000 0 10 000 1 1 0 V Rs:2 000 00 ZAn:2 o1 Zd:4 0  name=mova_mz2_za_w1
+    alias mov
+
+  form
+    operand   w  z:[vl]i64         Zd.x2  group=2
+    operand   r  za.d:[vl][vl]i64  ZAn
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    encoding  a64 1 10 0000 0 11 000 1 1 0 V Rs:2 000 00 ZAn:3 Zd:4 0  name=mova_mz2_za_d1
+    alias mov
+
+
+instruction MOVA_MZ4_ZA  category=move  requires=sme2
+  syntax arm=mova
+
+  form
+    operand   w  z:[vl]i8          Zd.x4  group=4
+    operand   r  za0.b:[vl][vl]i8
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  imm:u4            off2.x4
+    operand   r  imm:u4            off2.x4p3
+    encoding  a64 1 10 0000 0 00 000 1 1 0 V Rs:2 001 00 0 off2 Zd:3 00  name=mova_mz4_za_b1
+    alias mov
+
+  form
+    operand   w  z:[vl]i16         Zd.x4  group=4
+    operand   r  za.h:[vl][vl]i16  ZAn
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    operand   r  imm:u3            o1.x4
+    operand   r  imm:u3            o1.x4p3
+    encoding  a64 1 10 0000 0 01 000 1 1 0 V Rs:2 001 00 0 ZAn o1 Zd:3 00  name=mova_mz4_za_h1
+    alias mov
+
+  form
+    operand   w  z:[vl]i32         Zd.x4  group=4
+    operand   r  za.s:[vl][vl]i32  ZAn
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    encoding  a64 1 10 0000 0 10 000 1 1 0 V Rs:2 001 00 0 ZAn:2 Zd:3 00  name=mova_mz4_za_w1
+    alias mov
+
+  form
+    operand   w  z:[vl]i64         Zd.x4  group=4
+    operand   r  za.d:[vl][vl]i64  ZAn
+    operand   r  imm:u1            V
+    operand   r  gpr:32            Rs.w12
+    encoding  a64 1 10 0000 0 11 000 1 1 0 V Rs:2 001 00 ZAn:3 Zd:3 00  name=mova_mz4_za_d1
+    alias mov
+
+
+instruction MOVA_MZ_ZA2  category=move  requires=sme2
+  syntax arm=mova
+
+  form
+    operand   w  z:[vl]i64       Zd.x2  group=2
+    operand   r  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u3          off3
+    encoding  a64 1 10 0000 0 00 000 1 1 00 Rv 010 00 off3 Zd:4 0  name=mova_mz_za2_1
+    alias mov
+
+
+instruction MOVA_MZ_ZA4  category=move  requires=sme2
+  syntax arm=mova
+
+  form
+    operand   w  z:[vl]i64       Zd.x4  group=4
+    operand   r  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u3          off3
+    encoding  a64 1 10 0000 0 00 000 1 1 00 Rv 011 00 off3 Zd:3 00  name=mova_mz_za4_1
+    alias mov
+
+
+instruction MOVAZ_Z_RZA  category=move  requires=sme2p1
+  syntax arm=movaz
+
+  form
+    operand   w   z:[vl]i8          Zd
+    operand   rw  za0.b:[vl][vl]i8
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    operand   r   imm:u4            off4
+    encoding  a64 1 10 0000 0 00 000 0 1 0 V Rs:2 000 1 off4 Zd  name=movaz_z_rza_b
+
+  form
+    operand   w   z:[vl]i16         Zd
+    operand   rw  za.h:[vl][vl]i16  ZAn
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    operand   r   imm:u3            off3
+    encoding  a64 1 10 0000 0 01 000 0 1 0 V Rs:2 000 1 ZAn off3 Zd  name=movaz_z_rza_h
+
+  form
+    operand   w   z:[vl]i32         Zd
+    operand   rw  za.s:[vl][vl]i32  ZAn
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    operand   r   imm:u2            off2
+    encoding  a64 1 10 0000 0 10 000 0 1 0 V Rs:2 000 1 ZAn:2 off2 Zd  name=movaz_z_rza_w
+
+  form
+    operand   w   z:[vl]i64         Zd
+    operand   rw  za.d:[vl][vl]i64  ZAn
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    operand   r   imm:u1            o1
+    encoding  a64 1 10 0000 0 11 000 0 1 0 V Rs:2 000 1 ZAn:3 o1 Zd  name=movaz_z_rza_d
+
+  form
+    operand   w   z:[vl]i128         Zd
+    operand   rw  za.q:[vl][vl]i128  ZAn
+    operand   r   imm:u1             V
+    operand   r   gpr:32             Rs.w12
+    encoding  a64 1 10 0000 0 11 000 0 1 1 V Rs:2 000 1 ZAn:4 Zd  name=movaz_z_rza_q
+
+
+instruction MOVAZ_MZ2_ZA  category=move  requires=sme2p1
+  syntax arm=movaz
+
+  form
+    operand   w   z:[vl]i8          Zd.x2  group=2
+    operand   rw  za0.b:[vl][vl]i8
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    operand   r   imm:u4            off3.x2
+    operand   r   imm:u4            off3.x2p1
+    encoding  a64 1 10 0000 0 00 000 1 1 0 V Rs:2 000 10 off3 Zd:4 0  name=movaz_mz2_za_b1
+
+  form
+    operand   w   z:[vl]i16         Zd.x2  group=2
+    operand   rw  za.h:[vl][vl]i16  ZAn
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    operand   r   imm:u3            off2.x2
+    operand   r   imm:u3            off2.x2p1
+    encoding  a64 1 10 0000 0 01 000 1 1 0 V Rs:2 000 10 ZAn off2 Zd:4 0  name=movaz_mz2_za_h1
+
+  form
+    operand   w   z:[vl]i32         Zd.x2  group=2
+    operand   rw  za.s:[vl][vl]i32  ZAn
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    operand   r   imm:u2            o1.x2
+    operand   r   imm:u2            o1.x2p1
+    encoding  a64 1 10 0000 0 10 000 1 1 0 V Rs:2 000 10 ZAn:2 o1 Zd:4 0  name=movaz_mz2_za_w1
+
+  form
+    operand   w   z:[vl]i64         Zd.x2  group=2
+    operand   rw  za.d:[vl][vl]i64  ZAn
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    encoding  a64 1 10 0000 0 11 000 1 1 0 V Rs:2 000 10 ZAn:3 Zd:4 0  name=movaz_mz2_za_d1
+
+
+instruction MOVAZ_MZ4_ZA  category=move  requires=sme2p1
+  syntax arm=movaz
+
+  form
+    operand   w   z:[vl]i8          Zd.x4  group=4
+    operand   rw  za0.b:[vl][vl]i8
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    operand   r   imm:u4            off2.x4
+    operand   r   imm:u4            off2.x4p3
+    encoding  a64 1 10 0000 0 00 000 1 1 0 V Rs:2 001 10 0 off2 Zd:3 00  name=movaz_mz4_za_b1
+
+  form
+    operand   w   z:[vl]i16         Zd.x4  group=4
+    operand   rw  za.h:[vl][vl]i16  ZAn
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    operand   r   imm:u3            o1.x4
+    operand   r   imm:u3            o1.x4p3
+    encoding  a64 1 10 0000 0 01 000 1 1 0 V Rs:2 001 10 0 ZAn o1 Zd:3 00  name=movaz_mz4_za_h1
+
+  form
+    operand   w   z:[vl]i32         Zd.x4  group=4
+    operand   rw  za.s:[vl][vl]i32  ZAn
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    encoding  a64 1 10 0000 0 10 000 1 1 0 V Rs:2 001 10 0 ZAn:2 Zd:3 00  name=movaz_mz4_za_w1
+
+  form
+    operand   w   z:[vl]i64         Zd.x4  group=4
+    operand   rw  za.d:[vl][vl]i64  ZAn
+    operand   r   imm:u1            V
+    operand   r   gpr:32            Rs.w12
+    encoding  a64 1 10 0000 0 11 000 1 1 0 V Rs:2 001 10 ZAn:3 Zd:3 00  name=movaz_mz4_za_d1
+
+
+instruction MOVAZ_MZ_ZA2  category=move  requires=sme2p1
+  syntax arm=movaz
+
+  form
+    operand   w   z:[vl]i64       Zd.x2  group=2
+    operand   rw  za:[vl][vl]i64
+    operand   r   gpr:32          Rv
+    operand   r   imm:u3          off3
+    encoding  a64 1 10 0000 0 00 000 1 1 00 Rv 010 10 off3 Zd:4 0  name=movaz_mz_za2_1
+
+
+instruction MOVAZ_MZ_ZA4  category=move  requires=sme2p1
+  syntax arm=movaz
+
+  form
+    operand   w   z:[vl]i64       Zd.x4  group=4
+    operand   rw  za:[vl][vl]i64
+    operand   r   gpr:32          Rv
+    operand   r   imm:u3          off3
+    encoding  a64 1 10 0000 0 00 000 1 1 00 Rv 011 10 off3 Zd:3 00  name=movaz_mz_za4_1
+
+
+instruction ZERO_ZA1_RI  category=move  requires=sme2p1
+  syntax arm=zero
+
+  form
+    operand   w  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u3          off3
+    encoding  a64 1 10 0000 0000011 000 Rv 0000000000 off3  name=zero_za1_ri_2
+
+  form
+    operand   w  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u3          off3
+    encoding  a64 1 10 0000 0000011 100 Rv 0000000000 off3  name=zero_za1_ri_4
+
+
+instruction ZERO_ZA2_RI  category=move  requires=sme2p1
+  syntax arm=zero
+
+  form
+    operand   w  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u4          off3.x2
+    operand   r  imm:u4          off3.x2p1
+    encoding  a64 1 10 0000 0000011 001 Rv 0000000000 off3  name=zero_za2_ri_1
+
+  form
+    operand   w  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u3          off2.x2
+    operand   r  imm:u3          off2.x2p1
+    encoding  a64 1 10 0000 0000011 010 Rv 0000000000 0 off2  name=zero_za2_ri_2
+
+  form
+    operand   w  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u3          off2.x2
+    operand   r  imm:u3          off2.x2p1
+    encoding  a64 1 10 0000 0000011 011 Rv 0000000000 0 off2  name=zero_za2_ri_4
+
+
+instruction ZERO_ZA4_RI  category=move  requires=sme2p1
+  syntax arm=zero
+
+  form
+    operand   w  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u4          off2.x4
+    operand   r  imm:u4          off2.x4p3
+    encoding  a64 1 10 0000 0000011 101 Rv 0000000000 0 off2  name=zero_za4_ri_1
+
+  form
+    operand   w  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u3          o1.x4
+    operand   r  imm:u3          o1.x4p3
+    encoding  a64 1 10 0000 0000011 110 Rv 0000000000 00 o1  name=zero_za4_ri_2
+
+  form
+    operand   w  za:[vl][vl]i64
+    operand   r  gpr:32          Rv
+    operand   r  imm:u3          o1.x4
+    operand   r  imm:u3          o1.x4p3
+    encoding  a64 1 10 0000 0000011 111 Rv 0000000000 00 o1  name=zero_za4_ri_4
+
+
+instruction ZERO_ZT_I  category=move  requires=sme2  group=fp,sme,zt0
+  syntax arm=zero
+
+  form
+    operand   w  zt0
+    encoding  a64 1 10 0000 0010010 00000000000000 0001  name=zero_zt_i_
+
+
+instruction MOVT_ZT_Z  category=move  requires=sme_lutv2
+  syntax arm=movt
+
+  form
+    operand   w  zt0
+    operand   r  imm:u2  off2
+    operand   r  z       Zt
+    encoding  a64 1 10 0000 0010011 1 10 0 off2 0011111 Zt  name=movt_zt_z_
+
+
+instruction MOVT_R_ZT  category=move  requires=sme2  group=fp,sme,zt0,debug
+  syntax arm=movt
+
+  form
+    operand   w  gpr:64  Rt
+    operand   r  zt0
+    operand   r  imm:u6  off3.x8
+    encoding  a64 1 10 0000 0010011 0 00 off3 0011111 Rt  name=movt_r_zt_
+
+
+instruction MOVT_ZT_R  category=move  requires=sme2  group=fp,sme,zt0,debug
+  syntax arm=movt
+
+  form
+    operand   rw  zt0
+    operand   r   imm:u6  off3.x8
+    operand   r   gpr:64  Rt
+    encoding  a64 1 10 0000 0010011 1 00 off3 0011111 Rt  name=movt_zt_r_
+
+
+instruction LUTI2_MZ2_ZTZ  category=permute  requires=sme2  group=fp,sme,streaming,zt0
+  syntax arm=luti2
+
+  form
+    operand   w  z:[vl]esize  Zd.x2  group=2
+    operand   r  zt0
+    operand   r  z            Zn
+    operand   r  imm:u3       i3
+    encoding  a64 1 10 0000 01 0 001 1 i3 1 size 00 Zn Zd:4 0  name=luti2_mz2_ztz_1  when size != 3
+
+  form  requires=sme2p1
+    operand   w  z:[vl]esize  Zd1.pair
+    operand   w  z:[vl]esize  Zd2.pair
+    operand   r  zt0
+    operand   r  z            Zn
+    operand   r  imm:u3       i3
+    encoding  a64 1 10 0000 010011 1 i3 1 size 00 Zn D 0 Zd:3  name=luti2_mz2_ztz_8  when size < 2
+
+
+instruction LUTI4_MZ2_ZTZ  category=permute  requires=sme2  group=fp,sme,streaming,zt0
+  syntax arm=luti4
+
+  form
+    operand   w  z:[vl]esize  Zd.x2  group=2
+    operand   r  zt0
+    operand   r  z            Zn
+    operand   r  imm:u2       i2
+    encoding  a64 1 10 0000 01 0 001 01 i2 1 size 00 Zn Zd:4 0  name=luti4_mz2_ztz_1  when size != 3
+
+  form  requires=sme2p1
+    operand   w  z:[vl]esize  Zd1.pair
+    operand   w  z:[vl]esize  Zd2.pair
+    operand   r  zt0
+    operand   r  z            Zn
+    operand   r  imm:u2       i2
+    encoding  a64 1 10 0000 010011 01 i2 1 size 00 Zn D 0 Zd:3  name=luti4_mz2_ztz_8  when size < 2
+
+
+instruction LUTI2_MZ4_ZTZ  category=permute  requires=sme2  group=fp,sme,streaming,zt0
+  syntax arm=luti2
+
+  form
+    operand   w  z:[vl]esize  Zd.x4  group=4
+    operand   r  zt0
+    operand   r  z            Zn
+    operand   r  imm:u2       i2
+    encoding  a64 1 10 0000 01 0 001 1 i2 10 size 00 Zn Zd:3 00  name=luti2_mz4_ztz_1  when size != 3
+
+  form  requires=sme2p1
+    operand   w  z:[vl]esize  Zd1.quad
+    operand   w  z:[vl]esize  Zd2.quad
+    operand   w  z:[vl]esize  Zd3.quad
+    operand   w  z:[vl]esize  Zd4.quad
+    operand   r  zt0
+    operand   r  z            Zn
+    operand   r  imm:u2       i2
+    encoding  a64 1 10 0000 010011 1 i2 10 size 00 Zn D 00 Zd:2  name=luti2_mz4_ztz_4  when size < 2
+
+
+instruction LUTI4_MZ4_ZTZ  category=permute  requires=sme2  group=fp,sme,streaming,zt0
+  syntax arm=luti4
+
+  form
+    operand   w  z:[vl]esize  Zd.x4  group=4
+    operand   r  zt0
+    operand   r  z            Zn
+    operand   r  imm:u1       i1
+    encoding  a64 1 10 0000 01 0 001 01 i1 10 size 00 Zn Zd:3 00  name=luti4_mz4_ztz_1  when size in {1,2}
+
+  form  requires=sme2p1
+    operand   w  z:[vl]i16  Zd1.quad
+    operand   w  z:[vl]i16  Zd2.quad
+    operand   w  z:[vl]i16  Zd3.quad
+    operand   w  z:[vl]i16  Zd4.quad
+    operand   r  zt0
+    operand   r  z          Zn
+    operand   r  imm:u1     i1
+    encoding  a64 1 10 0000 010011 01 i1 10 size 00 Zn D 00 Zd:2  name=luti4_mz4_ztz_4  when size == 1
+
+
+instruction LUTI2_Z_ZTZ  category=permute  requires=sme2  group=fp,sme,streaming,zt0
+  syntax arm=luti2
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  zt0
+    operand   r  z            Zn
+    operand   r  imm:u4       i4
+    encoding  a64 1 10 0000 01 1 001 1 i4 size 00 Zn Zd  name=luti2_z_ztz_  when size != 3
+
+
+instruction LUTI4_Z_ZTZ  category=permute  requires=sme2  group=fp,sme,streaming,zt0
+  syntax arm=luti4
+
+  form
+    operand   w  z:[vl]esize  Zd
+    operand   r  zt0
+    operand   r  z            Zn
+    operand   r  imm:u3       i3
+    encoding  a64 1 10 0000 01 1 001 01 i3 size 00 Zn Zd  name=luti4_z_ztz_  when size != 3
+
+
+instruction LUTI6_Z_ZTZ  category=permute  requires=sme2p3
+  syntax arm=luti6
+
+  form
+    operand   w  z:[vl]i8  Zd
+    operand   r  zt0
+    operand   r  z         Zn
+    encoding  a64 1 10 0000 01 1 001 00001 00 00 Zn Zd  name=luti6_z_ztz_
+
+
+instruction LUTI4_MZ4_ZTMZ2  category=permute  requires=sme_lutv2  group=fp,sme,streaming,zt0  when size == 0
+  syntax arm=luti4
+
+  form
+    operand   w  z:[vl]i8  Zd.x4  group=4
+    operand   r  zt0
+    operand   r  z         Zn.x2  group=2
+    encoding  a64 1 10 0000 01 0 001 01100 size 00 Zn:4 0 Zd:3 00  name=luti4_mz4_ztmz2_1
+
+  form  requires=sme2p1_sme_lutv2
+    operand   w  z:[vl]i8  Zd1.quad
+    operand   w  z:[vl]i8  Zd2.quad
+    operand   w  z:[vl]i8  Zd3.quad
+    operand   w  z:[vl]i8  Zd4.quad
+    operand   r  zt0
+    operand   r  z         Zn.x2  group=2
+    encoding  a64 1 10 0000 010011 011 00 size 00 Zn:4 0 D 00 Zd:2  name=luti4_mz4_ztmz2_4
+
+
+instruction LUTI6_MZ4_ZTZ  category=permute  requires=sme2p3
+  syntax arm=luti6
+
+  form
+    operand   w  z:[vl]i8  Zd.x4  group=4
+    operand   r  zt0
+    operand   r  z         Zn  group=3
+    encoding  a64 1 10 0000 01 0 001 01000 00 00 Zn:3 0 0 Zd:3 00  name=luti6_mz4_ztmz3_1
+
+  form
+    operand   w  z:[vl]i8  Zd1.quad
+    operand   w  z:[vl]i8  Zd2.quad
+    operand   w  z:[vl]i8  Zd3.quad
+    operand   w  z:[vl]i8  Zd4.quad
+    operand   r  zt0
+    operand   r  z         Zn  group=3
+    encoding  a64 1 10 0000 010011 010 00 00 00 Zn:3 0 0 D 00 Zd:2  name=luti6_mz4_ztmz3_4
+
+
+instruction LDR_ZT_BR  category=load  requires=sme2  group=memory,sp,fp,sme,zt0
+  syntax arm=ldr
+
+  form
+    operand   w  zt0
+    operand   r  mem:u64   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 11 0000 100 011111 1 00000 Rn 000 00  name=ldr_zt_br_
+
+
+instruction STR_ZT_BR  category=store  requires=sme2  group=memory,sp,fp,sme,zt0
+  syntax arm=str
+
+  form
+    operand   r  zt0
+    operand   w  mem:u64   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 11 0000 100 111111 1 00000 Rn 000 00  name=str_zt_br_

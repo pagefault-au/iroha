@@ -1,0 +1,48 @@
+instruction ESC  category=hint  requires=i86_escape  flags=unchanged
+
+  form GPR16
+    operand   -  gpr:u16  rm
+    encoding  D9 /2  when rm >= 1
+    encoding  D9 /4  alternate  when feature.cyrix_fpu == 0 & rm[1] == 1
+    encoding  D9 EF  alternate
+    encoding  D9 F5  alternate  when feature.fpu_387_ops == 0
+    encoding  D9 /7  alternate  when feature.fpu_387_ops == 0 & rm in {3,6,7}
+    encoding  DA /0  alternate  when feature.cmov == 0
+    encoding  DA /1  alternate  when feature.cmov == 0
+    encoding  DA /2  alternate  when feature.cmov == 0
+    encoding  DA /3  alternate  when feature.cmov == 0
+    encoding  DA /4  alternate
+    encoding  DA /5  alternate  when (feature.fpu_387_ops == 0 | rm != 1)
+    encoding  DA /6  alternate
+    encoding  DA /7  alternate
+    encoding  DB /0  alternate  when feature.cmov == 0
+    encoding  DB /1  alternate  when feature.cmov == 0
+    encoding  DB /2  alternate  when feature.cmov == 0
+    encoding  DB /3  alternate  when feature.cmov == 0
+    encoding  DB E4  alternate  when feature.fpu_setpm == 0 & feature.fpu_status_ax == 0
+    encoding  DB E5  alternate  when feature.fpu_rstpm == 0
+    encoding  DB /4  alternate  when rm >= 6
+    encoding  DB /5  alternate  when feature.cmov == 0 & feature.iit_fpu == 0
+    encoding  DB /6  alternate  when feature.cmov == 0 & feature.iit_fpu == 0
+    encoding  DB /7  alternate  when feature.cyrix_fpu == 0
+    encoding  DD /4  alternate  when feature.fpu_387_ops == 0
+    encoding  DD /5  alternate  when feature.fpu_387_ops == 0
+    encoding  DD /6  alternate
+    encoding  DD /7  alternate  when feature.cyrix_fpu == 0
+    encoding  DE /3  alternate  when rm != 1
+    encoding  DF E0  alternate  when feature.fpu_status_ax == 0
+    encoding  DF /4  alternate  when feature.fpu_387sl == 0 & rm in {1,2}
+    encoding  DF /4  alternate  when rm >= 3
+    encoding  DF /5  alternate  when feature.cmov == 0
+    encoding  DF /6  alternate  when feature.cmov == 0
+    encoding  DF /7  alternate  when feature.cyrix_fpu == 0
+
+  form MEMw
+    operand   r  mem:u16  rm  value_kind=address
+    encoding  D9 /1  when feature.nexgen_hypercode == 0
+    encoding  DB /1  alternate  when feature.sse3 == 0
+    encoding  DB /4  alternate  when feature.nexgen_hypercode == 0
+    encoding  DB /6  alternate  when feature.nexgen_hypercode == 0
+    encoding  DD /1  alternate  when feature.sse3 == 0
+    encoding  DD /5  alternate  when feature.nexgen_hypercode == 0
+    encoding  DF /1  alternate  when feature.sse3 == 0 & feature.nexgen_hypercode == 0

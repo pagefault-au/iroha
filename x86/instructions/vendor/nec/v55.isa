@@ -1,0 +1,257 @@
+instruction BSCH  category=bit  requires=nec_v55  flags=nec_zero
+
+  form GPR8  tags=byteop
+    operand   r  gpr:u8  rm
+    operand   w  cl      hidden
+    encoding  NEC0F 3C /0
+
+  form MEMb  tags=byteop
+    operand   r  mem:u8  rm
+    operand   w  cl      hidden
+    encoding  NEC0F 3C /0
+
+  form GPR16
+    operand   r  gpr:u16  rm
+    operand   w  cl       hidden
+    encoding  NEC0F 3D /0
+
+  form MEMw
+    operand   r  mem:u16  rm
+    operand   w  cl       hidden
+    encoding  NEC0F 3D /0
+
+
+instruction MOVDS2  category=load  requires=nec_v55  flags=unchanged
+  syntax intel=mov
+
+  form GPR16_MEMp
+    operand   w  ds2      implicit
+    operand   w  gpr:u16  reg
+    operand   r  mem:p    rm
+    encoding  NEC0F 3E /r
+
+
+instruction MOVDS3  category=load  requires=nec_v55  flags=unchanged
+  syntax intel=mov
+
+  form GPR16_MEMp
+    operand   w  ds3      implicit
+    operand   w  gpr:u16  reg
+    operand   r  mem:p    rm
+    encoding  NEC0F 36 /r
+
+
+instruction PUSHDS2  category=stack  requires=nec_v55  flags=unchanged  tags=fixed_base0,stackpush0
+  syntax intel=push
+
+  form
+    operand   r   ds2          implicit
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  NEC0F 7E
+
+
+instruction PUSHDS3  category=stack  requires=nec_v55  flags=unchanged  tags=fixed_base0,stackpush0
+  syntax intel=push
+
+  form
+    operand   r   ds3          implicit
+    operand   -   stackpush:v  hidden
+    operand   w   mem:v        hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz   hidden
+    encoding  NEC0F 76
+
+
+instruction POPDS2  category=stack  requires=nec_v55  flags=unchanged  tags=fixed_base0,stackpop0
+  syntax intel=pop
+
+  form
+    operand   w   ds2         implicit
+    operand   -   stackpop:v  hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    encoding  NEC0F 7F
+
+
+instruction POPDS3  category=stack  requires=nec_v55  flags=unchanged  tags=fixed_base0,stackpop0
+  syntax intel=pop
+
+  form
+    operand   w   ds3         implicit
+    operand   -   stackpop:v  hidden
+    operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
+    operand   rw  gpr.sp:ssz  hidden
+    encoding  NEC0F 77
+
+
+instruction RSTWDT  category=system_register  requires=nec_v55  flags=nec_bank_entry  tags=notsx
+
+  form IMMb_IMMb
+    operand   r    imm:u8        imm
+    operand   r    imm:u8        imm1
+    operand   -    stackpush:48  hidden
+    operand   w?   mem:[3]u16    hidden  base=reg1  fixed_segment=ss
+    operand   rw?  gpr.sp:ssz    hidden
+    operand   rw?  ip            hidden
+    state     r?  REAL.IVT
+    state     w?  NEC.WDM cs CS.BASE
+    encoding  NEC0F 96
+
+
+instruction BTCLRL  category=branch  requires=nec_v55  flags=unchanged
+
+  form IMMb_IMMb_RELBRb
+    operand   r   imm:u8  imm
+    operand   r   imm:u8  imm1
+    operand   r   rel:i8
+    operand   rw  ip      hidden
+    state     rw  NEC.SFR
+    encoding  NEC0F 9D
+
+
+instruction QHOUT  category=system  requires=nec_v55  flags=nec_zero  tags=variable_memory_extent
+
+  form IMMw
+    operand   r  imm:u16  imm
+    state     rw  NEC.REGISTER_FILE
+    encoding  NEC0F 70
+
+
+instruction QOUT  category=system  requires=nec_v55  flags=nec_zero  tags=variable_memory_extent
+
+  form IMMw
+    operand   r  imm:u16  imm
+    state     r  NEC.REGISTER_FILE
+    encoding  NEC0F 71
+
+
+instruction QTIN  category=system  requires=nec_v55  flags=unchanged  tags=variable_memory_extent
+
+  form IMMw
+    operand   r  imm:u16  imm
+    state     r  NEC.REGISTER_FILE
+    encoding  NEC0F 72
+
+
+instruction ALBIT  category=bit  requires=nec_fax  flags=nec_carry_zero
+
+  form
+    operand   rw  bx       hidden
+    operand   rw  ch       hidden
+    operand   r   dx       hidden
+    operand   r   cl       hidden
+    operand   rw  bp       hidden
+    operand   w?  mem:u16  hidden  base=reg5  fixed_segment=es
+    operand   rw  di       hidden
+    encoding  NEC0F 9A
+
+
+instruction COLTRP  category=system  requires=nec_fax  flags=unchanged  tags=variable_memory_extent
+
+  form
+    operand   r  al  hidden
+    state     rw  NEC.REGISTER_FILE
+    encoding  NEC0F 9B
+
+
+instruction MHENC  category=system  requires=nec_fax  flags=nec_carry_zero  tags=variable_memory_extent
+
+  form
+    operand   r   al  hidden
+    operand   rw  bx  hidden
+    operand   rw  ch  hidden
+    operand   rw  bp  hidden
+    operand   rw  di  hidden
+    state     r   es
+    state     rw  NEC.REGISTER_FILE
+    encoding  NEC0F 93
+
+
+instruction MRENC  category=system  requires=nec_fax  flags=nec_carry_zero  tags=variable_memory_extent
+
+  form
+    operand   r   al  hidden
+    operand   rw  bx  hidden
+    operand   rw  ch  hidden
+    operand   rw  bp  hidden
+    operand   rw  di  hidden
+    state     r   es
+    state     rw  NEC.REGISTER_FILE
+    encoding  NEC0F 97
+
+
+instruction SCHEOL  category=system  requires=nec_fax  flags=nec_carry_zero  tags=variable_memory_extent
+
+  form
+    operand   r  al  hidden
+    operand   w  ah  hidden
+    state     rw  NEC.REGISTER_FILE
+    encoding  NEC0F 78
+
+
+instruction GETBIT  category=bit  requires=nec_fax  flags=nec_carry_zero  tags=variable_memory_extent
+
+  form
+    operand   r  al  hidden
+    state     rw  NEC.REGISTER_FILE
+    encoding  NEC0F 79
+
+
+instruction MHDEC  category=system  requires=nec_fax  flags=nec_carry_zero  tags=variable_memory_extent
+
+  form
+    operand   r   al  hidden
+    operand   w?  ah  hidden
+    state     rw  NEC.REGISTER_FILE
+    encoding  NEC0F 7C
+
+
+instruction MRDEC  category=system  requires=nec_fax  flags=nec_carry_zero  tags=variable_memory_extent
+
+  form
+    operand   r   al  hidden
+    operand   w?  ah  hidden
+    state     rw  NEC.REGISTER_FILE
+    encoding  NEC0F 7D
+
+
+instruction CNVTRP  category=system  requires=nec_fax  flags=unchanged  tags=variable_memory_extent
+
+  form
+    operand   r  al  hidden
+    state     rw  NEC.REGISTER_FILE
+    encoding  NEC0F 7A
+
+
+instruction IDLE  category=wait  requires=nec_idle  flags=unchanged
+
+  form
+    state     w  CPU.HALTED
+    encoding  NEC0F 9F
+
+
+instruction BRKS  category=system  requires=nec_software_guard  flags=nec_secure_entry  tags=notsx
+
+  form IMMb
+    operand   r   imm:u8        imm
+    operand   -   stackpush:48  hidden
+    operand   w   mem:[3]u16    hidden  base=reg1  fixed_segment=ss
+    operand   rw  gpr.sp:ssz    hidden
+    operand   rw  ip            hidden
+    state     r   REAL.IVT
+    state     rw  cs CS.BASE
+    encoding  F1  when feature.ali_hsm == 0
+
+
+instruction BRKN  category=system  requires=nec_software_guard  flags=nec_normal_entry  tags=notsx
+
+  form IMMb
+    operand   r   imm:u8        imm
+    operand   -   stackpush:48  hidden
+    operand   w   mem:[3]u16    hidden  base=reg1  fixed_segment=ss
+    operand   rw  gpr.sp:ssz    hidden
+    operand   rw  ip            hidden
+    state     r   REAL.IVT
+    state     rw  cs CS.BASE
+    encoding  63  when bitness == 16

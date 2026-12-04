@@ -1,0 +1,39 @@
+instruction VFNCVTBF16.F.F.W  category=fp_convert  requires=zvfbfmin  flags=fp_arithmetic
+
+  form
+    operand   w?    vr:[vl]bf16   rd
+    operand   r     vr:[vl]f32    rs2
+    operand   mask  vr.v0:[vl]b1
+    state     r  frm
+    encoding  010010 vm rs2 11101 001 rd 1010111  rules=masked_into_v0,element_width_16
+
+
+instruction VFWCVTBF16.F.F.V  category=fp_convert  requires=zvfbfmin  flags=fp_invalid
+
+  form
+    operand   w?    vr:[vl]f32    rd
+    operand   r     vr:[vl]bf16   rs2
+    operand   mask  vr.v0:[vl]b1
+    encoding  010010 vm rs2 01101 001 rd 1010111  rules=masked_into_v0,element_width_16
+
+
+instruction VFWMACCBF16.VV  category=fp_arithmetic  requires=zvfbfwma  flags=fp_arithmetic
+
+  form
+    operand   rw?   vr:[vl]f32    rd
+    operand   r     vr:[vl]bf16   rs1
+    operand   r     vr:[vl]bf16   rs2
+    operand   mask  vr.v0:[vl]b1
+    state     r  frm
+    encoding  111011 vm rs2 rs1 001 rd 1010111  rules=masked_into_v0,element_width_16
+
+
+instruction VFWMACCBF16.VF  category=fp_arithmetic  requires=zvfbfwma  flags=fp_arithmetic
+
+  form
+    operand   rw?   vr:[vl]f32    rd
+    operand   r     fpr:bf16      rs1
+    operand   r     vr:[vl]bf16   rs2
+    operand   mask  vr.v0:[vl]b1
+    state     r  frm
+    encoding  111011 vm rs2 rs1 101 rd 1010111  rules=masked_into_v0,element_width_16

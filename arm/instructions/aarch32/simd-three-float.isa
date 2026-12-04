@@ -1,0 +1,451 @@
+instruction VMAXNM  category=fp_compare  requires=aa32  extension=fpsimd  group=fp32.exceptions
+
+  form  requires=fp16
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 00 Vn Vd 10 01 N 0 M 0 Vm  name=VMAXNM_A2_H
+    encoding  t32 111111101 D 00 Vn Vd 10 01 N 0 M 0 Vm  name=VMAXNM_T2_H  rules=in_it_block
+
+  form
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 00 Vn Vd 10 10 N 0 M 0 Vm  name=VMAXNM_A2_S
+    encoding  t32 111111101 D 00 Vn Vd 10 10 N 0 M 0 Vm  name=VMAXNM_T2_S  rules=in_it_block
+
+  form
+    operand   w  dreg  Dd
+    operand   r  dreg  Dn
+    operand   r  dreg  Dm
+    encoding  a32 111111101 D 00 Vn Vd 10 11 N 0 M 0 Vm  name=VMAXNM_A2_D
+    encoding  t32 111111101 D 00 Vn Vd 10 11 N 0 M 0 Vm  name=VMAXNM_T2_D  rules=in_it_block
+
+  form  group=simd32.exceptions  when sz == 0 | feature.fp16 == 1
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  a32 1111001 1 0 D 0 sz Vn Vd 1111 N 0 M 1 Vm  name=VMAXNM_A1_D
+    encoding  t32 111 1 11110 D 0 sz Vn Vd 1111 N 0 M 1 Vm  name=VMAXNM_T1_D  rules=in_it_block
+
+  form  group=simd32.exceptions  when (sz == 0 | feature.fp16 == 1)
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  a32 1111001 1 0 D 0 sz Vn Vd 1111 N 1 M 1 Vm  name=VMAXNM_A1_Q
+    encoding  t32 111 1 11110 D 0 sz Vn Vd 1111 N 1 M 1 Vm  name=VMAXNM_T1_Q  rules=in_it_block
+
+
+instruction VMINNM  category=fp_compare  requires=aa32  extension=fpsimd  group=fp32.exceptions
+
+  form  requires=fp16
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 00 Vn Vd 10 01 N 1 M 0 Vm  name=VMINNM_A2_H
+    encoding  t32 111111101 D 00 Vn Vd 10 01 N 1 M 0 Vm  name=VMINNM_T2_H  rules=in_it_block
+
+  form
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 111111101 D 00 Vn Vd 10 10 N 1 M 0 Vm  name=VMINNM_A2_S
+    encoding  t32 111111101 D 00 Vn Vd 10 10 N 1 M 0 Vm  name=VMINNM_T2_S  rules=in_it_block
+
+  form
+    operand   w  dreg  Dd
+    operand   r  dreg  Dn
+    operand   r  dreg  Dm
+    encoding  a32 111111101 D 00 Vn Vd 10 11 N 1 M 0 Vm  name=VMINNM_A2_D
+    encoding  t32 111111101 D 00 Vn Vd 10 11 N 1 M 0 Vm  name=VMINNM_T2_D  rules=in_it_block
+
+  form  group=simd32.exceptions  when sz == 0 | feature.fp16 == 1
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  a32 1111001 1 0 D 1 sz Vn Vd 1111 N 0 M 1 Vm  name=VMINNM_A1_D
+    encoding  t32 111 1 11110 D 1 sz Vn Vd 1111 N 0 M 1 Vm  name=VMINNM_T1_D  rules=in_it_block
+
+  form  group=simd32.exceptions  when (sz == 0 | feature.fp16 == 1)
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  a32 1111001 1 0 D 1 sz Vn Vd 1111 N 1 M 1 Vm  name=VMINNM_A1_Q
+    encoding  t32 111 1 11110 D 1 sz Vn Vd 1111 N 1 M 1 Vm  name=VMINNM_T1_Q  rules=in_it_block
+
+
+instruction VMLA_F  category=fp_arithmetic  requires=aa32  extension=fpsimd  group=simd32.exceptions  flags=test_nzcv
+  syntax arm=vmla
+
+  form  requires=fp16  group=fp32.exceptions  flags=-
+    operand   rw  sreg  Sd
+    operand   r   sreg  Sn
+    operand   r   sreg  Sm
+    encoding  a32 cond 1110 0 D 00 Vn Vd 10 01 N 0 M 0 Vm  name=VMLA_f_A2_H  rules=conditional
+    encoding  t32 11101110 0 D 00 Vn Vd 10 01 N 0 M 0 Vm   name=VMLA_f_T2_H  rules=in_it_block
+
+  form  group=fp32.exceptions
+    operand   rw  sreg  Sd
+    operand   r   sreg  Sn
+    operand   r   sreg  Sm
+    encoding  a32 cond 1110 0 D 00 Vn Vd 10 10 N 0 M 0 Vm  name=VMLA_f_A2_S
+    encoding  t32 11101110 0 D 00 Vn Vd 10 10 N 0 M 0 Vm   name=VMLA_f_T2_S
+
+  form  group=fp32.exceptions
+    operand   rw  dreg  Dd
+    operand   r   dreg  Dn
+    operand   r   dreg  Dm
+    encoding  a32 cond 1110 0 D 00 Vn Vd 10 11 N 0 M 0 Vm  name=VMLA_f_A2_D
+    encoding  t32 11101110 0 D 00 Vn Vd 10 11 N 0 M 0 Vm   name=VMLA_f_T2_D
+
+  form  flags=-
+    operand   rw  dreg:fTd.fp16  Dd
+    operand   r   dreg:fTd.fp16  Dn
+    operand   r   dreg:fTd.fp16  Dm
+    encoding  a32 1111001 0 0 D 0 sz Vn Vd 1101 N 0 M 1 Vm  name=VMLA_f_A1_D  when sz == 0 | feature.fp16 == 1
+
+  form  flags=-
+    operand   rw  qreg:fTq.fp16  Qd
+    operand   r   qreg:fTq.fp16  Qn
+    operand   r   qreg:fTq.fp16  Qm
+    encoding  a32 1111001 0 0 D 0 sz Vn Vd 1101 N 1 M 1 Vm  name=VMLA_f_A1_Q  when (sz == 0 | feature.fp16 == 1)
+
+  form
+    operand   rw  dreg:fTd.fp16  Dd
+    operand   r   dreg:fTd.fp16  Dn
+    operand   r   dreg:fTd.fp16  Dm
+    encoding  t32 111 0 11110 D 0 sz Vn Vd 1101 N 0 M 1 Vm  name=VMLA_f_T1_D  rules=half_in_it_block  when sz == 0 | feature.fp16 == 1
+
+  form
+    operand   rw  qreg:fTq.fp16  Qd
+    operand   r   qreg:fTq.fp16  Qn
+    operand   r   qreg:fTq.fp16  Qm
+    encoding  t32 111 0 11110 D 0 sz Vn Vd 1101 N 1 M 1 Vm  name=VMLA_f_T1_Q  rules=half_in_it_block  when (sz == 0 | feature.fp16 == 1)
+
+
+instruction VMLS_F  category=fp_arithmetic  requires=aa32  extension=fpsimd  group=simd32.exceptions  flags=test_nzcv
+  syntax arm=vmls
+
+  form  requires=fp16  group=fp32.exceptions  flags=-
+    operand   rw  sreg  Sd
+    operand   r   sreg  Sn
+    operand   r   sreg  Sm
+    encoding  a32 cond 1110 0 D 00 Vn Vd 10 01 N 1 M 0 Vm  name=VMLS_f_A2_H  rules=conditional
+    encoding  t32 11101110 0 D 00 Vn Vd 10 01 N 1 M 0 Vm   name=VMLS_f_T2_H  rules=in_it_block
+
+  form  group=fp32.exceptions
+    operand   rw  sreg  Sd
+    operand   r   sreg  Sn
+    operand   r   sreg  Sm
+    encoding  a32 cond 1110 0 D 00 Vn Vd 10 10 N 1 M 0 Vm  name=VMLS_f_A2_S
+    encoding  t32 11101110 0 D 00 Vn Vd 10 10 N 1 M 0 Vm   name=VMLS_f_T2_S
+
+  form  group=fp32.exceptions
+    operand   rw  dreg  Dd
+    operand   r   dreg  Dn
+    operand   r   dreg  Dm
+    encoding  a32 cond 1110 0 D 00 Vn Vd 10 11 N 1 M 0 Vm  name=VMLS_f_A2_D
+    encoding  t32 11101110 0 D 00 Vn Vd 10 11 N 1 M 0 Vm   name=VMLS_f_T2_D
+
+  form  flags=-
+    operand   rw  dreg:fTd.fp16  Dd
+    operand   r   dreg:fTd.fp16  Dn
+    operand   r   dreg:fTd.fp16  Dm
+    encoding  a32 1111001 0 0 D 1 sz Vn Vd 1101 N 0 M 1 Vm  name=VMLS_f_A1_D  when sz == 0 | feature.fp16 == 1
+
+  form  flags=-
+    operand   rw  qreg:fTq.fp16  Qd
+    operand   r   qreg:fTq.fp16  Qn
+    operand   r   qreg:fTq.fp16  Qm
+    encoding  a32 1111001 0 0 D 1 sz Vn Vd 1101 N 1 M 1 Vm  name=VMLS_f_A1_Q  when (sz == 0 | feature.fp16 == 1)
+
+  form
+    operand   rw  dreg:fTd.fp16  Dd
+    operand   r   dreg:fTd.fp16  Dn
+    operand   r   dreg:fTd.fp16  Dm
+    encoding  t32 111 0 11110 D 1 sz Vn Vd 1101 N 0 M 1 Vm  name=VMLS_f_T1_D  rules=half_in_it_block  when sz == 0 | feature.fp16 == 1
+
+  form
+    operand   rw  qreg:fTq.fp16  Qd
+    operand   r   qreg:fTq.fp16  Qn
+    operand   r   qreg:fTq.fp16  Qm
+    encoding  t32 111 0 11110 D 1 sz Vn Vd 1101 N 1 M 1 Vm  name=VMLS_f_T1_Q  rules=half_in_it_block  when (sz == 0 | feature.fp16 == 1)
+
+
+instruction VMUL_F  category=fp_arithmetic  requires=aa32  extension=fpsimd  group=simd32.exceptions  flags=test_nzcv
+  syntax arm=vmul
+
+  form  requires=fp16  group=fp32.exceptions  flags=-
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 cond 1110 0 D 10 Vn Vd 10 01 N 0 M 0 Vm  name=VMUL_f_A2_H  rules=conditional
+    encoding  t32 11101110 0 D 10 Vn Vd 10 01 N 0 M 0 Vm   name=VMUL_f_T2_H  rules=in_it_block
+
+  form  group=fp32.exceptions
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 cond 1110 0 D 10 Vn Vd 10 10 N 0 M 0 Vm  name=VMUL_f_A2_S
+    encoding  t32 11101110 0 D 10 Vn Vd 10 10 N 0 M 0 Vm   name=VMUL_f_T2_S
+
+  form  group=fp32.exceptions
+    operand   w  dreg  Dd
+    operand   r  dreg  Dn
+    operand   r  dreg  Dm
+    encoding  a32 cond 1110 0 D 10 Vn Vd 10 11 N 0 M 0 Vm  name=VMUL_f_A2_D
+    encoding  t32 11101110 0 D 10 Vn Vd 10 11 N 0 M 0 Vm   name=VMUL_f_T2_D
+
+  form  flags=-
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  a32 1111001 1 0 D 0 sz Vn Vd 1101 N 0 M 1 Vm  name=VMUL_f_A1_D  when sz == 0 | feature.fp16 == 1
+
+  form  flags=-
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  a32 1111001 1 0 D 0 sz Vn Vd 1101 N 1 M 1 Vm  name=VMUL_f_A1_Q  when (sz == 0 | feature.fp16 == 1)
+
+  form
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  t32 111 1 11110 D 0 sz Vn Vd 1101 N 0 M 1 Vm  name=VMUL_f_T1_D  rules=half_in_it_block  when sz == 0 | feature.fp16 == 1
+
+  form
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  t32 111 1 11110 D 0 sz Vn Vd 1101 N 1 M 1 Vm  name=VMUL_f_T1_Q  rules=half_in_it_block  when (sz == 0 | feature.fp16 == 1)
+
+
+instruction VADD_F  category=fp_arithmetic  requires=aa32  extension=fpsimd  group=simd32.exceptions  flags=test_nzcv
+  syntax arm=vadd
+
+  form  requires=fp16  group=fp32.exceptions  flags=-
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 cond 1110 0 D 11 Vn Vd 10 01 N 0 M 0 Vm  name=VADD_f_A2_H  rules=conditional
+    encoding  t32 11101110 0 D 11 Vn Vd 10 01 N 0 M 0 Vm   name=VADD_f_T2_H  rules=in_it_block
+
+  form  group=fp32.exceptions
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 cond 1110 0 D 11 Vn Vd 10 10 N 0 M 0 Vm  name=VADD_f_A2_S
+    encoding  t32 11101110 0 D 11 Vn Vd 10 10 N 0 M 0 Vm   name=VADD_f_T2_S
+
+  form  group=fp32.exceptions
+    operand   w  dreg  Dd
+    operand   r  dreg  Dn
+    operand   r  dreg  Dm
+    encoding  a32 cond 1110 0 D 11 Vn Vd 10 11 N 0 M 0 Vm  name=VADD_f_A2_D
+    encoding  t32 11101110 0 D 11 Vn Vd 10 11 N 0 M 0 Vm   name=VADD_f_T2_D
+
+  form  flags=-
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  a32 1111001 0 0 D 0 sz Vn Vd 1101 N 0 M 0 Vm  name=VADD_f_A1_D  when sz == 0 | feature.fp16 == 1
+
+  form  flags=-
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  a32 1111001 0 0 D 0 sz Vn Vd 1101 N 1 M 0 Vm  name=VADD_f_A1_Q  when (sz == 0 | feature.fp16 == 1)
+
+  form
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  t32 111 0 11110 D 0 sz Vn Vd 1101 N 0 M 0 Vm  name=VADD_f_T1_D  rules=half_in_it_block  when sz == 0 | feature.fp16 == 1
+
+  form
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  t32 111 0 11110 D 0 sz Vn Vd 1101 N 1 M 0 Vm  name=VADD_f_T1_Q  rules=half_in_it_block  when (sz == 0 | feature.fp16 == 1)
+
+
+instruction VSUB_F  category=fp_arithmetic  requires=aa32  extension=fpsimd  group=simd32.exceptions  flags=test_nzcv
+  syntax arm=vsub
+
+  form  requires=fp16  group=fp32.exceptions  flags=-
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 cond 1110 0 D 11 Vn Vd 10 01 N 1 M 0 Vm  name=VSUB_f_A2_H  rules=conditional
+    encoding  t32 11101110 0 D 11 Vn Vd 10 01 N 1 M 0 Vm   name=VSUB_f_T2_H  rules=in_it_block
+
+  form  group=fp32.exceptions
+    operand   w  sreg  Sd
+    operand   r  sreg  Sn
+    operand   r  sreg  Sm
+    encoding  a32 cond 1110 0 D 11 Vn Vd 10 10 N 1 M 0 Vm  name=VSUB_f_A2_S
+    encoding  t32 11101110 0 D 11 Vn Vd 10 10 N 1 M 0 Vm   name=VSUB_f_T2_S
+
+  form  group=fp32.exceptions
+    operand   w  dreg  Dd
+    operand   r  dreg  Dn
+    operand   r  dreg  Dm
+    encoding  a32 cond 1110 0 D 11 Vn Vd 10 11 N 1 M 0 Vm  name=VSUB_f_A2_D
+    encoding  t32 11101110 0 D 11 Vn Vd 10 11 N 1 M 0 Vm   name=VSUB_f_T2_D
+
+  form  flags=-
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  a32 1111001 0 0 D 1 sz Vn Vd 1101 N 0 M 0 Vm  name=VSUB_f_A1_D  when sz == 0 | feature.fp16 == 1
+
+  form  flags=-
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  a32 1111001 0 0 D 1 sz Vn Vd 1101 N 1 M 0 Vm  name=VSUB_f_A1_Q  when (sz == 0 | feature.fp16 == 1)
+
+  form
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  t32 111 0 11110 D 1 sz Vn Vd 1101 N 0 M 0 Vm  name=VSUB_f_T1_D  rules=half_in_it_block  when sz == 0 | feature.fp16 == 1
+
+  form
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  t32 111 0 11110 D 1 sz Vn Vd 1101 N 1 M 0 Vm  name=VSUB_f_T1_Q  rules=half_in_it_block  when (sz == 0 | feature.fp16 == 1)
+
+
+instruction VMAX_F  category=fp_compare  requires=aa32  extension=fpsimd  group=simd32.exceptions
+  syntax arm=vmax
+
+  form
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  a32 1111001 0 0 D 0 sz Vn Vd 1111 N 0 M 0 Vm  name=VMAX_f_A1_D  when sz == 0 | feature.fp16 == 1
+
+  form
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  a32 1111001 0 0 D 0 sz Vn Vd 1111 N 1 M 0 Vm  name=VMAX_f_A1_Q  when (sz == 0 | feature.fp16 == 1)
+
+  form  flags=test_nzcv
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  t32 111 0 11110 D 0 sz Vn Vd 1111 N 0 M 0 Vm  name=VMAX_f_T1_D  rules=half_in_it_block  when sz == 0 | feature.fp16 == 1
+
+  form  flags=test_nzcv
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  t32 111 0 11110 D 0 sz Vn Vd 1111 N 1 M 0 Vm  name=VMAX_f_T1_Q  rules=half_in_it_block  when (sz == 0 | feature.fp16 == 1)
+
+
+instruction VMIN_F  category=fp_compare  requires=aa32  extension=fpsimd  group=simd32.exceptions
+  syntax arm=vmin
+
+  form
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  a32 1111001 0 0 D 1 sz Vn Vd 1111 N 0 M 0 Vm  name=VMIN_f_A1_D  when sz == 0 | feature.fp16 == 1
+
+  form
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  a32 1111001 0 0 D 1 sz Vn Vd 1111 N 1 M 0 Vm  name=VMIN_f_A1_Q  when (sz == 0 | feature.fp16 == 1)
+
+  form  flags=test_nzcv
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  t32 111 0 11110 D 1 sz Vn Vd 1111 N 0 M 0 Vm  name=VMIN_f_T1_D  rules=half_in_it_block  when sz == 0 | feature.fp16 == 1
+
+  form  flags=test_nzcv
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  t32 111 0 11110 D 1 sz Vn Vd 1111 N 1 M 0 Vm  name=VMIN_f_T1_Q  rules=half_in_it_block  when (sz == 0 | feature.fp16 == 1)
+
+
+instruction VPADD_F  category=fp_arithmetic  requires=aa32  extension=fpsimd  group=simd32.exceptions  when Q == 0 & (sz == 0 | feature.fp16 == 1)
+  syntax arm=vpadd
+
+  form
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  a32 1111 0 01 1 0 D 0 sz Vn Vd 1101 N Q M 0 Vm  name=VPADD_f_A1
+
+  form  flags=test_nzcv
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  t32 111 1 11 11 0 D 0 sz Vn Vd 1101 N Q M 0 Vm  name=VPADD_f_T1  rules=half_in_it_block
+
+
+instruction VPMAX_F  category=fp_compare  requires=aa32  extension=fpsimd  group=simd32.exceptions  when sz == 0 | feature.fp16 == 1
+  syntax arm=vpmax
+
+  form
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  a32 1111 0 01 1 0 D 0 sz Vn Vd 1111 N 0 M 0 Vm  name=VPMAX_f_A1
+
+  form  flags=test_nzcv
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  t32 111 1 11 11 0 D 0 sz Vn Vd 1111 N 0 M 0 Vm  name=VPMAX_f_T1  rules=half_in_it_block
+
+
+instruction VABD_F  category=fp_arithmetic  requires=aa32  extension=fpsimd  group=simd32.exceptions
+  syntax arm=vabd
+
+  form
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  a32 1111001 1 0 D 1 sz Vn Vd 1101 N 0 M 0 Vm  name=VABD_f_A1_D  when sz == 0 | feature.fp16 == 1
+
+  form
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  a32 1111001 1 0 D 1 sz Vn Vd 1101 N 1 M 0 Vm  name=VABD_f_A1_Q  when (sz == 0 | feature.fp16 == 1)
+
+  form  flags=test_nzcv
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  t32 111 1 11110 D 1 sz Vn Vd 1101 N 0 M 0 Vm  name=VABD_f_T1_D  rules=half_in_it_block  when sz == 0 | feature.fp16 == 1
+
+  form  flags=test_nzcv
+    operand   w  qreg:fTq.fp16  Qd
+    operand   r  qreg:fTq.fp16  Qn
+    operand   r  qreg:fTq.fp16  Qm
+    encoding  t32 111 1 11110 D 1 sz Vn Vd 1101 N 1 M 0 Vm  name=VABD_f_T1_Q  rules=half_in_it_block  when (sz == 0 | feature.fp16 == 1)
+
+
+instruction VPMIN_F  category=fp_compare  requires=aa32  extension=fpsimd  group=simd32.exceptions  when sz == 0 | feature.fp16 == 1
+  syntax arm=vpmin
+
+  form
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  a32 1111 0 01 1 0 D 1 sz Vn Vd 1111 N 0 M 0 Vm  name=VPMIN_f_A1
+
+  form  flags=test_nzcv
+    operand   w  dreg:fTd.fp16  Dd
+    operand   r  dreg:fTd.fp16  Dn
+    operand   r  dreg:fTd.fp16  Dm
+    encoding  t32 111 1 11 11 0 D 1 sz Vn Vd 1111 N 0 M 0 Vm  name=VPMIN_f_T1  rules=half_in_it_block

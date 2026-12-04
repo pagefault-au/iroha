@@ -1,0 +1,121 @@
+instruction SYSCALL  category=system  requires=syscall64  tags=notsx  group=sce,enclave_illegal
+
+  form  group=sce,enclave_illegal,fast_system_call
+    operand   r?w?  ip     hidden
+    operand   w?    rcx    hidden
+    operand   w?    r11    hidden
+    operand   r?w?  flags  hidden
+    operand   r?w?  cs     hidden
+    operand   r?w?  ss     hidden
+    operand   r?w?  rsp    hidden
+    state     r?  MSR.FMASK MSR.LSTAR cr0
+    encoding  0F 05  default_size=f64  when mode64
+
+
+instruction SYSCALL_AMD  category=system  requires=amd_syscall  group=sce
+  syntax intel=syscall
+
+  form
+    operand   w    eip    hidden
+    operand   r?w  flags  hidden
+    operand   w    cs     hidden
+    operand   w    ss     hidden
+    operand   w    rcx    hidden
+    operand   w?   r11    hidden
+    state     rw    CPL
+    state     w     CS.ATTR CS.BASE CS.LIMIT SS.ATTR SS.BASE SS.LIMIT
+    state     r     MSR.STAR MSR.S_CET cr4
+    state     r?    MSR.CSTAR MSR.FMASK MSR.U_CET NEXT_RIP
+    state     w?    MSR.PL3_SSP
+    state     r?w?  ssp
+    context   r  CPU.SYSCALL_SUPPORTED
+    encoding  0F 05  default_size=no66
+
+
+instruction SYSENTER  category=system  requires=sep  gp=real  tags=notsx  group=enclave_illegal
+  on amd ud=compat,64bit
+
+  form  group=enclave_illegal,fast_system_call
+    operand   r?w?  ip     hidden
+    operand   r?w?  rsp    hidden
+    operand   r?w?  flags  hidden
+    operand   r?w?  cs     hidden
+    operand   r?w?  ss     hidden
+    state     r?  EFER MSR.SYSENTER_EIP MSR.SYSENTER_ESP
+    state     r   MSR.SYSENTER_CS cr0
+    encoding  0F 34
+
+
+instruction SYSEXIT  category=system  requires=sep  gp=real  tags=notsx  group=ring0,fred_legacy
+  syntax intel=sysexitq att=sysexitq  when operand_size == 64
+  syntax att=sysexitl  when mode64
+  on amd ud=compat,64bit
+
+  form
+    operand   w  ip.branch  hidden
+    operand   w  gpr.sp:y   hidden
+    operand   r  gpr.cx:y   hidden
+    operand   r  gpr.dx:y   hidden
+    operand   w  cs         hidden
+    operand   w  ss         hidden
+    state     rw  CPL
+    state     w   CS.ATTR CS.BASE CS.LIMIT SS.ATTR SS.BASE SS.LIMIT UMONITOR.ARMED
+    state     r?  MSR.PL3_SSP
+    state     r   MSR.SYSENTER_CS MSR.U_CET cr4
+    state     w?  ssp
+    context   r  cr0
+    encoding  0F 35
+
+
+instruction SYSRET  category=system  requires=syscall64  tags=notsx
+  syntax att=sysretl
+
+  form
+    operand   w  eip    hidden
+    operand   r  ecx    hidden
+    operand   w  flags  hidden
+    operand   w  cs     hidden
+    operand   w  ss     hidden
+    operand   r  r11    hidden
+    state     rw  CPL
+    state     w   CS.ATTR CS.BASE CS.LIMIT SS.ATTR SS.BASE SS.LIMIT UMONITOR.ARMED
+    state     r?  MSR.PL3_SSP
+    state     r   MSR.STAR MSR.U_CET cr4
+    state     w?  ssp
+    encoding  W0 0F 07  when mode64
+
+
+instruction SYSRET64  category=system  requires=syscall64  tags=notsx
+  syntax intel=sysretq
+
+  form
+    operand   w  ip     hidden
+    operand   r  rcx    hidden
+    operand   r  r11    hidden
+    operand   w  flags  hidden
+    operand   w  cs     hidden
+    operand   w  ss     hidden
+    state     rw  CPL
+    state     w   CS.ATTR CS.BASE CS.LIMIT SS.ATTR SS.BASE SS.LIMIT UMONITOR.ARMED
+    state     r?  MSR.PL3_SSP
+    state     r   MSR.STAR MSR.U_CET cr4
+    state     w?  ssp
+    encoding  REX.W 0F 07
+
+
+instruction SYSRET_AMD  category=system  requires=amd_syscall  gp=real  group=ring0,sce
+  syntax intel=sysret att=sysretl
+
+  form
+    operand   w  eip    hidden
+    operand   w  flags  hidden
+    operand   w  cs     hidden
+    operand   w  ss     hidden
+    operand   r  ecx    hidden
+    state     rw  CPL
+    state     w   CS.ATTR CS.BASE CS.LIMIT UMONITOR.ARMED
+    state     r?  MSR.PL3_SSP
+    state     r   MSR.STAR MSR.U_CET cr4
+    state     w?  ssp
+    context   r  CPU.SYSCALL_SUPPORTED VM cr0
+    encoding  0F 07  when feature.ibm_slc == 0

@@ -1,0 +1,124 @@
+terms sizes                                   => 8=byte 16=word 32=dword 48=fword 64=qword 80=tbyte 128=xmmword 256=ymmword 512=zmmword
+terms suffixes           by=operand_size      => 8=b 16=w 32=d 64=q
+terms letters            by=operand_size      => 8=b 16=w 32=l 64=q
+terms scales                                  => 1=- 2=2 4=4 8=8
+terms vectors            by=vl                => x y z
+terms repeats            by=rep               => 2=rep 3=repne 4=fs; 5=gs;
+terms rounding           by=rounding.control  => 1={{rn-sae}} 2={{rd-sae}} 3={{ru-sae}} 4={{rz-sae}} 5={{rn}} 6={{rd}} 7={{ru}} 8={{rz}}
+terms predicates.sse     by=operand.imm       => eq lt le unord neq nlt nle ord
+terms predicates.avx     by=operand.imm       => eq lt le unord neq nlt nle ord eq_uq nge ngt false neq_oq ge gt true eq_os lt_oq le_oq unord_s neq_us
+                                                 nlt_uq nle_uq ord_s eq_us nge_uq ngt_uq false_os neq_os ge_oq gt_oq true_us
+terms predicates.int     by=operand.imm       => eq lt le - neq nlt nle -
+terms predicates.xop     by=operand.imm       => lt le gt ge eq neq false true
+terms prefixes.gnu                            => hle.acquire=xacquire hle.release=xrelease lock=lock no_flags={{nf}} notrack=notrack evex={{evex}}
+                                                 vex={{vex}}
+terms unspent.gnu                             => 26=es; 2e=cs; 36=ss; 3e=ds; 64=fs; 65=gs; 66={data} 67={addr} f0=lock; f2=repne; f3=rep; 40={{rex}}
+                                                 41=rex.B 42=rex.X 43=rex.XB 44=rex.R 45=rex.RB 46=rex.RX 47=rex.RXB 48=rex64 49=rex.WB 4a=rex.WX
+                                                 4b=rex.WXB 4c=rex.WR 4d=rex.WRB 4e=rex.WRX 4f=rex.WRXB
+terms data               by=bitness           => 16=data32; 32=data16; 64=data16;
+terms addr               by=bitness           => 16=addr32; 32=addr16; 64=addr32;
+terms literal_prefixes   by=bitness           => 16=67 64="26 36"
+terms escapes.gnu                             => vex3={{vex3}} rex2={{rex2}} evex={{evex}}
+terms displacements.gnu                       => 8={{disp8}} 16={{disp16}} 32={{disp32}}
+terms default_flags                           => 0= 1=cf 2=zf 3=zf,cf 4=sf 5=sf,cf 6=sf,zf 7=sf,zf,cf 8=of 9=of,cf 10=of,zf 11=of,zf,cf 12=of,sf
+                                                 13=of,sf,cf 14=of,sf,zf 15=of,sf,zf,cf
+
+dialect intel
+  format mnemonic              => {prefixes}{mnemonic}<{alternate}>< {dfv}>
+  format size                  => suffixes
+  format width                 => mem gpr y y_unsigned
+  format register              => {abi}
+  format invalid               => ?
+  format x87                   => st({n})
+  format literal               => 0x{hex}
+  format negative              => -{literal}
+  format immediate             => {literal}
+  format relative              => .{sign}{magnitude}
+  format far                   => {selector}, {offset}
+  format memory                => <{size} ptr ><{segment}:>[{address}]
+  format memory.size           => sizes
+  format segment               => prefix operand
+  format agen                  => [{address}]
+  format address               => <{base}>< + |{index}<*{scale}>>< {sign} |{magnitude}>
+  format scale                 => scales
+  format aaa                   => {{{register}}}<{zeroing}>
+  format zeroing               => {{z}}
+  format dfv                   => {{dfv={default_flags}}}
+  format broadcast             => {{1to{count}}}
+  format embedded              => <{rounding}><{sae}>
+  format embedded.after        => xmm ymm zmm
+  format sae                   => {{sae}}
+  format swizzle               => none
+  format prefixes              => prefixes.gnu
+  format unspent               => unspent.gnu
+  format prefix.literal        => .byte 0x{hex};
+  format prefix.literal.bytes  => literal_prefixes
+  format escape                => escapes.gnu
+  format displacement          => displacements.gnu
+  format separator             => ;
+  format alternate             => .s
+  format decorated             => {operand} {decorations}
+  format operands              => {operands}
+  format mem                   => {mem}
+  format prefix                => {prefix}
+
+dialect att  fallback=intel
+  format order                 => source-first
+  format mnemonic              => {prefixes}{mnemonic}<{alternate}>< {dfv}>
+  format size                  => letters
+  format width                 => mem gpr y y_unsigned
+  format register              => %{abi}
+  format invalid               => %?
+  format x87                   => %st({n})
+  format literal               => 0x{hex}
+  format negative              => -{literal}
+  format immediate             => ${literal}
+  format relative              => .{sign}{magnitude}
+  format far                   => ${selector},${offset}
+  format memory                => <%{segment}:>{disp}<(<{base}><,{index}<,{scale}>>)>
+  format memory.size           => none
+  format segment               => prefix operand
+  format agen                  => {disp}<(<{base}><,{index}<,{scale}>>)>
+  format branch_ip             => *{operand}
+  format address               => none
+  format aaa                   => {{{register}}}<{zeroing}>
+  format zeroing               => {{z}}
+  format dfv                   => {{dfv={default_flags}}}
+  format broadcast             => {{1to{count}}}
+  format embedded              => <{rounding}><{sae}>
+  format embedded.after        => xmm ymm zmm
+  format sae                   => {{sae}}
+  format swizzle               => none
+  format prefixes              => prefixes.gnu
+  format unspent               => unspent.gnu
+  format prefix.literal        => .byte 0x{hex};
+  format prefix.literal.bytes  => literal_prefixes
+  format escape                => escapes.gnu
+  format displacement          => displacements.gnu
+  format separator             => ;
+  format alternate             => .s
+  format decorated             => {operand}{decorations}
+  format operands              => {operands}
+  format mem                   => {mem}
+  format prefix                => {prefix}
+
+dialect iroha
+  format invalid       => ?
+  format mnemonic      => {instruction}
+  format register      => {name}
+  format immediate     => {literal}
+  format literal       => 0x{hex}
+  format negative      => -{literal}
+  format relative      => .{offset}
+  format far           => {selector}:{offset}
+  format memory        => {bits}[<{segment}:>{address}]
+  format segment       => prefix
+  format agen          => [{address}]
+  format address       => <{base}>< + |{index}<*{scale}>>< {sign} |{magnitude}>
+  format scale         => scales
+  format dfv           => {{dfv={default_flags}}}
+  format modifier      => {{{name}}}
+  format operand_size  => {{o{value}}}
+  format address_size  => {{a{value}}}
+
+terms printed  => NB=ae Z=e NZ=ne NBE=a NL=ge NLE=g

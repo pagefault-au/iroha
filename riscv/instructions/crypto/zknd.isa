@@ -1,0 +1,62 @@
+instruction AES32DSMI  category=crypto  requires=zknd
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    operand   r  imm:u2    bs
+    encoding  bs 10111 rs2 rs1 000 rd 0110011  when rv32 & (feature.xcorev == 0 | bs != 3)
+
+
+instruction AES32DSI  category=crypto  requires=zknd
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    operand   r  imm:u2    bs
+    encoding  bs 10101 rs2 rs1 000 rd 0110011  when rv32 & (feature.xcorev == 0 | bs != 3)
+
+
+instruction AES64DSM  category=crypto  requires=zknd
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0011111 rs2 rs1 000 rd 0110011  when rv64
+
+
+instruction AES64DS  category=crypto  requires=zknd
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0011101 rs2 rs1 000 rd 0110011  when rv64
+
+
+instruction AES64KS1I  category=crypto  requires=zknd_zkne
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u4    rnum
+    encoding  0011000 1 rnum rs1 001 rd 0010011  rules=aes_round
+
+
+instruction AES64IM  category=crypto  requires=zknd
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    encoding  0011000 00000 rs1 001 rd 0010011  when rv64
+
+
+instruction AES64KS2  category=crypto  requires=zknd_zkne
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0111111 rs2 rs1 000 rd 0110011

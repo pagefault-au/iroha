@@ -1,0 +1,23 @@
+instruction C.MOP.N  category=mop  requires=zcmop
+  syntax gnu=c.mop.{mop.c}
+
+  form
+    encoding  011 00 c_mop 100000 01  when feature.zicfiss == 0 | c_mop not in {0,2}
+
+
+instruction C.SSPUSH  category=cfi  requires=zicfiss_zcmop  group=shadow_push
+
+  form
+    operand   r   gpr.ra:xlen  implicit
+    operand   w   mem:xlen     base=reg1  hidden
+    operand   rw  ssp:xlen     hidden
+    encoding  011 0 00001 00000 01
+
+
+instruction C.SSPOPCHK  category=cfi  requires=zicfiss_zcmop  group=shadow_pop
+
+  form
+    operand   r   gpr.t0:xlen  implicit
+    operand   r   mem:xlen     base=reg1  hidden
+    operand   rw  ssp:xlen     hidden
+    encoding  011 0 00101 00000 01

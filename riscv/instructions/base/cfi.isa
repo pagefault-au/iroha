@@ -1,0 +1,53 @@
+instruction SSAMOSWAP.W  category=cfi  requires=zicfiss
+  syntax gnu=ssamoswap.w.{ordering}  when ordered
+
+  form
+    operand   w   gpr:xlen  rd
+    operand   r   gpr:u32   rs2
+    operand   rw  mem:i32   rs1
+    encoding  01001 aq rl rs2 rs1 010 rd 0101111
+
+
+instruction SSAMOSWAP.D  category=cfi  requires=zicfiss
+  syntax gnu=ssamoswap.d.{ordering}  when ordered
+
+  form
+    operand   w   gpr:xlen  rd
+    operand   r   gpr:xlen  rs2
+    operand   rw  mem:i64   rs1
+    encoding  01001 aq rl rs2 rs1 011 rd 0101111  when rv64
+
+
+instruction LPAD  category=cfi  requires=zicfilp  group=lpad
+
+  form
+    operand   r  imm:u20  imm20
+    state     r   x7
+    state     rw  ELP
+    encoding  imm20 00000 0010111  when feature.zicfilp == 1
+
+
+instruction SSPUSH  category=cfi  requires=zicfiss  group=shadow_push
+
+  form
+    operand   r   gpr:xlen  rs2
+    operand   w   mem:xlen  base=reg1  hidden
+    operand   rw  ssp:xlen  hidden
+    encoding  1100111 rs2 00000 100 00000 1110011  when feature.zicfiss == 1 & rs2 in {1,5}
+
+
+instruction SSPOPCHK  category=cfi  requires=zicfiss  group=shadow_pop
+
+  form
+    operand   r   gpr:xlen  rs1
+    operand   r   mem:xlen  base=reg1  hidden
+    operand   rw  ssp:xlen  hidden
+    encoding  110011011100 rs1 100 00000 1110011  when feature.zicfiss == 1 & rs1 in {1,5}
+
+
+instruction SSRDP  category=cfi  requires=zicfiss  group=shadow_stack
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  ssp:xlen  hidden
+    encoding  110011011100 00000 100 rd 1110011  when feature.zicfiss == 1 & rd != 0

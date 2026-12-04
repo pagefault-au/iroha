@@ -1,0 +1,332 @@
+instruction ARPL  category=system  requires=i286protected  flags=write_zero  when not64 & feature.nec_op63 == 0 & feature.nec_software_guard == 0
+
+  form GPR16_GPR16  group=-
+    operand   rw?  gpr:i16  rm
+    operand   r    gpr:i16  reg
+    encoding  63 /r
+
+  form MEMw_GPR16  group=-
+    operand   rw?  mem:i16  rm
+    operand   r    gpr:i16  reg
+    encoding  63 /r
+
+
+instruction LAR  category=system  requires=i286protected  flags=write_zero  tags=scalable
+  syntax att=lar{size}
+  state     r  CPL
+
+  form GPRv_GPRv
+    operand   w?  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  0F 02 /r
+
+  form GPRv_MEMw
+    operand   w?  gpr:v    reg
+    operand   r   mem:i16  rm
+    encoding  0F 02 /r
+
+
+instruction LDS  category=load  requires=i86  group=descriptor_read,enclave_illegal  tags=notsx,scalable
+  syntax att=lds{size}
+  syntax mem=-
+
+  form GPRz_MEMp
+    operand   w  gpr:z  reg
+    operand   r  mem:p  rm
+    operand   w  ds     hidden
+    state     w   DS.BASE
+    state     w?  DS.ATTR DS.LIMIT
+    encoding  C5 /r  when not64
+
+
+instruction LES  category=load  requires=i86  group=descriptor_read,enclave_illegal  tags=notsx,scalable
+  syntax att=les{size}
+  syntax mem=-
+
+  form GPRz_MEMp
+    operand   w  gpr:z  reg
+    operand   r  mem:p  rm
+    operand   w  es     hidden
+    state     w   ES.BASE
+    state     w?  ES.ATTR ES.LIMIT
+    encoding  C4 /r  when not64
+
+
+instruction LFS  category=load  requires=i386  group=descriptor_read,enclave_illegal  tags=notsx,scalable
+  syntax att=lfs{size}
+  syntax mem=-
+
+  form GPRv_MEMp2
+    operand   w  gpr:v    reg
+    operand   r  mem:p64  rm
+    operand   w  fs       hidden
+    state     w   FS.BASE
+    state     w?  FS.ATTR FS.LIMIT
+    encoding  0F B4 /r
+
+
+instruction LGDT  category=system_register  requires=i286real
+  syntax mem=-
+  state     w  gdtr
+
+  form MEMs  tags=notsx,scalable
+    operand   r  mem:s  rm
+    encoding  0F 01 /2  when not64
+    syntax intel=lgdt{size}  when osz == 1
+
+  form MEMs64  tags=notsx
+    operand   r  mem:pseudo_descriptor64  rm
+    encoding  0F 01 /2  default_size=f64  when mode64
+
+
+instruction LGS  category=load  requires=i386  group=descriptor_read,enclave_illegal  tags=notsx,scalable
+  syntax att=lgs{size}
+  syntax mem=-
+
+  form GPRv_MEMp2
+    operand   w  gpr:v    reg
+    operand   r  mem:p64  rm
+    operand   w  gs       hidden
+    state     w   GS.BASE
+    state     w?  GS.ATTR GS.LIMIT
+    encoding  0F B5 /r
+
+
+instruction LIDT  category=system_register  requires=i286real
+  syntax mem=-
+  state     w  idtr
+
+  form MEMs  tags=notsx,scalable
+    operand   r  mem:s  rm
+    encoding  0F 01 /3  when not64
+    syntax intel=lidt{size}  when osz == 1
+
+  form MEMs64  tags=notsx
+    operand   r  mem:pseudo_descriptor64  rm
+    encoding  0F 01 /3  default_size=f64  when mode64
+
+
+instruction LKGS  category=system_register  requires=lkgs  tags=notsx
+  state     w  GS.ATTR GS.LIMIT gs
+
+  form GPR16u16
+    operand   r  gpr:u16                 rm
+    operand   w  MSR.KERNEL_GS_BASE:u64  hidden
+    encoding  F2 0F 00 /6
+
+  form MEMu16
+    operand   r  mem:u16                 rm
+    operand   w  MSR.KERNEL_GS_BASE:u64  hidden
+    encoding  F2 0F 00 /6
+
+
+instruction LLDT  category=system_register  requires=i286protected  group=ring0,descriptor_table_exiting  tags=notsx
+  syntax att=lldtw
+  state     w   ldtr LDTR.ATTR
+  state     r   gdtr
+  state     w?  LDTR.BASE LDTR.LIMIT
+
+  form GPR16
+    operand   r  gpr:i16  rm
+    encoding  0F 00 /2
+
+  form MEMw
+    operand   r  mem:i16  rm
+    encoding  0F 00 /2
+
+
+instruction LMSW  category=system_register  requires=i286real  group=ring0  tags=notsx
+  syntax att=lmsww
+  state     r  VMCS.CR0_GUEST_HOST_MASK
+  context   r  MSR.VMX_CR0_FIXED0 MSR.VMX_CR0_FIXED1 SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_0 VMCB.INTERCEPT_VECTOR_3
+  context   r  VMCS.CR0_READ_SHADOW VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+  context   r  VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT VMX.OPERATION
+
+  form GPR16
+    operand   r   gpr:i16  rm
+    operand   rw  cr0:y    hidden
+    encoding  0F 01 /6
+
+  form MEMw
+    operand   r   mem:i16  rm
+    operand   rw  cr0:y    hidden
+    encoding  0F 01 /6
+
+
+instruction LSL  category=system  requires=i286protected  flags=write_zero  tags=scalable
+  syntax att=lsl{size}
+  state     r  CPL
+
+  form GPRv_GPRz
+    operand   w?  gpr:v  reg
+    operand   r   gpr:z  rm
+    encoding  0F 03 /r
+
+  form GPRv_MEMw
+    operand   w?  gpr:v    reg
+    operand   r   mem:i16  rm
+    encoding  0F 03 /r
+
+
+instruction LSS  category=load  requires=i386  group=descriptor_read,enclave_illegal  tags=notsx,scalable
+  syntax att=lss{size}
+  syntax mem=-
+
+  form GPRv_MEMp2
+    operand   w  gpr:v    reg
+    operand   r  mem:p64  rm
+    operand   w  ss       hidden
+    state     w   SS.BASE
+    state     w?  SS.ATTR SS.LIMIT
+    encoding  0F B2 /r
+
+
+instruction LTR  category=system_register  requires=i286protected  group=ring0,descriptor_table_exiting  tags=notsx
+  syntax att=ltrw
+  state     w  tr TR.ATTR TR.BASE TR.LIMIT
+  state     r  gdtr
+
+  form GPR16
+    operand   r  gpr:i16  rm
+    encoding  0F 00 /3
+
+  form MEMw
+    operand   r  mem:i16  rm
+    encoding  0F 00 /3
+
+
+instruction RDFSBASE  category=system_register  requires=rdwrfsgs  tags=scalable
+
+  form GPRy
+    operand   w  gpr:y      rm
+    operand   r  FS.BASE:y  hidden
+    encoding  F3 0F AE /0
+
+
+instruction RDGSBASE  category=system_register  requires=rdwrfsgs  tags=scalable
+
+  form GPRy
+    operand   w  gpr:y      rm
+    operand   r  GS.BASE:y  hidden
+    encoding  F3 0F AE /1
+
+
+instruction SGDT  category=system_register  requires=i286real  group=umip,descriptor_table_exiting,enclave_illegal
+  syntax mem=-
+  state     r  gdtr
+
+  form MEMs  tags=notsx,scalable
+    operand   w  mem:s_stored  rm
+    encoding  0F 01 /0  when not64
+    syntax intel=sgdt{size}  when osz == 1
+
+  form MEMs64  tags=notsx
+    operand   w  mem:pseudo_descriptor64  rm
+    encoding  0F 01 /0  default_size=f64  when mode64
+
+
+instruction SIDT  category=system_register  requires=i286real  group=umip,descriptor_table_exiting,enclave_illegal
+  syntax mem=-
+  state     r  idtr
+
+  form MEMs  tags=notsx,scalable
+    operand   w  mem:s_stored  rm
+    encoding  0F 01 /1  when not64
+    syntax intel=sidt{size}  when osz == 1
+
+  form MEMs64
+    operand   w  mem:pseudo_descriptor64  rm
+    encoding  0F 01 /1  default_size=f64  when mode64
+
+
+instruction SLDT  category=system_register  requires=i286protected  group=umip,descriptor_table_exiting,enclave_illegal
+  syntax att=sldt{size}
+  state     r  ldtr
+
+  form GPRv  tags=notsx,scalable
+    operand   w  gpr:v  rm
+    encoding  0F 00 /0
+
+  form MEMw  tags=notsx
+    operand   w  mem:i16  rm
+    encoding  0F 00 /0
+    syntax att=sldtw
+
+
+instruction SMSW  category=system_register  requires=i286real  group=umip,enclave_illegal
+  syntax att=smsw{size}
+  state     r?  VMCS.CR0_GUEST_HOST_MASK VMCS.CR0_READ_SHADOW
+  context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_0 VMX.NONROOT
+
+  form GPRv  tags=scalable
+    operand   w   gpr:v  rm
+    operand   r?  cr0:y  hidden
+    encoding  0F 01 /4
+
+  form MEMw
+    operand   w   mem:i16  rm
+    operand   r?  cr0:y    hidden
+    encoding  0F 01 /4
+    syntax att=smsww
+
+
+instruction STR  category=system_register  requires=i286protected  group=umip,descriptor_table_exiting,enclave_illegal
+  syntax att=str{size}
+  state     r  tr
+
+  form GPRv  tags=notsx,scalable
+    operand   w  gpr:v  rm
+    encoding  0F 00 /1
+
+  form MEMw  tags=notsx
+    operand   w  mem:i16  rm
+    encoding  0F 00 /1
+    syntax att=strw
+
+
+instruction SWAPGS  category=system_register  requires=longmode  group=ring0,fred_legacy  tags=notsx
+
+  form
+    operand   rw  GS.BASE  hidden
+    state     rw  MSR.KERNEL_GS_BASE
+    encoding  0F 01 F8  when mode64
+
+
+instruction VERR  category=system  requires=i286protected  flags=write_zero
+  state     r  CPL
+
+  form GPR16
+    operand   r  gpr:i16  rm
+    encoding  0F 00 /4
+
+  form MEMw
+    operand   r  mem:i16  rm
+    encoding  0F 00 /4
+
+
+instruction VERW  category=system  requires=i286protected  flags=write_zero
+  state     r  CPL
+
+  form GPR16
+    operand   r  gpr:i16  rm
+    encoding  0F 00 /5
+
+  form MEMw
+    operand   r  mem:i16  rm
+    encoding  0F 00 /5
+
+
+instruction WRFSBASE  category=system_register  requires=rdwrfsgs  tags=notsx,scalable
+
+  form GPRy
+    operand   r  gpr:y      rm
+    operand   w  FS.BASE:y  hidden
+    encoding  F3 0F AE /2
+
+
+instruction WRGSBASE  category=system_register  requires=rdwrfsgs  tags=notsx,scalable
+
+  form GPRy
+    operand   r  gpr:y      rm
+    operand   w  GS.BASE:y  hidden
+    encoding  F3 0F AE /3

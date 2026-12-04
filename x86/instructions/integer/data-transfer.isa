@@ -1,0 +1,483 @@
+instruction BSWAP  category=bit  requires=i486real  flags=unchanged  tags=scalable
+  syntax att=bswap{size}
+
+  form GPRv
+    operand   rw  gpr:v  opcode
+    encoding  0F C8+r
+
+
+instruction CBW  category=convert  requires=i86
+  syntax att=cbt{size}
+
+  form
+    operand   w  ax  hidden
+    operand   r  al  hidden
+    encoding  o16 98
+
+
+instruction CDQ  category=convert  requires=i386
+  syntax att=cltd
+
+  form
+    operand   w  edx  hidden
+    operand   r  eax  hidden
+    encoding  o32 99
+
+
+instruction CDQE  category=convert  requires=longmode
+  syntax att=clt{size}
+
+  form
+    operand   w  rax  hidden
+    operand   r  eax  hidden
+    encoding  REX.W 98
+
+
+instruction CQO  category=convert  requires=longmode
+  syntax att=cqto
+
+  form
+    operand   w  rdx  hidden
+    operand   r  rax  hidden
+    encoding  REX.W 99
+
+
+instruction CWD  category=convert  requires=i86
+  syntax att=cwtd
+
+  form
+    operand   w  dx  hidden
+    operand   r  ax  hidden
+    encoding  o16 99
+
+
+instruction CWDE  category=convert  requires=i386
+  syntax att=cwt{size}
+
+  form
+    operand   w  eax  hidden
+    operand   r  ax   hidden
+    encoding  o32 98
+
+
+instruction LEA  category=address  requires=i86  tags=scalable
+  syntax att=lea{size}
+
+  form GPRv_AGEN
+    operand   w  gpr:v  reg
+    operand   -  agen   rm
+    encoding  8D /r
+
+
+instruction MOV  category=move  requires=i86
+
+  form AL_MEMb  tags=byteop,fixed_base0
+    operand   w  al      implicit
+    operand   r  mem:u8  moffs
+    encoding  A0
+    syntax intel=movabs att=movabs{size}  when address_size == 64
+    syntax att=movb
+
+  form GPR8_GPR8_88  tags=byteop
+    operand   w  gpr:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  88 /r
+    syntax att=movb
+
+  form GPR8_GPR8_8A  tags=byteop
+    operand   w  gpr:i8  reg
+    operand   r  gpr:i8  rm
+    encoding  8A /r
+    syntax att=movb
+
+  form GPR8_IMMb_B0  tags=byteop
+    operand   w  gpr:i8  opcode
+    operand   r  imm:u8  imm
+    encoding  B0+r
+    syntax att=movb
+
+  form GPR8_IMMb_C6r0  tags=byteop
+    operand   w  gpr:i8  rm
+    operand   r  imm:u8  imm
+    encoding  C6 /0
+    encoding  C6 /r  alternate  when reg.ignored
+    syntax att=movb
+
+  form GPR8_MEMb  tags=byteop
+    operand   w  gpr:i8  reg
+    operand   r  mem:u8  rm
+    encoding  8A /r
+    syntax att=movb
+
+  form GPRv_GPRv_89  tags=scalable
+    operand   w  gpr:v  rm
+    operand   r  gpr:v  reg
+    encoding  89 /r
+    syntax att=mov{size}
+
+  form GPRv_GPRv_8B  tags=scalable
+    operand   w  gpr:v  reg
+    operand   r  gpr:v  rm
+    encoding  8B /r
+    syntax att=mov{size}
+
+  form GPRv_IMMv  tags=scalable
+    operand   w  gpr:v  opcode
+    operand   r  imm:v  imm
+    encoding  B8+r
+    syntax intel=movabs att=movabs{size}  when operand_size == 64
+    syntax att=mov{size}
+
+  form GPRv_IMMz  tags=scalable
+    operand   w  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  C7 /0
+    encoding  C7 /r  alternate  when reg.ignored
+    syntax att=mov{size}
+
+  form GPRv_MEMv  tags=scalable
+    operand   w  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  8B /r
+    syntax att=mov{size}
+
+  form GPRv_SEG  tags=scalable
+    operand   w  gpr:v   rm
+    operand   r  seg:16  reg
+    encoding  8C /r  rules=undefined_segment,absent_fs_gs
+    syntax att=mov{size}
+
+  form MEMb_AL  tags=byteop,fixed_base0
+    operand   w  mem:u8  moffs
+    operand   r  al      implicit
+    encoding  A2
+    syntax intel=movabs att=movabs{size}  when address_size == 64
+    syntax att=movb
+
+  form MEMb_GPR8  tags=byteop,hle_rel_able
+    operand   w  mem:u8  rm
+    operand   r  gpr:i8  reg
+    encoding  88 /r
+    syntax att=movb
+
+  form MEMb_IMMb  tags=byteop,hle_rel_able
+    operand   w  mem:u8  rm
+    operand   r  imm:u8  imm
+    encoding  C6 /0
+    encoding  C6 /r  alternate  when reg.ignored
+    syntax att=movb
+
+  form MEMv_GPRv  tags=hle_rel_able,scalable
+    operand   w  mem:v  rm
+    operand   r  gpr:v  reg
+    encoding  89 /r
+    syntax att=mov{size}
+
+  form MEMv_IMMz  tags=hle_rel_able,scalable
+    operand   w  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  C7 /0
+    encoding  C7 /r  alternate  when reg.ignored
+    syntax att=mov{size}
+
+  form MEMv_OrAX  tags=fixed_base0,scalable
+    operand   w  mem:v     moffs
+    operand   r  gpr.ax:v  implicit
+    encoding  A3
+    syntax intel=movabs att=movabs{size}  when address_size == 64
+    syntax att=mov{size}
+
+  form MEMw_SEG
+    operand   w  mem:i16  rm
+    operand   r  seg:16   reg
+    encoding  8C /r  rules=undefined_segment,absent_fs_gs
+    syntax att=movw
+
+  form OrAX_MEMv  tags=fixed_base0,scalable
+    operand   w  gpr.ax:v  implicit
+    operand   r  mem:v     moffs
+    encoding  A1  when rex2 == 0
+    syntax intel=movabs att=movabs{size}  when address_size == 64
+    syntax att=mov{size}
+
+  form SEG_GPR16  group=descriptor_read,enclave_illegal  tags=notsx,scalable
+    operand   w  seg    reg
+    operand   r  gpr:v  rm
+    state     -  SHADOW.MOV_SS SHADOW.STI
+      when reg == 2 -> w
+    context   r?  CPL
+    encoding  8E /r  rules=cs_destination,undefined_segment,absent_fs_gs
+    syntax att=mov{size}
+
+  form SEG_MEMw  group=descriptor_read,enclave_illegal  tags=notsx
+    operand   w  seg      reg
+    operand   r  mem:i16  rm
+    state     -  SHADOW.MOV_SS SHADOW.STI
+      when reg == 2 -> w
+    encoding  8E /r  rules=cs_destination,undefined_segment,absent_fs_gs
+    syntax att=movw
+
+
+instruction MOVBE  category=move  requires=movbe  flags=unchanged  tags=scalable
+  syntax att=movbe{size}
+
+  form GPRv_GPRv_APX_60  requires=apx_f_movbe
+    operand   w  gpr:v  reg
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 60 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 60 /r
+
+  form GPRv_GPRv_APX_61  requires=apx_f_movbe
+    operand   w  gpr:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 61 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 61 /r
+
+  form GPRv_MEMv
+    operand   w  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  NFx 0F38 F0 /r
+
+  form GPRv_MEMv_APX  requires=apx_f_movbe
+    operand   w  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 60 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 60 /r
+
+  form MEMv_GPRv
+    operand   w  mem:v  rm
+    operand   r  gpr:v  reg
+    encoding  NFx 0F38 F1 /r
+
+  form MEMv_GPRv_APX  requires=apx_f_movbe
+    operand   w  mem:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 61 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 61 /r
+
+
+instruction MOVDIR64B  category=store  requires=movdir64b
+  syntax mem=-
+
+  form GPRa_MEM  tags=requires_alignment
+    operand   r  gpr:asz      reg
+    operand   r  mem:[16]u32  rm
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    encoding  66 0F38 F8 /r
+
+  form GPRav_MEMu32_APX  requires=apx_f_movdir64b  tags=requires_alignment
+    operand   r  gpr:asz      reg
+    operand   r  mem:[16]u32  rm
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F8 /r
+
+
+instruction MOVDIRI  category=store  requires=movdiri
+
+  form MEMu32_GPR32u32
+    operand   w  mem:u32  rm
+    operand   r  gpr:u32  reg
+    encoding  NP W0 0F38 F9 /r
+
+  form MEMu64_GPR64u64
+    operand   w  mem:u64  rm
+    operand   r  gpr:u64  reg
+    encoding  NP REX.W 0F38 F9 /r
+
+  form MEMyu_GPRyu_APX  requires=apx_f_movdiri  tags=scalable
+    operand   w  mem:y_unsigned  rm
+    operand   r  gpr:y_unsigned  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F9 /r  default_size=o32
+
+
+instruction MOVNTI  category=store  requires=sse2  tags=ignores_osfxsr,nontemporal,notsx
+  syntax att=movnti{size}
+
+  form MEMd_GPR32  group=-
+    operand   w  mem:i32  rm
+    operand   r  gpr:i32  reg
+    encoding  NP 0F C3 /r     when not64
+    encoding  NP W0 0F C3 /r  when mode64
+
+  form MEMq_GPR64  group=-
+    operand   w  mem:i64  rm
+    operand   r  gpr:i64  reg
+    encoding  NP REX.W 0F C3 /r
+
+
+instruction MOVRS  category=load  requires=movrs
+  syntax att=movrs{size}
+
+  form GPR8i8_MEMi8  tags=byteop
+    operand   w  gpr:i8  reg
+    operand   r  mem:i8  rm
+    encoding  NFx 0F38 8A /r  when mode64
+
+  form GPR8i8_MEMi8_APX  requires=apx_f_movrs  tags=byteop
+    operand   w  gpr:i8  reg
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.W0.ND0.NF0 8A /r
+
+  form GPRv_MEMv  tags=scalable
+    operand   w  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  NFx 0F38 8B /r  when mode64
+
+  form GPRv_MEMv_APX  requires=apx_f_movrs  tags=scalable
+    operand   w  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 8B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 8B /r
+
+
+instruction MOVSX  category=convert  requires=i386
+  syntax att=movsw{size}
+
+  form GPR16_MEMw
+    operand   w  gpr:i16  reg
+    operand   r  mem:i16  rm
+    encoding  o16 0F BF /r  when mode64
+
+  form GPR32_MEMw
+    operand   w  gpr:i32  reg
+    operand   r  mem:i16  rm
+    encoding  o32 0F BF /r  when mode64
+
+  form GPR64_MEMw
+    operand   w  gpr:i64  reg
+    operand   r  mem:i16  rm
+    encoding  REX.W 0F BF /r
+
+  form GPRv_GPR16  tags=scalable
+    operand   w  gpr:v    reg
+    operand   r  gpr:i16  rm
+    encoding  0F BF /r
+
+  form GPRv_GPR8  tags=scalable
+    operand   w  gpr:v   reg
+    operand   r  gpr:i8  rm
+    encoding  0F BE /r
+    syntax att=movsb{size}
+
+  form GPRv_MEMb  tags=scalable
+    operand   w  gpr:v   reg
+    operand   r  mem:u8  rm
+    encoding  0F BE /r
+    syntax att=movsb{size}
+
+  form GPRv_MEMw  tags=scalable
+    operand   w  gpr:v    reg
+    operand   r  mem:i16  rm
+    encoding  0F BF /r  when not64
+
+
+instruction MOVSXD  category=convert  requires=longmode
+  syntax att=movslq
+
+  form GPR64_MEMd
+    operand   w  gpr:i64  reg
+    operand   r  mem:i32  rm
+    encoding  REX.W 63 /r
+
+  form GPRv_GPRz  tags=scalable
+    operand   w  gpr:v  reg
+    operand   r  gpr:z  rm
+    encoding  63 /r  when mode64
+
+  form GPRz_MEMz  tags=scalable
+    operand   w  gpr:z  reg
+    operand   r  mem:z  rm
+    encoding  W0 63 /r  when mode64
+    syntax mem=dword
+
+
+instruction MOVZX  category=convert  requires=i386
+  syntax att=movzw{size}
+
+  form GPR16_MEMw
+    operand   w  gpr:i16  reg
+    operand   r  mem:i16  rm
+    encoding  o16 0F B7 /r  when mode64
+
+  form GPR32_MEMw
+    operand   w  gpr:i32  reg
+    operand   r  mem:i16  rm
+    encoding  o32 0F B7 /r  when mode64
+
+  form GPR64_MEMw
+    operand   w  gpr:i64  reg
+    operand   r  mem:i16  rm
+    encoding  REX.W 0F B7 /r
+
+  form GPRv_GPR16  tags=scalable
+    operand   w  gpr:v    reg
+    operand   r  gpr:i16  rm
+    encoding  0F B7 /r
+
+  form GPRv_GPR8  tags=scalable
+    operand   w  gpr:v   reg
+    operand   r  gpr:i8  rm
+    encoding  0F B6 /r
+    syntax att=movzb{size}
+
+  form GPRv_MEMb  tags=scalable
+    operand   w  gpr:v   reg
+    operand   r  mem:u8  rm
+    encoding  0F B6 /r
+    syntax att=movzb{size}
+
+  form GPRv_MEMw  tags=scalable
+    operand   w  gpr:v    reg
+    operand   r  mem:i16  rm
+    encoding  0F B7 /r  when not64
+
+
+instruction XCHG  category=move  requires=i86
+
+  form GPR8_GPR8  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   rw  gpr:i8  reg
+    encoding  86 /r
+    syntax att=xchgb
+    syntax operands=reg1,reg0
+
+  form GPRv_GPRv  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   rw  gpr:v  reg
+    encoding  87 /r
+    syntax att=xchg{size}
+    syntax operands=reg1,reg0
+
+  form GPRv_OrAX  tags=scalable
+    operand   rw  gpr:v     opcode
+    operand   rw  gpr.ax:v  implicit
+    encoding  90+r  when b == 0 & b4 == 1 & srm == 0
+    encoding  90+r  when b == 1 & srm == 0
+    encoding  90+r  when srm >= 1
+    syntax att=xchg{size}
+    syntax operands=reg1,reg0
+
+  form MEMb_GPR8  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   rw  gpr:i8  reg
+    encoding  86 /r  when lock == 0
+    encoding  86 /r  when lock == 1
+    syntax att=xchgb
+
+  form MEMv_GPRv  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    operand   rw  gpr:v  reg
+    encoding  87 /r  when lock == 0
+    encoding  87 /r  when lock == 1
+    syntax att=xchg{size}
+
+
+instruction XLAT  category=load  requires=i86  tags=fixed_base0
+  syntax intel=xlatb
+
+  form
+    operand   r   mem:u8      hidden  base=reg1  index=al  scale=1  fixed_segment=ds  overridable=true
+    operand   rw  al          hidden
+    operand   r   gpr.bx:asz  hidden
+    encoding  D7
+    encoding  D6  alternate  when feature.nec_v20 == 1 & feature.nec_v55 == 0 & bitness == 16

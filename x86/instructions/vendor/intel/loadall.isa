@@ -1,0 +1,35 @@
+instruction LOADALL286  category=system  requires=loadall286  flags=loadall_286  tags=notsx,undocumented  group=ring0
+  syntax intel=loadall
+
+  form
+    operand   w  ip.bitness  hidden
+    state     r   LOADALL.IMAGE_286
+    state     w   ax cx dx bx sp bp si di es cs ss ds ldtr tr gdtr idtr
+    state     w   CS.ATTR CS.BASE CS.LIMIT DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT SS.ATTR SS.BASE SS.LIMIT
+    state     w   LDTR.ATTR LDTR.BASE LDTR.LIMIT TR.ATTR TR.BASE TR.LIMIT CPL
+    state     rw  cr0
+    encoding  0F 05
+
+
+instruction LOADALL  category=system  requires=loadall386  flags=loadall_386  tags=notsx,undocumented  group=ring0
+  syntax att=loadalld
+
+  form
+    operand   r   mem:1632    hidden  base=reg0  fixed_segment=es
+    operand   rw  edi         hidden
+    operand   w   ip.bitness  hidden
+    state     w  eax ecx edx ebx esp ebp esi es cs ss ds fs gs ldtr tr gdtr idtr cr0 dr6 dr7
+    state     w  CS.ATTR CS.BASE CS.LIMIT DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT FS.ATTR FS.BASE FS.LIMIT
+    state     w  GS.ATTR GS.BASE GS.LIMIT SS.ATTR SS.BASE SS.LIMIT LDTR.ATTR LDTR.BASE LDTR.LIMIT TR.ATTR TR.BASE TR.LIMIT CPL
+    encoding  0F 07  when not64 & feature.loadall386 == 1 & feature.ibm_slc == 0
+
+
+instruction STOREALL  category=system  requires=loadall286  flags=storeall_286  tags=notsx,undocumented
+
+  form
+    state     r   ax cx dx bx sp bp si di es cs ss ds ldtr tr gdtr idtr ip cr0
+    state     r   CS.ATTR CS.BASE CS.LIMIT DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT SS.ATTR SS.BASE SS.LIMIT
+    state     r   LDTR.ATTR LDTR.BASE LDTR.LIMIT TR.ATTR TR.BASE TR.LIMIT
+    state     w   LOADALL.IMAGE_286
+    state     w?  CPU.HALTED
+    encoding  0F 04  when ice286 == 1

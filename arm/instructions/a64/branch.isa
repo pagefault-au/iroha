@@ -1,0 +1,571 @@
+instruction B_COND  category=branch  requires=aa64  flags=test_nzcv
+  syntax arm=b
+
+  form
+    operand   r   imm:u4   cond
+    operand   r   rel:i21  imm19.x4
+    operand   rw  pc       hidden
+    encoding  a64 010 101 00 imm19 0 cond  name=B_only_condbranch
+
+
+instruction BC_COND  category=branch  requires=hbc  flags=test_nzcv
+  syntax arm=bc
+
+  form
+    operand   r   imm:u4   cond
+    operand   r   rel:i21  imm19.x4
+    operand   rw  pc       hidden
+    encoding  a64 010 101 00 imm19 1 cond  name=BC_only_condbranch
+
+
+instruction RETASPPC_IMM  category=jump  requires=pauth_lr
+  syntax arm=retaasppc
+  state     rw  PSTATE.BTYPE
+
+  form
+    operand   r   rel:i19  imm16.x4.neg
+    operand   rw  pc       hidden
+    encoding  a64 01010101 000 imm16 11111  name=RETAASPPC_only_miscbranch
+
+  form  group=pac.ib
+    syntax arm=retabsppc
+    operand   r   rel:i19  imm16.x4.neg
+    operand   rw  pc       hidden
+    encoding  a64 01010101 001 imm16 11111  name=RETABSPPC_only_miscbranch
+
+
+instruction CBBCC_REGS  category=branch  requires=cmpbr
+  syntax arm=cbbgt
+
+  form
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 000 Rm 1 0 imm9 Rt  name=CBBGT_8_regs
+    accept cbblt  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbbge
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 001 Rm 1 0 imm9 Rt  name=CBBGE_8_regs
+    accept cbble  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbbhi
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 010 Rm 1 0 imm9 Rt  name=CBBHI_8_regs
+    accept cbblo  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbbhs
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 011 Rm 1 0 imm9 Rt  name=CBBHS_8_regs
+    accept cbbls  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbbeq
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 110 Rm 1 0 imm9 Rt  name=CBBEQ_8_regs
+
+  form
+    syntax arm=cbbne
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 111 Rm 1 0 imm9 Rt  name=CBBNE_8_regs
+
+
+instruction CBHCC_REGS  category=branch  requires=cmpbr
+  syntax arm=cbhgt
+
+  form
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 000 Rm 1 1 imm9 Rt  name=CBHGT_16_regs
+    accept cbhlt  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbhge
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 001 Rm 1 1 imm9 Rt  name=CBHGE_16_regs
+    accept cbhle  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbhhi
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 010 Rm 1 1 imm9 Rt  name=CBHHI_16_regs
+    accept cbhlo  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbhhs
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 011 Rm 1 1 imm9 Rt  name=CBHHS_16_regs
+    accept cbhls  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbheq
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 110 Rm 1 1 imm9 Rt  name=CBHEQ_16_regs
+
+  form
+    syntax arm=cbhne
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 01110100 111 Rm 1 1 imm9 Rt  name=CBHNE_16_regs
+
+
+instruction BR  category=jump  requires=aa64
+
+  form
+    operand   r  gpr:64  Rn
+    operand   w  pc      hidden
+    state     rw  PSTATE.BTYPE
+    encoding  a64 110 101 1 0 0 00 11111 0000 0 0 Rn 00000  name=BR_64_branch_reg
+
+
+instruction BRA  category=jump  requires=pauth
+  syntax arm=braaz
+  state     rw  PSTATE.BTYPE
+
+  form
+    operand   r  gpr:64  Rn
+    operand   w  pc      hidden
+    encoding  a64 1101011 0 0 00 11111 0000 1 0 Rn 11111  name=BRAAZ_64_branch_reg
+
+  form  group=pac.ib
+    syntax arm=brabz
+    operand   r  gpr:64  Rn
+    operand   w  pc      hidden
+    encoding  a64 1101011 0 0 00 11111 0000 1 1 Rn 11111  name=BRABZ_64_branch_reg
+
+  form
+    syntax arm=braa
+    operand   r  gpr:64    Rn
+    operand   r  gprsp:64  Rm
+    operand   w  pc        hidden
+    encoding  a64 1101011 1 0 00 11111 0000 1 0 Rn Rm  name=BRAA_64P_branch_reg
+
+  form  group=pac.ib
+    syntax arm=brab
+    operand   r  gpr:64    Rn
+    operand   r  gprsp:64  Rm
+    operand   w  pc        hidden
+    encoding  a64 1101011 1 0 00 11111 0000 1 1 Rn Rm  name=BRAB_64P_branch_reg
+
+
+instruction BLR  category=jump  requires=aa64
+
+  form
+    operand   r   gpr:64  Rn
+    operand   rw  pc      hidden
+    operand   w   x30     hidden
+    state     rw  PSTATE.BTYPE
+    encoding  a64 110 101 1 0 0 01 11111 0000 0 0 Rn 00000  name=BLR_64_branch_reg
+
+
+instruction BLRA  category=jump  requires=pauth
+  syntax arm=blraaz
+  state     rw  PSTATE.BTYPE
+
+  form
+    operand   r   gpr:64  Rn
+    operand   rw  pc      hidden
+    operand   w   x30     hidden
+    encoding  a64 1101011 0 0 01 11111 0000 1 0 Rn 11111  name=BLRAAZ_64_branch_reg
+
+  form  group=pac.ib
+    syntax arm=blrabz
+    operand   r   gpr:64  Rn
+    operand   rw  pc      hidden
+    operand   w   x30     hidden
+    encoding  a64 1101011 0 0 01 11111 0000 1 1 Rn 11111  name=BLRABZ_64_branch_reg
+
+  form
+    syntax arm=blraa
+    operand   r   gpr:64    Rn
+    operand   r   gprsp:64  Rm
+    operand   rw  pc        hidden
+    operand   w   x30       hidden
+    encoding  a64 1101011 1 0 01 11111 0000 1 0 Rn Rm  name=BLRAA_64P_branch_reg
+
+  form  group=pac.ib
+    syntax arm=blrab
+    operand   r   gpr:64    Rn
+    operand   r   gprsp:64  Rm
+    operand   rw  pc        hidden
+    operand   w   x30       hidden
+    encoding  a64 1101011 1 0 01 11111 0000 1 1 Rn Rm  name=BLRAB_64P_branch_reg
+
+
+instruction RET  category=jump  requires=aa64
+
+  form
+    operand   r  gpr:64  Rn
+    operand   w  pc      hidden
+    state     rw  PSTATE.BTYPE
+    encoding  a64 110 101 1 0 0 10 11111 0000 0 0 Rn 00000  name=RET_64R_branch_reg
+
+
+instruction RETASPPCR_REG  category=jump  requires=pauth_lr  when Rm != 31
+  syntax arm=retaasppcr
+  state     rw  PSTATE.BTYPE
+
+  form
+    operand   r  gpr:64  Rm
+    operand   w  pc      hidden
+    encoding  a64 1101011 0010 11111 00001 0 11111 Rm  name=RETAASPPCR_64M_branch_reg
+
+  form  group=pac.ib
+    syntax arm=retabsppcr
+    operand   r  gpr:64  Rm
+    operand   w  pc      hidden
+    encoding  a64 1101011 0010 11111 00001 1 11111 Rm  name=RETABSPPCR_64M_branch_reg
+
+
+instruction RETA  category=jump  requires=pauth
+  syntax arm=retaa
+  state     rw  PSTATE.BTYPE
+
+  form
+    operand   w  pc  hidden
+    encoding  a64 1101011 0 0 10 11111 0000 1 0 11111 11111  name=RETAA_64E_branch_reg
+
+  form  group=pac.ib
+    syntax arm=retab
+    operand   w  pc  hidden
+    encoding  a64 1101011 0 0 10 11111 0000 1 1 11111 11111  name=RETAB_64E_branch_reg
+
+
+instruction ERETA  category=system  requires=pauth  ud=EL0
+  syntax arm=eretaa
+
+  form  group=pac.ia,eret
+    operand   w  pc  hidden
+    encoding  a64 1101011 0100 11111 0000 1 0 11111 11111  name=ERETAA_64E_branch_reg
+
+  form  group=pac.ib,eret
+    syntax arm=eretab
+    operand   w  pc  hidden
+    encoding  a64 1101011 0100 11111 0000 1 1 11111 11111  name=ERETAB_64E_branch_reg
+
+
+instruction B_UNCOND  category=jump  requires=aa64
+  syntax arm=b
+
+  form
+    operand   r   rel:i28  imm26.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 00 101 imm26  name=B_only_branch_imm
+
+
+instruction BL  category=jump  requires=aa64
+
+  form
+    operand   r   rel:i28  imm26.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 00 101 imm26  name=BL_only_branch_imm
+
+
+instruction CBZ  category=branch  requires=aa64
+
+  form
+    operand   r   gpr:32   Rt
+    operand   r   rel:i21  imm19.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 011010 0 imm19 Rt  name=CBZ_32_compbranch
+
+  form
+    operand   r   gpr:64   Rt
+    operand   r   rel:i21  imm19.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 011010 0 imm19 Rt  name=CBZ_64_compbranch
+
+
+instruction CBNZ  category=branch  requires=aa64
+
+  form
+    operand   r   gpr:32   Rt
+    operand   r   rel:i21  imm19.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 011010 1 imm19 Rt  name=CBNZ_32_compbranch
+
+  form
+    operand   r   gpr:64   Rt
+    operand   r   rel:i21  imm19.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 011010 1 imm19 Rt  name=CBNZ_64_compbranch
+
+
+instruction CBCC_REGS  category=branch  requires=cmpbr
+  syntax arm=cbgt
+
+  form
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110100 000 Rm 00 imm9 Rt  name=CBGT_32_regs
+    accept cblt  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbge
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110100 001 Rm 00 imm9 Rt  name=CBGE_32_regs
+    accept cble  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbhi
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110100 010 Rm 00 imm9 Rt  name=CBHI_32_regs
+    accept cblo  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbhs
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110100 011 Rm 00 imm9 Rt  name=CBHS_32_regs
+    accept cbls  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbeq
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110100 110 Rm 00 imm9 Rt  name=CBEQ_32_regs
+
+  form
+    syntax arm=cbne
+    operand   r   gpr:32   Rt
+    operand   r   gpr:32   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110100 111 Rm 00 imm9 Rt  name=CBNE_32_regs
+
+  form
+    operand   r   gpr:64   Rt
+    operand   r   gpr:64   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110100 000 Rm 00 imm9 Rt  name=CBGT_64_regs
+    accept cblt  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbge
+    operand   r   gpr:64   Rt
+    operand   r   gpr:64   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110100 001 Rm 00 imm9 Rt  name=CBGE_64_regs
+    accept cble  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbhi
+    operand   r   gpr:64   Rt
+    operand   r   gpr:64   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110100 010 Rm 00 imm9 Rt  name=CBHI_64_regs
+    accept cblo  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbhs
+    operand   r   gpr:64   Rt
+    operand   r   gpr:64   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110100 011 Rm 00 imm9 Rt  name=CBHS_64_regs
+    accept cbls  operands=reg1,reg0,rel0
+
+  form
+    syntax arm=cbeq
+    operand   r   gpr:64   Rt
+    operand   r   gpr:64   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110100 110 Rm 00 imm9 Rt  name=CBEQ_64_regs
+
+  form
+    syntax arm=cbne
+    operand   r   gpr:64   Rt
+    operand   r   gpr:64   Rm
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110100 111 Rm 00 imm9 Rt  name=CBNE_64_regs
+
+
+instruction CBCC_IMM  category=branch  requires=cmpbr
+  syntax arm=cbgt
+
+  form
+    operand   r   gpr:32   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110101 000 imm6 0 imm9 Rt  name=CBGT_32_imm
+    accept cbge
+
+  form
+    syntax arm=cblt
+    operand   r   gpr:32   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110101 001 imm6 0 imm9 Rt  name=CBLT_32_imm
+    accept cble
+
+  form
+    syntax arm=cbhi
+    operand   r   gpr:32   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110101 010 imm6 0 imm9 Rt  name=CBHI_32_imm
+    accept cbhs
+
+  form
+    syntax arm=cblo
+    operand   r   gpr:32   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110101 011 imm6 0 imm9 Rt  name=CBLO_32_imm
+    accept cbls
+
+  form
+    syntax arm=cbeq
+    operand   r   gpr:32   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110101 110 imm6 0 imm9 Rt  name=CBEQ_32_imm
+
+  form
+    syntax arm=cbne
+    operand   r   gpr:32   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 0 1110101 111 imm6 0 imm9 Rt  name=CBNE_32_imm
+
+  form
+    operand   r   gpr:64   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110101 000 imm6 0 imm9 Rt  name=CBGT_64_imm
+    accept cbge
+
+  form
+    syntax arm=cblt
+    operand   r   gpr:64   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110101 001 imm6 0 imm9 Rt  name=CBLT_64_imm
+    accept cble
+
+  form
+    syntax arm=cbhi
+    operand   r   gpr:64   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110101 010 imm6 0 imm9 Rt  name=CBHI_64_imm
+    accept cbhs
+
+  form
+    syntax arm=cblo
+    operand   r   gpr:64   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110101 011 imm6 0 imm9 Rt  name=CBLO_64_imm
+    accept cbls
+
+  form
+    syntax arm=cbeq
+    operand   r   gpr:64   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110101 110 imm6 0 imm9 Rt  name=CBEQ_64_imm
+
+  form
+    syntax arm=cbne
+    operand   r   gpr:64   Rt
+    operand   r   imm:u6   imm6
+    operand   r   rel:i11  imm9.x4
+    operand   rw  pc       hidden
+    encoding  a64 1 1110101 111 imm6 0 imm9 Rt  name=CBNE_64_imm
+
+
+instruction TBZ  category=branch  requires=aa64
+
+  form
+    operand   r   gpr:wx.b5  Rt
+    operand   r   imm:u6     bit
+    operand   r   rel:i16    imm14.x4
+    operand   rw  pc         hidden
+    encoding  a64 b5 01 101 1 0 b40 imm14 Rt  name=TBZ_only_testbranch
+
+
+instruction TBNZ  category=branch  requires=aa64
+
+  form
+    operand   r   gpr:wx.b5  Rt
+    operand   r   imm:u6     bit
+    operand   r   rel:i16    imm14.x4
+    operand   rw  pc         hidden
+    encoding  a64 b5 01 101 1 1 b40 imm14 Rt  name=TBNZ_only_testbranch
+
+
+instruction ERET  category=system  requires=aa64  group=eret  ud=EL0
+
+  form
+    operand   w  pc  hidden
+    encoding  a64 110 101 1 0100 11111 0000 0 0 11111 00000  name=ERET_64E_branch_reg
+
+
+instruction DRPS  category=system  requires=aa64  group=debug  ud=EL0
+
+  form
+    encoding  a64 110 101 1 0101 11111 000000 11111 00000  name=DRPS_64E_branch_reg

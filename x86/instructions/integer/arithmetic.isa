@@ -1,0 +1,2685 @@
+instruction ADC  category=arithmetic  requires=i86  flags=carry_arithmetic
+  syntax att=adc{size}
+
+  form AL_IMMb  tags=byteop
+    operand   rw  al      implicit
+    operand   r   imm:i8  imm
+    encoding  14
+
+  form GPR8_GPR8_10  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  10 /r
+
+  form GPR8_GPR8_12  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   gpr:i8  rm
+    encoding  12 /r
+
+  form GPR8_IMMb_80r2  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  80 /2
+
+  form GPR8_IMMb_82r2  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /2  when not64
+
+  form GPR8_MEMb  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   mem:u8  rm
+    encoding  12 /r
+
+  form GPR8i8_GPR8i8_APX_10  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 10 /r
+    syntax prefix=evex
+
+  form GPR8i8_GPR8i8_APX_12  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 12 /r
+    syntax prefix=evex
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_10  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 10 /r
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_12  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 12 /r
+
+  form GPR8i8_GPR8i8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 80 /2
+
+  form GPR8i8_GPR8i8_MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 12 /r
+
+  form GPR8i8_IMM8_APX  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 80 /2
+    syntax prefix=evex
+
+  form GPR8i8_MEMi8_APX  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 12 /r
+    syntax prefix=evex
+
+  form GPR8i8_MEMi8_GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 10 /r
+
+  form GPR8i8_MEMi8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 80 /2
+
+  form GPRv_GPRv_11  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   gpr:v  reg
+    encoding  11 /r
+
+  form GPRv_GPRv_13  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  13 /r
+
+  form GPRv_GPRv_APX_11  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 11 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 11 /r
+    syntax prefix=evex
+
+  form GPRv_GPRv_APX_13  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 13 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 13 /r
+    syntax prefix=evex
+
+  form GPRv_GPRv_GPRv_APX_N3_11  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 11 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 11 /r
+
+  form GPRv_GPRv_GPRv_APX_N3_13  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 13 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 13 /r
+
+  form GPRv_GPRv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  gpr:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 83 /2
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 83 /2
+
+  form GPRv_GPRv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 81 /2
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 81 /2
+
+  form GPRv_GPRv_MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 13 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 13 /r
+
+  form GPRv_IMM8_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 83 /2
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 83 /2
+    syntax prefix=evex
+
+  form GPRv_IMMb  tags=scalable
+    operand   rw  gpr:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /2
+
+  form GPRv_IMMz  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /2
+
+  form GPRv_IMMz_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 81 /2
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 81 /2
+    syntax prefix=evex
+
+  form GPRv_MEMv  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  13 /r
+
+  form GPRv_MEMv_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 13 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 13 /r
+    syntax prefix=evex
+
+  form GPRv_MEMv_GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 11 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 11 /r
+
+  form GPRv_MEMv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  mem:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 83 /2
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 83 /2
+
+  form GPRv_MEMv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 81 /2
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 81 /2
+
+  form MEMb_GPR8  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   gpr:i8  reg
+    encoding  10 /r  when lock == 0
+
+  form MEMb_IMMb_80r2  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  80 /2  when lock == 0
+
+  form MEMb_IMMb_82r2  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /2  when lock == 0 & not64
+
+  form MEMi8_GPR8i8_APX  requires=apx_f  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 10 /r
+    syntax prefix=evex
+
+  form MEMi8_IMM8_APX  requires=apx_f  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 80 /2
+    syntax prefix=evex
+
+  form MEMv_GPRv  tags=lockable,scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  11 /r  when lock == 0
+
+  form MEMv_GPRv_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 11 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 11 /r
+    syntax prefix=evex
+
+  form MEMv_IMM8_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 83 /2
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 83 /2
+    syntax prefix=evex
+
+  form MEMv_IMMb  tags=lockable,scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /2  when lock == 0
+
+  form MEMv_IMMz  tags=lockable,scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /2  when lock == 0
+
+  form MEMv_IMMz_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 81 /2
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 81 /2
+    syntax prefix=evex
+
+  form OrAX_IMMz  tags=scalable
+    operand   rw  gpr.ax:v  implicit
+    operand   r   imm:z     imm
+    encoding  15
+
+
+instruction ADCX  category=arithmetic  requires=adox_adcx  flags=carry_chain
+  syntax att=adcx{size}
+
+  form GPR32d_GPR32d
+    operand   rw  gpr:i32  reg
+    operand   r   gpr:i32  rm
+    encoding  66 W0 0F38 F6 /r  default_size=o32
+
+  form GPR32d_MEMd
+    operand   rw  gpr:i32  reg
+    operand   r   mem:i32  rm
+    encoding  66 W0 0F38 F6 /r  default_size=o32
+
+  form GPR32i32_GPR32i32_APX  requires=apx_f_adx
+    operand   rw  gpr:i32  reg
+    operand   r   gpr:i32  rm
+    encoding  EVEX.L0.66.MAP4.W0.ND0.NF0 66 /r
+    syntax att=adcxl
+
+  form GPR32i32_GPR32i32_GPR32i32_APX_N3  requires=apx_f_adx_n3
+    operand   w  gpr:i32  vvvv
+    operand   r  gpr:i32  reg
+    operand   r  gpr:i32  rm
+    encoding  EVEX.L0.66.MAP4.W0.ND1.NF0 66 /r
+    syntax att=adcxl
+
+  form GPR32i32_GPR32i32_MEMi32_APX_N3  requires=apx_f_adx_n3
+    operand   w  gpr:i32  vvvv
+    operand   r  gpr:i32  reg
+    operand   r  mem:i32  rm
+    encoding  EVEX.L0.66.MAP4.W0.ND1.NF0 66 /r
+    syntax att=adcxl
+
+  form GPR32i32_MEMi32_APX  requires=apx_f_adx
+    operand   rw  gpr:i32  reg
+    operand   r   mem:i32  rm
+    encoding  EVEX.L0.66.MAP4.W0.ND0.NF0 66 /r
+    syntax att=adcxl
+
+  form GPR64i64_GPR64i64_APX  requires=apx_f_adx
+    operand   rw  gpr:i64  reg
+    operand   r   gpr:i64  rm
+    encoding  EVEX.L0.66.MAP4.W1.ND0.NF0 66 /r
+
+  form GPR64i64_GPR64i64_GPR64i64_APX_N3  requires=apx_f_adx_n3
+    operand   w  gpr:i64  vvvv
+    operand   r  gpr:i64  reg
+    operand   r  gpr:i64  rm
+    encoding  EVEX.L0.66.MAP4.W1.ND1.NF0 66 /r
+
+  form GPR64i64_GPR64i64_MEMi64_APX_N3  requires=apx_f_adx_n3
+    operand   w  gpr:i64  vvvv
+    operand   r  gpr:i64  reg
+    operand   r  mem:i64  rm
+    encoding  EVEX.L0.66.MAP4.W1.ND1.NF0 66 /r
+
+  form GPR64i64_MEMi64_APX  requires=apx_f_adx
+    operand   rw  gpr:i64  reg
+    operand   r   mem:i64  rm
+    encoding  EVEX.L0.66.MAP4.W1.ND0.NF0 66 /r
+
+  form GPR64q_GPR64q
+    operand   rw  gpr:i64  reg
+    operand   r   gpr:i64  rm
+    encoding  66 REX.W 0F38 F6 /r  default_size=o32
+
+  form GPR64q_MEMq
+    operand   rw  gpr:i64  reg
+    operand   r   mem:i64  rm
+    encoding  66 REX.W 0F38 F6 /r  default_size=o32
+
+
+instruction ADC_LOCK  category=atomic  requires=i86  flags=carry_arithmetic  when lock == 1
+  syntax att=adc{size}
+  syntax intel=adc
+
+  form MEMb_GPR8  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   gpr:i8  reg
+    encoding  10 /r
+
+  form MEMb_IMMb_80r2  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  80 /2
+
+  form MEMb_IMMb_82r2  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /2  when not64
+
+  form MEMv_GPRv  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  11 /r
+
+  form MEMv_IMMb  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /2
+
+  form MEMv_IMMz  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /2
+
+
+instruction ADD  category=arithmetic  requires=i86  flags=arithmetic
+  syntax att=add{size}
+
+  form AL_IMMb  tags=byteop
+    operand   rw  al      implicit
+    operand   r   imm:i8  imm
+    encoding  04
+
+  form GPR8_GPR8_00  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  00 /r
+
+  form GPR8_GPR8_02  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   gpr:i8  rm
+    encoding  02 /r
+
+  form GPR8_IMMb_80r0  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:u8  imm  immediate=s
+    encoding  80 /0
+
+  form GPR8_IMMb_82r0  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /0  when not64
+
+  form GPR8_MEMb  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   mem:u8  rm
+    encoding  02 /r
+
+  form GPR8i8_GPR8i8_APX_00  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 00 /r
+    syntax prefix=evex
+
+  form GPR8i8_GPR8i8_APX_02  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 02 /r
+    syntax prefix=evex
+
+  form GPR8i8_GPR8i8_APX_N3_00  requires=apx_f_n3  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 00 /r
+
+  form GPR8i8_GPR8i8_APX_N3_02  requires=apx_f_n3  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 02 /r
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_00  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 00 /r
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_02  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 02 /r
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_00_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 00 /r
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_02_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 02 /r
+
+  form GPR8i8_GPR8i8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 80 /0
+
+  form GPR8i8_GPR8i8_IMM8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 80 /0
+
+  form GPR8i8_GPR8i8_MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 02 /r
+
+  form GPR8i8_GPR8i8_MEMi8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 02 /r
+
+  form GPR8i8_IMM8_APX  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 80 /0
+    syntax prefix=evex
+
+  form GPR8i8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 80 /0
+
+  form GPR8i8_MEMi8_APX  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 02 /r
+    syntax prefix=evex
+
+  form GPR8i8_MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 02 /r
+
+  form GPR8i8_MEMi8_GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 00 /r
+
+  form GPR8i8_MEMi8_GPR8i8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 00 /r
+
+  form GPR8i8_MEMi8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 80 /0
+
+  form GPR8i8_MEMi8_IMM8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 80 /0
+
+  form GPRv_GPRv_01  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   gpr:v  reg
+    encoding  01 /r
+
+  form GPRv_GPRv_03  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  03 /r
+
+  form GPRv_GPRv_APX_01  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 01 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 01 /r
+    syntax prefix=evex
+
+  form GPRv_GPRv_APX_03  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 03 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 03 /r
+    syntax prefix=evex
+
+  form GPRv_GPRv_APX_N3_01  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 01 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 01 /r
+
+  form GPRv_GPRv_APX_N3_03  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 03 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 03 /r
+
+  form GPRv_GPRv_GPRv_APX_N3_01  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 01 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 01 /r
+
+  form GPRv_GPRv_GPRv_APX_N3_03  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 03 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 03 /r
+
+  form GPRv_GPRv_GPRv_APX_N3_01_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 01 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 01 /r
+
+  form GPRv_GPRv_GPRv_APX_N3_03_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 03 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 03 /r
+
+  form GPRv_GPRv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  gpr:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 83 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 83 /0
+
+  form GPRv_GPRv_IMM8_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  gpr:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 83 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 83 /0
+
+  form GPRv_GPRv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 81 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 81 /0
+
+  form GPRv_GPRv_IMMz_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 81 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 81 /0
+
+  form GPRv_GPRv_MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 03 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 03 /r
+
+  form GPRv_GPRv_MEMv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 03 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 03 /r
+
+  form GPRv_IMM8_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 83 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 83 /0
+    syntax prefix=evex
+
+  form GPRv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 83 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 83 /0
+
+  form GPRv_IMMb  tags=scalable
+    operand   rw  gpr:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /0
+
+  form GPRv_IMMz  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /0
+
+  form GPRv_IMMz_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 81 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 81 /0
+    syntax prefix=evex
+
+  form GPRv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 81 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 81 /0
+
+  form GPRv_MEMv  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  03 /r
+
+  form GPRv_MEMv_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 03 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 03 /r
+    syntax prefix=evex
+
+  form GPRv_MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 03 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 03 /r
+
+  form GPRv_MEMv_GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 01 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 01 /r
+
+  form GPRv_MEMv_GPRv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 01 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 01 /r
+
+  form GPRv_MEMv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  mem:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 83 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 83 /0
+
+  form GPRv_MEMv_IMM8_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  mem:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 83 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 83 /0
+
+  form GPRv_MEMv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 81 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 81 /0
+
+  form GPRv_MEMv_IMMz_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 81 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 81 /0
+
+  form MEMb_GPR8  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   gpr:i8  reg
+    encoding  00 /r  when lock == 0
+
+  form MEMb_IMMb_80r0  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  80 /0  when lock == 0
+
+  form MEMb_IMMb_82r0  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /0  when lock == 0 & not64
+
+  form MEMi8_GPR8i8_APX  requires=apx_f  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 00 /r
+    syntax prefix=evex
+
+  form MEMi8_GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 00 /r
+
+  form MEMi8_IMM8_APX  requires=apx_f  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 80 /0
+    syntax prefix=evex
+
+  form MEMi8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 80 /0
+
+  form MEMv_GPRv  tags=lockable,scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  01 /r  when lock == 0
+
+  form MEMv_GPRv_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 01 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 01 /r
+    syntax prefix=evex
+
+  form MEMv_GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 01 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 01 /r
+
+  form MEMv_IMM8_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 83 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 83 /0
+    syntax prefix=evex
+
+  form MEMv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 83 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 83 /0
+
+  form MEMv_IMMb  tags=lockable,scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /0  when lock == 0
+
+  form MEMv_IMMz  tags=lockable,scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /0  when lock == 0
+
+  form MEMv_IMMz_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 81 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 81 /0
+    syntax prefix=evex
+
+  form MEMv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 81 /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 81 /0
+
+  form OrAX_IMMz  tags=scalable
+    operand   rw  gpr.ax:v  implicit
+    operand   r   imm:z     imm
+    encoding  05
+
+
+instruction ADD_LOCK  category=atomic  requires=i86  flags=arithmetic  when lock == 1
+  syntax att=add{size}
+  syntax intel=add
+
+  form MEMb_GPR8  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   gpr:i8  reg
+    encoding  00 /r
+
+  form MEMb_IMMb_80r0  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  80 /0
+
+  form MEMb_IMMb_82r0  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /0  when not64
+
+  form MEMv_GPRv  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  01 /r
+
+  form MEMv_IMMb  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /0
+
+  form MEMv_IMMz  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /0
+
+
+instruction ADOX  category=arithmetic  requires=adox_adcx  flags=overflow_chain
+  syntax att=adox{size}
+
+  form GPR32d_GPR32d
+    operand   rw  gpr:i32  reg
+    operand   r   gpr:i32  rm
+    encoding  F3 W0 0F38 F6 /r  default_size=o32
+
+  form GPR32d_MEMd
+    operand   rw  gpr:i32  reg
+    operand   r   mem:i32  rm
+    encoding  F3 W0 0F38 F6 /r  default_size=o32
+
+  form GPR32i32_GPR32i32_APX  requires=apx_f_adx
+    operand   rw  gpr:i32  reg
+    operand   r   gpr:i32  rm
+    encoding  EVEX.L0.F3.MAP4.W0.ND0.NF0 66 /r
+
+  form GPR32i32_GPR32i32_GPR32i32_APX_N3  requires=apx_f_adx_n3
+    operand   w  gpr:i32  vvvv
+    operand   r  gpr:i32  reg
+    operand   r  gpr:i32  rm
+    encoding  EVEX.L0.F3.MAP4.W0.ND1.NF0 66 /r
+
+  form GPR32i32_GPR32i32_MEMi32_APX_N3  requires=apx_f_adx_n3
+    operand   w  gpr:i32  vvvv
+    operand   r  gpr:i32  reg
+    operand   r  mem:i32  rm
+    encoding  EVEX.L0.F3.MAP4.W0.ND1.NF0 66 /r
+
+  form GPR32i32_MEMi32_APX  requires=apx_f_adx
+    operand   rw  gpr:i32  reg
+    operand   r   mem:i32  rm
+    encoding  EVEX.L0.F3.MAP4.W0.ND0.NF0 66 /r
+
+  form GPR64i64_GPR64i64_APX  requires=apx_f_adx
+    operand   rw  gpr:i64  reg
+    operand   r   gpr:i64  rm
+    encoding  EVEX.L0.F3.MAP4.W1.ND0.NF0 66 /r
+
+  form GPR64i64_GPR64i64_GPR64i64_APX_N3  requires=apx_f_adx_n3
+    operand   w  gpr:i64  vvvv
+    operand   r  gpr:i64  reg
+    operand   r  gpr:i64  rm
+    encoding  EVEX.L0.F3.MAP4.W1.ND1.NF0 66 /r
+
+  form GPR64i64_GPR64i64_MEMi64_APX_N3  requires=apx_f_adx_n3
+    operand   w  gpr:i64  vvvv
+    operand   r  gpr:i64  reg
+    operand   r  mem:i64  rm
+    encoding  EVEX.L0.F3.MAP4.W1.ND1.NF0 66 /r
+
+  form GPR64i64_MEMi64_APX  requires=apx_f_adx
+    operand   rw  gpr:i64  reg
+    operand   r   mem:i64  rm
+    encoding  EVEX.L0.F3.MAP4.W1.ND0.NF0 66 /r
+
+  form GPR64q_GPR64q
+    operand   rw  gpr:i64  reg
+    operand   r   gpr:i64  rm
+    encoding  F3 REX.W 0F38 F6 /r  default_size=o32
+
+  form GPR64q_MEMq
+    operand   rw  gpr:i64  reg
+    operand   r   mem:i64  rm
+    encoding  F3 REX.W 0F38 F6 /r  default_size=o32
+
+
+instruction DEC  category=arithmetic  requires=i86  flags=arithmetic_preserve_cf
+  syntax att=dec{size}
+
+  form GPR8  tags=byteop
+    operand   rw  gpr:i8  rm
+    encoding  FE /1
+
+  form GPR8i8_APX  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 FE /1
+    syntax prefix=evex
+
+  form GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 FE /1
+
+  form GPR8i8_GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 FE /1
+
+  form GPR8i8_GPR8i8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 FE /1
+
+  form GPR8i8_MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 FE /1
+
+  form GPR8i8_MEMi8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 FE /1
+
+  form GPRv_48  tags=scalable
+    operand   rw  gpr:v  opcode
+    encoding  48+r  when not64
+
+  form GPRv_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 FF /1
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 FF /1
+    syntax prefix=evex
+
+  form GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 FF /1
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 FF /1
+
+  form GPRv_FFr1  tags=scalable
+    operand   rw  gpr:v  rm
+    encoding  FF /1
+
+  form GPRv_GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 FF /1
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 FF /1
+
+  form GPRv_GPRv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 FF /1
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 FF /1
+
+  form GPRv_MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 FF /1
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 FF /1
+
+  form GPRv_MEMv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 FF /1
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 FF /1
+
+  form MEMb  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    encoding  FE /1  when lock == 0
+
+  form MEMi8_APX  requires=apx_f  tags=byteop
+    operand   rw  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 FE /1
+    syntax prefix=evex
+
+  form MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 FE /1
+
+  form MEMv  tags=lockable,scalable
+    operand   rw  mem:v  rm
+    encoding  FF /1  when lock == 0
+
+  form MEMv_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 FF /1
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 FF /1
+    syntax prefix=evex
+
+  form MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 FF /1
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 FF /1
+
+
+instruction DEC_LOCK  category=atomic  requires=i86  flags=arithmetic_preserve_cf  when lock == 1
+  syntax att=dec{size}
+  syntax intel=dec
+
+  form MEMb  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    encoding  FE /1
+
+  form MEMv  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    encoding  FF /1
+
+
+instruction DIV  category=divide  requires=i86  flags=divide
+  syntax att=div{size}
+
+  form GPR8  tags=byteop
+    operand   r   gpr:i8  rm
+    operand   rw  ax      hidden
+    encoding  F6 /6
+
+  form GPR8i8_APX  requires=apx_f  tags=byteop
+    operand   r   gpr:i8  rm
+    operand   rw  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F6 /6
+    syntax prefix=evex
+
+  form GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   r   gpr:i8  rm
+    operand   rw  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F6 /6
+
+  form GPRv  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  F7 /6
+
+  form GPRv_APX  requires=apx_f  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F7 /6
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F7 /6
+    syntax prefix=evex
+
+  form GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F7 /6
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 F7 /6
+
+  form MEMb  tags=byteop
+    operand   r   mem:u8  rm
+    operand   rw  ax      hidden
+    encoding  F6 /6
+
+  form MEMi8_APX  requires=apx_f  tags=byteop
+    operand   r   mem:i8  rm
+    operand   rw  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F6 /6
+    syntax prefix=evex
+
+  form MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   r   mem:i8  rm
+    operand   rw  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F6 /6
+
+  form MEMv  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  F7 /6
+
+  form MEMv_APX  requires=apx_f  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F7 /6
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F7 /6
+    syntax prefix=evex
+
+  form MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F7 /6
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 F7 /6
+
+
+instruction IDIV  category=divide  requires=i86  flags=divide
+  syntax att=idiv{size}
+
+  form GPR8  tags=byteop
+    operand   r   gpr:i8  rm
+    operand   rw  ax      hidden
+    encoding  F6 /7
+
+  form GPR8i8_APX  requires=apx_f  tags=byteop
+    operand   r   gpr:i8  rm
+    operand   rw  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F6 /7
+    syntax prefix=evex
+
+  form GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   r   gpr:i8  rm
+    operand   rw  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F6 /7
+
+  form GPRv  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  F7 /7
+
+  form GPRv_APX  requires=apx_f  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F7 /7
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F7 /7
+    syntax prefix=evex
+
+  form GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F7 /7
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 F7 /7
+
+  form MEMb  tags=byteop
+    operand   r   mem:u8  rm
+    operand   rw  ax      hidden
+    encoding  F6 /7
+
+  form MEMi8_APX  requires=apx_f  tags=byteop
+    operand   r   mem:i8  rm
+    operand   rw  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F6 /7
+    syntax prefix=evex
+
+  form MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   r   mem:i8  rm
+    operand   rw  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F6 /7
+
+  form MEMv  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  F7 /7
+
+  form MEMv_APX  requires=apx_f  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F7 /7
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F7 /7
+    syntax prefix=evex
+
+  form MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   rw  gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F7 /7
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 F7 /7
+
+
+instruction IMUL  category=multiply  requires=i86  flags=multiply
+  syntax att=imul{size}
+
+  form GPR8  tags=byteop
+    operand   r  gpr:i8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  F6 /5
+
+  form GPR8i8_APX  requires=apx_f  tags=byteop
+    operand   r  gpr:i8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F6 /5
+    syntax prefix=evex
+
+  form GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   r  gpr:i8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F6 /5
+
+  form GPRv  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  F7 /5
+
+  form GPRv_APX  requires=apx_f  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F7 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F7 /5
+    syntax prefix=evex
+
+  form GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F7 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 F7 /5
+
+  form GPRv_GPRv  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  0F AF /r
+
+  form GPRv_GPRv_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 AF /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 AF /r
+    syntax prefix=evex
+
+  form GPRv_GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 AF /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 AF /r
+
+  form GPRv_GPRv_GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 AF /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 AF /r
+
+  form GPRv_GPRv_GPRv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 AF /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 AF /r
+
+  form GPRv_GPRv_IMM8_APX  requires=apx_f  tags=scalable
+    operand   w  gpr:v   reg
+    operand   r  gpr:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 6B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 6B /r
+    syntax prefix=evex
+
+  form GPRv_GPRv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   reg
+    operand   r  gpr:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 6B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 6B /r
+
+  form GPRv_GPRv_IMM8_APX_N3_ZU  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   reg  upper=zero
+    operand   r  gpr:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 6B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 6B /r
+    syntax intel=imulzu att=imulzu{size}
+
+  form GPRv_GPRv_IMM8_APX_N3_ZU_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   reg  upper=zero
+    operand   r  gpr:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 6B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 6B /r
+    syntax intel=imulzu att=imulzu{size}
+
+  form GPRv_GPRv_IMMb  requires=i186  tags=scalable
+    operand   w  gpr:v   reg
+    operand   r  gpr:v   rm
+    operand   r  imm:i8  imm
+    encoding  6B /r
+
+  form GPRv_GPRv_IMMz  requires=i186  tags=scalable
+    operand   w  gpr:v  reg
+    operand   r  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  69 /r
+
+  form GPRv_GPRv_IMMz_APX  requires=apx_f  tags=scalable
+    operand   w  gpr:v  reg
+    operand   r  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 69 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 69 /r
+    syntax prefix=evex
+
+  form GPRv_GPRv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  reg
+    operand   r  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 69 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 69 /r
+
+  form GPRv_GPRv_IMMz_APX_N3_ZU  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  reg  upper=zero
+    operand   r  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 69 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 69 /r
+    syntax intel=imulzu att=imulzu{size}
+
+  form GPRv_GPRv_IMMz_APX_N3_ZU_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  reg  upper=zero
+    operand   r  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 69 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 69 /r
+    syntax intel=imulzu att=imulzu{size}
+
+  form GPRv_GPRv_MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 AF /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 AF /r
+
+  form GPRv_GPRv_MEMv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 AF /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 AF /r
+
+  form GPRv_MEMv  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  0F AF /r
+
+  form GPRv_MEMv_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 AF /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 AF /r
+    syntax prefix=evex
+
+  form GPRv_MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 AF /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 AF /r
+
+  form GPRv_MEMv_IMM8_APX  requires=apx_f  tags=scalable
+    operand   w  gpr:v   reg
+    operand   r  mem:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 6B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 6B /r
+    syntax prefix=evex
+
+  form GPRv_MEMv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   reg
+    operand   r  mem:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 6B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 6B /r
+
+  form GPRv_MEMv_IMM8_APX_N3_ZU  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   reg  upper=zero
+    operand   r  mem:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 6B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 6B /r
+    syntax intel=imulzu att=imulzu{size}
+
+  form GPRv_MEMv_IMM8_APX_N3_ZU_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   reg  upper=zero
+    operand   r  mem:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 6B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 6B /r
+    syntax intel=imulzu att=imulzu{size}
+
+  form GPRv_MEMv_IMMb  requires=i186  tags=scalable
+    operand   w  gpr:v   reg
+    operand   r  mem:v   rm
+    operand   r  imm:i8  imm
+    encoding  6B /r
+
+  form GPRv_MEMv_IMMz  requires=i186  tags=scalable
+    operand   w  gpr:v  reg
+    operand   r  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  69 /r
+
+  form GPRv_MEMv_IMMz_APX  requires=apx_f  tags=scalable
+    operand   w  gpr:v  reg
+    operand   r  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 69 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 69 /r
+    syntax prefix=evex
+
+  form GPRv_MEMv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  reg
+    operand   r  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 69 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 69 /r
+
+  form GPRv_MEMv_IMMz_APX_N3_ZU  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  reg  upper=zero
+    operand   r  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 69 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 69 /r
+    syntax intel=imulzu att=imulzu{size}
+
+  form GPRv_MEMv_IMMz_APX_N3_ZU_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  reg  upper=zero
+    operand   r  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 69 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 69 /r
+    syntax intel=imulzu att=imulzu{size}
+
+  form MEMb  tags=byteop
+    operand   r  mem:u8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  F6 /5
+
+  form MEMi8_APX  requires=apx_f  tags=byteop
+    operand   r  mem:i8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F6 /5
+    syntax prefix=evex
+
+  form MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   r  mem:i8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F6 /5
+
+  form MEMv  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  F7 /5
+
+  form MEMv_APX  requires=apx_f  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F7 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F7 /5
+    syntax prefix=evex
+
+  form MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F7 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 F7 /5
+
+
+instruction INC  category=arithmetic  requires=i86  flags=arithmetic_preserve_cf
+  syntax att=inc{size}
+
+  form GPR8  tags=byteop
+    operand   rw  gpr:i8  rm
+    encoding  FE /0
+
+  form GPR8i8_APX  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 FE /0
+    syntax prefix=evex
+
+  form GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 FE /0
+
+  form GPR8i8_GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 FE /0
+
+  form GPR8i8_GPR8i8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 FE /0
+
+  form GPR8i8_MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 FE /0
+
+  form GPR8i8_MEMi8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 FE /0
+
+  form GPRv_40  tags=scalable
+    operand   rw  gpr:v  opcode
+    encoding  40+r  when not64
+
+  form GPRv_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 FF /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 FF /0
+    syntax prefix=evex
+
+  form GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 FF /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 FF /0
+
+  form GPRv_FFr0  tags=scalable
+    operand   rw  gpr:v  rm
+    encoding  FF /0
+
+  form GPRv_GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 FF /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 FF /0
+
+  form GPRv_GPRv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 FF /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 FF /0
+
+  form GPRv_MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 FF /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 FF /0
+
+  form GPRv_MEMv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 FF /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 FF /0
+
+  form MEMb  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    encoding  FE /0  when lock == 0
+
+  form MEMi8_APX  requires=apx_f  tags=byteop
+    operand   rw  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 FE /0
+    syntax prefix=evex
+
+  form MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 FE /0
+
+  form MEMv  tags=lockable,scalable
+    operand   rw  mem:v  rm
+    encoding  FF /0  when lock == 0
+
+  form MEMv_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 FF /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 FF /0
+    syntax prefix=evex
+
+  form MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 FF /0
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 FF /0
+
+
+instruction INC_LOCK  category=atomic  requires=i86  flags=arithmetic_preserve_cf  when lock == 1
+  syntax att=inc{size}
+  syntax intel=inc
+
+  form MEMb  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    encoding  FE /0
+
+  form MEMv  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    encoding  FF /0
+
+
+instruction MUL  category=multiply  requires=i86  flags=multiply
+  syntax att=mul{size}
+
+  form GPR8  tags=byteop
+    operand   r  gpr:i8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  F6 /4
+
+  form GPR8i8_APX  requires=apx_f  tags=byteop
+    operand   r  gpr:i8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F6 /4
+    syntax prefix=evex
+
+  form GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   r  gpr:i8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F6 /4
+
+  form GPRv  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  F7 /4
+
+  form GPRv_APX  requires=apx_f  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F7 /4
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F7 /4
+    syntax prefix=evex
+
+  form GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   r   gpr:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F7 /4
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 F7 /4
+
+  form MEMb  tags=byteop
+    operand   r  mem:u8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  F6 /4
+
+  form MEMi8_APX  requires=apx_f  tags=byteop
+    operand   r  mem:i8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F6 /4
+    syntax prefix=evex
+
+  form MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   r  mem:i8  rm
+    operand   r  al      hidden
+    operand   w  ax      hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F6 /4
+
+  form MEMv  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  F7 /4
+
+  form MEMv_APX  requires=apx_f  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F7 /4
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F7 /4
+    syntax prefix=evex
+
+  form MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   r   mem:v     rm
+    operand   rw  gpr.ax:v  hidden
+    operand   w   gpr.dx:v  hidden
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F7 /4
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 F7 /4
+
+
+instruction MULX  category=multiply  requires=bmi2  flags=unchanged
+  syntax att=mulx{size}
+
+  form GPR32d_GPR32d_GPR32d
+    operand   w  gpr:i32  reg
+    operand   w  gpr:i32  vvvv
+    operand   r  gpr:i32  rm
+    operand   r  edx      hidden
+    encoding  VEX.L0.F2.0F38.W0in64 F6 /r
+
+  form GPR32d_GPR32d_MEMd
+    operand   w  gpr:i32  reg
+    operand   w  gpr:i32  vvvv
+    operand   r  mem:i32  rm
+    operand   r  edx      hidden
+    encoding  VEX.L0.F2.0F38.W0in64 F6 /r
+
+  form GPR32i32_GPR32i32_GPR32i32_APX  requires=apx_f_bmi2
+    operand   w  gpr:i32  reg
+    operand   w  gpr:i32  vvvv
+    operand   r  gpr:i32  rm
+    operand   r  edx:u32  hidden
+    encoding  EVEX.L0.F2.0F38.W0.ND0.NF0 F6 /r
+
+  form GPR32i32_GPR32i32_MEMi32_APX  requires=apx_f_bmi2
+    operand   w  gpr:i32  reg
+    operand   w  gpr:i32  vvvv
+    operand   r  mem:i32  rm
+    operand   r  edx:u32  hidden
+    encoding  EVEX.L0.F2.0F38.W0.ND0.NF0 F6 /r
+
+  form GPR64i64_GPR64i64_GPR64i64_APX  requires=apx_f_bmi2
+    operand   w  gpr:i64  reg
+    operand   w  gpr:i64  vvvv
+    operand   r  gpr:i64  rm
+    operand   r  rdx:i64  hidden
+    encoding  EVEX.L0.F2.0F38.W1.ND0.NF0 F6 /r
+
+  form GPR64i64_GPR64i64_MEMi64_APX  requires=apx_f_bmi2
+    operand   w  gpr:i64  reg
+    operand   w  gpr:i64  vvvv
+    operand   r  mem:i64  rm
+    operand   r  rdx:i64  hidden
+    encoding  EVEX.L0.F2.0F38.W1.ND0.NF0 F6 /r
+
+  form GPR64q_GPR64q_GPR64q
+    operand   w  gpr:i64  reg
+    operand   w  gpr:i64  vvvv
+    operand   r  gpr:i64  rm
+    operand   r  rdx      hidden
+    encoding  VEX.L0.F2.0F38.W1 F6 /r  when mode64
+
+  form GPR64q_GPR64q_MEMq
+    operand   w  gpr:i64  reg
+    operand   w  gpr:i64  vvvv
+    operand   r  mem:i64  rm
+    operand   r  rdx      hidden
+    encoding  VEX.L0.F2.0F38.W1 F6 /r  when mode64
+
+
+instruction NEG  category=arithmetic  requires=i86  flags=arithmetic
+  syntax att=neg{size}
+
+  form GPR8  tags=byteop
+    operand   rw  gpr:i8  rm
+    encoding  F6 /3
+
+  form GPR8i8_APX  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F6 /3
+    syntax prefix=evex
+
+  form GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F6 /3
+
+  form GPR8i8_GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 F6 /3
+
+  form GPR8i8_GPR8i8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 F6 /3
+
+  form GPR8i8_MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 F6 /3
+
+  form GPR8i8_MEMi8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 F6 /3
+
+  form GPRv  tags=scalable
+    operand   rw  gpr:v  rm
+    encoding  F7 /3
+
+  form GPRv_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F7 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F7 /3
+    syntax prefix=evex
+
+  form GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F7 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 F7 /3
+
+  form GPRv_GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 F7 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 F7 /3
+
+  form GPRv_GPRv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 F7 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 F7 /3
+
+  form GPRv_MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 F7 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 F7 /3
+
+  form GPRv_MEMv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 F7 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 F7 /3
+
+  form MEMb  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    encoding  F6 /3  when lock == 0
+
+  form MEMi8_APX  requires=apx_f  tags=byteop
+    operand   rw  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F6 /3
+    syntax prefix=evex
+
+  form MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F6 /3
+
+  form MEMv  tags=lockable,scalable
+    operand   rw  mem:v  rm
+    encoding  F7 /3  when lock == 0
+
+  form MEMv_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F7 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F7 /3
+    syntax prefix=evex
+
+  form MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 F7 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 F7 /3
+
+
+instruction NEG_LOCK  category=atomic  requires=i86  flags=arithmetic  when lock == 1
+  syntax att=neg{size}
+  syntax intel=neg
+
+  form MEMb  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    encoding  F6 /3
+
+  form MEMv  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    encoding  F7 /3
+
+
+instruction SBB  category=arithmetic  requires=i86  flags=carry_arithmetic
+  syntax att=sbb{size}
+
+  form AL_IMMb  tags=byteop
+    operand   rw  al      implicit
+    operand   r   imm:i8  imm
+    encoding  1C
+
+  form GPR8_GPR8_18  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  18 /r
+
+  form GPR8_GPR8_1A  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   gpr:i8  rm
+    encoding  1A /r
+
+  form GPR8_IMMb_80r3  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  80 /3
+
+  form GPR8_IMMb_82r3  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /3  when not64
+
+  form GPR8_MEMb  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   mem:u8  rm
+    encoding  1A /r
+
+  form GPR8i8_GPR8i8_APX_18  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 18 /r
+    syntax prefix=evex
+
+  form GPR8i8_GPR8i8_APX_1A  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 1A /r
+    syntax prefix=evex
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_18  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 18 /r
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_1A  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 1A /r
+
+  form GPR8i8_GPR8i8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 80 /3
+
+  form GPR8i8_GPR8i8_MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 1A /r
+
+  form GPR8i8_IMM8_APX  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 80 /3
+    syntax prefix=evex
+
+  form GPR8i8_MEMi8_APX  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 1A /r
+    syntax prefix=evex
+
+  form GPR8i8_MEMi8_GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 18 /r
+
+  form GPR8i8_MEMi8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 80 /3
+
+  form GPRv_GPRv_19  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   gpr:v  reg
+    encoding  19 /r
+
+  form GPRv_GPRv_1B  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  1B /r
+
+  form GPRv_GPRv_APX_19  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 19 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 19 /r
+    syntax prefix=evex
+
+  form GPRv_GPRv_APX_1B  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 1B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 1B /r
+    syntax prefix=evex
+
+  form GPRv_GPRv_GPRv_APX_N3_19  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 19 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 19 /r
+
+  form GPRv_GPRv_GPRv_APX_N3_1B  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 1B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 1B /r
+
+  form GPRv_GPRv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  gpr:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 83 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 83 /3
+
+  form GPRv_GPRv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 81 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 81 /3
+
+  form GPRv_GPRv_MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 1B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 1B /r
+
+  form GPRv_IMM8_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 83 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 83 /3
+    syntax prefix=evex
+
+  form GPRv_IMMb  tags=scalable
+    operand   rw  gpr:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /3
+
+  form GPRv_IMMz  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /3
+
+  form GPRv_IMMz_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 81 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 81 /3
+    syntax prefix=evex
+
+  form GPRv_MEMv  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  1B /r
+
+  form GPRv_MEMv_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 1B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 1B /r
+    syntax prefix=evex
+
+  form GPRv_MEMv_GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 19 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 19 /r
+
+  form GPRv_MEMv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  mem:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 83 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 83 /3
+
+  form GPRv_MEMv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 81 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 81 /3
+
+  form MEMb_GPR8  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   gpr:i8  reg
+    encoding  18 /r  when lock == 0
+
+  form MEMb_IMMb_80r3  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  80 /3  when lock == 0
+
+  form MEMb_IMMb_82r3  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /3  when lock == 0 & not64
+
+  form MEMi8_GPR8i8_APX  requires=apx_f  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 18 /r
+    syntax prefix=evex
+
+  form MEMi8_IMM8_APX  requires=apx_f  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 80 /3
+    syntax prefix=evex
+
+  form MEMv_GPRv  tags=lockable,scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  19 /r  when lock == 0
+
+  form MEMv_GPRv_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 19 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 19 /r
+    syntax prefix=evex
+
+  form MEMv_IMM8_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 83 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 83 /3
+    syntax prefix=evex
+
+  form MEMv_IMMb  tags=lockable,scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /3  when lock == 0
+
+  form MEMv_IMMz  tags=lockable,scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /3  when lock == 0
+
+  form MEMv_IMMz_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 81 /3
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 81 /3
+    syntax prefix=evex
+
+  form OrAX_IMMz  tags=scalable
+    operand   rw  gpr.ax:v  implicit
+    operand   r   imm:z     imm
+    encoding  1D
+
+
+instruction SBB_LOCK  category=atomic  requires=i86  flags=carry_arithmetic  when lock == 1
+  syntax att=sbb{size}
+  syntax intel=sbb
+
+  form MEMb_GPR8  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   gpr:i8  reg
+    encoding  18 /r
+
+  form MEMb_IMMb_80r3  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  80 /3
+
+  form MEMb_IMMb_82r3  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /3  when not64
+
+  form MEMv_GPRv  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  19 /r
+
+  form MEMv_IMMb  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /3
+
+  form MEMv_IMMz  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /3
+
+
+instruction SUB  category=arithmetic  requires=i86  flags=arithmetic
+  syntax att=sub{size}
+
+  form AL_IMMb  tags=byteop
+    operand   rw  al      implicit
+    operand   r   imm:i8  imm
+    encoding  2C
+
+  form GPR8_GPR8_28  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  28 /r
+
+  form GPR8_GPR8_2A  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   gpr:i8  rm
+    encoding  2A /r
+
+  form GPR8_IMMb_80r5  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  80 /5
+
+  form GPR8_IMMb_82r5  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /5  when not64
+
+  form GPR8_MEMb  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   mem:u8  rm
+    encoding  2A /r
+
+  form GPR8i8_GPR8i8_APX_28  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 28 /r
+    syntax prefix=evex
+
+  form GPR8i8_GPR8i8_APX_2A  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 2A /r
+    syntax prefix=evex
+
+  form GPR8i8_GPR8i8_APX_N3_28  requires=apx_f_n3  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 28 /r
+
+  form GPR8i8_GPR8i8_APX_N3_2A  requires=apx_f_n3  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 2A /r
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_28  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 28 /r
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_2A  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 2A /r
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_28_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 28 /r
+
+  form GPR8i8_GPR8i8_GPR8i8_APX_N3_2A_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 2A /r
+
+  form GPR8i8_GPR8i8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 80 /5
+
+  form GPR8i8_GPR8i8_IMM8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 80 /5
+
+  form GPR8i8_GPR8i8_MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 2A /r
+
+  form GPR8i8_GPR8i8_MEMi8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  gpr:i8  reg
+    operand   r  mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 2A /r
+
+  form GPR8i8_IMM8_APX  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 80 /5
+    syntax prefix=evex
+
+  form GPR8i8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  gpr:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 80 /5
+
+  form GPR8i8_MEMi8_APX  requires=apx_f  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 2A /r
+    syntax prefix=evex
+
+  form GPR8i8_MEMi8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  gpr:i8  reg
+    operand   r   mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 2A /r
+
+  form GPR8i8_MEMi8_GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 28 /r
+
+  form GPR8i8_MEMi8_GPR8i8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 28 /r
+
+  form GPR8i8_MEMi8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 80 /5
+
+  form GPR8i8_MEMi8_IMM8_APX_N3_NF  requires=apx_f_n3  tags=byteop
+    operand   w  gpr:i8  vvvv
+    operand   r  mem:i8  rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 80 /5
+
+  form GPRv_GPRv_29  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   gpr:v  reg
+    encoding  29 /r
+
+  form GPRv_GPRv_2B  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  2B /r
+
+  form GPRv_GPRv_APX_29  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 29 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 29 /r
+    syntax prefix=evex
+
+  form GPRv_GPRv_APX_2B  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 2B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 2B /r
+    syntax prefix=evex
+
+  form GPRv_GPRv_APX_N3_29  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 29 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 29 /r
+
+  form GPRv_GPRv_APX_N3_2B  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 2B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 2B /r
+
+  form GPRv_GPRv_GPRv_APX_N3_29  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 29 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 29 /r
+
+  form GPRv_GPRv_GPRv_APX_N3_2B  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 2B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 2B /r
+
+  form GPRv_GPRv_GPRv_APX_N3_29_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 29 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 29 /r
+
+  form GPRv_GPRv_GPRv_APX_N3_2B_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 2B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 2B /r
+
+  form GPRv_GPRv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  gpr:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 83 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 83 /5
+
+  form GPRv_GPRv_IMM8_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  gpr:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 83 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 83 /5
+
+  form GPRv_GPRv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 81 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 81 /5
+
+  form GPRv_GPRv_IMMz_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 81 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 81 /5
+
+  form GPRv_GPRv_MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 2B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 2B /r
+
+  form GPRv_GPRv_MEMv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  gpr:v  reg
+    operand   r  mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 2B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 2B /r
+
+  form GPRv_IMM8_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 83 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 83 /5
+    syntax prefix=evex
+
+  form GPRv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 83 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 83 /5
+
+  form GPRv_IMMb  tags=scalable
+    operand   rw  gpr:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /5
+
+  form GPRv_IMMz  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /5
+
+  form GPRv_IMMz_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 81 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 81 /5
+    syntax prefix=evex
+
+  form GPRv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 81 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 81 /5
+
+  form GPRv_MEMv  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  2B /r
+
+  form GPRv_MEMv_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 2B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 2B /r
+    syntax prefix=evex
+
+  form GPRv_MEMv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  gpr:v  reg
+    operand   r   mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 2B /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 2B /r
+
+  form GPRv_MEMv_GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 29 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 29 /r
+
+  form GPRv_MEMv_GPRv_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 29 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 29 /r
+
+  form GPRv_MEMv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  mem:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 83 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 83 /5
+
+  form GPRv_MEMv_IMM8_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v   vvvv
+    operand   r  mem:v   rm
+    operand   r  imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 83 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 83 /5
+
+  form GPRv_MEMv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF0 81 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF0 81 /5
+
+  form GPRv_MEMv_IMMz_APX_N3_NF  requires=apx_f_n3  tags=scalable
+    operand   w  gpr:v  vvvv
+    operand   r  mem:v  rm
+    operand   r  imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND1.NF1 81 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND1.NF1 81 /5
+
+  form MEMb_GPR8  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   gpr:i8  reg
+    encoding  28 /r  when lock == 0
+
+  form MEMb_IMMb_80r5  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  80 /5  when lock == 0
+
+  form MEMb_IMMb_82r5  tags=byteop,lockable
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /5  when lock == 0 & not64
+
+  form MEMi8_GPR8i8_APX  requires=apx_f  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 28 /r
+    syntax prefix=evex
+
+  form MEMi8_GPR8i8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   gpr:i8  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 28 /r
+
+  form MEMi8_IMM8_APX  requires=apx_f  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 80 /5
+    syntax prefix=evex
+
+  form MEMi8_IMM8_APX_N3  requires=apx_f_n3  tags=byteop
+    operand   rw  mem:i8  rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 80 /5
+
+  form MEMv_GPRv  tags=lockable,scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  29 /r  when lock == 0
+
+  form MEMv_GPRv_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 29 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 29 /r
+    syntax prefix=evex
+
+  form MEMv_GPRv_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 29 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 29 /r
+
+  form MEMv_IMM8_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 83 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 83 /5
+    syntax prefix=evex
+
+  form MEMv_IMM8_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 83 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 83 /5
+
+  form MEMv_IMMb  tags=lockable,scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /5  when lock == 0
+
+  form MEMv_IMMz  tags=lockable,scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /5  when lock == 0
+
+  form MEMv_IMMz_APX  requires=apx_f  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 81 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 81 /5
+    syntax prefix=evex
+
+  form MEMv_IMMz_APX_N3  requires=apx_f_n3  tags=scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF1 81 /5
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF1 81 /5
+
+  form OrAX_IMMz  tags=scalable
+    operand   rw  gpr.ax:v  implicit
+    operand   r   imm:z     imm
+    encoding  2D
+
+
+instruction SUB_LOCK  category=atomic  requires=i86  flags=arithmetic  when lock == 1
+  syntax att=sub{size}
+  syntax intel=sub
+
+  form MEMb_GPR8  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   gpr:i8  reg
+    encoding  28 /r
+
+  form MEMb_IMMb_80r5  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  80 /5
+
+  form MEMb_IMMb_82r5  tags=byteop,hle_acq_able,hle_rel_able,locked
+    operand   rw  mem:u8  rm
+    operand   r   imm:i8  imm
+    encoding  82 /5  when not64
+
+  form MEMv_GPRv  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    operand   r   gpr:v  reg
+    encoding  29 /r
+
+  form MEMv_IMMb  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v   rm
+    operand   r   imm:i8  imm
+    encoding  83 /5
+
+  form MEMv_IMMz  tags=hle_acq_able,hle_rel_able,locked,scalable
+    operand   rw  mem:v  rm
+    operand   r   imm:z  imm
+    encoding  81 /5

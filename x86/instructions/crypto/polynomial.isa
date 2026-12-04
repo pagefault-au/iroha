@@ -1,0 +1,316 @@
+instruction CRC32  category=crypto  requires=sse42  flags=unchanged
+
+  form GPRy_GPR8i8_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:y   reg
+    operand   r   gpr:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F0 /r  default_size=o32
+    syntax att=crc32b
+
+  form GPRy_GPRv_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:y  reg
+    operand   r   gpr:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F1 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F1 /r
+    syntax att=crc32{letters}
+
+  form GPRy_MEMi8_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:y   reg
+    operand   r   mem:i8  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F0 /r  default_size=o32
+    syntax att=crc32b
+
+  form GPRy_MEMv_APX  requires=apx_f  tags=scalable
+    operand   rw  gpr:y  reg
+    operand   r   mem:v  rm
+    encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F1 /r
+    encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F1 /r
+    syntax att=crc32{letters}
+
+  form GPRyy_GPR8b  tags=ignores_osfxsr,scalable  group=-
+    operand   rw  gpr:y   reg
+    operand   r   gpr:u8  rm
+    encoding  F2 0F38 F0 /r  default_size=o32
+    syntax att=crc32b
+
+  form GPRyy_GPRv  tags=ignores_osfxsr,scalable  group=-
+    operand   rw  gpr:y  reg
+    operand   r   gpr:v  rm
+    encoding  F2 0F38 F1 /r
+    syntax att=crc32{letters}
+
+  form GPRyy_MEMb  tags=ignores_osfxsr,scalable  group=-
+    operand   rw  gpr:y   reg
+    operand   r   mem:u8  rm
+    encoding  F2 0F38 F0 /r  default_size=o32
+    syntax att=crc32b
+
+  form GPRyy_MEMv  tags=ignores_osfxsr,scalable  group=-
+    operand   rw  gpr:y  reg
+    operand   r   mem:v  rm
+    encoding  F2 0F38 F1 /r
+    syntax att=crc32{letters}
+
+
+instruction GF2P8AFFINEINVQB  category=crypto  requires=gfni
+
+  form XMMu8_MEMu64_IMM8  tags=requires_alignment
+    operand   rw  xmm:[16]u8  reg
+    operand   r   mem:[2]u64  rm
+    operand   r   imm:u8      imm
+    encoding  66 0F3A CF /r
+
+  form XMMu8_XMMu64_IMM8
+    operand   rw  xmm:[16]u8  reg
+    operand   r   xmm:[2]u64  rm
+    operand   r   imm:u8      imm
+    encoding  66 0F3A CF /r
+
+
+instruction GF2P8AFFINEQB  category=crypto  requires=gfni
+
+  form XMMu8_MEMu64_IMM8  tags=requires_alignment
+    operand   rw  xmm:[16]u8  reg
+    operand   r   mem:[2]u64  rm
+    operand   r   imm:u8      imm
+    encoding  66 0F3A CE /r
+
+  form XMMu8_XMMu64_IMM8
+    operand   rw  xmm:[16]u8  reg
+    operand   r   xmm:[2]u64  rm
+    operand   r   imm:u8      imm
+    encoding  66 0F3A CE /r
+
+
+instruction GF2P8MULB  category=crypto  requires=gfni
+
+  form XMMu8_MEMu8  tags=requires_alignment
+    operand   rw  xmm:[16]u8  reg
+    operand   r   mem:[16]u8  rm
+    encoding  66 0F38 CF /r
+
+  form XMMu8_XMMu8
+    operand   rw  xmm:[16]u8  reg
+    operand   r   xmm:[16]u8  rm
+    encoding  66 0F38 CF /r
+
+
+instruction PCLMULQDQ  category=multiply  requires=pclmulqdq
+
+  form XMMdq_MEMdq_IMMb  tags=requires_alignment
+    operand   rw  xmm:[2]u64  reg
+    operand   r   mem:[2]u64  rm
+    operand   r   imm:u8      imm
+    encoding  66 0F3A 44 /r
+
+  form XMMdq_XMMdq_IMMb
+    operand   rw  xmm:[2]u64  reg
+    operand   r   xmm:[2]u64  rm
+    operand   r   imm:u8      imm
+    encoding  66 0F3A 44 /r
+
+
+instruction VGF2P8AFFINEINVQB  category=crypto
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u8_MASKmskw_{VEC}u8_MEMu64_IMM8_AVX512  requires=avx512_gfni_{vl}
+      operand   w.masked  {vec}:[{vl >> 3}]u8  reg
+      operand   r.masked  {vec}:[{vl >> 3}]u8  vvvv
+      operand   r.masked  mem:[vl]u64          rm
+      operand   r         imm:u8               imm
+      encoding  EVEX.{vl}.66.0F3A.W1 CF /r  tuple=full  element=64
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u8_MASKmskw_{VEC}u8_{VEC}u64_IMM8_AVX512  requires=avx512_gfni_{vl}
+      operand   w.masked  {vec}:[{vl >> 3}]u8   reg
+      operand   r.masked  {vec}:[{vl >> 3}]u8   vvvv
+      operand   r.masked  {vec}:[{vl >> 6}]u64  rm
+      operand   r         imm:u8                imm
+      encoding  EVEX.{vl}.66.0F3A.W1 CF /r
+
+  each  vl=128,256  vec=xmm,ymm  VEC=XMM,YMM
+    form {VEC}u8_{VEC}u8_MEMu64_IMM8  requires=avx_gfni
+      operand   w  {vec}:[{vl >> 3}]u8  reg
+      operand   r  {vec}:[{vl >> 3}]u8  vvvv
+      operand   r  mem:[{vl >> 6}]u64   rm
+      operand   r  imm:u8               imm
+      encoding  VEX.{vl}.66.0F3A.W1 CF /r
+
+  each  vl=128,256  vec=xmm,ymm  VEC=XMM,YMM
+    form {VEC}u8_{VEC}u8_{VEC}u64_IMM8  requires=avx_gfni
+      operand   w  {vec}:[{vl >> 3}]u8   reg
+      operand   r  {vec}:[{vl >> 3}]u8   vvvv
+      operand   r  {vec}:[{vl >> 6}]u64  rm
+      operand   r  imm:u8                imm
+      encoding  VEX.{vl}.66.0F3A.W1 CF /r
+
+
+instruction VGF2P8AFFINEQB  category=crypto
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u8_MASKmskw_{VEC}u8_MEMu64_IMM8_AVX512  requires=avx512_gfni_{vl}
+      operand   w.masked  {vec}:[{vl >> 3}]u8  reg
+      operand   r.masked  {vec}:[{vl >> 3}]u8  vvvv
+      operand   r.masked  mem:[vl]u64          rm
+      operand   r         imm:u8               imm
+      encoding  EVEX.{vl}.66.0F3A.W1 CE /r  tuple=full  element=64
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u8_MASKmskw_{VEC}u8_{VEC}u64_IMM8_AVX512  requires=avx512_gfni_{vl}
+      operand   w.masked  {vec}:[{vl >> 3}]u8   reg
+      operand   r.masked  {vec}:[{vl >> 3}]u8   vvvv
+      operand   r.masked  {vec}:[{vl >> 6}]u64  rm
+      operand   r         imm:u8                imm
+      encoding  EVEX.{vl}.66.0F3A.W1 CE /r
+
+  each  vl=128,256  vec=xmm,ymm  VEC=XMM,YMM
+    form {VEC}u8_{VEC}u8_MEMu64_IMM8  requires=avx_gfni
+      operand   w  {vec}:[{vl >> 3}]u8  reg
+      operand   r  {vec}:[{vl >> 3}]u8  vvvv
+      operand   r  mem:[{vl >> 6}]u64   rm
+      operand   r  imm:u8               imm
+      encoding  VEX.{vl}.66.0F3A.W1 CE /r
+
+  each  vl=128,256  vec=xmm,ymm  VEC=XMM,YMM
+    form {VEC}u8_{VEC}u8_{VEC}u64_IMM8  requires=avx_gfni
+      operand   w  {vec}:[{vl >> 3}]u8   reg
+      operand   r  {vec}:[{vl >> 3}]u8   vvvv
+      operand   r  {vec}:[{vl >> 6}]u64  rm
+      operand   r  imm:u8                imm
+      encoding  VEX.{vl}.66.0F3A.W1 CE /r
+
+
+instruction VGF2P8MULB  category=crypto  group=avx512_e4
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u8_MASKmskw_{VEC}u8_MEMu8_AVX512  requires=avx512_gfni_{vl}  tags=memory_fault_suppression
+      operand   w.masked  {vec}:[{vl >> 3}]u8  reg
+      operand   r.masked  {vec}:[{vl >> 3}]u8  vvvv
+      operand   r.masked  mem:[{vl >> 3}]u8    rm
+      encoding  EVEX.{vl}.66.0F38.W0 CF /r  tuple=fullmem  element=8
+
+  each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
+    form {VEC}u8_MASKmskw_{VEC}u8_{VEC}u8_AVX512  requires=avx512_gfni_{vl}
+      operand   w.masked  {vec}:[{vl >> 3}]u8  reg
+      operand   r.masked  {vec}:[{vl >> 3}]u8  vvvv
+      operand   r.masked  {vec}:[{vl >> 3}]u8  rm
+      encoding  EVEX.{vl}.66.0F38.W0 CF /r
+
+  each  vl=128,256  vec=xmm,ymm  VEC=XMM,YMM
+    form {VEC}u8_{VEC}u8_MEMu8  requires=avx_gfni  group=avx_type_4
+      operand   w  {vec}:[{vl >> 3}]u8  reg
+      operand   r  {vec}:[{vl >> 3}]u8  vvvv
+      operand   r  mem:[{vl >> 3}]u8    rm
+      encoding  VEX.{vl}.66.0F38.W0 CF /r
+
+  each  vl=128,256  vec=xmm,ymm  VEC=XMM,YMM
+    form {VEC}u8_{VEC}u8_{VEC}u8  requires=avx_gfni  group=avx_type_4
+      operand   w  {vec}:[{vl >> 3}]u8  reg
+      operand   r  {vec}:[{vl >> 3}]u8  vvvv
+      operand   r  {vec}:[{vl >> 3}]u8  rm
+      encoding  VEX.{vl}.66.0F38.W0 CF /r
+
+
+instruction VPCLMULQDQ  category=multiply
+
+  form XMMdq_XMMdq_MEMdq_IMMb  requires=avx_pclmulqdq
+    operand   w  xmm:u128    reg
+    operand   r  xmm:[2]u64  vvvv
+    operand   r  mem:[2]u64  rm
+    operand   r  imm:u8      imm
+    encoding  VEX.128.66.0F3A.WIG 44 /r
+
+  form XMMdq_XMMdq_XMMdq_IMMb  requires=avx_pclmulqdq
+    operand   w  xmm:u128    reg
+    operand   r  xmm:[2]u64  vvvv
+    operand   r  xmm:[2]u64  rm
+    operand   r  imm:u8      imm
+    encoding  VEX.128.66.0F3A.WIG 44 /r
+
+  form XMMu128_XMMu64_MEMu64_IMM8_AVX512  requires=avx512_vpclmulqdq_128
+    operand   w  xmm:u128    reg
+    operand   r  xmm:[2]u64  vvvv
+    operand   r  mem:[2]u64  rm
+    operand   r  imm:u8      imm
+    encoding  EVEX.128.66.0F3A.WIG 44 /r  tuple=fullmem  element=64
+
+  form XMMu128_XMMu64_XMMu64_IMM8_AVX512  requires=avx512_vpclmulqdq_128
+    operand   w  xmm:u128    reg
+    operand   r  xmm:[2]u64  vvvv
+    operand   r  xmm:[2]u64  rm
+    operand   r  imm:u8      imm
+    encoding  EVEX.128.66.0F3A.WIG 44 /r
+
+  form YMMu128_YMMu64_MEMu64_IMM8  requires=vpclmulqdq
+    operand   w  ymm:[2]u128  reg
+    operand   r  ymm:[4]u64   vvvv
+    operand   r  mem:[4]u64   rm
+    operand   r  imm:u8       imm
+    encoding  VEX.256.66.0F3A.WIG 44 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u128_{VEC}u64_MEMu64_IMM8_AVX512  requires=avx512_vpclmulqdq_{vl}
+      operand   w  {vec}:[{vl >> 7}]u128  reg
+      operand   r  {vec}:[{vl >> 6}]u64   vvvv
+      operand   r  mem:[{vl >> 6}]u64     rm
+      operand   r  imm:u8                 imm
+      encoding  EVEX.{vl}.66.0F3A.WIG 44 /r  tuple=fullmem  element=64
+
+  form YMMu128_YMMu64_YMMu64_IMM8  requires=vpclmulqdq
+    operand   w  ymm:[2]u128  reg
+    operand   r  ymm:[4]u64   vvvv
+    operand   r  ymm:[4]u64   rm
+    operand   r  imm:u8       imm
+    encoding  VEX.256.66.0F3A.WIG 44 /r
+
+  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
+    form {VEC}u128_{VEC}u64_{VEC}u64_IMM8_AVX512  requires=avx512_vpclmulqdq_{vl}
+      operand   w  {vec}:[{vl >> 7}]u128  reg
+      operand   r  {vec}:[{vl >> 6}]u64   vvvv
+      operand   r  {vec}:[{vl >> 6}]u64   rm
+      operand   r  imm:u8                 imm
+      encoding  EVEX.{vl}.66.0F3A.WIG 44 /r
+
+
+instruction VPMLDSABFLYDQ  category=crypto
+
+  form XMMi32_XMMi32_MEMi32_IMM8_AVX512  requires=avx10_vpmldsabflydq_128
+    operand   rw  xmm:[2][2]i32  reg
+    operand   r   xmm:[2][2]i32  vvvv
+    operand   r   mem:[2][2]i32  rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.128.66.0F3A.W1 DC /r  tuple=fullmem  element=64
+
+  form XMMi32_XMMi32_XMMi32_IMM8_AVX512  requires=avx10_vpmldsabflydq_128
+    operand   rw  xmm:[2][2]i32  reg
+    operand   r   xmm:[2][2]i32  vvvv
+    operand   r   xmm:[2][2]i32  rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.128.66.0F3A.W1 DC /r
+
+  form YMMi32_YMMi32_MEMi32_IMM8_AVX512  requires=avx10_vpmldsabflydq_256
+    operand   rw  ymm:[4][2]i32  reg
+    operand   r   ymm:[4][2]i32  vvvv
+    operand   r   mem:[4][2]i32  rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.256.66.0F3A.W1 DC /r  tuple=fullmem  element=64
+
+  form YMMi32_YMMi32_YMMi32_IMM8_AVX512  requires=avx10_vpmldsabflydq_256
+    operand   rw  ymm:[4][2]i32  reg
+    operand   r   ymm:[4][2]i32  vvvv
+    operand   r   ymm:[4][2]i32  rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.256.66.0F3A.W1 DC /r
+
+  form ZMMi32_ZMMi32_MEMi32_IMM8_AVX512  requires=avx10_vpmldsabflydq_512
+    operand   rw  zmm:[8][2]i32  reg
+    operand   r   zmm:[8][2]i32  vvvv
+    operand   r   mem:[8][2]i32  rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.512.66.0F3A.W1 DC /r  tuple=fullmem  element=64
+
+  form ZMMi32_ZMMi32_ZMMi32_IMM8_AVX512  requires=avx10_vpmldsabflydq_512
+    operand   rw  zmm:[8][2]i32  reg
+    operand   r   zmm:[8][2]i32  vvvv
+    operand   r   zmm:[8][2]i32  rm
+    operand   r   imm:u8         imm
+    encoding  EVEX.512.66.0F3A.W1 DC /r

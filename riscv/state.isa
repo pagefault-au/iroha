@@ -1,0 +1,453 @@
+type i8    bits=8    kind=signed    encoding=twos_complement
+type i16   bits=16   kind=signed    encoding=twos_complement
+type i32   bits=32   kind=signed    encoding=twos_complement
+type i64   bits=64   kind=signed    encoding=twos_complement
+type u8    bits=8    kind=unsigned  encoding=unsigned
+type u16   bits=16   kind=unsigned  encoding=unsigned
+type u32   bits=32   kind=unsigned  encoding=unsigned
+type u64   bits=64   kind=unsigned  encoding=unsigned
+type u128  bits=128  kind=unsigned  encoding=unsigned
+type f16   bits=16   kind=float     encoding=ieee754_binary16
+type f32   bits=32   kind=float     encoding=ieee754_binary32
+type f64   bits=64   kind=float     encoding=ieee754_binary64
+type f128  bits=128  kind=float     encoding=ieee754_binary128
+type bf16  bits=16   kind=float     encoding=bfloat16
+type b1    bits=1    kind=bits
+
+type i5   bits=5   kind=signed    encoding=twos_complement
+type i6   bits=6   kind=signed    encoding=twos_complement
+type i9   bits=9   kind=signed    encoding=twos_complement
+type i10  bits=10  kind=signed    encoding=twos_complement
+type i11  bits=11  kind=signed    encoding=twos_complement
+type i12  bits=12  kind=signed    encoding=twos_complement
+type i13  bits=13  kind=signed    encoding=twos_complement
+type i18  bits=18  kind=signed    encoding=twos_complement
+type i20  bits=20  kind=signed    encoding=twos_complement
+type i21  bits=21  kind=signed    encoding=twos_complement
+type u1   bits=1   kind=unsigned  encoding=unsigned
+type u2   bits=2   kind=unsigned  encoding=unsigned
+type u3   bits=3   kind=unsigned  encoding=unsigned
+type u4   bits=4   kind=unsigned  encoding=unsigned
+type u5   bits=5   kind=unsigned  encoding=unsigned
+type u6   bits=6   kind=unsigned  encoding=unsigned
+type u7   bits=7   kind=unsigned  encoding=unsigned
+type u10  bits=10  kind=unsigned  encoding=unsigned
+type u11  bits=11  kind=unsigned  encoding=unsigned
+type u12  bits=12  kind=unsigned  encoding=unsigned
+type u20  bits=20  kind=unsigned  encoding=unsigned
+
+width xlen   by=bitness     layout=i32,i64
+width sew    by=vtype.vsew  layout=i8,i16,i32,i64
+width usew   by=vtype.vsew  layout=u8,u16,u32,u64
+width fsew   by=vtype.vsew  layout=-,f16,f32,f64  requires=-,zvfh,zve32f,zve64d
+width fsewm  by=vtype.vsew  layout=-,f16,f32,f64  requires=-,zvfhmin,zve32f,zve64d
+width sew2   by=vtype.vsew  layout=i16,i32,i64,-  requires=-,-,zve64x,-
+width usew2  by=vtype.vsew  layout=u16,u32,u64,-  requires=-,-,zve64x,-
+width fsew2  by=vtype.vsew  layout=f16,f32,f64,-  requires=zvfh,zve32f,zve64d,-
+width sewh   by=vtype.vsew  layout=-,i8,i16,i32
+width usewh  by=vtype.vsew  layout=-,u8,u16,u32
+width sewq   by=vtype.vsew  layout=-,-,i8,i16
+width usewq  by=vtype.vsew  layout=-,-,u8,u16
+width sewo   by=vtype.vsew  layout=-,-,-,i8
+width usewo  by=vtype.vsew  layout=-,-,-,u8
+
+type pmpcfg  bits=8  kind=record
+  member R  low=0  bits=1
+  member W  low=1  bits=1
+  member X  low=2  bits=1
+  member A  low=3  bits=2
+  member L  low=7  bits=1
+
+type counters  bits=32  kind=record
+  member CY     low=0   bits=1  => zicntr
+  member TM     low=1   bits=1  => zicntr
+  member IR     low=2   bits=1  => zicntr
+  member HPM3   low=3   bits=1  => zihpm
+  member HPM4   low=4   bits=1  => zihpm
+  member HPM5   low=5   bits=1  => zihpm
+  member HPM6   low=6   bits=1  => zihpm
+  member HPM7   low=7   bits=1  => zihpm
+  member HPM8   low=8   bits=1  => zihpm
+  member HPM9   low=9   bits=1  => zihpm
+  member HPM10  low=10  bits=1  => zihpm
+  member HPM11  low=11  bits=1  => zihpm
+  member HPM12  low=12  bits=1  => zihpm
+  member HPM13  low=13  bits=1  => zihpm
+  member HPM14  low=14  bits=1  => zihpm
+  member HPM15  low=15  bits=1  => zihpm
+  member HPM16  low=16  bits=1  => zihpm
+  member HPM17  low=17  bits=1  => zihpm
+  member HPM18  low=18  bits=1  => zihpm
+  member HPM19  low=19  bits=1  => zihpm
+  member HPM20  low=20  bits=1  => zihpm
+  member HPM21  low=21  bits=1  => zihpm
+  member HPM22  low=22  bits=1  => zihpm
+  member HPM23  low=23  bits=1  => zihpm
+  member HPM24  low=24  bits=1  => zihpm
+  member HPM25  low=25  bits=1  => zihpm
+  member HPM26  low=26  bits=1  => zihpm
+  member HPM27  low=27  bits=1  => zihpm
+  member HPM28  low=28  bits=1  => zihpm
+  member HPM29  low=29  bits=1  => zihpm
+  member HPM30  low=30  bits=1  => zihpm
+  member HPM31  low=31  bits=1  => zihpm
+
+type hpmevent  bits=64  kind=record
+  member EVENT  low=0   bits=58
+  member VUINH  low=58  bits=1  => sscofpmf & hypervisor
+  member VSINH  low=59  bits=1  => sscofpmf & hypervisor
+  member UINH   low=60  bits=1  => sscofpmf & u
+  member SINH   low=61  bits=1  => sscofpmf & s
+  member MINH   low=62  bits=1  => sscofpmf
+  member OF     low=63  bits=1  => sscofpmf
+
+type andescounters  bits=64  kind=record
+  member CY    low=0  bits=1
+  member IR    low=2  bits=1
+  member HPM3  low=3  bits=1
+  member HPM4  low=4  bits=1
+  member HPM5  low=5  bits=1
+  member HPM6  low=6  bits=1
+
+type b2   bits=2   kind=bits
+type b4   bits=4   kind=bits
+type b8   bits=8   kind=bits
+type b16  bits=16  kind=bits
+type b32  bits=32  kind=bits
+type b64  bits=64  kind=bits
+
+width th.sew    by=th.vtype.vsew  layout=i8,i16,i32,i64
+width th.usew   by=th.vtype.vsew  layout=u8,u16,u32,u64
+width th.fsew   by=th.vtype.vsew  layout=-,f16,f32,f64  requires=-,zfh,f,d
+width th.sew2   by=th.vtype.vsew  layout=i16,i32,i64,-
+width th.usew2  by=th.vtype.vsew  layout=u16,u32,u64,-
+width th.fsew2  by=th.vtype.vsew  layout=f16,f32,f64,-  requires=zfh,f,d,-
+width th.mask   by=th.mlen        layout=b1,b2,b4,b8,b16,b32,b64
+
+access mask  -
+  when vm == 0 -> r
+
+access dynamic  -
+  when dynamic_rounding -> r
+
+access loop0  -
+  when loop == 0 -> w
+
+access loop1  -
+  when loop == 1 -> w
+
+effect fp_arithmetic  modified=NV,OF,UF,NX
+  on xaifet  modified=NV,OF,UF,NX,InputDenorm
+
+effect fp_divide  modified=NV,DZ,OF,UF,NX
+  on xaifet  modified=NV,DZ,OF,UF,NX,InputDenorm
+
+effect fp_root  modified=NV,NX
+  on xaifet  modified=NV,NX,InputDenorm
+
+effect fp_invalid  modified=NV
+  on xaifet  modified=NV,InputDenorm
+
+effect fp_to_integer  modified=NV,NX
+  on xaifet  modified=NV,NX,InputDenorm
+
+effect fp_inexact      modified=NX
+effect fp_overflow     modified=OF,NX
+effect fp_estimate     modified=NV,DZ,OF,NX
+effect fp_approximate  modified=NV,UF,NX,InputDenorm
+effect saturation      modified=vxsat
+effect th.saturation   modified=th.vxsat
+
+bitness 32  requires=rv32
+bitness 64  requires=rv64
+
+mode M   bitness=32,64  requires=machine     privilege=3
+mode S   bitness=32,64  requires=supervisor  privilege=1
+mode U   bitness=32,64  requires=user        privilege=0
+mode VS  bitness=32,64  requires=hypervisor  privilege=1  virtual=1
+mode VU  bitness=32,64  requires=hypervisor  privilege=0  virtual=1
+mode D   bitness=32,64  requires=sdext
+
+cause instruction_address_misaligned  number=0
+cause instruction_access_fault        number=1
+cause illegal_instruction             number=2   key=ud
+cause breakpoint                      number=3
+cause load_address_misaligned         number=4
+cause load_access_fault               number=5
+cause store_address_misaligned        number=6
+cause store_access_fault              number=7
+cause ecall_from_u                    number=8
+cause ecall_from_s                    number=9
+cause ecall_from_vs                   number=10
+cause ecall_from_m                    number=11
+cause instruction_page_fault          number=12
+cause load_page_fault                 number=13
+cause store_page_fault                number=15
+cause double_trap                     number=16
+cause software_check                  number=18
+cause hardware_error                  number=19
+cause instruction_guest_page_fault    number=20
+cause load_guest_page_fault           number=21
+cause virtual_instruction             number=22  key=vi
+cause store_guest_page_fault          number=23
+
+group jump  causes=instruction_address_misaligned
+  context r misa.C
+
+group indirect_jump  causes=instruction_address_misaligned,software_check
+  context r misa.C
+  state w? ELP
+
+group translation
+  context r privilege V mstatus.MPRV mstatus.MPP mstatus.MPV mstatus.SUM mstatus.MXR satp vsatp hgatp
+
+group load  causes=load_address_misaligned,load_access_fault,load_page_fault,load_guest_page_fault  includes=translation
+
+group store  causes=store_address_misaligned,store_access_fault,store_page_fault,store_guest_page_fault  includes=translation
+
+group fp
+  raise illegal_instruction                  when feature.zfinx == 0 & mstatus.FS == 0
+  raise illegal_instruction  mode=VS,VU      when feature.zfinx == 0 & vsstatus.FS == 0
+  raise illegal_instruction  mode=S,U,VS,VU  when feature.zfinx == 1 & mstateen0.FCSR == 0
+  raise virtual_instruction  mode=VS,VU      when feature.zfinx == 1 & hstateen0.FCSR == 0
+  raise illegal_instruction  mode=U          when feature.zfinx == 1 & misa.S == 1 & sstateen0.FCSR == 0
+  raise virtual_instruction  mode=VU         when feature.zfinx == 1 & sstateen0.FCSR == 0
+
+group vector_enabled
+  raise illegal_instruction              when mstatus.VS == 0
+  raise illegal_instruction  mode=VS,VU  when vsstatus.VS == 0
+
+group vector_whole  includes=vector_enabled
+  state rw vstart
+
+group vector_vtype  includes=vector_whole
+  state r vtype
+  raise illegal_instruction  when vtype.vill == 1
+
+group vector  includes=vector_vtype
+  state r vl
+
+group vector_from_start  includes=vector
+  raise illegal_instruction  when vstart != 0
+
+group vector_group  includes=vector
+  context r vtype.vlmul
+
+group vector_group_128  includes=vector_group
+  raise illegal_instruction  when vlenb * lmul < 128
+
+group vector_group_256  includes=vector_group
+  raise illegal_instruction  when vlenb * lmul < 256
+
+group vector_group_sha2  includes=vector_group
+  raise illegal_instruction  when vlenb * lmul < 32 << vtype.vsew
+
+group csr
+  context r privilege V
+  raise illegal_instruction                  when csr.fixed == 3 & (funct3[1:0] == 1 | rs1 != 0)
+  raise illegal_instruction  mode=U          when csr.level != 0
+  raise illegal_instruction  mode=S,VS,VU    when csr.level == 3
+  raise illegal_instruction  mode=S          when csr.level == 2 & misa.H == 0
+  raise illegal_instruction  mode=M,S,U,VS,VU
+                                             when csr >= 0x7b0 & csr <= 0x7bf
+  raise illegal_instruction                  when csr == 0x015 & funct3[1] == 1 & rs1 == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr == 0x015 & mseccfg.SSEED == 0
+  raise illegal_instruction  mode=U          when csr == 0x015 & mseccfg.USEED == 0
+  raise illegal_instruction                  when csr in {0x001,0x002,0x003} & feature.zfinx == 0 & mstatus.FS == 0
+  raise illegal_instruction  mode=VS,VU      when csr in {0x001,0x002,0x003} & feature.zfinx == 0 & vsstatus.FS == 0
+  raise illegal_instruction                  when csr in {0x008,0x009,0x00a,0x00f,0xc20,0xc21,0xc22} & mstatus.VS == 0
+  raise illegal_instruction  mode=VS,VU      when csr in {0x008,0x009,0x00a,0x00f,0xc20,0xc21,0xc22} & vsstatus.VS == 0
+  raise illegal_instruction  mode=S,U,VS,VU  when csr.page in {0x60,0x64} & mcounteren.counter == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr in {0x14d,0x15d,0x24d,0x25d} & (menvcfg.STCE == 0 | mcounteren.TM == 0)
+  raise illegal_instruction  mode=S,U,VS,VU  when csr == 0x011 & menvcfg.SSE == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr == 0x120 & menvcfg.CDE == 0
+  raise illegal_instruction  mode=S,U,VS,VU  when csr in {0x001,0x002,0x003} & feature.zfinx == 1 & mstateen0.FCSR == 0
+  raise illegal_instruction  mode=S,U,VS,VU  when csr == 0x017 & mstateen0.JVT == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr in {0x10c,0x60c,0x61c} & mstateen0.SE0 == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr in {0x10d,0x60d,0x61d} & mstateen1.SE1 == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr in {0x10e,0x60e,0x61e} & mstateen2.SE2 == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr in {0x10f,0x60f,0x61f} & mstateen3.SE3 == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr in {0x10a,0x60a,0x61a} & mstateen0.ENVCFG == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr in {0x150,0x151,0x152,0x153,0x155,0x156,0x157,0x250,0x251,0x252,0x253,0x255,0x256,0x257} &
+                                                  mstateen0.CSRIND == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr in {0x114,0x154,0xdb0,0x613,0x608,0x618,0x655,0x609,0x646,0x656,0x647,0x657,0x214,0x254,0xeb0} &
+                                                  mstateen0.AIA == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr in {0x15c,0x25c} & mstateen0.IMSIC == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr in {0x5a8,0x6a8} & mstateen0.CONTEXT == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr == 0x612 & mstateen0.P1P13 == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr == 0x181 & mstateen0.SRMCFG == 0
+  raise illegal_instruction  mode=S,VS,VU    when csr in {0x14e,0x14f,0x15f,0x24e} & mstateen0.CTR == 0
+  raise illegal_instruction  mode=S          when csr in {0x180,0x680} & mstatus.TVM == 1
+  raise virtual_instruction  mode=VS,VU      when csr.level == 2
+  raise virtual_instruction  mode=VU         when csr.level == 1
+  raise virtual_instruction  mode=VS,VU      when csr == 0x015
+  raise virtual_instruction  mode=VS,VU      when csr.page in {0x60,0x64} & hcounteren.counter == 0
+  raise virtual_instruction  mode=VS         when csr in {0x14d,0x15d} & (henvcfg.STCE == 0 | hcounteren.TM == 0)
+  raise virtual_instruction  mode=VS,VU      when csr == 0x011 & henvcfg.SSE == 0
+  raise virtual_instruction  mode=VS,VU      when csr in {0x001,0x002,0x003} & feature.zfinx == 1 & hstateen0.FCSR == 0
+  raise virtual_instruction  mode=VS,VU      when csr == 0x017 & hstateen0.JVT == 0
+  raise virtual_instruction  mode=VS         when csr == 0x10c & hstateen0.SE0 == 0
+  raise virtual_instruction  mode=VS         when csr == 0x10d & hstateen1.SE1 == 0
+  raise virtual_instruction  mode=VS         when csr == 0x10e & hstateen2.SE2 == 0
+  raise virtual_instruction  mode=VS         when csr == 0x10f & hstateen3.SE3 == 0
+  raise virtual_instruction  mode=VS         when csr == 0x10a & hstateen0.ENVCFG == 0
+  raise virtual_instruction  mode=VS         when csr in {0x150,0x151,0x152,0x153,0x155,0x156,0x157} & hstateen0.CSRIND == 0
+  raise virtual_instruction  mode=VS         when csr in {0x114,0x154,0xdb0} & hstateen0.AIA == 0
+  raise virtual_instruction  mode=VS         when csr == 0x15c & hstateen0.IMSIC == 0
+  raise virtual_instruction  mode=VS         when csr == 0x5a8 & hstateen0.CONTEXT == 0
+  raise virtual_instruction  mode=VS         when csr in {0x14e,0x14f} & hstateen0.CTR == 0
+  raise virtual_instruction  mode=VS         when csr in {0x120,0x15f,0x181}
+  raise virtual_instruction  mode=VS         when csr == 0xda0 & menvcfg.CDE == 1
+  raise virtual_instruction  mode=VS         when csr == 0x180 & hstatus.VTVM == 1
+  raise virtual_instruction  mode=VS         when csr in {0x104,0x114,0x144,0x154} & hvictl.VTI == 1
+  raise virtual_instruction  mode=VS         when csr in {0x14d,0x15d} & hvictl.VTI == 1 & (funct3[1:0] == 1 | rs1 != 0)
+  raise illegal_instruction  mode=U          when csr.page in {0x60,0x64} & misa.S == 1 & scounteren.counter == 0
+  raise virtual_instruction  mode=VU         when csr.page in {0x60,0x64} & scounteren.counter == 0
+  raise illegal_instruction  mode=U          when csr == 0x011 & senvcfg.SSE == 0
+  raise virtual_instruction  mode=VU         when csr == 0x011 & senvcfg.SSE == 0
+  raise illegal_instruction  mode=U          when csr in {0x001,0x002,0x003} & feature.zfinx == 1 & misa.S == 1 & sstateen0.FCSR == 0
+  raise virtual_instruction  mode=VU         when csr in {0x001,0x002,0x003} & feature.zfinx == 1 & sstateen0.FCSR == 0
+  raise illegal_instruction  mode=U          when csr == 0x017 & misa.S == 1 & sstateen0.JVT == 0
+  raise virtual_instruction  mode=VU         when csr == 0x017 & sstateen0.JVT == 0
+
+group ecall
+  context r privilege V
+  raise ecall_from_u   mode=U,VU
+  raise ecall_from_s   mode=S
+  raise ecall_from_vs  mode=VS
+  raise ecall_from_m   mode=M
+
+group ebreak  causes=breakpoint
+  context r dcsr.EBREAKM dcsr.EBREAKS dcsr.EBREAKU dcsr.EBREAKVS dcsr.EBREAKVU
+
+group sret
+  context r privilege V
+  raise illegal_instruction  mode=S   when mstatus.TSR == 1
+  raise virtual_instruction  mode=VS  when hstatus.VTSR == 1
+
+group wfi
+  context r privilege V
+  raise illegal_instruction  mode=S,U,VS,VU  when mstatus.TW == 1
+  raise illegal_instruction  mode=U          when misa.S == 1
+  raise virtual_instruction  mode=VS         when hstatus.VTW == 1
+  raise virtual_instruction  mode=VU
+
+group wrs
+  context r privilege V
+  raise illegal_instruction  mode=S,U,VS,VU  when mstatus.TW == 1
+  raise virtual_instruction  mode=VS,VU      when hstatus.VTW == 1
+
+group sfence
+  context r privilege V
+  raise illegal_instruction  mode=S   when mstatus.TVM == 1
+  raise virtual_instruction  mode=VS  when hstatus.VTVM == 1
+
+group hfence_g
+  context r privilege V
+  raise illegal_instruction  mode=S  when mstatus.TVM == 1
+
+group hlv  causes=load_address_misaligned,load_access_fault,load_page_fault,load_guest_page_fault
+  context r privilege V hstatus.SPVP vsstatus.SUM vsstatus.MXR mstatus.MXR vsatp hgatp
+  raise illegal_instruction  mode=U  when hstatus.HU == 0
+
+group hsv  causes=store_address_misaligned,store_access_fault,store_page_fault,store_guest_page_fault
+  context r privilege V hstatus.SPVP vsstatus.SUM vsatp hgatp
+  raise illegal_instruction  mode=U  when hstatus.HU == 0
+
+group cbo_inval  causes=store_access_fault,store_page_fault,store_guest_page_fault  includes=translation
+  raise illegal_instruction  mode=S,U,VS,VU  when menvcfg.CBIE == 0
+  raise illegal_instruction  mode=U          when misa.S == 1 & senvcfg.CBIE == 0
+  raise virtual_instruction  mode=VS,VU      when henvcfg.CBIE == 0
+  raise virtual_instruction  mode=VU         when senvcfg.CBIE == 0
+
+group cbo_clean  causes=store_access_fault,store_page_fault,store_guest_page_fault  includes=translation
+  raise illegal_instruction  mode=S,U,VS,VU  when menvcfg.CBCFE == 0
+  raise illegal_instruction  mode=U          when misa.S == 1 & senvcfg.CBCFE == 0
+  raise virtual_instruction  mode=VS,VU      when henvcfg.CBCFE == 0
+  raise virtual_instruction  mode=VU         when senvcfg.CBCFE == 0
+
+group cbo_zero  causes=store_access_fault,store_page_fault,store_guest_page_fault  includes=translation
+  raise illegal_instruction  mode=S,U,VS,VU  when menvcfg.CBZE == 0
+  raise illegal_instruction  mode=U          when misa.S == 1 & senvcfg.CBZE == 0
+  raise virtual_instruction  mode=VS,VU      when henvcfg.CBZE == 0
+  raise virtual_instruction  mode=VU         when senvcfg.CBZE == 0
+
+group lpad  causes=software_check
+  context r ELP menvcfg.LPE senvcfg.LPE henvcfg.LPE mseccfg.MLPE
+
+group shadow_stack
+  context r privilege V menvcfg.SSE senvcfg.SSE henvcfg.SSE
+
+group shadow_push  causes=store_access_fault,store_page_fault,store_guest_page_fault  includes=shadow_stack
+  context r satp vsatp hgatp
+
+group shadow_pop  causes=software_check,store_access_fault,store_page_fault,store_guest_page_fault  includes=shadow_stack
+  context r satp vsatp hgatp
+
+group shadow_swap  causes=store_address_misaligned,store_access_fault,store_page_fault,store_guest_page_fault
+  context r satp vsatp hgatp
+  raise illegal_instruction  mode=S,U,VS,VU  when menvcfg.SSE == 0
+  raise illegal_instruction                  when misa.S == 0
+  raise illegal_instruction  mode=U          when senvcfg.SSE == 0
+  raise virtual_instruction  mode=VS,VU      when henvcfg.SSE == 0
+  raise virtual_instruction  mode=VU         when senvcfg.SSE == 0
+
+group table_jump  causes=instruction_access_fault,instruction_page_fault,instruction_guest_page_fault
+  state r jvt
+  raise illegal_instruction  mode=S,U,VS,VU  when mstateen0.JVT == 0
+  raise virtual_instruction  mode=VS,VU      when hstateen0.JVT == 0
+  raise illegal_instruction  mode=U          when misa.S == 1 & sstateen0.JVT == 0
+  raise virtual_instruction  mode=VU         when sstateen0.JVT == 0
+
+group sctrclr
+  context r privilege V
+  raise illegal_instruction  mode=S,U,VS,VU  when mstateen0.CTR == 0
+  raise virtual_instruction  mode=VS         when hstateen0.CTR == 0
+
+group th_cache_user
+  raise illegal_instruction  mode=U  when th.mxstatus.UCME == 0
+
+group esp_pie
+  raise illegal_instruction  when esp.mext_pie_status.STATE == 0
+
+group esp_hwloop
+  raise illegal_instruction          when esp.mhwloop_state_reg.STATE == 0
+  raise illegal_instruction  mode=U  when esp.mhwloop_state_reg.URW == 0
+
+group smt.matrix  includes=vector
+  raise illegal_instruction  when vtype.vlmul != 0
+
+group smt.pack  includes=vector_vtype
+  context r vtype.vlmul
+  raise illegal_instruction  when uimm != 0 & vlenb * lmul < 64 << uimm
+
+group smt.npack  includes=vector_vtype
+  context r vtype.vlmul
+  raise illegal_instruction  when vlenb * lmul < 32 << uimm
+
+group th.vector_enabled
+  raise illegal_instruction  when th.mstatus.VS == 0
+
+group th.vector_vtype  includes=th.vector_enabled
+  state rw  th.vstart
+  state r   th.vtype
+  raise illegal_instruction  when th.vtype.vill == 1
+
+group th.vector  includes=th.vector_vtype
+  state r th.vl
+
+group th.vector_from_start  includes=th.vector
+  raise illegal_instruction  when th.vstart != 0
+
+cause mcode_emulation  number=30
+
+group aif_emulated
+  raise mcode_emulation  to=M  => fp_mcode_emulation
+
+group aif_load  causes=load_access_fault,load_page_fault  includes=translation
+
+group aif_store  causes=store_access_fault,store_page_fault  includes=translation
+
+group esp_fixed_point
+  state w?  esp.cfg.vxsat esp.cfg.rm_exc
+  state r?  esp.cfg.vxrm

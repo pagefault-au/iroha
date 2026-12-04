@@ -1,0 +1,715 @@
+instruction STLUR_FPSIMD  category=fp_store  requires=fp_lrcpc3
+  syntax arm=stlur
+
+  form
+    operand   r  fpr:8     Rt
+    operand   w  mem:u8    base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 011101 00 0 imm9 10 Rn Rt  name=STLUR_B_ldapstl_simd
+
+  form
+    operand   r  fpr:128   Rt
+    operand   w  mem:u128  base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 011101 10 0 imm9 10 Rn Rt  name=STLUR_Q_ldapstl_simd
+
+  form
+    operand   r  fpr:16    Rt
+    operand   w  mem:u16   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 011101 00 0 imm9 10 Rn Rt  name=STLUR_H_ldapstl_simd
+
+  form
+    operand   r  fpr:32    Rt
+    operand   w  mem:u32   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 011101 00 0 imm9 10 Rn Rt  name=STLUR_S_ldapstl_simd
+
+  form
+    operand   r  fpr:64    Rt
+    operand   w  mem:u64   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 011101 00 0 imm9 10 Rn Rt  name=STLUR_D_ldapstl_simd
+
+
+instruction LDAPUR_FPSIMD  category=fp_load  requires=fp_lrcpc3
+  syntax arm=ldapur
+
+  form
+    operand   w  fpr:8     Rt
+    operand   r  mem:u8    base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 011101 01 0 imm9 10 Rn Rt  name=LDAPUR_B_ldapstl_simd
+
+  form
+    operand   w  fpr:128   Rt
+    operand   r  mem:u128  base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 011101 11 0 imm9 10 Rn Rt  name=LDAPUR_Q_ldapstl_simd
+
+  form
+    operand   w  fpr:16    Rt
+    operand   r  mem:u16   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 011101 01 0 imm9 10 Rn Rt  name=LDAPUR_H_ldapstl_simd
+
+  form
+    operand   w  fpr:32    Rt
+    operand   r  mem:u32   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 011101 01 0 imm9 10 Rn Rt  name=LDAPUR_S_ldapstl_simd
+
+  form
+    operand   w  fpr:64    Rt
+    operand   r  mem:u64   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 011101 01 0 imm9 10 Rn Rt  name=LDAPUR_D_ldapstl_simd
+
+
+instruction STXP  category=atomic  requires=aa64  group=memory,sp  rules=dataoverlap_pair,baseoverlap
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:32    Rt
+    operand   r  gpr:32    Rt2
+    operand   w  mem:u64   base=reg3
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 0 0010000 0 1 Rs 0 Rt2 Rn Rt  name=STXP_SP32_ldstexclp
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:64    Rt
+    operand   r  gpr:64    Rt2
+    operand   w  mem:u128  base=reg3
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 1 0010000 0 1 Rs 0 Rt2 Rn Rt  name=STXP_SP64_ldstexclp
+
+
+instruction STLXP  category=atomic  requires=aa64  group=memory,sp  rules=dataoverlap_pair,baseoverlap
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:32    Rt
+    operand   r  gpr:32    Rt2
+    operand   w  mem:u64   base=reg3
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 0 0010000 0 1 Rs 1 Rt2 Rn Rt  name=STLXP_SP32_ldstexclp
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:64    Rt
+    operand   r  gpr:64    Rt2
+    operand   w  mem:u128  base=reg3
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 1 0010000 0 1 Rs 1 Rt2 Rn Rt  name=STLXP_SP64_ldstexclp
+
+
+instruction LDXP  category=atomic  requires=aa64  group=memory,sp  rules=ldpoverlap
+
+  form
+    operand   w  gpr:32    Rt
+    operand   w  gpr:32    Rt2
+    operand   r  mem:u64   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 0 0010000 1 1 (1)(1)(1)(1)(1) 0 Rt2 Rn Rt  name=LDXP_LP32_ldstexclp
+
+  form
+    operand   w  gpr:64    Rt
+    operand   w  gpr:64    Rt2
+    operand   r  mem:u128  base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 1 0010000 1 1 (1)(1)(1)(1)(1) 0 Rt2 Rn Rt  name=LDXP_LP64_ldstexclp
+
+
+instruction LDAXP  category=atomic  requires=aa64  group=memory,sp  rules=ldpoverlap
+
+  form
+    operand   w  gpr:32    Rt
+    operand   w  gpr:32    Rt2
+    operand   r  mem:u64   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 0 0010000 1 1 (1)(1)(1)(1)(1) 1 Rt2 Rn Rt  name=LDAXP_LP32_ldstexclp
+
+  form
+    operand   w  gpr:64    Rt
+    operand   w  gpr:64    Rt2
+    operand   r  mem:u128  base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 1 0010000 1 1 (1)(1)(1)(1)(1) 1 Rt2 Rn Rt  name=LDAXP_LP64_ldstexclp
+
+
+instruction STTXR  category=atomic  requires=lsui  rules=dataoverlap,baseoverlap
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:32    Rt
+    operand   w  mem:u32   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 0 0010010 0 0 Rs 0 (1)(1)(1)(1)(1) Rn Rt  name=STTXR_SR32_ldstexclr_unpriv
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:64    Rt
+    operand   w  mem:u64   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 1 0010010 0 0 Rs 0 (1)(1)(1)(1)(1) Rn Rt  name=STTXR_SR64_ldstexclr_unpriv
+
+
+instruction STLTXR  category=atomic  requires=lsui  rules=dataoverlap,baseoverlap
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:32    Rt
+    operand   w  mem:u32   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 0 0010010 0 0 Rs 1 (1)(1)(1)(1)(1) Rn Rt  name=STLTXR_SR32_ldstexclr_unpriv
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:64    Rt
+    operand   w  mem:u64   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 1 0010010 0 0 Rs 1 (1)(1)(1)(1)(1) Rn Rt  name=STLTXR_SR64_ldstexclr_unpriv
+
+
+instruction LDTXR  category=atomic  requires=lsui
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u32   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 0 0010010 1 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=LDTXR_LR32_ldstexclr_unpriv
+
+  form
+    operand   w  gpr:64    Rt
+    operand   r  mem:u64   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 1 0010010 1 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=LDTXR_LR64_ldstexclr_unpriv
+
+
+instruction LDATXR  category=atomic  requires=lsui
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u32   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 0 0010010 1 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=LDATXR_LR32_ldstexclr_unpriv
+
+  form
+    operand   w  gpr:64    Rt
+    operand   r  mem:u64   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 1 1 0010010 1 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=LDATXR_LR64_ldstexclr_unpriv
+
+
+instruction STXRB  category=atomic  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:32    Rt
+    operand   w  mem:u8    base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 00 1 0 0 00 0 0 Rs 0 (1)(1)(1)(1)(1) Rn Rt  name=STXRB_SR32_ldstexclr  rules=dataoverlap,baseoverlap
+
+
+instruction STLXRB  category=atomic  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:32    Rt
+    operand   w  mem:u8    base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 00 1 0 0 00 0 0 Rs 1 (1)(1)(1)(1)(1) Rn Rt  name=STLXRB_SR32_ldstexclr  rules=dataoverlap,baseoverlap
+
+
+instruction LDXRB  category=atomic  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u8    base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 00 1 0 0 00 1 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=LDXRB_LR32_ldstexclr
+
+
+instruction LDAXRB  category=atomic  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u8    base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 00 1 0 0 00 1 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=LDAXRB_LR32_ldstexclr
+
+
+instruction STXRH  category=atomic  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:32    Rt
+    operand   w  mem:u16   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 00 1 0 0 00 0 0 Rs 0 (1)(1)(1)(1)(1) Rn Rt  name=STXRH_SR32_ldstexclr  rules=dataoverlap,baseoverlap
+
+
+instruction STLXRH  category=atomic  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:32    Rt
+    operand   w  mem:u16   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 00 1 0 0 00 0 0 Rs 1 (1)(1)(1)(1)(1) Rn Rt  name=STLXRH_SR32_ldstexclr  rules=dataoverlap,baseoverlap
+
+
+instruction LDXRH  category=atomic  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u16   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 00 1 0 0 00 1 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=LDXRH_LR32_ldstexclr
+
+
+instruction LDAXRH  category=atomic  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u16   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 00 1 0 0 00 1 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=LDAXRH_LR32_ldstexclr
+
+
+instruction STXR  category=atomic  requires=aa64  group=memory,sp  rules=dataoverlap,baseoverlap
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:32    Rt
+    operand   w  mem:u32   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 0010000 0 0 Rs 0 (1)(1)(1)(1)(1) Rn Rt  name=STXR_SR32_ldstexclr
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:64    Rt
+    operand   w  mem:u64   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 0010000 0 0 Rs 0 (1)(1)(1)(1)(1) Rn Rt  name=STXR_SR64_ldstexclr
+
+
+instruction STLXR  category=atomic  requires=aa64  group=memory,sp  rules=dataoverlap,baseoverlap
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:32    Rt
+    operand   w  mem:u32   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 0010000 0 0 Rs 1 (1)(1)(1)(1)(1) Rn Rt  name=STLXR_SR32_ldstexclr
+
+  form
+    operand   w  gpr:32    Rs
+    operand   r  gpr:64    Rt
+    operand   w  mem:u64   base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 0010000 0 0 Rs 1 (1)(1)(1)(1)(1) Rn Rt  name=STLXR_SR64_ldstexclr
+
+
+instruction LDXR  category=atomic  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u32   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 0010000 1 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=LDXR_LR32_ldstexclr
+
+  form
+    operand   w  gpr:64    Rt
+    operand   r  mem:u64   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 0010000 1 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=LDXR_LR64_ldstexclr
+
+
+instruction LDAXR  category=atomic  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u32   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 0010000 1 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=LDAXR_LR32_ldstexclr
+
+  form
+    operand   w  gpr:64    Rt
+    operand   r  mem:u64   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 0010000 1 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=LDAXR_LR64_ldstexclr
+
+
+instruction STLLRB  category=store  requires=lor
+
+  form
+    operand   r  gpr:32    Rt
+    operand   w  mem:u8    base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 00 1 0 0 01 0 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=STLLRB_SL32_ldstord
+
+
+instruction STLRB  category=store  requires=aa64  group=memory,sp
+
+  form
+    operand   r  gpr:32    Rt
+    operand   w  mem:u8    base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 00 1 0 0 01 0 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=STLRB_SL32_ldstord
+
+
+instruction LDLARB  category=load  requires=lor
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u8    base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 00 1 0 0 01 1 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=LDLARB_LR32_ldstord
+
+
+instruction LDARB  category=load  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u8    base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 00 1 0 0 01 1 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=LDARB_LR32_ldstord
+
+
+instruction STLLRH  category=store  requires=lor
+
+  form
+    operand   r  gpr:32    Rt
+    operand   w  mem:u16   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 00 1 0 0 01 0 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=STLLRH_SL32_ldstord
+
+
+instruction STLRH  category=store  requires=aa64  group=memory,sp
+
+  form
+    operand   r  gpr:32    Rt
+    operand   w  mem:u16   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 00 1 0 0 01 0 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=STLRH_SL32_ldstord
+
+
+instruction LDLARH  category=load  requires=lor
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u16   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 00 1 0 0 01 1 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=LDLARH_LR32_ldstord
+
+
+instruction LDARH  category=load  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u16   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 00 1 0 0 01 1 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=LDARH_LR32_ldstord
+
+
+instruction STLLR  category=store  requires=lor
+
+  form
+    operand   r  gpr:32    Rt
+    operand   w  mem:u32   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 0010001 0 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=STLLR_SL32_ldstord
+
+  form
+    operand   r  gpr:64    Rt
+    operand   w  mem:u64   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 0010001 0 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=STLLR_SL64_ldstord
+
+
+instruction STLR  category=store  requires=aa64  group=memory,sp
+
+  form
+    operand   r  gpr:32    Rt
+    operand   w  mem:u32   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 0010001 0 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=STLR_SL32_ldstord
+
+  form
+    operand   r  gpr:64    Rt
+    operand   w  mem:u64   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 0010001 0 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=STLR_SL64_ldstord
+
+  form  requires=lrcpc3
+    operand   r   gpr:32    Rt
+    operand   w   mem:u32   base=reg1
+    operand   rw  gprsp:64  Rn
+    encoding  a64 10 0110011 0 000000000010 Rn Rt  name=STLR_32S_ldapstl_writeback  rules=wboverlapst
+
+  form  requires=lrcpc3
+    operand   r   gpr:64    Rt
+    operand   w   mem:u64   base=reg1
+    operand   rw  gprsp:64  Rn
+    encoding  a64 11 0110011 0 000000000010 Rn Rt  name=STLR_64S_ldapstl_writeback  rules=wboverlapst
+
+
+instruction LDLAR  category=load  requires=lor
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u32   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 0010001 1 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=LDLAR_LR32_ldstord
+
+  form
+    operand   w  gpr:64    Rt
+    operand   r  mem:u64   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 0010001 1 0 (1)(1)(1)(1)(1) 0 (1)(1)(1)(1)(1) Rn Rt  name=LDLAR_LR64_ldstord
+
+
+instruction LDAR  category=load  requires=aa64  group=memory,sp
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u32   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 0010001 1 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=LDAR_LR32_ldstord
+
+  form
+    operand   w  gpr:64    Rt
+    operand   r  mem:u64   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 0010001 1 0 (1)(1)(1)(1)(1) 1 (1)(1)(1)(1)(1) Rn Rt  name=LDAR_LR64_ldstord
+
+
+instruction STILP  category=store  requires=lrcpc3
+
+  form
+    operand   r   gpr:32      Rt
+    operand   r   gpr:32      Rt2
+    operand   w   mem:[2]u32  base=reg2
+    operand   rw  gprsp:64    Rn
+    encoding  a64 10 0110010 0 0 Rt2 0000 10 Rn Rt  name=STILP_32SE_ldiappstilp  rules=wboverlapst_pair
+
+  form
+    operand   r  gpr:32      Rt
+    operand   r  gpr:32      Rt2
+    operand   w  mem:[2]u32  base=reg2
+    operand   r  gprsp:64    Rn
+    encoding  a64 10 0110010 0 0 Rt2 0001 10 Rn Rt  name=STILP_32S_ldiappstilp
+
+  form
+    operand   r   gpr:64      Rt
+    operand   r   gpr:64      Rt2
+    operand   w   mem:[2]u64  base=reg2
+    operand   rw  gprsp:64    Rn
+    encoding  a64 11 0110010 0 0 Rt2 0000 10 Rn Rt  name=STILP_64SS_ldiappstilp  rules=wboverlapst_pair
+
+  form
+    operand   r  gpr:64      Rt
+    operand   r  gpr:64      Rt2
+    operand   w  mem:[2]u64  base=reg2
+    operand   r  gprsp:64    Rn
+    encoding  a64 11 0110010 0 0 Rt2 0001 10 Rn Rt  name=STILP_64S_ldiappstilp
+
+
+instruction LDIAPP  category=load  requires=lrcpc3  rules=ldpoverlap
+
+  form
+    operand   w   gpr:32      Rt
+    operand   w   gpr:32      Rt2
+    operand   r   mem:[2]u32  base=reg2
+    operand   rw  gprsp:64    Rn
+    encoding  a64 10 0110010 1 0 Rt2 0000 10 Rn Rt  name=LDIAPP_32LE_ldiappstilp  rules=wboverlapld_pair
+
+  form
+    operand   w  gpr:32      Rt
+    operand   w  gpr:32      Rt2
+    operand   r  mem:[2]u32  base=reg2
+    operand   r  gprsp:64    Rn
+    encoding  a64 10 0110010 1 0 Rt2 0001 10 Rn Rt  name=LDIAPP_32L_ldiappstilp
+
+  form
+    operand   w   gpr:64      Rt
+    operand   w   gpr:64      Rt2
+    operand   r   mem:[2]u64  base=reg2
+    operand   rw  gprsp:64    Rn
+    encoding  a64 11 0110010 1 0 Rt2 0000 10 Rn Rt  name=LDIAPP_64LS_ldiappstilp  rules=wboverlapld_pair
+
+  form
+    operand   w  gpr:64      Rt
+    operand   w  gpr:64      Rt2
+    operand   r  mem:[2]u64  base=reg2
+    operand   r  gprsp:64    Rn
+    encoding  a64 11 0110010 1 0 Rt2 0001 10 Rn Rt  name=LDIAPP_64L_ldiappstilp
+
+
+instruction STLP_GEN  category=store  requires=lscp
+  syntax arm=stlp
+
+  form
+    operand   r  gpr:64    Rt
+    operand   r  gpr:64    Rt2
+    operand   w  mem:u128  base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 01 1 0 0 10 0 0 Rt2 0101 10 Rn Rt  name=STLP_64_ldiappstilp
+
+
+instruction LDAP_GEN  category=load  requires=lscp
+  syntax arm=ldap
+
+  form
+    operand   w  gpr:64    Rt
+    operand   w  gpr:64    Rt2
+    operand   r  mem:u128  base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 01 1 0 0 10 1 0 Rt2 0101 10 Rn Rt  name=LDAP_64_ldiappstilp  rules=ldpoverlap
+
+
+instruction LDAPP_GEN  category=load  requires=lscp
+  syntax arm=ldapp
+
+  form
+    operand   w  gpr:64    Rt
+    operand   w  gpr:64    Rt2
+    operand   r  mem:u128  base=reg2
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 01 1 0 0 10 1 0 Rt2 0111 10 Rn Rt  name=LDAPP_64_ldiappstilp  rules=ldpoverlap
+
+
+instruction LDAPR  category=load  requires=lrcpc3
+
+  form
+    operand   w   gpr:32    Rt
+    operand   r   mem:u32   base=reg1
+    operand   rw  gprsp:64  Rn
+    encoding  a64 10 0110011 1 000000000010 Rn Rt  name=LDAPR_32L_ldapstl_writeback  rules=wboverlapld
+
+  form
+    operand   w   gpr:64    Rt
+    operand   r   mem:u64   base=reg1
+    operand   rw  gprsp:64  Rn
+    encoding  a64 11 0110011 1 000000000010 Rn Rt  name=LDAPR_64L_ldapstl_writeback  rules=wboverlapld
+
+  form  requires=lrcpc
+    operand   w  gpr:32    Rt
+    operand   r  mem:u32   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 111 0 00 1 0 1 (1)(1)(1)(1)(1) 1 100 00 Rn Rt  name=LDAPR_32L_memop
+
+  form  requires=lrcpc
+    operand   w  gpr:64    Rt
+    operand   r  mem:u64   base=reg1
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 111 0 00 1 0 1 (1)(1)(1)(1)(1) 1 100 00 Rn Rt  name=LDAPR_64L_memop
+
+
+instruction STLURB  category=store  requires=lrcpc2
+
+  form
+    operand   r  gpr:32    Rt
+    operand   w  mem:u8    base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 01 1 0 0 1 00 0 imm9 00 Rn Rt  name=STLURB_32_ldapstl_unscaled
+
+
+instruction LDAPURB  category=load  requires=lrcpc2
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u8    base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 01 1 0 0 1 01 0 imm9 00 Rn Rt  name=LDAPURB_32_ldapstl_unscaled
+
+
+instruction LDAPURSB  category=load  requires=lrcpc2
+
+  form
+    operand   w  gpr:64    Rt
+    operand   r  mem:u8    base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 011001 10 0 imm9 00 Rn Rt  name=LDAPURSB_64_ldapstl_unscaled
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u8    base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 00 011001 11 0 imm9 00 Rn Rt  name=LDAPURSB_32_ldapstl_unscaled
+
+
+instruction STLURH  category=store  requires=lrcpc2
+
+  form
+    operand   r  gpr:32    Rt
+    operand   w  mem:u16   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 01 1 0 0 1 00 0 imm9 00 Rn Rt  name=STLURH_32_ldapstl_unscaled
+
+
+instruction LDAPURH  category=load  requires=lrcpc2
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u16   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 01 1 0 0 1 01 0 imm9 00 Rn Rt  name=LDAPURH_32_ldapstl_unscaled
+
+
+instruction LDAPURSH  category=load  requires=lrcpc2
+
+  form
+    operand   w  gpr:64    Rt
+    operand   r  mem:u16   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 011001 10 0 imm9 00 Rn Rt  name=LDAPURSH_64_ldapstl_unscaled
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u16   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 01 011001 11 0 imm9 00 Rn Rt  name=LDAPURSH_32_ldapstl_unscaled
+
+
+instruction STLUR_GEN  category=store  requires=lrcpc2
+  syntax arm=stlur
+
+  form
+    operand   r  gpr:32    Rt
+    operand   w  mem:u32   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 011001 00 0 imm9 00 Rn Rt  name=STLUR_32_ldapstl_unscaled
+
+  form
+    operand   r  gpr:64    Rt
+    operand   w  mem:u64   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 011001 00 0 imm9 00 Rn Rt  name=STLUR_64_ldapstl_unscaled
+
+
+instruction LDAPUR_GEN  category=load  requires=lrcpc2
+  syntax arm=ldapur
+
+  form
+    operand   w  gpr:32    Rt
+    operand   r  mem:u32   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 011001 01 0 imm9 00 Rn Rt  name=LDAPUR_32_ldapstl_unscaled
+
+  form
+    operand   w  gpr:64    Rt
+    operand   r  mem:u64   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 11 011001 01 0 imm9 00 Rn Rt  name=LDAPUR_64_ldapstl_unscaled
+
+
+instruction LDAPURSW  category=load  requires=lrcpc2
+
+  form
+    operand   w  gpr:64    Rt
+    operand   r  mem:u32   base=reg1  displacement=imm9
+    operand   r  gprsp:64  Rn
+    encoding  a64 10 01 1 0 0 1 10 0 imm9 00 Rn Rt  name=LDAPURSW_64_ldapstl_unscaled

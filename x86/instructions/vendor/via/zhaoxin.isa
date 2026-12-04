@@ -1,0 +1,136 @@
+instruction PAUSEOPT  category=wait  requires=zhaoxin_pauseopt  flags=write_carry
+
+  form
+    operand   r  eax  hidden
+    operand   r  edx  hidden
+    operand   r  ecx  hidden
+    state     r  MSR.PAUSEOPT_CONTROL tsc
+    context   r  CPL VMX.NONROOT
+    encoding  F2 0F A6 /2  when mod == 3 & feature.i486_a_cmpxchg == 0
+
+
+instruction REP_MONTMUL2  category=crypto  requires=zhaoxin_xmodx  tags=fixed_base0,rep
+  syntax intel=montmul2
+
+  form
+    operand   r   mem:u8      hidden  base=reg0  fixed_segment=es
+    operand   r   gpr.ax:asz  hidden
+    operand   r   mem:u8      hidden  base=reg1  fixed_segment=es
+    operand   r   gpr.bx:asz  hidden
+    operand   r   gpr.cx:asz  hidden
+    operand   r   mem:u8      hidden  base=reg3  fixed_segment=es
+    operand   r   gpr.dx:asz  hidden
+    operand   rw  mem:u8      hidden  base=reg4  fixed_segment=es
+    operand   r   gpr.si:asz  hidden
+    operand   w   mem:u8      hidden  base=reg5  fixed_segment=es
+    operand   r   gpr.di:asz  hidden
+    state     rw  ip
+    encoding  F3 0F A6 F0
+
+
+instruction REP_XMODEXP  category=crypto  requires=zhaoxin_xmodx  tags=fixed_base0,rep
+  syntax intel=xmodexp
+
+  form
+    operand   r   mem:u8      hidden  base=reg0  fixed_segment=es
+    operand   r   gpr.ax:asz  hidden
+    operand   r   mem:u8      hidden  base=reg1  fixed_segment=es
+    operand   r   gpr.bx:asz  hidden
+    operand   r   gpr.cx:asz  hidden
+    operand   r   mem:u8      hidden  base=reg3  fixed_segment=es
+    operand   r   gpr.dx:asz  hidden
+    operand   rw  mem:u8      hidden  base=reg4  fixed_segment=es
+    operand   r   gpr.si:asz  hidden
+    operand   w   mem:u8      hidden  base=reg5  fixed_segment=es
+    operand   r   gpr.di:asz  hidden
+    state     rw  ip
+    encoding  F3 0F A6 F8
+
+
+instruction REP_XRNG2  category=crypto  requires=zhaoxin_rng2  tags=byteop,fixed_base0,rep
+  syntax intel=xrng2
+
+  form
+    operand   w?    mem:u8      hidden  base=reg3  fixed_segment=es
+    operand   rw?   gpr.cx:asz  hidden
+    operand   r?w?  edx         hidden
+    operand   r?    eax         hidden
+    operand   r?w?  gpr.di:asz  hidden
+    state     r?  RNG.BYTES RNG.READY VIA_RNG
+    state     rw  ip
+    encoding  F3 0F A7 F8  when feature.i486_a_cmpxchg == 0
+
+
+instruction REP_XSHA384  category=crypto  requires=zhaoxin_phe2  tags=byteop,fixed_base0,rep
+  syntax intel=xsha384
+
+  form
+    operand   rw?   gpr.cx:asz   hidden
+    operand   r?    mem:[128]u8  hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.si:asz   hidden
+    operand   r?w?  mem:[8]u64   hidden  base=reg2  fixed_segment=es
+    operand   r?    gpr.di:asz   hidden
+    state     rw  ip
+    encoding  F3 0F A6 D8
+
+
+instruction REP_XSHA512  category=crypto  requires=zhaoxin_phe2  tags=byteop,fixed_base0,rep
+  syntax intel=xsha512
+
+  form
+    operand   rw?   gpr.cx:asz   hidden
+    operand   r?    mem:[128]u8  hidden  base=reg1  fixed_segment=es
+    operand   r?w?  gpr.si:asz   hidden
+    operand   r?w?  mem:[8]u64   hidden  base=reg2  fixed_segment=es
+    operand   r?    gpr.di:asz   hidden
+    state     rw  ip
+    encoding  F3 0F A6 E0
+
+
+instruction SM2  category=crypto  requires=zhaoxin_sm2  tags=fixed_base0
+
+  form
+    operand   r?    mem:u8        hidden  base=reg0  fixed_segment=es
+    operand   r?w?  gpr.ax:asz    hidden
+    operand   r?    mem:u8        hidden  base=reg1  fixed_segment=es
+    operand   r?    gpr.bx:asz    hidden
+    operand   r?w?  gpr.cx:asz    hidden
+    operand   rw    gpr.dx:asz    hidden
+    operand   rw    mem:[8192]u8  hidden  base=reg4  fixed_segment=es
+    operand   r     gpr.si:asz    hidden
+    operand   r?w?  mem:u8        hidden  base=reg5  fixed_segment=es
+    operand   r?w?  gpr.di:asz    hidden
+    encoding  F2 0F A6 C0  when feature.i486_a_cmpxchg == 0
+
+
+instruction SM3  category=crypto  requires=zhaoxin_ccs  tags=byteop,fixed_base0
+  syntax intel=ccs_hash
+
+  form
+    operand   rw?   gpr.ax:asz  hidden
+    operand   r     gpr.bx:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden
+    operand   r?    mem:[64]u8  hidden  base=reg3  fixed_segment=es
+    operand   r?w?  gpr.si:asz  hidden
+    operand   r?w?  mem:[8]u32  hidden  base=reg4  fixed_segment=es
+    operand   r?    gpr.di:asz  hidden
+    state     rw  ip
+    encoding  F3 0F A6 E8
+
+
+instruction SM4  category=crypto  requires=zhaoxin_ccs  tags=byteop,fixed_base0
+  syntax intel=ccs_encrypt
+
+  form
+    operand   r     gpr.ax:asz  hidden
+    operand   r?    mem:[16]u8  hidden  base=reg1  fixed_segment=es
+    operand   r?    gpr.bx:asz  hidden
+    operand   rw?   gpr.cx:asz  hidden
+    operand   r?w?  mem:[16]u8  hidden  base=reg3  fixed_segment=es
+    operand   r?    gpr.dx:asz  hidden
+    operand   r?    mem:[16]u8  hidden  base=reg4  fixed_segment=es
+    operand   r?w?  gpr.si:asz  hidden
+    operand   w?    mem:[16]u8  hidden  base=reg5  fixed_segment=es
+    operand   r?w?  gpr.di:asz  hidden
+    state     rw  ip
+    encoding  F3 0F A7 F0

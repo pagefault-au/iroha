@@ -1,0 +1,337 @@
+instruction MUL  category=multiply  requires=aa32  flags=test_nzcv
+
+  form  flags=test_nzcv_write_nz
+    syntax arm=muls
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 0000 000 1 Rd (0)(0)(0)(0) Rm 1001 Rn  name=MULS_A1
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 0000 000 0 Rd (0)(0)(0)(0) Rm 1001 Rn  name=MUL_A1
+    encoding  t32 111 110110 000 Rn 1111 Rd 00 00 Rm          name=MUL_T2
+
+  form
+    operand   rw  core:32  Rdm
+    operand   r   core:32  Rn
+    encoding  t16 010000 1101 Rn Rdm  name=MUL_T1  when it.mask != 0
+
+  form  flags=write_nz
+    syntax arm=muls
+    operand   rw  core:32  Rdm
+    operand   r   core:32  Rn
+    encoding  t16 010000 1101 Rn Rdm  name=MULS_T1  when it.mask == 0
+
+
+instruction MLA  category=multiply  requires=aa32  flags=test_nzcv
+
+  form  flags=test_nzcv_write_nz
+    syntax arm=mlas
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra  nopc
+    encoding  a32 cond 0000 001 1 Rd Ra Rm 1001 Rn  name=MLAS_A1
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra  nopc
+    encoding  a32 cond 0000 001 0 Rd Ra Rm 1001 Rn  name=MLA_A1
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra
+    encoding  t32 111 110110 000 Rn Ra Rd 00 00 Rm  name=MLA_T1  when Ra != 15
+
+
+instruction UMAAL  category=multiply  requires=aa32  flags=test_nzcv  rules=halves_overlap
+
+  form
+    operand   rw  core:32  RdLo  nopc
+    operand   rw  core:32  RdHi  nopc
+    operand   r   core:32  Rn  nopc
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 00 0 0 010 0 RdHi RdLo Rm 1 00 1 Rn  name=UMAAL_A1
+    encoding  t32 111 1101 11 110 Rn RdLo RdHi 0110 Rm      name=UMAAL_T1
+
+
+instruction MLS  category=multiply  requires=aa32  flags=test_nzcv
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra  nopc
+    encoding  a32 cond 00 0 0 011 0 Rd Ra Rm 1 00 1 Rn  name=MLS_A1
+    encoding  t32 111 110110 000 Rn Ra Rd 00 01 Rm      name=MLS_T1
+
+
+instruction UMULL  category=multiply  requires=aa32  flags=test_nzcv  rules=halves_overlap
+
+  form  flags=test_nzcv_write_nz
+    syntax arm=umulls
+    operand   w  core:32  RdLo  nopc
+    operand   w  core:32  RdHi  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 0000 100 1 RdHi RdLo Rm 1001 Rn  name=UMULLS_A1
+
+  form
+    operand   w  core:32  RdLo  nopc
+    operand   w  core:32  RdHi  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 0000 100 0 RdHi RdLo Rm 1001 Rn  name=UMULL_A1
+    encoding  t32 111 1101 11 010 Rn RdLo RdHi 0000 Rm  name=UMULL_T1
+
+
+instruction UMLAL  category=multiply  requires=aa32  flags=test_nzcv  rules=halves_overlap
+
+  form  flags=test_nzcv_write_nz
+    syntax arm=umlals
+    operand   rw  core:32  RdLo  nopc
+    operand   rw  core:32  RdHi  nopc
+    operand   r   core:32  Rn  nopc
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 0000 101 1 RdHi RdLo Rm 1001 Rn  name=UMLALS_A1
+
+  form
+    operand   rw  core:32  RdLo  nopc
+    operand   rw  core:32  RdHi  nopc
+    operand   r   core:32  Rn  nopc
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 0000 101 0 RdHi RdLo Rm 1001 Rn  name=UMLAL_A1
+    encoding  t32 111 1101 11 110 Rn RdLo RdHi 0000 Rm  name=UMLAL_T1
+
+
+instruction SMULL  category=multiply  requires=aa32  flags=test_nzcv  rules=halves_overlap
+
+  form  flags=test_nzcv_write_nz
+    syntax arm=smulls
+    operand   w  core:32  RdLo  nopc
+    operand   w  core:32  RdHi  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 0000 110 1 RdHi RdLo Rm 1001 Rn  name=SMULLS_A1
+
+  form
+    operand   w  core:32  RdLo  nopc
+    operand   w  core:32  RdHi  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 0000 110 0 RdHi RdLo Rm 1001 Rn  name=SMULL_A1
+    encoding  t32 111 1101 11 000 Rn RdLo RdHi 0000 Rm  name=SMULL_T1
+
+
+instruction SMLAL  category=multiply  requires=aa32  flags=test_nzcv  rules=halves_overlap
+
+  form  flags=test_nzcv_write_nz
+    syntax arm=smlals
+    operand   rw  core:32  RdLo  nopc
+    operand   rw  core:32  RdHi  nopc
+    operand   r   core:32  Rn  nopc
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 0000 111 1 RdHi RdLo Rm 1001 Rn  name=SMLALS_A1
+
+  form
+    operand   rw  core:32  RdLo  nopc
+    operand   rw  core:32  RdHi  nopc
+    operand   r   core:32  Rn  nopc
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 0000 111 0 RdHi RdLo Rm 1001 Rn  name=SMLAL_A1
+    encoding  t32 111 1101 11 100 Rn RdLo RdHi 0000 Rm  name=SMLAL_T1
+
+
+instruction SMLABB  category=multiply  requires=aa32  flags=test_nzcv_write_q
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra  nopc
+    encoding  a32 cond 00010 00 0 Rd Ra Rm 1 0 0 0 Rn  name=SMLABB_A1
+
+  form
+    syntax arm=smlabt
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra  nopc
+    encoding  a32 cond 00010 00 0 Rd Ra Rm 1 1 0 0 Rn  name=SMLABT_A1
+
+  form
+    syntax arm=smlatb
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra  nopc
+    encoding  a32 cond 00010 00 0 Rd Ra Rm 1 0 1 0 Rn  name=SMLATB_A1
+
+  form
+    syntax arm=smlatt
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra  nopc
+    encoding  a32 cond 00010 00 0 Rd Ra Rm 1 1 1 0 Rn  name=SMLATT_A1
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra
+    encoding  t32 111110110 001 Rn Ra Rd 00 0 0 Rm  name=SMLABB_T1  when Ra != 15
+
+  form
+    syntax arm=smlabt
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra
+    encoding  t32 111110110 001 Rn Ra Rd 00 0 1 Rm  name=SMLABT_T1  when Ra != 15
+
+  form
+    syntax arm=smlatb
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra
+    encoding  t32 111110110 001 Rn Ra Rd 00 1 0 Rm  name=SMLATB_T1  when Ra != 15
+
+  form
+    syntax arm=smlatt
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra
+    encoding  t32 111110110 001 Rn Ra Rd 00 1 1 Rm  name=SMLATT_T1  when Ra != 15
+
+
+instruction SMLAWB  category=multiply  requires=aa32  flags=test_nzcv_write_q
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra  nopc
+    encoding  a32 cond 00010 01 0 Rd Ra Rm 1 0 0 0 Rn  name=SMLAWB_A1
+
+  form
+    syntax arm=smlawt
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra  nopc
+    encoding  a32 cond 00010 01 0 Rd Ra Rm 1 1 0 0 Rn  name=SMLAWT_A1
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra
+    encoding  t32 111110110 011 Rn Ra Rd 000 0 Rm  name=SMLAWB_T1  when Ra != 15
+
+  form
+    syntax arm=smlawt
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    operand   r  core:32  Ra
+    encoding  t32 111110110 011 Rn Ra Rd 000 1 Rm  name=SMLAWT_T1  when Ra != 15
+
+
+instruction SMULWB  category=multiply  requires=aa32  flags=test_nzcv
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 01 0 Rd (0)(0)(0)(0) Rm 1 0 1 0 Rn  name=SMULWB_A1
+    encoding  t32 111110110 011 Rn 1111 Rd 000 0 Rm              name=SMULWB_T1
+
+  form
+    syntax arm=smulwt
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 01 0 Rd (0)(0)(0)(0) Rm 1 1 1 0 Rn  name=SMULWT_A1
+    encoding  t32 111110110 011 Rn 1111 Rd 000 1 Rm              name=SMULWT_T1
+
+
+instruction SMLALBB  category=multiply  requires=aa32  flags=test_nzcv  rules=halves_overlap
+
+  form
+    operand   rw  core:32  RdLo  nopc
+    operand   rw  core:32  RdHi  nopc
+    operand   r   core:32  Rn  nopc
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 00010 10 0 RdHi RdLo Rm 1 0 0 0 Rn  name=SMLALBB_A1
+    encoding  t32 111110111 100 Rn RdLo RdHi 10 0 0 Rm     name=SMLALBB_T1
+
+  form
+    syntax arm=smlalbt
+    operand   rw  core:32  RdLo  nopc
+    operand   rw  core:32  RdHi  nopc
+    operand   r   core:32  Rn  nopc
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 00010 10 0 RdHi RdLo Rm 1 1 0 0 Rn  name=SMLALBT_A1
+    encoding  t32 111110111 100 Rn RdLo RdHi 10 0 1 Rm     name=SMLALBT_T1
+
+  form
+    syntax arm=smlaltb
+    operand   rw  core:32  RdLo  nopc
+    operand   rw  core:32  RdHi  nopc
+    operand   r   core:32  Rn  nopc
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 00010 10 0 RdHi RdLo Rm 1 0 1 0 Rn  name=SMLALTB_A1
+    encoding  t32 111110111 100 Rn RdLo RdHi 10 1 0 Rm     name=SMLALTB_T1
+
+  form
+    syntax arm=smlaltt
+    operand   rw  core:32  RdLo  nopc
+    operand   rw  core:32  RdHi  nopc
+    operand   r   core:32  Rn  nopc
+    operand   r   core:32  Rm  nopc
+    encoding  a32 cond 00010 10 0 RdHi RdLo Rm 1 1 1 0 Rn  name=SMLALTT_A1
+    encoding  t32 111110111 100 Rn RdLo RdHi 10 1 1 Rm     name=SMLALTT_T1
+
+
+instruction SMULBB  category=multiply  requires=aa32  flags=test_nzcv
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 11 0 Rd (0)(0)(0)(0) Rm 1 0 0 0 Rn  name=SMULBB_A1
+    encoding  t32 111110110 001 Rn 1111 Rd 00 0 0 Rm             name=SMULBB_T1
+
+  form
+    syntax arm=smulbt
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 11 0 Rd (0)(0)(0)(0) Rm 1 1 0 0 Rn  name=SMULBT_A1
+    encoding  t32 111110110 001 Rn 1111 Rd 00 0 1 Rm             name=SMULBT_T1
+
+  form
+    syntax arm=smultb
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 11 0 Rd (0)(0)(0)(0) Rm 1 0 1 0 Rn  name=SMULTB_A1
+    encoding  t32 111110110 001 Rn 1111 Rd 00 1 0 Rm             name=SMULTB_T1
+
+  form
+    syntax arm=smultt
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn  nopc
+    operand   r  core:32  Rm  nopc
+    encoding  a32 cond 00010 11 0 Rd (0)(0)(0)(0) Rm 1 1 1 0 Rn  name=SMULTT_A1
+    encoding  t32 111110110 001 Rn 1111 Rd 00 1 1 Rm             name=SMULTT_T1

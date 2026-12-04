@@ -1,0 +1,347 @@
+instruction B  category=jump  requires=aa32  flags=test_nzcv
+
+  form
+    operand   r   rel:i26  imm24.x4
+    operand   rw  pc       hidden
+    encoding  a32 cond 10 1 0 imm24  name=B_A1
+
+  form
+    operand   r   rel:i9  imm8.x2.signed
+    operand   rw  pc      hidden
+    encoding  t16 1101 cond imm8  name=B_T1  rules=in_it_block  when cond < 14
+
+  form
+    operand   r   rel:i12  imm11.x2
+    operand   rw  pc       hidden
+    encoding  t16 111 00 imm11  name=B_T2  rules=not_last_in_it_block
+
+  form
+    operand   r   rel:i21  imm6.imm11.x2
+    operand   rw  pc       hidden
+    encoding  t32 111 10 S cond imm6 1 0 J1 0 J2 imm11  name=B_T3  rules=in_it_block  when cond < 14
+
+  form
+    operand   r   rel:i25  imm10.imm11.x2
+    operand   rw  pc       hidden
+    encoding  t32 111 10 S imm10 1 0 J1 1 J2 imm11  name=B_T4  rules=not_last_in_it_block
+
+
+instruction BL_I  category=jump  requires=aa32  flags=test_nzcv
+  syntax arm=bl
+
+  form
+    operand   r   rel:i26  imm24.x4
+    operand   rw  pc       hidden
+    operand   w   r14      hidden
+    encoding  a32 cond 10 1 1 imm24  name=BL_i_A1
+
+  form  flags=-
+    syntax arm=blx
+    operand   r   rel:i26  imm24.H.x2
+    operand   rw  pc       hidden
+    operand   w   r14      hidden
+    state     w  PSTATE.T
+    encoding  a32 1111 10 1 H imm24  name=BL_i_A2
+
+  form
+    operand   r   rel:i25  imm10.imm11.x2
+    operand   rw  pc       hidden
+    operand   w   r14      hidden
+    encoding  t32 111 10 S imm10 1 1 J1 1 J2 imm11  name=BL_i_T1  rules=not_last_in_it_block
+
+  form
+    syntax arm=blx
+    operand   r   rel:i25  imm10H.imm10L.x4
+    operand   rw  pc       hidden
+    operand   w   r14      hidden
+    state     w  PSTATE.T
+    encoding  t32 111 10 S imm10H 1 1 J1 0 J2 imm10L H  name=BL_i_T2  rules=not_last_in_it_block  when H == 0
+
+
+instruction RFE  category=system  requires=aa32  group=memory32  ud=hyp
+
+  form
+    operand   r  core:32     Rn  nopc
+      when W == 1 -> rw
+    operand   r  mem:[2]u32  hidden  base=reg0
+    operand   w  pc          hidden
+    encoding  a32 1111100 0 0 0 W 1 Rn (0)(0)(0)(0)(1)(0)(1)(0)(0)(0)(0) (0)(0)(0)(0)(0)  name=RFEDA_A1_AS
+    accept rfefa
+
+  form
+    operand   r  core:32     Rn  nopc
+      when W == 1 -> rw
+    operand   r  mem:[2]u32  hidden  base=reg0
+    operand   w  pc          hidden
+    encoding  a32 1111100 1 0 0 W 1 Rn (0)(0)(0)(0)(1)(0)(1)(0)(0)(0)(0) (0)(0)(0)(0)(0)  name=RFEDB_A1_AS
+    accept rfeea
+
+  form
+    operand   r  core:32     Rn  nopc
+      when W == 1 -> rw
+    operand   r  mem:[2]u32  hidden  base=reg0
+    operand   w  pc          hidden
+    encoding  a32 1111100 0 1 0 W 1 Rn (0)(0)(0)(0)(1)(0)(1)(0)(0)(0)(0) (0)(0)(0)(0)(0)  name=RFEIA_A1_AS
+    accept rfefd
+
+  form
+    operand   r  core:32     Rn  nopc
+      when W == 1 -> rw
+    operand   r  mem:[2]u32  hidden  base=reg0
+    operand   w  pc          hidden
+    encoding  a32 1111100 1 1 0 W 1 Rn (0)(0)(0)(0)(1)(0)(1)(0)(0)(0)(0) (0)(0)(0)(0)(0)  name=RFEIB_A1_AS
+    accept rfeed
+
+  form  flags=test_nzcv
+    operand   r  core:32     Rn  nopc
+      when W == 1 -> rw
+    operand   r  mem:[2]u32  hidden  base=reg0
+    encoding  t32 111 0100 00 0 W 1 Rn (1) (1) (0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)  name=RFE_T1_AS  rules=not_last_in_it_block
+    accept rfefa
+
+  form  flags=test_nzcv
+    operand   r  core:32     Rn  nopc
+      when W == 1 -> rw
+    operand   r  mem:[2]u32  hidden  base=reg0
+    encoding  t32 111 0100 11 0 W 1 Rn (1) (1) (0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)  name=RFE_T2_AS  rules=not_last_in_it_block
+    accept rfefd
+
+
+instruction SRS  category=system  requires=aa32  group=memory32  ud=hyp
+  syntax arm=srsdb
+  state     r  PSTATE.M
+
+  form
+    syntax arm=srsda
+    operand   r  r13         implicit
+      when W == 1 -> rw
+    operand   r  imm:u5      mode
+    operand   w  mem:[2]u32  hidden  base=reg0
+    encoding  a32 1111100 0 0 1 W 0 (1)(1)(0)(1) (0)(0)(0)(0)(0)(1)(0)(1)(0)(0)(0) mode  name=SRSDA_A1_AS
+
+  form
+    operand   r  r13         implicit
+      when W == 1 -> rw
+    operand   r  imm:u5      mode
+    operand   w  mem:[2]u32  hidden  base=reg0
+    encoding  a32 1111100 1 0 1 W 0 (1)(1)(0)(1) (0)(0)(0)(0)(0)(1)(0)(1)(0)(0)(0) mode  name=SRSDB_A1_AS
+
+  form
+    syntax arm=srsia
+    operand   r  r13         implicit
+      when W == 1 -> rw
+    operand   r  imm:u5      mode
+    operand   w  mem:[2]u32  hidden  base=reg0
+    encoding  a32 1111100 0 1 1 W 0 (1)(1)(0)(1) (0)(0)(0)(0)(0)(1)(0)(1)(0)(0)(0) mode  name=SRSIA_A1_AS
+
+  form
+    syntax arm=srsib
+    operand   r  r13         implicit
+      when W == 1 -> rw
+    operand   r  imm:u5      mode
+    operand   w  mem:[2]u32  hidden  base=reg0
+    encoding  a32 1111100 1 1 1 W 0 (1)(1)(0)(1) (0)(0)(0)(0)(0)(1)(0)(1)(0)(0)(0) mode  name=SRSIB_A1_AS
+
+  form  flags=test_nzcv
+    operand   r  r13         implicit
+      when W == 1 -> rw
+    operand   r  imm:u5      mode
+    operand   w  mem:[2]u32  hidden  base=reg0
+    encoding  t32 111 0100 00 0 W 0 (1)(1)(0)(1) (1) (1) (0)(0)(0)(0)(0)(0)(0)(0)(0) mode  name=SRS_T1_AS
+
+  form  flags=test_nzcv
+    syntax arm=srsia
+    operand   r  r13         implicit
+      when W == 1 -> rw
+    operand   r  imm:u5      mode
+    operand   w  mem:[2]u32  hidden  base=reg0
+    encoding  t32 111 0100 11 0 W 0 (1)(1)(0)(1) (1) (1) (0)(0)(0)(0)(0)(0)(0)(0)(0) mode  name=SRS_T2_AS
+
+
+instruction STMDA  category=store  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r  core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   r  imm:reglist  register_list
+    operand   w  mem:u32      hidden  base=reg0
+    encoding  a32 cond 10 0 0 0 0 W 0 Rn register_list  name=STMDA_A1  rules=empty_list
+    accept stmed
+
+
+instruction LDMDA  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r   core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   w   imm:reglist  register_list
+    operand   r   mem:u32      hidden  base=reg0
+    operand   w?  pc           hidden
+    encoding  a32 cond 10 0 0 0 0 W 1 Rn register_list  name=LDMDA_A1  rules=empty_list,writeback_in_list
+    accept ldmfa
+
+
+instruction STM  category=store  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r  core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   r  imm:reglist  register_list
+    operand   w  mem:u32      hidden  base=reg0
+    encoding  a32 cond 10 0 0 1 0 W 0 Rn register_list  name=STM_A1  rules=empty_list
+    accept stmea
+
+  form
+    operand   rw  core:32      Rn
+    operand   r   imm:reglist  register_list
+    operand   w   mem:u32      hidden  base=reg0
+    encoding  t16 1100 0 Rn register_list  name=STM_T1  rules=empty_list
+    accept stmea
+
+  form
+    operand   r  core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   r  imm:reglist  registers.M
+    operand   w  mem:u32      hidden  base=reg0
+    encoding  t32 111 0100 01 0 W 0 Rn (0) M register_list  name=STM_T2  rules=fewer_than_two,writeback_in_list_lr,sp_in_list
+    accept stmea
+
+
+instruction LDM  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r   core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   w   imm:reglist  register_list
+    operand   r   mem:u32      hidden  base=reg0
+    operand   w?  pc           hidden
+    encoding  a32 cond 10 0 0 1 0 W 1 Rn register_list  name=LDM_A1  rules=empty_list,writeback_in_list
+    alias pop  when W == 1 & Rn == 13 & register_list not in {0,1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768}
+    accept ldmfd
+
+  form
+    operand   rw  core:32      Rn
+    operand   w   imm:reglist  register_list
+    operand   r   mem:u32      hidden  base=reg0
+    operand   w?  pc           hidden
+    encoding  t16 1100 1 Rn register_list  name=LDM_T1  rules=empty_list
+    accept ldmfd
+
+  form
+    operand   r   core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   w   imm:reglist  registers.PM
+    operand   r   mem:u32      hidden  base=reg0
+    operand   w?  pc           hidden
+    encoding  t32 111 0100 01 0 W 1 Rn P M register_list  name=LDM_T2  rules=fewer_than_two_or_lr_and_pc,writeback_in_list_pc,sp_in_list,pc_in_list_not_last
+    alias pop  when W == 1 & Rn == 13 & operand.registers.PM not in {0,1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768}
+    accept ldmfd
+
+
+instruction STM_U  category=store  requires=aa32  group=memory32  flags=test_nzcv  ud=hyp
+  syntax arm=stmda  when P == 0 & U == 0
+  syntax arm=stmdb  when P == 1 & U == 0
+  syntax arm=stmib  when P == 1 & U == 1
+  syntax arm=stm
+
+  form
+    operand   r  core:32      Rn  nopc
+    operand   r  imm:reglist  register_list
+    operand   w  mem:u32      hidden  base=reg0
+    state     r  PSTATE.M
+    encoding  a32 cond 10 0 P U 1 (0) 0 Rn register_list  name=STM_u_A1_AS  rules=empty_list
+
+
+instruction STMDB  category=store  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r  core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   r  imm:reglist  register_list
+    operand   w  mem:u32      hidden  base=reg0
+    encoding  a32 cond 10 0 1 0 0 W 0 Rn register_list  name=STMDB_A1  rules=empty_list
+    alias push  when W == 1 & Rn == 13 & register_list not in {0,1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768}
+    accept stmfd
+
+  form
+    operand   r  core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   r  imm:reglist  registers.M
+    operand   w  mem:u32      hidden  base=reg0
+    encoding  t32 111 0100 10 0 W 0 Rn (0) M register_list  name=STMDB_T1  rules=fewer_than_two,writeback_in_list_lr,sp_in_list
+    alias push  when W == 1 & Rn == 13 & operand.registers.M not in {0,1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768}
+    accept stmfd
+
+
+instruction LDMDB  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r   core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   w   imm:reglist  register_list
+    operand   r   mem:u32      hidden  base=reg0
+    operand   w?  pc           hidden
+    encoding  a32 cond 10 0 1 0 0 W 1 Rn register_list  name=LDMDB_A1  rules=empty_list,writeback_in_list
+    accept ldmea
+
+  form
+    operand   r   core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   w   imm:reglist  registers.PM
+    operand   r   mem:u32      hidden  base=reg0
+    operand   w?  pc           hidden
+    encoding  t32 111 0100 10 0 W 1 Rn P M register_list  name=LDMDB_T1  rules=fewer_than_two_or_lr_and_pc,writeback_in_list_pc,sp_in_list,pc_in_list_not_last
+    accept ldmea
+
+
+instruction LDM_U  category=load  requires=aa32  group=memory32  flags=test_nzcv  ud=hyp
+  syntax arm=ldmda  when P == 0 & U == 0
+  syntax arm=ldmdb  when P == 1 & U == 0
+  syntax arm=ldmib  when P == 1 & U == 1
+  syntax arm=ldm
+
+  form
+    operand   r  core:32      Rn  nopc
+    operand   w  imm:reglist  register_list
+    operand   r  mem:u32      hidden  base=reg0
+    state     r  PSTATE.M
+    encoding  a32 cond 10 0 P U 1 (0) 1 Rn 0 register_list:15  name=LDM_u_A1_AS  rules=empty_list
+
+
+instruction STMIB  category=store  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r  core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   r  imm:reglist  register_list
+    operand   w  mem:u32      hidden  base=reg0
+    encoding  a32 cond 10 0 1 1 0 W 0 Rn register_list  name=STMIB_A1  rules=empty_list
+    accept stmfa
+
+
+instruction LDMIB  category=load  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r   core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   w   imm:reglist  register_list
+    operand   r   mem:u32      hidden  base=reg0
+    operand   w?  pc           hidden
+    encoding  a32 cond 10 0 1 1 0 W 1 Rn register_list  name=LDMIB_A1  rules=empty_list,writeback_in_list
+    accept ldmed
+
+
+instruction LDM_E  category=system  requires=aa32  group=memory32  flags=test_nzcv  ud=hyp
+  syntax arm=ldmda  when P == 0 & U == 0
+  syntax arm=ldmdb  when P == 1 & U == 0
+  syntax arm=ldmib  when P == 1 & U == 1
+  syntax arm=ldm
+
+  form
+    operand   r  core:32      Rn  nopc
+      when W == 1 -> rw
+    operand   w  imm:reglist  register_list
+    operand   r  mem:u32      hidden  base=reg0
+    operand   w  pc           hidden
+    state     r  PSTATE.M
+    encoding  a32 cond 10 0 P U 1 W 1 Rn 1 register_list:15  name=LDM_e_A1_AS  rules=writeback_in_list

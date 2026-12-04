@@ -1,0 +1,161 @@
+register BRBCR_EL1  bits=64  file=sysreg  number=0x8c80  kind=system  access=rw  => brbe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_clear(HDFGRTR_EL2.nBRBCTL)
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r                  when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r                  when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when fgt_clear(HDFGWTR_EL2.nBRBCTL)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when fgt_clear(HDFGWTR_EL2.nBRBCTL) &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1 &
+                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL2      access=w                  when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w                  when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+register BRBCR_EL1.EXCEPTION  bits=1  at=BRBCR_EL1@23
+register BRBCR_EL1.ERTN       bits=1  at=BRBCR_EL1@22
+register BRBCR_EL1.FZPSS      bits=1  at=BRBCR_EL1@9  => pmuv3_ss
+register BRBCR_EL1.FZP        bits=1  at=BRBCR_EL1@8  => pmuv3
+register BRBCR_EL1.TS         bits=2  at=BRBCR_EL1@5
+register BRBCR_EL1.MPRED      bits=1  at=BRBCR_EL1@4
+register BRBCR_EL1.CC         bits=1  at=BRBCR_EL1@3
+register BRBCR_EL1.E1BRE      bits=1  at=BRBCR_EL1@1
+register BRBCR_EL1.E0BRE      bits=1  at=BRBCR_EL1@0
+
+register BRBCR_EL2  bits=64  file=sysreg  number=0xa480  kind=system  access=rw  => brbe
+  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise unknown_reason          mode=EL0,EL1
+  raise system_trap     to=EL3  mode=EL2  when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2  when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+register BRBCR_EL2.EXCEPTION  bits=1  at=BRBCR_EL2@23
+register BRBCR_EL2.ERTN       bits=1  at=BRBCR_EL2@22
+register BRBCR_EL2.FZPSS      bits=1  at=BRBCR_EL2@9  => pmuv3_ss
+register BRBCR_EL2.FZP        bits=1  at=BRBCR_EL2@8  => pmuv3
+register BRBCR_EL2.TS         bits=2  at=BRBCR_EL2@5
+register BRBCR_EL2.MPRED      bits=1  at=BRBCR_EL2@4
+register BRBCR_EL2.CC         bits=1  at=BRBCR_EL2@3
+register BRBCR_EL2.E2BRE      bits=1  at=BRBCR_EL2@1
+register BRBCR_EL2.E0HBRE     bits=1  at=BRBCR_EL2@0
+
+register BRBFCR_EL1  bits=64  file=sysreg  number=0x8c81  kind=system  access=rw  => brbe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_clear(HDFGRTR_EL2.nBRBCTL)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_clear(HDFGWTR_EL2.nBRBCTL)
+  raise system_trap     to=EL3  mode=EL1,EL2            when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2            when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+register BRBFCR_EL1.BANK      bits=2  at=BRBFCR_EL1@28
+register BRBFCR_EL1.CONDDIR   bits=1  at=BRBFCR_EL1@22
+register BRBFCR_EL1.DIRCALL   bits=1  at=BRBFCR_EL1@21
+register BRBFCR_EL1.INDCALL   bits=1  at=BRBFCR_EL1@20
+register BRBFCR_EL1.RTN       bits=1  at=BRBFCR_EL1@19
+register BRBFCR_EL1.INDIRECT  bits=1  at=BRBFCR_EL1@18
+register BRBFCR_EL1.DIRECT    bits=1  at=BRBFCR_EL1@17
+register BRBFCR_EL1.EnI       bits=1  at=BRBFCR_EL1@16
+register BRBFCR_EL1.PAUSED    bits=1  at=BRBFCR_EL1@7
+
+register BRBIDR0_EL1  bits=64  file=sysreg  number=0x8c90  kind=system  access=ro  => brbe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      when fgt_clear(HDFGRTR_EL2.nBRBIDR)
+  raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+register BRBIDR0_EL1.CC      bits=4  at=BRBIDR0_EL1@12
+register BRBIDR0_EL1.FORMAT  bits=4  at=BRBIDR0_EL1@8
+register BRBIDR0_EL1.NUMREC  bits=8  at=BRBIDR0_EL1@0
+
+register BRBINFINJ_EL1  bits=64  file=sysreg  number=0x8c88  kind=system  access=rw  => brbe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_clear(HDFGRTR_EL2.nBRBDATA)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_clear(HDFGWTR_EL2.nBRBDATA)
+  raise system_trap     to=EL3  mode=EL1,EL2            when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2            when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+register BRBINFINJ_EL1.CCU    bits=1   at=BRBINFINJ_EL1@46
+register BRBINFINJ_EL1.CC     bits=14  at=BRBINFINJ_EL1@32
+register BRBINFINJ_EL1.TYPE   bits=6   at=BRBINFINJ_EL1@8
+register BRBINFINJ_EL1.EL     bits=2   at=BRBINFINJ_EL1@6
+register BRBINFINJ_EL1.MPRED  bits=1   at=BRBINFINJ_EL1@5
+register BRBINFINJ_EL1.VALID  bits=2   at=BRBINFINJ_EL1@0
+
+register BRBSRCINJ_EL1  bits=64  file=sysreg  number=0x8c89  kind=system  access=rw  => brbe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_clear(HDFGRTR_EL2.nBRBDATA)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_clear(HDFGWTR_EL2.nBRBDATA)
+  raise system_trap     to=EL3  mode=EL1,EL2            when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2            when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+register BRBSRCINJ_EL1.ADDRESS  bits=64  at=BRBSRCINJ_EL1@0
+
+register BRBTGTINJ_EL1  bits=64  file=sysreg  number=0x8c8a  kind=system  access=rw  => brbe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_clear(HDFGRTR_EL2.nBRBDATA)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_clear(HDFGWTR_EL2.nBRBDATA)
+  raise system_trap     to=EL3  mode=EL1,EL2            when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2            when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+register BRBTGTINJ_EL1.ADDRESS  bits=64  at=BRBTGTINJ_EL1@0
+
+register BRBTS_EL1  bits=64  file=sysreg  number=0x8c82  kind=system  access=rw  => brbe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r  when fgt_clear(HDFGRTR_EL2.nBRBDATA)
+  raise system_trap     to=EL2  mode=EL1      access=w  when fgt_clear(HDFGWTR_EL2.nBRBDATA)
+  raise system_trap     to=EL3  mode=EL1,EL2            when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL1,EL2            when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+register BRBTS_EL1.TS  bits=64  at=BRBTS_EL1@0
+
+each n=0..31
+  register BRBINF{n}_EL1  bits=64  file=sysreg  number={0x8c00 + n % 16 * 8 + (n >> 4) * 4}  kind=system  access=ro  => brbe
+    raise unknown_reason          mode=EL0
+    raise system_trap     to=EL2  mode=EL1      when fgt_clear(HDFGRTR_EL2.nBRBDATA)
+    raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+    raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+each n=0..31
+  register BRBSRC{n}_EL1  bits=64  file=sysreg  number={0x8c01 + n % 16 * 8 + (n >> 4) * 4}  kind=system  access=ro  => brbe
+    raise unknown_reason          mode=EL0
+    raise system_trap     to=EL2  mode=EL1      when fgt_clear(HDFGRTR_EL2.nBRBDATA)
+    raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+    raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+each n=0..31
+  register BRBTGT{n}_EL1  bits=64  file=sysreg  number={0x8c02 + n % 16 * 8 + (n >> 4) * 4}  kind=system  access=ro  => brbe
+    raise unknown_reason          mode=EL0
+    raise system_trap     to=EL2  mode=EL1      when fgt_clear(HDFGRTR_EL2.nBRBDATA)
+    raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+    raise system_trap     to=EL3  mode=EL1,EL2  when MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+
+register BRBCR_EL12  bits=64  at=BRBCR_EL1@0  file=sysreg  number=0xac80  kind=system  access=rw  => brbe
+  raise unknown_reason          mode=EL0
+  raise system_trap     to=EL2  mode=EL1      access=r                  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=r                  when HCR_EL2.E2H == 1 & MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=r                  when HCR_EL2.E2H == 1 & MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 &
+                                                                             (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0  when HCR_EL2.E2H == 1 & MDCR_EL3.SBRBE != 3 & SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.nH == 0 & MDCR_EL3.SBRBE != 3 &
+                                                                             SCR_EL3.NS == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0  when HCR_EL2.E2H == 1 & MDCR_EL3.SBRBE[0] == 0 & SCR_EL3.NS == 1
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.nH == 0 & MDCR_EL3.SBRBE[0] == 0 &
+                                                                             SCR_EL3.NS == 1
+  raise system_trap     to=EL3  mode=EL3                => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
+  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0
+
+register BRBCR_EL12.EXCEPTION  bits=1  at=BRBCR_EL12@23
+register BRBCR_EL12.ERTN       bits=1  at=BRBCR_EL12@22
+register BRBCR_EL12.FZPSS      bits=1  at=BRBCR_EL12@9  => pmuv3_ss
+register BRBCR_EL12.FZP        bits=1  at=BRBCR_EL12@8  => pmuv3
+register BRBCR_EL12.TS         bits=2  at=BRBCR_EL12@5
+register BRBCR_EL12.MPRED      bits=1  at=BRBCR_EL12@4
+register BRBCR_EL12.CC         bits=1  at=BRBCR_EL12@3
+register BRBCR_EL12.E1BRE      bits=1  at=BRBCR_EL12@1
+register BRBCR_EL12.E0BRE      bits=1  at=BRBCR_EL12@0

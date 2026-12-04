@@ -1,0 +1,115 @@
+instruction TH.VRGATHER.VV  category=permute  requires=xtheadvector
+
+  form
+    operand   w?    th.vr:[vl]th.usew  rd
+    operand   r     th.vr:[vl]th.usew  rs2
+    operand   r     th.vr:[vl]th.usew  rs1
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  001100 vm rs2 rs1 000 rd 1010111  rules=masked_into_v0,overlaps_sources
+
+
+instruction TH.VRGATHER.VX  category=permute  requires=xtheadvector
+
+  form
+    operand   w?    th.vr:[vl]th.usew  rd
+    operand   r     th.vr:[vl]th.usew  rs2
+    operand   r     gpr:xlen           rs1
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  001100 vm rs2 rs1 100 rd 1010111  rules=masked_into_v0,overlaps_source
+
+
+instruction TH.VRGATHER.VI  category=permute  requires=xtheadvector
+
+  form
+    operand   w?    th.vr:[vl]th.usew  rd
+    operand   r     th.vr:[vl]th.usew  rs2
+    operand   r     imm:u5             uimm
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  001100 vm rs2 uimm[4:0] 011 rd 1010111  rules=masked_into_v0,overlaps_source
+
+
+instruction TH.VSLIDEUP.VX  category=permute  requires=xtheadvector
+
+  form
+    operand   w?    th.vr:[vl]th.usew  rd
+    operand   r     th.vr:[vl]th.usew  rs2
+    operand   r     gpr:xlen           rs1
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  001110 vm rs2 rs1 100 rd 1010111  rules=masked_into_v0,overlaps_source
+
+
+instruction TH.VSLIDEUP.VI  category=permute  requires=xtheadvector
+
+  form
+    operand   w?    th.vr:[vl]th.usew  rd
+    operand   r     th.vr:[vl]th.usew  rs2
+    operand   r     imm:u5             uimm
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  001110 vm rs2 uimm[4:0] 011 rd 1010111  rules=masked_into_v0,overlaps_source
+
+
+instruction TH.VSLIDEDOWN.VX  category=permute  requires=xtheadvector
+
+  form
+    operand   w?    th.vr:[vl]th.usew  rd
+    operand   r     th.vr:[vl]th.usew  rs2
+    operand   r     gpr:xlen           rs1
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  001111 vm rs2 rs1 100 rd 1010111  rules=masked_into_v0
+
+
+instruction TH.VSLIDEDOWN.VI  category=permute  requires=xtheadvector
+
+  form
+    operand   w?    th.vr:[vl]th.usew  rd
+    operand   r     th.vr:[vl]th.usew  rs2
+    operand   r     imm:u5             uimm
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  001111 vm rs2 uimm[4:0] 011 rd 1010111  rules=masked_into_v0
+
+
+instruction TH.VEXT.X.V  category=move  requires=xtheadvector  group=th.vector_vtype
+
+  form
+    operand   w  gpr:xlen       rd
+    operand   r  th.vr:th.usew  rs2
+    operand   r  gpr:xlen       rs1
+    encoding  001100 1 rs2 rs1 010 rd 1010111
+    alias th.vmv.x.s  when rs1 == 0
+
+
+instruction TH.VMV.S.X  category=move  requires=xtheadvector
+
+  form
+    operand   w?  th.vr:th.usew  rd
+    operand   r   gpr:xlen       rs1
+    encoding  001101 1 00000 rs1 110 rd 1010111
+
+
+instruction TH.VSLIDE1UP.VX  category=permute  requires=xtheadvector
+
+  form
+    operand   w?    th.vr:[vl]th.usew  rd
+    operand   r     th.vr:[vl]th.usew  rs2
+    operand   r     gpr:xlen           rs1
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  001110 vm rs2 rs1 110 rd 1010111  rules=masked_into_v0,overlaps_source
+
+
+instruction TH.VSLIDE1DOWN.VX  category=permute  requires=xtheadvector
+
+  form
+    operand   w?    th.vr:[vl]th.usew  rd
+    operand   r     th.vr:[vl]th.usew  rs2
+    operand   r     gpr:xlen           rs1
+    operand   mask  vr.v0:[vl]th.mask
+    encoding  001111 vm rs2 rs1 110 rd 1010111  rules=masked_into_v0
+
+
+instruction TH.VCOMPRESS.VM  category=permute  requires=xtheadvector  group=th.vector_from_start
+
+  form
+    operand   w?  th.vr:[vl]th.usew  rd
+    operand   r   th.vr:[vl]th.usew  rs2
+    operand   r   th.vr:[vl]th.mask  rs1
+    encoding  010111 1 rs2 rs1 010 rd 1010111  rules=overlaps_sources

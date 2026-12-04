@@ -1,0 +1,220 @@
+instruction GREV  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0110100 rs2 rs1 101 rd 0110011
+
+
+instruction GORC  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0010100 rs2 rs1 101 rd 0110011
+
+
+instruction SHFL  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000100 rs2 rs1 001 rd 0110011
+
+
+instruction UNSHFL  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000100 rs2 rs1 101 rd 0110011  when feature.xcorev == 0
+
+
+instruction PACKU  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0100100 rs2 rs1 100 rd 0110011
+
+
+instruction XPERM.H  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0010100 rs2 rs1 110 rd 0110011
+
+
+instruction XPERM.W  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0010100 rs2 rs1 000 rd 0110011  when rv64
+
+
+instruction GREVW  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  gpr:u32  rs2
+    encoding  0110100 rs2 rs1 101 rd 0111011  when rv64
+
+
+instruction GORCW  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  gpr:u32  rs2
+    encoding  0010100 rs2 rs1 101 rd 0111011  when rv64
+
+
+instruction SHFLW  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  gpr:u32  rs2
+    encoding  0000100 rs2 rs1 001 rd 0111011  when rv64
+
+
+instruction UNSHFLW  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  gpr:u32  rs2
+    encoding  0000100 rs2 rs1 101 rd 0111011  when rv64
+
+
+instruction PACKUW  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  gpr:u32  rs2
+    encoding  0100100 rs2 rs1 100 rd 0111011  when rv64
+
+
+instruction BCOMPRESS  category=bit  requires=zbe0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000100 rs2 rs1 110 rd 0110011
+
+
+instruction BDECOMPRESS  category=bit  requires=zbe0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0100100 rs2 rs1 110 rd 0110011
+
+
+instruction BCOMPRESSW  category=bit  requires=zbe0p94
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  gpr:u32  rs2
+    encoding  0000100 rs2 rs1 110 rd 0111011  when rv64
+
+
+instruction BDECOMPRESSW  category=bit  requires=zbe0p94
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  gpr:u32  rs2
+    encoding  0100100 rs2 rs1 110 rd 0111011  when rv64
+
+
+instruction BFP  category=bit  requires=zbf0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0100100 rs2 rs1 111 rd 0110011
+
+
+instruction BFPW  category=bit  requires=zbf0p94
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  gpr:u32  rs2
+    encoding  0100100 rs2 rs1 111 rd 0111011  when rv64
+
+
+instruction GREVI  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u6    shamt
+    encoding  011010 shamt[5:0] rs1 101 rd 0010011  rules=shift_amount  when feature.zbp0p94 == 1
+    alias rev8  when rv32 & shamt == 24 | rv64 & shamt == 56
+    alias rev.b  when shamt == 7
+    alias rev  when rv32 & shamt == 31 | rv64 & shamt == 63
+
+
+instruction GORCI  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u6    shamt
+    encoding  001010 shamt[5:0] rs1 101 rd 0010011  rules=shift_amount  when feature.zbp0p94 == 1
+    alias orc.b  when shamt == 7
+
+
+instruction SHFLI  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u5    shamt
+    encoding  0000100 shamt[4:0] rs1 001 rd 0010011  rules=shuffle_amount  when feature.zbp0p94 == 1
+    alias zip  when rv32 & shamt == 15 | rv64 & shamt == 31
+
+
+instruction UNSHFLI  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u5    shamt
+    encoding  0000100 shamt[4:0] rs1 101 rd 0010011  rules=shuffle_amount  when feature.zbp0p94 == 1
+    alias unzip  when rv32 & shamt == 15 | rv64 & shamt == 31
+
+
+instruction GREVIW  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  imm:u5   shamt
+    encoding  0110100 shamt[4:0] rs1 101 rd 0011011  when rv64
+
+
+instruction GORCIW  category=bit  requires=zbp0p94
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  imm:u5   shamt
+    encoding  0010100 shamt[4:0] rs1 101 rd 0011011  when rv64

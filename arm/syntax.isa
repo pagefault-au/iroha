@@ -1,0 +1,31 @@
+terms conditions  by=transfer.condition  => 0=eq 1=ne 2=hs 3=lo 4=mi 5=pl 6=vs 7=vc 8=hi 9=ls 10=ge 11=lt 12=gt 13=le 14=""
+terms add_sign    by=U                   => 0=- 1=""
+terms transfers                          => offset="{mnemonic}{conditions} {reg0}, [{reg1}, #{add_sign}{mem0.displacement}]"
+                                            pre="{mnemonic}{conditions} {reg0}, [{reg1}, #{add_sign}{mem0.displacement}]!"
+                                            post="{mnemonic}{conditions} {reg0}, [{reg1}], #{add_sign}{imm1}"
+                                            positive="{mnemonic}{conditions} {reg0}, [{reg1}, #{mem0.displacement}]"
+                                            wide="{mnemonic}{conditions}.w {reg0}, [{reg1}, #{mem0.displacement}]"
+                                            negative="{mnemonic}{conditions} {reg0}, [{reg1}, #-{mem0.displacement}]"
+                                            regoff="{mnemonic}{conditions} {reg0}, [{reg1}, {add_sign}{reg2}]"
+                                            regpre="{mnemonic}{conditions} {reg0}, [{reg1}, {add_sign}{reg2}]!"
+                                            regpost="{mnemonic}{conditions} {reg0}, [{reg1}], {add_sign}{reg2}"
+                                            register="{mnemonic}{conditions} {reg0}, [{reg1}, {reg2}]"
+                                            shifted="{mnemonic}{conditions}.w {reg0}, [{reg1}, {reg2}, lsl #{imm0}]"
+                                            base="{mnemonic}{conditions} {reg0}, [{reg1}]" exclusive="{mnemonic}{conditions} {reg0}, {reg1}, [{reg2}]"
+                                            exclusive_offset="{mnemonic}{conditions} {reg0}, {reg1}, [{reg2}, #{mem0.displacement}]"
+                                            base_offset="{mnemonic}{conditions} {reg0}, [{reg1}, #{mem0.displacement}]"
+                                            stack="{mnemonic}{conditions} {{{reg0}}}" stack_wide="{mnemonic}{conditions}.w {{{reg0}}}"
+terms addresses   by=bitness             => 64="[{base}<, #{disp}>]"
+terms immediates  by=bitness             => 64=#{decimal}
+
+dialect arm
+  format invalid    => ?
+  format mnemonic   => {mnemonic}
+  format alias      => first
+  format assembly   => transfers
+  format memory     => addresses
+  format immediate  => immediates
+
+dialect iroha
+  format invalid   => ?
+  format mnemonic  => {instruction}

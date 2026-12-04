@@ -1,0 +1,158 @@
+instruction IT  category=conditional  requires=aa32  group=it
+
+  form
+    operand   r  imm:u4  firstcond
+    operand   r  imm:u4  mask
+    state     w  PSTATE.IT
+    encoding  t16 1011 1111 firstcond mask  name=IT_T1  rules=never_condition,always_with_else,in_it_block  when mask != 0
+
+
+instruction CBNZ_A32  category=branch  requires=aa32  rules=in_it_block
+  syntax arm=cbnz
+
+  form
+    operand   r   core:32  Rn
+    operand   r   rel:u7   i.imm5.x2
+    operand   rw  pc       hidden
+    encoding  t16 1011 1 0 i 1 imm5 Rn  name=CBNZ_T1
+
+  form
+    syntax arm=cbz
+    operand   r   core:32  Rn
+    operand   r   rel:u7   i.imm5.x2
+    operand   rw  pc       hidden
+    encoding  t16 1011 0 0 i 1 imm5 Rn  name=CBZ_T1
+
+
+instruction PUSH  category=stack  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   r   imm:reglist  registers.lr
+    operand   w   mem:u32      hidden  base=reg0
+    operand   rw  r13          hidden
+    encoding  t16 1011 0 10 M register_list  name=PUSH_T1  rules=empty_list_lr
+    accept stmdb
+
+
+instruction POP  category=stack  requires=aa32  group=memory32  flags=test_nzcv
+
+  form
+    operand   w   imm:reglist  registers.pc
+    operand   w?  pc           hidden
+    operand   r   mem:u32      hidden  base=reg1
+    operand   rw  r13          hidden
+    encoding  t16 1011 1 10 P register_list  name=POP_T1  rules=empty_list_pc,pc_in_list_not_last
+    accept ldm
+
+
+instruction TBB  category=jump  requires=aa32  group=memory32  flags=test_nzcv  rules=not_last_in_it_block
+
+  form
+    operand   r   mem:u8   base=reg0  index=reg1
+    operand   r   core:32  Rn
+    operand   r   core:32  Rm  nopc
+    operand   rw  pc       hidden
+    encoding  t32 1110100 0110 1 Rn (1)(1)(1)(1)(0)(0)(0)(0) 000 0 Rm  name=TBB_T1
+
+  form
+    syntax arm=tbh
+    operand   r   mem:u16  base=reg0  index=reg1
+    operand   r   core:32  Rn
+    operand   r   core:32  Rm  nopc
+    operand   rw  pc       hidden
+    encoding  t32 1110100 0110 1 Rn (1)(1)(1)(1)(0)(0)(0)(0) 000 1 Rm  name=TBH_T1
+
+
+instruction ORN_R  category=logic  requires=aa32  flags=test_nzcv  when Rn != 15
+  syntax arm=orn
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0011 0 Rn (0) 000 Rd 00 11 Rm  name=ORN_r_T1_RRX
+
+  form
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0011 0 Rn (0) imm3 Rd imm2 stype Rm  name=ORN_r_T1  when (imm2 != 0 | stype != 3 | imm3 != 0)
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=orns
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    encoding  t32 1110101 0011 1 Rn (0) 000 Rd 00 11 Rm  name=ORNS_r_T1_RRX
+
+  form  flags=test_nzcv_write_nzc
+    syntax arm=orns
+    operand   w  core:32  Rd  nopc
+    operand   r  core:32  Rn
+    operand   r  core:32  Rm  nopc
+    operand   r  imm:u2   stype
+    operand   r  imm:u5   imm5.t32
+    encoding  t32 1110101 0011 1 Rn (0) imm3 Rd imm2 stype Rm  name=ORNS_r_T1  when (imm2 != 0 | stype != 3 | imm3 != 0)
+
+
+instruction DCPS1_A32  category=system  requires=aa32  group=debug
+  syntax arm=dcps1
+
+  form
+    state     w  DLR_EL0
+    state     w  DSPSR_EL0
+    state     w  PSTATE.E
+    state     r  PSTATE.M
+    state     w  PSTATE.PAN
+    state     w  PSTATE.SP
+    state     w  PSTATE.UAO
+    state     w  PSTATE.nRW
+    encoding  t32 111 10 1 1110 00 1111 1 000 0000000000 01  name=DCPS1_T1
+
+
+instruction DCPS2_A32  category=system  requires=aa32_el2  group=debug
+  syntax arm=dcps2
+
+  form
+    state     w  DLR_EL0
+    state     w  DSPSR_EL0
+    state     w  PSTATE.E
+    state     w  PSTATE.PAN
+    state     w  PSTATE.SP
+    state     w  PSTATE.UAO
+    state     w  PSTATE.nRW
+    encoding  t32 111 10 1 1110 00 1111 1 000 0000000000 10  name=DCPS2_T1
+
+
+instruction DCPS3_A32  category=system  requires=aa32_el3  group=debug
+  syntax arm=dcps3
+
+  form
+    state     w  DLR_EL0
+    state     w  DSPSR_EL0
+    state     w  PSTATE.E
+    state     r  PSTATE.M
+    state     w  PSTATE.PAN
+    state     w  PSTATE.SP
+    state     w  PSTATE.UAO
+    state     w  PSTATE.nRW
+    encoding  t32 111 10 1 1110 00 1111 1 000 0000000000 11  name=DCPS3_T1
+
+
+instruction ORN_I  category=logic  requires=aa32  flags=test_nzcv_write_nzc  when Rn != 15
+  syntax arm=orns
+
+  form
+    operand   w  core:32     Rd  nopc
+    operand   r  core:32     Rn
+    operand   r  imm:t32imm  imm12.t32
+    encoding  t32 11110 i 0 0011 1 Rn 0 imm3 Rd imm8  name=ORNS_i_T1
+
+  form  flags=test_nzcv
+    syntax arm=orn
+    operand   w  core:32     Rd  nopc
+    operand   r  core:32     Rn
+    operand   r  imm:t32imm  imm12.t32
+    encoding  t32 11110 i 0 0011 0 Rn 0 imm3 Rd imm8  name=ORN_i_T1

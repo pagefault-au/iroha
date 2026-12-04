@@ -1,0 +1,530 @@
+instruction LUI  category=move  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  imm:i32   imm  written=31:12
+    encoding  imm[31:12] rd 0110111
+    hint standard  when rd == 0
+
+
+instruction AUIPC  category=address  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  imm:i32   imm  written=31:12
+    operand   r  pc:xlen   hidden
+    encoding  imm[31:12] rd 0010111  otherwise
+    hint standard  when rd == 0
+
+
+instruction JAL  category=jump  requires=i  group=jump
+
+  form
+    operand   w   gpr:xlen  rd
+    operand   r   rel:i21   imm
+    operand   rw  pc:xlen   hidden
+    encoding  imm[20|10:1|11|19:12] rd 1101111
+    alias jal  when rd == 1
+    alias j  when rd == 0
+
+
+instruction JALR  category=jump  requires=i  group=indirect_jump
+
+  form
+    operand   w   gpr:xlen  rd
+    operand   -   agen      rs1  displacement=imm
+    operand   rw  pc:xlen   hidden
+    encoding  imm[11:0] rs1 000 rd 1100111
+    alias ret  when rd == 0 & rs1 == 1 & imm == 0
+    alias jalr  when rd == 1 & imm == 0
+    alias jr  when rd == 0 & imm == 0
+    alias jr  when rd == 0
+    alias jalr  when rd == 1
+
+
+instruction BEQ  category=branch  requires=i  group=jump
+
+  form
+    operand   r    gpr:xlen  rs1
+    operand   r    gpr:xlen  rs2
+    operand   r    rel:i13   imm
+    operand   rw?  pc:xlen   hidden
+    encoding  imm[12|10:5] rs2 rs1 000 imm[4:1|11] 1100011
+    alias beqz  when rs2 == 0
+
+
+instruction BNE  category=branch  requires=i  group=jump
+
+  form
+    operand   r    gpr:xlen  rs1
+    operand   r    gpr:xlen  rs2
+    operand   r    rel:i13   imm
+    operand   rw?  pc:xlen   hidden
+    encoding  imm[12|10:5] rs2 rs1 001 imm[4:1|11] 1100011
+    alias bnez  when rs2 == 0
+
+
+instruction BLT  category=branch  requires=i  group=jump
+
+  form
+    operand   r    gpr:xlen  rs1
+    operand   r    gpr:xlen  rs2
+    operand   r    rel:i13   imm
+    operand   rw?  pc:xlen   hidden
+    encoding  imm[12|10:5] rs2 rs1 100 imm[4:1|11] 1100011
+    alias bltz  when rs2 == 0
+    alias bgtz  when rs1 == 0
+    accept bgt  operands=reg1,reg0,rel0
+
+
+instruction BGE  category=branch  requires=i  group=jump
+
+  form
+    operand   r    gpr:xlen  rs1
+    operand   r    gpr:xlen  rs2
+    operand   r    rel:i13   imm
+    operand   rw?  pc:xlen   hidden
+    encoding  imm[12|10:5] rs2 rs1 101 imm[4:1|11] 1100011
+    alias blez  when rs1 == 0
+    alias bgez  when rs2 == 0
+    accept ble  operands=reg1,reg0,rel0
+
+
+instruction BLTU  category=branch  requires=i  group=jump
+
+  form
+    operand   r    gpr:xlen  rs1
+    operand   r    gpr:xlen  rs2
+    operand   r    rel:i13   imm
+    operand   rw?  pc:xlen   hidden
+    encoding  imm[12|10:5] rs2 rs1 110 imm[4:1|11] 1100011
+    accept bgtu  operands=reg1,reg0,rel0
+
+
+instruction BGEU  category=branch  requires=i  group=jump
+
+  form
+    operand   r    gpr:xlen  rs1
+    operand   r    gpr:xlen  rs2
+    operand   r    rel:i13   imm
+    operand   rw?  pc:xlen   hidden
+    encoding  imm[12|10:5] rs2 rs1 111 imm[4:1|11] 1100011
+    accept bleu  operands=reg1,reg0,rel0
+
+
+instruction LB  category=load  requires=i  group=load
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  mem:i8    rs1  displacement=imm
+    encoding  imm[11:0] rs1 000 rd 0000011
+
+
+instruction LH  category=load  requires=i  group=load
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  mem:i16   rs1  displacement=imm
+    encoding  imm[11:0] rs1 001 rd 0000011
+
+
+instruction LW  category=load  requires=i  group=load
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  mem:i32   rs1  displacement=imm
+    encoding  imm[11:0] rs1 010 rd 0000011
+
+
+instruction LBU  category=load  requires=i  group=load
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  mem:u8    rs1  displacement=imm
+    encoding  imm[11:0] rs1 100 rd 0000011
+
+
+instruction LHU  category=load  requires=i  group=load
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  mem:u16   rs1  displacement=imm
+    encoding  imm[11:0] rs1 101 rd 0000011
+
+
+instruction SB  category=store  requires=i  group=store
+
+  form
+    operand   r  gpr:u8  rs2
+    operand   w  mem:u8  rs1  displacement=imm
+    encoding  imm[11:5] rs2 rs1 000 imm[4:0] 0100011
+
+
+instruction SH  category=store  requires=i  group=store
+
+  form
+    operand   r  gpr:u16  rs2
+    operand   w  mem:u16  rs1  displacement=imm
+    encoding  imm[11:5] rs2 rs1 001 imm[4:0] 0100011
+
+
+instruction SW  category=store  requires=i  group=store
+
+  form
+    operand   r  gpr:u32  rs2
+    operand   w  mem:u32  rs1  displacement=imm
+    encoding  imm[11:5] rs2 rs1 010 imm[4:0] 0100011
+
+
+instruction ADDI  category=arithmetic  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:i12   imm
+    encoding  imm[11:0] rs1 000 rd 0010011
+    alias nop  when rd == 0 & rs1 == 0 & imm == 0
+    alias li  when rs1 == 0
+    alias mv  when imm == 0
+    hint standard  when rd == 0 & (rs1 != 0 | imm != 0)
+
+
+instruction SLTI  category=compare  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:i12   imm
+    encoding  imm[11:0] rs1 010 rd 0010011
+    hint custom  when rd == 0
+
+
+instruction SLTIU  category=compare  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:i12   imm
+    encoding  imm[11:0] rs1 011 rd 0010011
+    alias seqz  when imm == 1
+    hint custom  when rd == 0
+
+
+instruction XORI  category=logic  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:i12   imm
+    encoding  imm[11:0] rs1 100 rd 0010011
+    alias not  when imm == 4095
+    hint standard  when rd == 0
+
+
+instruction ORI  category=logic  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:i12   imm
+    encoding  imm[11:0] rs1 110 rd 0010011  otherwise
+    hint standard  when rd == 0
+
+
+instruction ANDI  category=logic  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:i12   imm
+    encoding  imm[11:0] rs1 111 rd 0010011
+    alias zext.b  when imm == 255
+    hint standard  when rd == 0
+
+
+instruction ADD  category=arithmetic  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000000 rs2 rs1 000 rd 0110011  otherwise
+    hint standard  when rd == 0
+
+
+instruction SUB  category=arithmetic  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0100000 rs2 rs1 000 rd 0110011
+    alias neg  when rs1 == 0
+    hint standard  when rd == 0
+
+
+instruction SLL  category=shift  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000000 rs2 rs1 001 rd 0110011
+    hint standard  when rd == 0
+
+
+instruction SLT  category=compare  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000000 rs2 rs1 010 rd 0110011
+    alias sltz  when rs2 == 0
+    alias sgtz  when rs1 == 0
+    accept sgt  operands=reg0,reg2,reg1
+    hint custom  when rd == 0
+
+
+instruction SLTU  category=compare  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000000 rs2 rs1 011 rd 0110011
+    alias snez  when rs1 == 0
+    accept sgtu  operands=reg0,reg2,reg1
+    hint custom  when rd == 0
+
+
+instruction XOR  category=logic  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000000 rs2 rs1 100 rd 0110011
+    hint standard  when rd == 0
+
+
+instruction SRL  category=shift  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000000 rs2 rs1 101 rd 0110011
+    hint standard  when rd == 0
+
+
+instruction SRA  category=shift  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0100000 rs2 rs1 101 rd 0110011
+    hint standard  when rd == 0
+
+
+instruction OR  category=logic  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000000 rs2 rs1 110 rd 0110011
+    hint standard  when rd == 0
+
+
+instruction AND  category=logic  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000000 rs2 rs1 111 rd 0110011
+    hint standard  when rd == 0
+
+
+instruction FENCE  category=fence  requires=i
+
+  form
+    operand   r  imm:u4  pred
+    operand   r  imm:u4  succ
+    encoding  fm pred succ rs1 000 rd 0001111  otherwise
+    alias fence.tso  when succ == 3 & pred == 3 & fm == 8
+    hint standard  when fm == 0 & (pred == 0 | succ == 0) & (rd == 0 | rs1 == 0)
+
+
+instruction ECALL  category=system  requires=i  group=ecall
+
+  form
+    encoding  0000000 00000 00000 000 00000 1110011
+    accept scall
+
+
+instruction EBREAK  category=system  requires=i  group=ebreak
+
+  form
+    encoding  0000000 00001 00000 000 00000 1110011
+    accept sbreak
+
+
+instruction LWU  category=load  requires=i  group=load
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  mem:u32   rs1  displacement=imm
+    encoding  imm[11:0] rs1 110 rd 0000011  when rv64
+
+
+instruction LD  category=load  requires=i  group=load
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  mem:i64   rs1  displacement=imm
+    encoding  imm[11:0] rs1 011 rd 0000011  when rv64
+
+  form RV32  requires=zilsd
+    operand   w  gpr.pair:i64  rd
+    operand   r  mem:i64       rs1  displacement=imm
+    encoding  imm[11:0] rs1 011 rd 0000011
+
+
+instruction SD  category=store  requires=i  group=store
+
+  form
+    operand   r  gpr:xlen  rs2
+    operand   w  mem:u64   rs1  displacement=imm
+    encoding  imm[11:5] rs2 rs1 011 imm[4:0] 0100011  when rv64
+
+  form RV32  requires=zilsd
+    operand   r  gpr.pair:u64  rs2
+    operand   w  mem:u64       rs1  displacement=imm
+    encoding  imm[11:5] rs2 rs1 011 imm[4:0] 0100011
+
+
+instruction SLLI  category=shift  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u6    shamt
+    encoding  000000 shamt[5:0] rs1 001 rd 0010011  otherwise  rules=shift_amount
+    hint standard  when rd == 0 & rs1 == 0 & shamt == 31
+    hint custom  when rd == 0 & (rs1 != 0 | shamt != 31)
+
+
+instruction SRLI  category=shift  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u6    shamt
+    encoding  000000 shamt[5:0] rs1 101 rd 0010011  rules=shift_amount
+    hint custom  when rd == 0
+
+
+instruction SRAI  category=shift  requires=i
+
+  form
+    operand   w  gpr:xlen  rd
+    operand   r  gpr:xlen  rs1
+    operand   r  imm:u6    shamt
+    encoding  010000 shamt[5:0] rs1 101 rd 0010011  rules=shift_amount
+    hint standard  when rd == 0 & rs1 == 0 & shamt == 7
+    hint custom  when rd == 0 & (rs1 != 0 | shamt != 7)
+
+
+instruction ADDIW  category=arithmetic  requires=i
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:i32  rs1
+    operand   r  imm:i12  imm
+    encoding  imm[11:0] rs1 000 rd 0011011  when rv64
+    alias sext.w  when imm == 0
+    hint standard  when rd == 0
+
+
+instruction SLLIW  category=shift  requires=i
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:i32  rs1
+    operand   r  imm:u5   shamt
+    encoding  0000000 shamt[4:0] rs1 001 rd 0011011  when rv64
+    hint custom  when rd == 0
+
+
+instruction SRLIW  category=shift  requires=i
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:u32  rs1
+    operand   r  imm:u5   shamt
+    encoding  0000000 shamt[4:0] rs1 101 rd 0011011  when rv64
+    hint custom  when rd == 0
+
+
+instruction SRAIW  category=shift  requires=i
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:i32  rs1
+    operand   r  imm:u5   shamt
+    encoding  0100000 shamt[4:0] rs1 101 rd 0011011  when rv64
+    hint custom  when rd == 0
+
+
+instruction ADDW  category=arithmetic  requires=i
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:i32  rs1
+    operand   r  gpr:i32  rs2
+    encoding  0000000 rs2 rs1 000 rd 0111011  when rv64
+    hint standard  when rd == 0
+
+
+instruction SUBW  category=arithmetic  requires=i
+
+  form
+    operand   w  gpr:i32  rd
+    operand   r  gpr:i32  rs1
+    operand   r  gpr:i32  rs2
+    encoding  0100000 rs2 rs1 000 rd 0111011  when rv64
+    alias negw  when rs1 == 0
+    hint standard  when rd == 0
+
+
+instruction SLLW  category=shift  requires=i
+
+  form
+    operand   w  gpr:i32   rd
+    operand   r  gpr:i32   rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000000 rs2 rs1 001 rd 0111011  when rv64
+    hint standard  when rd == 0
+
+
+instruction SRLW  category=shift  requires=i
+
+  form
+    operand   w  gpr:i32   rd
+    operand   r  gpr:u32   rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0000000 rs2 rs1 101 rd 0111011  when rv64
+    hint standard  when rd == 0
+
+
+instruction SRAW  category=shift  requires=i
+
+  form
+    operand   w  gpr:i32   rd
+    operand   r  gpr:i32   rs1
+    operand   r  gpr:xlen  rs2
+    encoding  0100000 rs2 rs1 101 rd 0111011  when rv64
+    hint standard  when rd == 0
