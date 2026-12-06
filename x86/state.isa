@@ -702,6 +702,12 @@ access fp.sae  rw?
 access fp.knc  rw?
   when mvex_eh == 1 & mvex_sss >= 4 -> r
 
+access fp.knc.estimate  rw?
+  when mvex_eh == 1 & mvex_sss >= 4 -> -
+
+access fp.sae.rows  r?w?
+  when evex_b == 1 -> r?
+
 effect unchanged
 effect arithmetic              modified=CF,PF,AF,ZF,SF,OF  suppress=nf
 effect carry_arithmetic        modified=CF,PF,AF,ZF,SF,OF  tested=CF
@@ -824,6 +830,8 @@ effect set_alignment      one=AC
 effect clear_interrupt    modified=IF,VIF             tested=IOPL,VM
 effect set_interrupt      modified=IF,VIF             tested=IF,IOPL,VM,VIP
 
+effect test_virtual8086  tested=VM
+
 effect smm_return  modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM,AC,VIF,VIP,ID
 
 effect control_move  undefined=CF,PF,AF,ZF,SF,OF
@@ -877,11 +885,13 @@ mode compat         bitness=16,32  requires=longmode
 mode 64bit          bitness=64     requires=longmode
 mode emulation8080  bitness=16     requires=nec_emulation
 
+cause divide_error          number=0
 cause invalid_opcode        number=6   key=ud
 cause device_not_available  number=7
 cause general_protection    number=13  key=gp
 cause x87_floating_point    number=16
 cause alignment_check       number=17
+cause simd_floating_point   number=19
 
 group osxsave
   raise invalid_opcode  when cr4.OSXSAVE == 0

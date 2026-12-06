@@ -1,0 +1,96 @@
+function saturate_signed(wide, n) result(r)
+  bits(*), intent(in) :: wide
+  integer, intent(in) :: n
+  bits(n) :: r(lanes(wide))
+  r = trunc(wide, n)
+  r = merge(bits((1 << (n - 1)) - 1, n), r, wide sgt (1 << (n - 1)) - 1)
+  r = merge(bits(1 << (n - 1), n), r, wide slt -(1 << (n - 1)))
+end function
+
+function saturate_unsigned(wide, n) result(r)
+  bits(*), intent(in) :: wide
+  integer, intent(in) :: n
+  bits(n) :: r(lanes(wide))
+  r = trunc(wide, n)
+  r = merge(bits((1 << n) - 1, n), r, wide sgt (1 << n) - 1)
+  r = merge(bits(0, n), r, wide slt 0)
+end function
+
+function absolute_difference(x, y) result(r)
+  bits(*), intent(in) :: x, y
+  bits(width(x)) :: r(lanes(x))
+  r = merge(x - y, y - x, x uge y)
+end function
+
+function add_pairs(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x) >> 1)
+  bits(2 * width(x)) :: pair(lanes(x) >> 1)
+  pair = split(flat(x), 2 * width(x))
+  r = trunc(pair, width(x)) + trunc(pair >> width(x), width(x))
+end function
+
+function sum_of_differences(x, y) result(sum)
+  bits(32), intent(in) :: x, y
+  bits(16) :: sum
+  sum = flat(add_pairs(add_pairs(zext(absolute_difference(split(x, 8), split(y, 8)), 16))))
+end function
+
+function pair_members(a, b, which) result(r)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: which
+  bits(width(a)) :: r(lanes(a))
+  integer :: per, last, part, k
+  per = lanes(a)
+  last = 0
+  if (width(a) * lanes(a) > 128) then
+    per = lanes(a) >> 1
+    last = 1
+  end if
+  do part = 0, last
+    do k = 0, (per >> 1) - 1
+      r(part * per + k) = a(part * per + 2 * k + which)
+      r(part * per + (per >> 1) + k) = b(part * per + 2 * k + which)
+    end do
+  end do
+end function
+
+function packed_shift_count(x) result(n)
+  bits(*), intent(in) :: x
+  bits(64) :: n
+  if (width(x) == 8) then
+    n = zext(x, 64)
+  else
+    n = trunc(flat(x), 64)
+  end if
+end function
+
+function funnel_left(high, low, count) result(r)
+  bits(*), intent(in) :: high, low, count
+  bits(width(high)) :: r(lanes(high))
+  r = trunc((((zext(high, 2 * width(high)) << width(high)) | zext(low, 2 * width(high))) << count) >> width(high), width(high))
+end function
+
+function funnel_right(high, low, count) result(r)
+  bits(*), intent(in) :: high, low, count
+  bits(width(high)) :: r(lanes(high))
+  r = trunc(((zext(high, 2 * width(high)) << width(high)) | zext(low, 2 * width(high))) >> count, width(high))
+end function
+
+function ternary_logic(a, b, c, table) result(r)
+  bits(*), intent(in) :: a, b, c
+  bits(8), intent(in) :: table
+  bits(width(a)) :: r(lanes(a))
+  r = ((sext(table[0], width(a)) & ~a & ~b & ~c) | (sext(table[1], width(a)) & ~a & ~b & c) |
+       (sext(table[2], width(a)) & ~a & b & ~c) | (sext(table[3], width(a)) & ~a & b & c) |
+       (sext(table[4], width(a)) & a & ~b & ~c) | (sext(table[5], width(a)) & a & ~b & c) |
+       (sext(table[6], width(a)) & a & b & ~c) | (sext(table[7], width(a)) & a & b & c))
+end function
+
+function reverse_bits_in_bytes(x) result(r)
+  bits(*), intent(in) :: x
+  bits(8) :: r(lanes(x))
+  r = ((x & 0xF0) >> 4) | ((x & 0x0F) << 4)
+  r = ((r & 0xCC) >> 2) | ((r & 0x33) << 2)
+  r = ((r & 0xAA) >> 1) | ((r & 0x55) << 1)
+end function

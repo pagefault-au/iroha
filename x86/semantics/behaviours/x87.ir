@@ -1,0 +1,213 @@
+behaviour x87_code(old) result(c)
+  bits(1), intent(in) :: old
+  bits(1) :: c
+  select chip
+  case (nehalem)
+    c = old
+  case (amd_zenplus)
+    c = old
+  case default
+    c = undefined
+  end select
+end behaviour
+
+behaviour x87_clear_code(old) result(c)
+  bits(1), intent(in) :: old
+  bits(1) :: c
+  select chip
+  case (goldmont & !goldmont_plus)
+    c = old
+  case default
+    c = undefined
+  end select
+end behaviour
+
+behaviour x87_status_store_code(old) result(c)
+  bits(1), intent(in) :: old
+  bits(1) :: c
+  select chip
+  case (nehalem)
+    c = old
+  case (amd_zenplus)
+    c = old
+  case (goldmont & !goldmont_plus)
+    c = old
+  case default
+    c = undefined
+  end select
+end behaviour
+
+behaviour x87_control_code(old) result(c)
+  bits(1), intent(in) :: old
+  bits(1) :: c
+  select chip
+  case default
+    c = undefined
+  end select
+end behaviour
+
+behaviour x87_wrapped(r) result(v)
+  bits(80), intent(in) :: r
+  bits(80) :: v
+  select chip
+  case default
+    v = undefined
+  end select
+end behaviour
+
+behaviour x87_packed_invalid(x, weighted) result(v)
+  bits(80), intent(in) :: x, weighted
+  bits(80) :: v
+  select chip
+  case (goldmont & !goldmont_plus)
+    v = weighted
+  case default
+    v = undefined
+  end select
+end behaviour
+
+behaviour x87_partial_code(old) result(c)
+  bits(1), intent(in) :: old
+  bits(1) :: c
+  select chip
+  case (nehalem)
+    c = 0
+  case (goldmont & !goldmont_plus)
+    c = 0
+  case (amd)
+    c = 0
+  case default
+    c = undefined
+  end select
+end behaviour
+
+behaviour x87_unreduced_code(old) result(c)
+  bits(1), intent(in) :: old
+  bits(1) :: c
+  select chip
+  case (nehalem)
+    c = old
+  case (amd_zenplus)
+    c = old
+  case (goldmont & !goldmont_plus)
+    c = old
+  case default
+    c = undefined
+  end select
+end behaviour
+
+behaviour x87_flag_compare_c1(old) result(c)
+  bits(1), intent(in) :: old
+  bits(1) :: c
+  select chip
+  case (nehalem)
+    c = old
+  case (amd)
+    c = old
+  case default
+    c = 0
+  end select
+end behaviour
+
+behaviour x87_sine(x) result(v)
+  bits(80), intent(in) :: x
+  bits(80) :: v
+  select chip
+  case default
+    v = undefined
+  end select
+end behaviour
+
+behaviour x87_cosine(x) result(v)
+  bits(80), intent(in) :: x
+  bits(80) :: v
+  select chip
+  case default
+    v = undefined
+  end select
+end behaviour
+
+behaviour x87_tangent(x) result(v)
+  bits(80), intent(in) :: x
+  bits(80) :: v
+  select chip
+  case default
+    v = undefined
+  end select
+end behaviour
+
+behaviour x87_arctangent(y, x) result(v)
+  bits(80), intent(in) :: y, x
+  bits(80) :: v
+  select chip
+  case default
+    v = undefined
+  end select
+end behaviour
+
+behaviour x87_log2_times(y, x) result(v)
+  bits(80), intent(in) :: y, x
+  bits(80) :: v
+  select chip
+  case default
+    v = undefined
+  end select
+end behaviour
+
+behaviour x87_log2_plus_one_times(y, x) result(v)
+  bits(80), intent(in) :: y, x
+  bits(80) :: v
+  select chip
+  case default
+    v = undefined
+  end select
+end behaviour
+
+behaviour x87_exp2_minus_one(x) result(v)
+  bits(80), intent(in) :: x
+  bits(80) :: v
+  select chip
+  case default
+    v = undefined
+  end select
+end behaviour
+
+behaviour x87_transcendental_c1(old) result(c)
+  bits(1), intent(in) :: old
+  bits(1) :: c
+  select chip
+  case default
+    c = undefined
+  end select
+end behaviour
+
+behaviour x87_transcendental_inexact() result(p)
+  bits(1) :: p
+  select chip
+  case default
+    p = undefined
+  end select
+end behaviour
+
+behaviour x87_reserved_precision() result(wide)
+  bits(1) :: wide
+  select chip
+  case default
+    wide = undefined
+  end select
+end behaviour
+
+behaviour x87_partial_step(d) result(n)
+  bits(16), intent(in) :: d
+  bits(6) :: n
+  select chip
+  case (nehalem)
+    n = cat(bits(1, 1), d[4:0])
+  case (goldmont & !goldmont_plus)
+    n = cat(bits(1, 1), d[4:0])
+  case (amd)
+    n = cat(bits(1, 1), d[4:0])
+  case default
+    n = undefined
+  end select
+end behaviour

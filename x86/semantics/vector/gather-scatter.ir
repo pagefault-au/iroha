@@ -1,0 +1,47 @@
+instruction VGATHERDPS, VGATHERDPD, VGATHERQPS, VGATHERQPD, VPGATHERDD, VPGATHERDQ, VPGATHERQD, VPGATHERQQ forms *_AVX512_VL*
+  bits(1) :: none
+  integer :: i
+  none = trunc(operand.aaa, lanes(operand.reg)) == 0
+  do i = 0, lanes(operand.reg) - 1
+    if (operand.aaa[i]) then
+      operand.reg(i) = mem(mem0%segment, mem0%address(i), width(operand.reg) >> 3)
+      operand.aaa[i] = 0
+      commit
+    end if
+  end do
+  operand.aaa = 0
+  if (none) operand.reg(0) = operand.reg(0)
+end instruction
+
+instruction VGATHERDPS, VGATHERDPD, VGATHERQPS, VGATHERQPD, VPGATHERDD, VPGATHERDQ, VPGATHERQD, VPGATHERQQ forms *_?MMi??_VL*
+  bits(width(operand.vvvv)) :: chosen(lanes(operand.vvvv))
+  bits(1) :: none
+  integer :: i
+  none = sign_bits(operand.vvvv) == 0
+  do i = 0, lanes(operand.vvvv) - 1
+    chosen(i) = sext(operand.vvvv(i)[width(operand.vvvv) - 1], width(operand.vvvv))
+  end do
+  operand.vvvv = chosen
+  commit
+  do i = 0, lanes(operand.reg) - 1
+    if (chosen(i)[0]) operand.reg(i) = mem(mem0%segment, mem0%address(i), width(operand.reg) >> 3)
+    operand.vvvv(i) = 0
+    commit
+  end do
+  if (none) operand.reg(0) = operand.reg(0)
+end instruction
+
+instruction VSCATTERDPS, VSCATTERDPD, VSCATTERQPS, VSCATTERQPD, VPSCATTERDD, VPSCATTERDQ, VPSCATTERQD, VPSCATTERQQ forms *_AVX512_VL*
+  integer :: i
+  do i = 0, lanes(operand.reg) - 1
+    if (operand.aaa[i]) then
+      mem(mem0%segment, mem0%address(i), width(operand.reg) >> 3) = operand.reg(i)
+      operand.aaa[i] = 0
+      commit
+    end if
+  end do
+  operand.aaa = 0
+end instruction
+
+instruction VGATHERPF0DPS, VGATHERPF0DPD, VGATHERPF0QPS, VGATHERPF0QPD, VGATHERPF1DPS, VGATHERPF1DPD, VGATHERPF1QPS, VGATHERPF1QPD, VSCATTERPF0DPS, VSCATTERPF0DPD, VSCATTERPF0QPS, VSCATTERPF0QPD, VSCATTERPF1DPS, VSCATTERPF1DPD, VSCATTERPF1QPS, VSCATTERPF1QPD forms *_AVX512PF_*
+end instruction

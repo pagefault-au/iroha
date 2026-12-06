@@ -1,0 +1,31 @@
+instruction INSB, INSW, INSD
+  mem0 = port(reg1, width(mem0) >> 3)
+  reg0 = string_next(reg0, width(mem0))
+end instruction
+
+instruction REP_INSB, REP_INSW, REP_INSD
+  bits(width(reg2)) :: left
+  if (reg2 != 0) then
+    left = reg2 - 1
+    mem0 = port(reg1, width(mem0) >> 3)
+    reg0 = string_next(reg0, width(mem0))
+    reg2 = left
+    if (left != 0) repeat
+  end if
+end instruction
+
+instruction OUTSB, OUTSW, OUTSD
+  port(reg0, width(mem0) >> 3) = mem0
+  reg1 = string_next(reg1, width(mem0))
+end instruction
+
+instruction REP_OUTSB, REP_OUTSW, REP_OUTSD
+  bits(width(reg2)) :: left
+  if (reg2 != 0) then
+    left = reg2 - 1
+    port(reg0, width(mem0) >> 3) = mem0
+    reg1 = string_next(reg1, width(mem0))
+    reg2 = left
+    if (left != 0) repeat
+  end if
+end instruction

@@ -1,0 +1,182 @@
+instruction SHA1RNDS4
+  bits(32) :: state(4), words(4), r(4)
+  bits(32) :: v(5)
+  bits(2) :: quarter
+  integer :: i
+  state = src(0)
+  words = src(1)
+  quarter = src(2)[1:0]
+  v(0) = state(3)
+  v(1) = state(2)
+  v(2) = state(1)
+  v(3) = state(0)
+  v(4) = 0
+  do i = 0, 3
+    v = sha1_round(v, quarter, words(3 - i))
+  end do
+  r(3) = v(0)
+  r(2) = v(1)
+  r(1) = v(2)
+  r(0) = v(3)
+  dst(0) = r
+end instruction
+
+instruction SHA1NEXTE
+  bits(32) :: state(4), r(4)
+  state = src(0)
+  r = src(1)
+  r(3) = r(3) + rol(state(3), 30)
+  dst(0) = r
+end instruction
+
+instruction SHA1MSG1
+  bits(32) :: a(4), b(4), r(4)
+  a = src(0)
+  b = src(1)
+  r(3) = a(1) ^ a(3)
+  r(2) = a(0) ^ a(2)
+  r(1) = b(3) ^ a(1)
+  r(0) = b(2) ^ a(0)
+  dst(0) = r
+end instruction
+
+instruction SHA1MSG2
+  bits(32) :: a(4), b(4), r(4)
+  a = src(0)
+  b = src(1)
+  r(3) = rol(a(3) ^ b(2), 1)
+  r(2) = rol(a(2) ^ b(1), 1)
+  r(1) = rol(a(1) ^ b(0), 1)
+  r(0) = rol(a(0) ^ r(3), 1)
+  dst(0) = r
+end instruction
+
+instruction SHA256MSG1, VSHA512MSG1
+  bits(width(dst(0))) :: a(4), r(4)
+  integer :: i
+  a = src(0)
+  do i = 0, 2
+    r(i) = a(i) + sha2_sigma0(a(i + 1))
+  end do
+  r(3) = a(3) + sha2_sigma0(block_of(src(1), 0)[width(dst(0)) - 1 : 0])
+  dst(0) = r
+end instruction
+
+instruction SHA256MSG2, VSHA512MSG2
+  bits(width(dst(0))) :: a(4), b(4), r(4)
+  a = src(0)
+  b = src(1)
+  r(0) = a(0) + sha2_sigma1(b(2))
+  r(1) = a(1) + sha2_sigma1(b(3))
+  r(2) = a(2) + sha2_sigma1(r(0))
+  r(3) = a(3) + sha2_sigma1(r(1))
+  dst(0) = r
+end instruction
+
+instruction SHA256RNDS2, VSHA512RNDS2
+  bits(width(dst(0))) :: old(4), new(4), r(4)
+  bits(width(dst(0))) :: v(8)
+  integer :: i
+  old = src(0)
+  new = src(1)
+  v(0) = new(3)
+  v(1) = new(2)
+  v(2) = old(3)
+  v(3) = old(2)
+  v(4) = new(1)
+  v(5) = new(0)
+  v(6) = old(1)
+  v(7) = old(0)
+  do i = 0, 1
+    v = sha2_round(v, flat(src(2))[width(dst(0)) * i + width(dst(0)) - 1 : width(dst(0)) * i])
+  end do
+  r(3) = v(0)
+  r(2) = v(1)
+  r(1) = v(4)
+  r(0) = v(5)
+  dst(0) = r
+end instruction
+
+instruction VSM3MSG1
+  bits(32) :: a(4), b(4), c(4), r(4)
+  integer :: i
+  a = src(0)
+  b = src(1)
+  c = src(2)
+  do i = 0, 2
+    r(i) = sm3_p1(a(i) ^ c(i) ^ rol(b(i), 15))
+  end do
+  r(3) = sm3_p1(a(3) ^ c(3))
+  dst(0) = r
+end instruction
+
+instruction VSM3MSG2
+  bits(32) :: a(4), b(4), c(4), r(4)
+  integer :: i
+  a = src(0)
+  b = src(1)
+  c = src(2)
+  do i = 0, 3
+    r(i) = rol(b(i), 7) ^ c(i) ^ a(i)
+  end do
+  r(3) = r(3) ^ sm3_p1(rol(r(0), 15))
+  dst(0) = r
+end instruction
+
+instruction VSM3RNDS2
+  bits(32) :: old(4), new(4), w(4), r(4)
+  bits(32) :: v(8), t
+  bits(6) :: round
+  bits(1) :: late
+  integer :: i
+  old = src(0)
+  new = src(1)
+  w = src(2)
+  round = src(3)[5:0] & 0x3e
+  late = round uge 16
+  v(0) = new(3)
+  v(1) = new(2)
+  v(2) = rol(old(3), 9)
+  v(3) = rol(old(2), 9)
+  v(4) = new(1)
+  v(5) = new(0)
+  v(6) = rol(old(1), 19)
+  v(7) = rol(old(0), 19)
+  t = rol(sm3_constant(late), round)
+  do i = 0, 1
+    v = sm3_round(v, late, rol(t, i), w(i), w(i + 2))
+  end do
+  r(3) = v(0)
+  r(2) = v(1)
+  r(1) = v(4)
+  r(0) = v(5)
+  dst(0) = r
+end instruction
+
+instruction VSM4RNDS4
+  bits(32) :: x(lanes(dst(0))), key(lanes(dst(0))), r(lanes(dst(0)))
+  integer :: k
+  x = src(0)
+  key = src(1)
+  do k = 0, (lanes(dst(0)) >> 2) - 1
+    r(4 * k) = sm4_round(x(4 * k), x(4 * k + 1), x(4 * k + 2), x(4 * k + 3), key(4 * k))
+    r(4 * k + 1) = sm4_round(x(4 * k + 1), x(4 * k + 2), x(4 * k + 3), r(4 * k), key(4 * k + 1))
+    r(4 * k + 2) = sm4_round(x(4 * k + 2), x(4 * k + 3), r(4 * k), r(4 * k + 1), key(4 * k + 2))
+    r(4 * k + 3) = sm4_round(x(4 * k + 3), r(4 * k), r(4 * k + 1), r(4 * k + 2), key(4 * k + 3))
+  end do
+  dst(0) = r
+end instruction
+
+instruction VSM4KEY4
+  bits(32) :: x(lanes(dst(0))), key(lanes(dst(0))), r(lanes(dst(0)))
+  integer :: k
+  x = src(0)
+  key = src(1)
+  do k = 0, (lanes(dst(0)) >> 2) - 1
+    r(4 * k) = sm4_key_round(x(4 * k), x(4 * k + 1), x(4 * k + 2), x(4 * k + 3), key(4 * k))
+    r(4 * k + 1) = sm4_key_round(x(4 * k + 1), x(4 * k + 2), x(4 * k + 3), r(4 * k), key(4 * k + 1))
+    r(4 * k + 2) = sm4_key_round(x(4 * k + 2), x(4 * k + 3), r(4 * k), r(4 * k + 1), key(4 * k + 2))
+    r(4 * k + 3) = sm4_key_round(x(4 * k + 3), r(4 * k), r(4 * k + 1), r(4 * k + 2), key(4 * k + 3))
+  end do
+  dst(0) = r
+end instruction

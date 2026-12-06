@@ -1,0 +1,390 @@
+instruction I8080_MOV, I8080_MVI, I8080_LXI, I8080_LDA, I8080_STA, I8080_LHLD, I8080_SHLD, I8080_LDAX, I8080_STAX
+  dst(0) = src(0)
+end instruction
+
+instruction I8080_XCHG
+  bits(16) :: first
+  first = src(0)
+  dst(0) = src(1)
+  dst(1) = first
+end instruction
+
+instruction I8080_ADD, I8080_ADI
+  call emulation_flags_add(src(0), src(1), 0)
+  dst(0) = src(0) + src(1)
+end instruction
+
+instruction I8080_ADC, I8080_ACI
+  bits(1) :: carry
+  carry = CF
+  call emulation_flags_add(src(0), src(1), carry)
+  dst(0) = src(0) + src(1) + zext(carry, 8)
+end instruction
+
+instruction I8080_SUB, I8080_SUI
+  call emulation_flags_subtract(src(0), src(1), 0)
+  dst(0) = src(0) - src(1)
+end instruction
+
+instruction I8080_SBB, I8080_SBI
+  bits(1) :: borrow
+  borrow = CF
+  call emulation_flags_subtract(src(0), src(1), borrow)
+  dst(0) = src(0) - src(1) - zext(borrow, 8)
+end instruction
+
+instruction I8080_CMP, I8080_CPI
+  call emulation_flags_subtract(src(0), src(1), 0)
+end instruction
+
+instruction I8080_ANA
+  CF = 0
+  AF = (src(0) | src(1))[3]
+  call flags_result(src(0) & src(1))
+  dst(0) = src(0) & src(1)
+end instruction
+
+instruction I8080_ANI
+  CF = 0
+  AF = 0
+  call flags_result(src(0) & src(1))
+  dst(0) = src(0) & src(1)
+end instruction
+
+instruction I8080_XRA, I8080_XRI
+  CF = 0
+  AF = 0
+  call flags_result(src(0) ^ src(1))
+  dst(0) = src(0) ^ src(1)
+end instruction
+
+instruction I8080_ORA, I8080_ORI
+  CF = 0
+  AF = 0
+  call flags_result(src(0) | src(1))
+  dst(0) = src(0) | src(1)
+end instruction
+
+instruction I8080_INR
+  bits(8) :: r
+  r = src(0) + 1
+  AF = src(0)[3:0] == 15
+  call flags_result(r)
+  dst(0) = r
+end instruction
+
+instruction I8080_DCR
+  bits(8) :: r
+  r = src(0) - 1
+  AF = src(0)[3:0] != 0
+  call flags_result(r)
+  dst(0) = r
+end instruction
+
+instruction I8080_INX
+  dst(0) = src(0) + 1
+end instruction
+
+instruction I8080_DCX
+  dst(0) = src(0) - 1
+end instruction
+
+instruction I8080_DAD forms I8080_DAD_B, I8080_DAD_D, I8080_DAD_SP
+  bits(17) :: sum
+  sum = zext(src(0), 17) + zext(src(1), 17)
+  CF = sum[16]
+  dst(0) = sum[15:0]
+end instruction
+
+instruction I8080_DAD forms I8080_DAD_H
+  CF = src(0)[15]
+  dst(0) = src(0) << 1
+end instruction
+
+instruction I8080_DAA
+  bits(8) :: a, r
+  bits(1) :: lower, upper
+  a = src(0)
+  lower = (a[3:0] ugt 9) | AF
+  upper = (a[7:4] ugt 9) | CF | ((a[7:4] == 9) & (a[3:0] ugt 9))
+  r = a
+  if (lower) r = r + 0x06
+  if (upper) r = r + 0x60
+  CF = upper
+  AF = a[3:0] ugt 9
+  call flags_result(r)
+  dst(0) = r
+end instruction
+
+instruction I8080_RLC
+  CF = src(0)[7]
+  dst(0) = rol(src(0), 1)
+end instruction
+
+instruction I8080_RRC
+  CF = src(0)[0]
+  dst(0) = ror(src(0), 1)
+end instruction
+
+instruction I8080_RAL
+  bits(1) :: carry
+  carry = CF
+  CF = src(0)[7]
+  dst(0) = cat(src(0)[6:0], carry)
+end instruction
+
+instruction I8080_RAR
+  bits(1) :: carry
+  carry = CF
+  CF = src(0)[0]
+  dst(0) = cat(carry, src(0)[7:1])
+end instruction
+
+instruction I8080_CMA
+  dst(0) = ~src(0)
+end instruction
+
+instruction I8080_STC
+  CF = 1
+end instruction
+
+instruction I8080_CMC
+  CF = ~CF
+end instruction
+
+instruction I8080_JMP
+  dst(0) = zext(abs0, 64)
+end instruction
+
+instruction I8080_JNZ
+  if (ZF == 0) dst(0) = zext(abs0, 64)
+end instruction
+
+instruction I8080_JZ
+  if (ZF == 1) dst(0) = zext(abs0, 64)
+end instruction
+
+instruction I8080_JNC
+  if (CF == 0) dst(0) = zext(abs0, 64)
+end instruction
+
+instruction I8080_JC
+  if (CF == 1) dst(0) = zext(abs0, 64)
+end instruction
+
+instruction I8080_JPO
+  if (PF == 0) dst(0) = zext(abs0, 64)
+end instruction
+
+instruction I8080_JPE
+  if (PF == 1) dst(0) = zext(abs0, 64)
+end instruction
+
+instruction I8080_JP
+  if (SF == 0) dst(0) = zext(abs0, 64)
+end instruction
+
+instruction I8080_JM
+  if (SF == 1) dst(0) = zext(abs0, 64)
+end instruction
+
+instruction I8080_PCHL
+  dst(0) = zext(src(0), 64)
+end instruction
+
+instruction I8080_CALL
+  call emulation_push(mem0%segment, reg1, reg0[15:0])
+  reg1 = reg1 - 2
+  reg0 = zext(abs0, 64)
+end instruction
+
+instruction I8080_CNZ
+  if (ZF == 0) then
+    call emulation_push(mem0%segment, reg1, reg0[15:0])
+    reg1 = reg1 - 2
+    reg0 = zext(abs0, 64)
+  end if
+end instruction
+
+instruction I8080_CZ
+  if (ZF == 1) then
+    call emulation_push(mem0%segment, reg1, reg0[15:0])
+    reg1 = reg1 - 2
+    reg0 = zext(abs0, 64)
+  end if
+end instruction
+
+instruction I8080_CNC
+  if (CF == 0) then
+    call emulation_push(mem0%segment, reg1, reg0[15:0])
+    reg1 = reg1 - 2
+    reg0 = zext(abs0, 64)
+  end if
+end instruction
+
+instruction I8080_CC
+  if (CF == 1) then
+    call emulation_push(mem0%segment, reg1, reg0[15:0])
+    reg1 = reg1 - 2
+    reg0 = zext(abs0, 64)
+  end if
+end instruction
+
+instruction I8080_CPO
+  if (PF == 0) then
+    call emulation_push(mem0%segment, reg1, reg0[15:0])
+    reg1 = reg1 - 2
+    reg0 = zext(abs0, 64)
+  end if
+end instruction
+
+instruction I8080_CPE
+  if (PF == 1) then
+    call emulation_push(mem0%segment, reg1, reg0[15:0])
+    reg1 = reg1 - 2
+    reg0 = zext(abs0, 64)
+  end if
+end instruction
+
+instruction I8080_CP
+  if (SF == 0) then
+    call emulation_push(mem0%segment, reg1, reg0[15:0])
+    reg1 = reg1 - 2
+    reg0 = zext(abs0, 64)
+  end if
+end instruction
+
+instruction I8080_CM
+  if (SF == 1) then
+    call emulation_push(mem0%segment, reg1, reg0[15:0])
+    reg1 = reg1 - 2
+    reg0 = zext(abs0, 64)
+  end if
+end instruction
+
+instruction I8080_RET
+  reg0 = zext(mem0, 64)
+  reg1 = reg1 + 2
+end instruction
+
+instruction I8080_RNZ
+  if (ZF == 0) then
+    reg0 = zext(mem0, 64)
+    reg1 = reg1 + 2
+  end if
+end instruction
+
+instruction I8080_RZ
+  if (ZF == 1) then
+    reg0 = zext(mem0, 64)
+    reg1 = reg1 + 2
+  end if
+end instruction
+
+instruction I8080_RNC
+  if (CF == 0) then
+    reg0 = zext(mem0, 64)
+    reg1 = reg1 + 2
+  end if
+end instruction
+
+instruction I8080_RC
+  if (CF == 1) then
+    reg0 = zext(mem0, 64)
+    reg1 = reg1 + 2
+  end if
+end instruction
+
+instruction I8080_RPO
+  if (PF == 0) then
+    reg0 = zext(mem0, 64)
+    reg1 = reg1 + 2
+  end if
+end instruction
+
+instruction I8080_RPE
+  if (PF == 1) then
+    reg0 = zext(mem0, 64)
+    reg1 = reg1 + 2
+  end if
+end instruction
+
+instruction I8080_RP
+  if (SF == 0) then
+    reg0 = zext(mem0, 64)
+    reg1 = reg1 + 2
+  end if
+end instruction
+
+instruction I8080_RM
+  if (SF == 1) then
+    reg0 = zext(mem0, 64)
+    reg1 = reg1 + 2
+  end if
+end instruction
+
+instruction I8080_RST
+  use decode, only: opcode
+  call emulation_push(mem0%segment, reg1, reg0[15:0])
+  reg1 = reg1 - 2
+  reg0 = zext(bits(opcode, 8) & 0x38, 64)
+end instruction
+
+instruction I8080_PUSH forms I8080_PUSH_B, I8080_PUSH_D, I8080_PUSH_H
+  call emulation_push(mem0%segment, reg1, reg0)
+  reg1 = reg1 - 2
+end instruction
+
+instruction I8080_PUSH forms I8080_PUSH_PSW
+  call emulation_push(mem0%segment, reg1, cat(reg0, SF, ZF, bits(0, 1), AF, bits(0, 1), PF, bits(1, 1), CF))
+  reg1 = reg1 - 2
+end instruction
+
+instruction I8080_POP forms I8080_POP_B, I8080_POP_D, I8080_POP_H
+  reg0 = mem0
+  reg1 = reg1 + 2
+end instruction
+
+instruction I8080_POP forms I8080_POP_PSW
+  CF = mem0[0]
+  PF = mem0[2]
+  AF = mem0[4]
+  ZF = mem0[6]
+  SF = mem0[7]
+  reg0 = mem0[15:8]
+  reg1 = reg1 + 2
+end instruction
+
+instruction I8080_XTHL
+  bits(16) :: top
+  top = mem0
+  mem0 = reg0
+  reg0 = top
+end instruction
+
+instruction I8080_SPHL
+  dst(0) = src(0)
+end instruction
+
+instruction I8080_IN
+  dst(0) = port(zext(imm0, 16), 1)
+end instruction
+
+instruction I8080_OUT
+  port(zext(imm0, 16), 1) = reg0
+end instruction
+
+instruction I8080_EI
+  IF = 1
+end instruction
+
+instruction I8080_DI
+  IF = 0
+end instruction
+
+instruction I8080_HLT
+  CPU.HALTED = 1
+end instruction
+
+instruction I8080_NOP
+end instruction

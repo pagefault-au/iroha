@@ -1,0 +1,35 @@
+instruction MRET
+  bits(2) :: mode
+  bits(1) :: virtual, expected, enable
+  mode = mstatus.MPP
+  virtual = mstatus.MPV & (mode != 3)
+  expected = mstatus.MPELP
+  enable = mstatus.MPIE
+  mstatus.MIE = enable
+  mstatus.MPIE = 1
+  mstatus.MPP = least_privileged_mode()
+  mstatus.MPV = 0
+  mstatus.MPELP = 0
+  mstatus.MDT = 0
+  call clear_lower_double_trap(mode, virtual)
+  call resume(mode, virtual, expected)
+  if (mode != 3) V = virtual
+  call return_to(mepc, dst(0))
+end instruction
+
+instruction WFI
+end instruction
+
+instruction MNRET
+  bits(2) :: mode
+  bits(1) :: virtual, expected
+  mode = mnstatus.MNPP
+  virtual = mnstatus.MNPV & (mode != 3)
+  expected = mnstatus.MNPELP
+  mnstatus.NMIE = 1
+  if (mode != 3) mstatus.MDT = 0
+  call clear_lower_double_trap(mode, virtual)
+  call resume(mode, virtual, expected)
+  if (mode != 3) V = virtual
+  call return_to(mnepc, dst(0))
+end instruction

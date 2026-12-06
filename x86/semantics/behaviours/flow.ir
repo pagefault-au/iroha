@@ -1,0 +1,142 @@
+behaviour pushed_stack_pointer(before, after) result(value)
+  bits(*), intent(in) :: before, after
+  bits(width(before)) :: value
+  select chip
+  case (!i286real)
+    value = after
+  case default
+    value = before
+  end select
+end behaviour
+
+behaviour segment_push_narrow() result(narrow)
+  bits(1) :: narrow
+  select chip
+  case (i386ex)
+    narrow = 1
+  case default
+    narrow = undefined
+  end select
+end behaviour
+
+behaviour popped_pointer_upper() result(loaded)
+  bits(1) :: loaded
+  select chip
+  case (i386ex)
+    loaded = 1
+  case default
+    loaded = 0
+  end select
+end behaviour
+
+behaviour ascii_adjust_high(joined, apart) result(r)
+  bits(8), intent(in) :: joined, apart
+  bits(8) :: r
+  select chip
+  case (!i286real)
+    r = apart
+  case default
+    r = joined
+  end select
+end behaviour
+
+behaviour decimal_adjust_limit(auxiliary) result(limit)
+  bits(1), intent(in) :: auxiliary
+  bits(8) :: limit
+  select chip
+  case (i8086 | nec_v20)
+    limit = merge(bits(0x9F, 8), bits(0x99, 8), auxiliary)
+  case default
+    limit = 0x99
+  end select
+end behaviour
+
+behaviour decimal_low_borrow(borrow) result(carry)
+  bits(1), intent(in) :: borrow
+  bits(1) :: carry
+  select chip
+  case (i8086 | nec_v20)
+    carry = 0
+  case default
+    carry = borrow
+  end select
+end behaviour
+
+behaviour ascii_adjust_base(stated) result(base)
+  bits(8), intent(in) :: stated
+  bits(8) :: base
+  select chip
+  case (nec_v20)
+    base = 10
+  case default
+    base = stated
+  end select
+end behaviour
+
+behaviour decimal_open_flag(computed) result(flag)
+  bits(1), intent(in) :: computed
+  bits(1) :: flag
+  select chip
+  case (i8086 | nec_v20 | i80286 | i386ex)
+    flag = computed
+  case default
+    flag = undefined
+  end select
+end behaviour
+
+behaviour ascii_adjust_overflow(overflow, carry) result(flag)
+  bits(1), intent(in) :: overflow, carry
+  bits(1) :: flag
+  select chip
+  case (i80286)
+    flag = carry
+  case (i8086 | nec_v20 | i386ex)
+    flag = overflow
+  case default
+    flag = undefined
+  end select
+end behaviour
+
+behaviour ascii_adjust_zero_quotient() result(completes)
+  bits(1) :: completes
+  select chip
+  case (nec_v20)
+    completes = 1
+  case default
+    completes = 0
+  end select
+end behaviour
+
+behaviour ascii_adjust_fault_flags() result(written)
+  bits(1) :: written
+  select chip
+  case (i8086 | i80286 | i386ex)
+    written = 1
+  case default
+    written = 0
+  end select
+end behaviour
+
+behaviour ascii_adjust_fault_value(low) result(value)
+  bits(8), intent(in) :: low
+  bits(8) :: value
+  select chip
+  case (i8086)
+    value = 0
+  case (i80286 | i386ex)
+    value = low >> 1
+  case default
+    value = undefined
+  end select
+end behaviour
+
+behaviour system_flags_kept(protected) result(kept)
+  bits(1), intent(in) :: protected
+  bits(1) :: kept
+  select chip
+  case (i286 & !i386)
+    kept = ~protected
+  case default
+    kept = 0
+  end select
+end behaviour

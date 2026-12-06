@@ -1,0 +1,271 @@
+subroutine bit_test_flags(value, selected)
+  bits(*), intent(in) :: value
+  bits(1), intent(in) :: selected
+  CF = selected
+  PF = bit_test_flag(PF, value, selected)
+  AF = bit_test_flag(AF, value, selected)
+  SF = bit_test_flag(SF, value, selected)
+  OF = bit_test_flag(OF, value, selected)
+  ZF = bit_test_zf(ZF, value, selected)
+end subroutine
+
+function bit_string_address(base, offset) result(address)
+  bits(*), intent(in) :: base, offset
+  bits(width(base)) :: address, bytes
+  bits(width(offset)) :: whole
+  whole = sar(offset, 3) & ~bits((width(offset) >> 3) - 1, width(offset))
+  call fit_signed(whole, bytes)
+  address = base + bytes
+end function
+
+instruction BT forms BT_GPRv_*, BT_MEMv_IMMb
+  bits(width(src(0))) :: a
+  a = src(0)
+  call bit_test_flags(a, (a >> (src(1) & (width(src(0)) - 1)))[0])
+end instruction
+
+instruction BT forms BT_MEMv_GPRv
+  bits(width(reg0)) :: word
+  word = mem(mem0%segment, bit_string_address(mem0%address, reg0), width(reg0) >> 3)
+  call bit_test_flags(word, (word >> (reg0 & (width(reg0) - 1)))[0])
+end instruction
+
+instruction BTS, BTS_LOCK forms BTS_GPRv_*, BTS*_MEMv_IMMb
+  bits(width(dst(0))) :: a, mask
+  a = src(0)
+  mask = bits(1, width(dst(0))) << (src(1) & (width(dst(0)) - 1))
+  call bit_test_flags(a, (a & mask) != 0)
+  dst(0) = a | mask
+end instruction
+
+instruction BTS, BTS_LOCK forms BTS*_MEMv_GPRv
+  bits(width(reg0)) :: word, mask
+  bits(width(mem0%address)) :: address
+  address = bit_string_address(mem0%address, reg0)
+  word = mem(mem0%segment, address, width(reg0) >> 3)
+  mask = bits(1, width(reg0)) << (reg0 & (width(reg0) - 1))
+  call bit_test_flags(word, (word & mask) != 0)
+  mem(mem0%segment, address, width(reg0) >> 3) = word | mask
+end instruction
+
+instruction BTR, BTR_LOCK forms BTR_GPRv_*, BTR*_MEMv_IMMb
+  bits(width(dst(0))) :: a, mask
+  a = src(0)
+  mask = bits(1, width(dst(0))) << (src(1) & (width(dst(0)) - 1))
+  call bit_test_flags(a, (a & mask) != 0)
+  dst(0) = a & ~mask
+end instruction
+
+instruction BTR, BTR_LOCK forms BTR*_MEMv_GPRv
+  bits(width(reg0)) :: word, mask
+  bits(width(mem0%address)) :: address
+  address = bit_string_address(mem0%address, reg0)
+  word = mem(mem0%segment, address, width(reg0) >> 3)
+  mask = bits(1, width(reg0)) << (reg0 & (width(reg0) - 1))
+  call bit_test_flags(word, (word & mask) != 0)
+  mem(mem0%segment, address, width(reg0) >> 3) = word & ~mask
+end instruction
+
+instruction BTC, BTC_LOCK forms BTC_GPRv_*, BTC*_MEMv_IMMb
+  bits(width(dst(0))) :: a, mask
+  a = src(0)
+  mask = bits(1, width(dst(0))) << (src(1) & (width(dst(0)) - 1))
+  call bit_test_flags(a, (a & mask) != 0)
+  dst(0) = a ^ mask
+end instruction
+
+instruction BTC, BTC_LOCK forms BTC*_MEMv_GPRv
+  bits(width(reg0)) :: word, mask
+  bits(width(mem0%address)) :: address
+  address = bit_string_address(mem0%address, reg0)
+  word = mem(mem0%segment, address, width(reg0) >> 3)
+  mask = bits(1, width(reg0)) << (reg0 & (width(reg0) - 1))
+  call bit_test_flags(word, (word & mask) != 0)
+  mem(mem0%segment, address, width(reg0) >> 3) = word ^ mask
+end instruction
+
+subroutine flags_scan(source, index)
+  bits(*), intent(in) :: source, index
+  ZF = source == 0
+  CF = scan_flag(CF, source, index)
+  AF = scan_flag(AF, source, index)
+  SF = scan_flag(SF, source, index)
+  OF = scan_flag(OF, source, index)
+  PF = scan_pf(PF, source, index)
+end subroutine
+
+instruction BSF
+  bits(width(dst(0))) :: a, index
+  a = src(0)
+  index = 0
+  if (a != 0) index = trailz(a)
+  call flags_scan(a, index)
+  if (a != 0) dst(0) = index
+end instruction
+
+instruction BSR
+  bits(width(dst(0))) :: a, index
+  a = src(0)
+  index = 0
+  if (a != 0) index = width(dst(0)) - 1 - leadz(a)
+  call flags_scan(a, index)
+  if (a != 0) dst(0) = index
+end instruction
+
+subroutine flags_count(a, r)
+  bits(*), intent(in) :: a, r
+  CF = a == 0
+  ZF = r == 0
+  PF = count_flag(a, r)
+  AF = count_flag(a, r)
+  SF = count_flag(a, r)
+  OF = count_of(OF, a, r)
+end subroutine
+
+instruction LZCNT forms LZCNT_GPRv_*
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  a = src(0)
+  r = leadz(a)
+  if (nf == 0) call flags_count(a, r)
+  dst(0) = r
+end instruction
+
+instruction TZCNT forms TZCNT_GPRv_*
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  a = src(0)
+  r = trailz(a)
+  if (nf == 0) call flags_count(a, r)
+  dst(0) = r
+end instruction
+
+instruction POPCNT forms POPCNT_GPRv_*
+  use decode, only: nf
+  bits(width(dst(0))) :: a
+  a = src(0)
+  if (nf == 0) then
+    ZF = a == 0
+    CF = 0
+    PF = 0
+    AF = 0
+    SF = 0
+    OF = 0
+  end if
+  dst(0) = popcnt(a)
+end instruction
+
+instruction BEXTR
+  use decode, only: nf
+  bits(width(dst(0))) :: a, control, r
+  a = src(0)
+  control = src(1)
+  r = (a >> control[7:0]) & ~(~bits(0, width(dst(0))) << control[15:8])
+  if (nf == 0) then
+    ZF = r == 0
+    CF = 0
+    OF = 0
+    PF = low_bit_pf(a, r)
+    AF = extract_af(a, r)
+    SF = extract_sf(a, r)
+  end if
+  dst(0) = r
+end instruction
+
+instruction BLSI
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  a = src(0)
+  r = -a & a
+  if (nf == 0) then
+    CF = a != 0
+    ZF = r == 0
+    SF = r[width(dst(0)) - 1]
+    OF = 0
+    PF = low_bit_pf(a, r)
+    AF = low_bit_af(a, r)
+  end if
+  dst(0) = r
+end instruction
+
+instruction BLSMSK
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  a = src(0)
+  r = (a - 1) ^ a
+  if (nf == 0) then
+    CF = a == 0
+    ZF = 0
+    SF = r[width(dst(0)) - 1]
+    OF = 0
+    PF = low_bit_pf(a, r)
+    AF = low_bit_af(a, r)
+  end if
+  dst(0) = r
+end instruction
+
+instruction BLSR
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  a = src(0)
+  r = (a - 1) & a
+  if (nf == 0) then
+    CF = a == 0
+    ZF = r == 0
+    SF = r[width(dst(0)) - 1]
+    OF = 0
+    PF = low_bit_pf(a, r)
+    AF = low_bit_af(a, r)
+  end if
+  dst(0) = r
+end instruction
+
+instruction BZHI
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  bits(8) :: index
+  a = src(0)
+  index = src(1)[7:0]
+  r = a & ~(~bits(0, width(dst(0))) << index)
+  if (nf == 0) then
+    CF = index uge width(dst(0))
+    ZF = r == 0
+    SF = r[width(dst(0)) - 1]
+    OF = 0
+    PF = low_bit_pf(a, r)
+    AF = low_bit_af(a, r)
+  end if
+  dst(0) = r
+end instruction
+
+instruction PDEP
+  bits(width(dst(0))) :: a, mask, r, k
+  integer :: i
+  a = src(0)
+  mask = src(1)
+  r = 0
+  k = 0
+  do i = 0, width(dst(0)) - 1
+    if (mask[i]) then
+      r[i:i] = (a >> k)[0]
+      k = k + 1
+    end if
+  end do
+  dst(0) = r
+end instruction
+
+instruction PEXT
+  bits(width(dst(0))) :: a, mask, r, k
+  integer :: i
+  a = src(0)
+  mask = src(1)
+  r = 0
+  k = 0
+  do i = 0, width(dst(0)) - 1
+    if (mask[i]) then
+      r = r | (zext(a[i], width(dst(0))) << k)
+      k = k + 1
+    end if
+  end do
+  dst(0) = r
+end instruction

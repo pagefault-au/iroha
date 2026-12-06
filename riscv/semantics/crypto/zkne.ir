@@ -1,0 +1,19 @@
+instruction AES32ESI
+  bits(8) :: byte
+  byte = aes_substitute(chosen_byte(src(1), src(2)))
+  dst(0) = src(0) ^ rol(zext(byte, 32), byte_shift(src(2)))
+end instruction
+
+instruction AES32ESMI
+  bits(8) :: byte
+  byte = aes_substitute(chosen_byte(src(1), src(2)))
+  dst(0) = src(0) ^ rol(aes_mix_column(zext(byte, 32)), byte_shift(src(2)))
+end instruction
+
+instruction AES64ES
+  dst(0) = trunc(aes_encrypt_last_round(aes_state(src(0), src(1)), 0), 64)
+end instruction
+
+instruction AES64ESM
+  dst(0) = trunc(aes_encrypt_round(aes_state(src(0), src(1)), 0), 64)
+end instruction

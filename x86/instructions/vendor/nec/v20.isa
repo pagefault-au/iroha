@@ -206,9 +206,9 @@ instruction ADD4S  category=arithmetic  requires=nec_v20  flags=nec_carry_zero  
 
   form
     operand   rw  mem:bcd254  hidden  base=reg0  fixed_segment=es  width_source=reg2
-    operand   r   gpr.di:asz  hidden
+    operand   r?  gpr.di:asz  hidden
     operand   r   mem:bcd254  hidden  base=reg1  fixed_segment=ds  overridable=true  width_source=reg2
-    operand   r   gpr.si:asz  hidden
+    operand   r?  gpr.si:asz  hidden
     operand   r   cl          hidden
     encoding  NEC0F 20
 
@@ -217,9 +217,9 @@ instruction SUB4S  category=arithmetic  requires=nec_v20  flags=nec_carry_zero  
 
   form
     operand   rw  mem:bcd254  hidden  base=reg0  fixed_segment=es  width_source=reg2
-    operand   r   gpr.di:asz  hidden
+    operand   r?  gpr.di:asz  hidden
     operand   r   mem:bcd254  hidden  base=reg1  fixed_segment=ds  overridable=true  width_source=reg2
-    operand   r   gpr.si:asz  hidden
+    operand   r?  gpr.si:asz  hidden
     operand   r   cl          hidden
     encoding  NEC0F 22
 
@@ -227,11 +227,11 @@ instruction SUB4S  category=arithmetic  requires=nec_v20  flags=nec_carry_zero  
 instruction CMP4S  category=compare  requires=nec_v20  flags=nec_carry_zero  tags=variable_memory_extent
 
   form
-    operand   r  mem:bcd254  hidden  base=reg0  fixed_segment=es  width_source=reg2
-    operand   r  gpr.di:asz  hidden
-    operand   r  mem:bcd254  hidden  base=reg1  fixed_segment=ds  overridable=true  width_source=reg2
-    operand   r  gpr.si:asz  hidden
-    operand   r  cl          hidden
+    operand   r   mem:bcd254  hidden  base=reg0  fixed_segment=es  width_source=reg2
+    operand   r?  gpr.di:asz  hidden
+    operand   r   mem:bcd254  hidden  base=reg1  fixed_segment=ds  overridable=true  width_source=reg2
+    operand   r?  gpr.si:asz  hidden
+    operand   r   cl          hidden
     encoding  NEC0F 26
 
 
@@ -333,7 +333,8 @@ instruction BRKEM  category=system  requires=nec_emulation  flags=nec_emulation_
     operand   rw  gpr.sp:ssz    hidden
     operand   rw  ip            hidden
     state     r   REAL.IVT
-    state     rw  cs CS.BASE
+    state     rw  cs
+    state     w   CS.BASE
     state     w   NEC.MD_WRITE_ENABLE
     encoding  NEC0F FF
 
@@ -358,7 +359,8 @@ instruction CALLN  category=system  requires=nec_emulation  flags=nec_native_ent
     operand   rw  gpr.sp:ssz    hidden
     operand   rw  ip            hidden
     state     r   REAL.IVT
-    state     rw  cs CS.BASE
+    state     rw  cs
+    state     w   CS.BASE
     encoding  8080ED ED
 
 
@@ -447,10 +449,10 @@ instruction STOP  category=wait  requires=nec_v25  flags=unchanged
 instruction BTCLR  category=branch  requires=nec_v25  flags=unchanged
 
   form IMMb_IMMb_RELBRb
-    operand   r   imm:u8  imm
-    operand   r   imm:u8  imm1
-    operand   r   rel:i8
-    operand   rw  ip      hidden
+    operand   r    imm:u8  imm
+    operand   r    imm:u8  imm1
+    operand   r    rel:i8
+    operand   rw?  ip      hidden
     state     rw  NEC.SFR
     encoding  NEC0F 9C
 

@@ -1,0 +1,227 @@
+instruction SHL
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  bits(8) :: n
+  bits(1) :: carry
+  a = src(0)
+  n = shift_count(src(1), count_mask(width(dst(0))))
+  r = a << n
+  if (n != 0 & nf == 0) then
+    if (n ult width(dst(0))) then
+      carry = (a << (n - 1))[width(dst(0)) - 1]
+    else
+      carry = shift_left_carry_wide(CF, a, n)
+    end if
+    if (n == 1) then
+      OF = r[width(dst(0)) - 1] ^ carry
+    else
+      OF = shift_left_of(OF, a, n, r, carry, a[width(dst(0)) - 1] ^ a[width(dst(0)) - 2])
+    end if
+    call flags_shift_left(a, n, r, carry)
+  end if
+  dst(0) = r
+end instruction
+
+instruction SHR
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  bits(8) :: n
+  bits(1) :: carry
+  a = src(0)
+  n = shift_count(src(1), count_mask(width(dst(0))))
+  r = a >> n
+  if (n != 0 & nf == 0) then
+    if (n ult width(dst(0))) then
+      carry = (a >> (n - 1))[0]
+    else
+      carry = shift_right_carry_wide(CF, a, n)
+    end if
+    if (n == 1) then
+      OF = a[width(dst(0)) - 1]
+    else
+      OF = shift_right_of(OF, a, n, r, a[width(dst(0)) - 1])
+    end if
+    call flags_shift_right(a, n, r, carry)
+  end if
+  dst(0) = r
+end instruction
+
+instruction SAR
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  bits(8) :: n
+  a = src(0)
+  n = shift_count(src(1), count_mask(width(dst(0))))
+  r = sar(a, n)
+  if (n != 0 & nf == 0) then
+    if (n == 1) then
+      OF = 0
+    else
+      OF = shift_arithmetic_of(OF, a, n, r)
+    end if
+    call flags_shift_right(a, n, r, sar(a, n - 1)[0])
+  end if
+  dst(0) = r
+end instruction
+
+instruction ROL
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  bits(8) :: n
+  a = src(0)
+  n = shift_count(src(1), count_mask(width(dst(0))))
+  r = rol(a, n)
+  if (n != 0 & nf == 0) then
+    if (n == 1) then
+      OF = r[width(dst(0)) - 1] ^ r[0]
+    else
+      OF = rotate_left_of(OF, a, n, r, r[0])
+    end if
+    CF = r[0]
+  end if
+  dst(0) = r
+end instruction
+
+instruction ROR
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  bits(8) :: n
+  a = src(0)
+  n = shift_count(src(1), count_mask(width(dst(0))))
+  r = ror(a, n)
+  if (n != 0 & nf == 0) then
+    if (n == 1) then
+      OF = r[width(dst(0)) - 1] ^ r[width(dst(0)) - 2]
+    else
+      OF = rotate_right_of(OF, a, n, r)
+    end if
+    CF = r[width(dst(0)) - 1]
+  end if
+  dst(0) = r
+end instruction
+
+instruction RCL
+  bits(width(dst(0))) :: a, r
+  bits(width(dst(0)) + 1) :: wide
+  bits(8) :: n, turns
+  bits(1) :: carry
+  a = src(0)
+  n = shift_count(src(1), count_mask(width(dst(0))))
+  turns = urem(n, bits(width(dst(0)) + 1, 8))
+  wide = rol(cat(CF, a), n)
+  r = wide[width(dst(0)) - 1 : 0]
+  carry = wide[width(dst(0))]
+  if (n != 0) then
+    if (n == 1) then
+      OF = r[width(dst(0)) - 1] ^ carry
+    else
+      OF = rotate_carry_left_of(OF, a, turns, r, carry, a[width(dst(0)) - 1] ^ a[width(dst(0)) - 2])
+    end if
+    CF = carry
+  end if
+  dst(0) = r
+end instruction
+
+instruction RCR
+  bits(width(dst(0))) :: a, r
+  bits(width(dst(0)) + 1) :: wide
+  bits(8) :: n, turns
+  a = src(0)
+  n = shift_count(src(1), count_mask(width(dst(0))))
+  turns = urem(n, bits(width(dst(0)) + 1, 8))
+  wide = ror(cat(CF, a), n)
+  r = wide[width(dst(0)) - 1 : 0]
+  if (n != 0) then
+    if (n == 1) then
+      OF = r[width(dst(0)) - 1] ^ r[width(dst(0)) - 2]
+    else
+      OF = rotate_carry_right_of(OF, a, turns, r, a[width(dst(0)) - 1] ^ CF)
+    end if
+    CF = wide[width(dst(0))]
+  end if
+  dst(0) = r
+end instruction
+
+instruction SHLD
+  use decode, only: nf
+  bits(width(dst(0))) :: a, b, r
+  bits(2 * width(dst(0))) :: pair
+  bits(8) :: n
+  bits(1) :: carry
+  a = src(0)
+  b = src(1)
+  n = src(2) & count_mask(width(dst(0)))
+  pair = cat(a, b)
+  if (n ugt width(dst(0))) then
+    r = double_shift_wide(a, b, n)
+    if (nf == 0) then
+      CF = double_shift_wide_flag(CF, a, b, n)
+      PF = double_shift_wide_flag(PF, a, b, n)
+      AF = double_shift_wide_flag(AF, a, b, n)
+      ZF = double_shift_wide_flag(ZF, a, b, n)
+      SF = double_shift_wide_flag(SF, a, b, n)
+      OF = double_shift_wide_flag(OF, a, b, n)
+    end if
+  else
+    r = (pair << n)[2 * width(dst(0)) - 1 : width(dst(0))]
+    if (n != 0 & nf == 0) then
+      carry = (pair << (n - 1))[2 * width(dst(0)) - 1]
+      if (n == 1) then
+        OF = r[width(dst(0)) - 1] ^ carry
+      else
+        OF = shift_left_of(OF, a, n, r, carry, a[width(dst(0)) - 1] ^ a[width(dst(0)) - 2])
+      end if
+      call flags_shift_left(a, n, r, carry)
+    end if
+  end if
+  dst(0) = r
+end instruction
+
+instruction SHRD
+  use decode, only: nf
+  bits(width(dst(0))) :: a, b, r
+  bits(2 * width(dst(0))) :: pair
+  bits(8) :: n
+  a = src(0)
+  b = src(1)
+  n = src(2) & count_mask(width(dst(0)))
+  pair = cat(b, a)
+  if (n ugt width(dst(0))) then
+    r = double_shift_wide(a, b, n)
+    if (nf == 0) then
+      CF = double_shift_wide_flag(CF, a, b, n)
+      PF = double_shift_wide_flag(PF, a, b, n)
+      AF = double_shift_wide_flag(AF, a, b, n)
+      ZF = double_shift_wide_flag(ZF, a, b, n)
+      SF = double_shift_wide_flag(SF, a, b, n)
+      OF = double_shift_wide_flag(OF, a, b, n)
+    end if
+  else
+    r = (pair >> n)[width(dst(0)) - 1 : 0]
+    if (n != 0 & nf == 0) then
+      if (n == 1) then
+        OF = r[width(dst(0)) - 1] ^ r[width(dst(0)) - 2]
+      else
+        OF = shift_right_of(OF, a, n, r, a[width(dst(0)) - 1] ^ b[0])
+      end if
+      call flags_shift_right(a, n, r, (pair >> (n - 1))[0])
+    end if
+  end if
+  dst(0) = r
+end instruction
+
+instruction RORX
+  dst(0) = ror(src(0), src(1))
+end instruction
+
+instruction SARX
+  dst(0) = sar(src(0), src(1) & (width(dst(0)) - 1))
+end instruction
+
+instruction SHLX
+  dst(0) = src(0) << (src(1) & (width(dst(0)) - 1))
+end instruction
+
+instruction SHRX
+  dst(0) = src(0) >> (src(1) & (width(dst(0)) - 1))
+end instruction

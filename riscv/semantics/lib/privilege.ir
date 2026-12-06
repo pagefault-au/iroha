@@ -1,0 +1,54 @@
+subroutine return_to(saved, counter)
+  bits(64), intent(in) :: saved
+  bits(*), intent(out) :: counter
+  bits(width(counter)) :: destination
+  destination = trunc(saved, width(counter))
+  destination[0] = 0
+  if (four_byte_alignment() == 1) destination[1] = 0
+  counter = destination
+end subroutine
+
+function below_supervisor(mode, virtual) result(below)
+  bits(2), intent(in) :: mode
+  bits(1), intent(in) :: virtual
+  bits(1) :: below
+  below = (mode == 0) | ((mode == 1) & virtual)
+end function
+
+subroutine clear_lower_double_trap(mode, virtual)
+  bits(2), intent(in) :: mode
+  bits(1), intent(in) :: virtual
+  if (below_supervisor(mode, virtual) == 1) mstatus.SDT = 0
+  if (mode == 0 & virtual == 1) vsstatus.SDT = 0
+end subroutine
+
+subroutine resume(mode, virtual, expected)
+  bits(2), intent(in) :: mode
+  bits(1), intent(in) :: virtual, expected
+  if (mode != 3) mstatus.MPRV = 0
+  ELP = expected & landing_pads_enabled_in(mode, virtual)
+  privilege = mode
+end subroutine
+
+subroutine halt(cause, resume_at)
+  bits(3), intent(in) :: cause
+  bits(64), intent(in) :: resume_at
+  dcsr.CAUSE = cause
+  dcsr.PRV = privilege
+  dcsr.V = V
+  dcsr.PELP = ELP
+  ELP = 0
+  dpc = resume_at
+  debug = 1
+end subroutine
+
+function breakpoint_halts() result(halts)
+  bits(1) :: halts
+  if (privilege == 3) then
+    halts = dcsr.EBREAKM
+  else if (privilege == 1) then
+    halts = merge(dcsr.EBREAKVS, dcsr.EBREAKS, V)
+  else
+    halts = merge(dcsr.EBREAKVU, dcsr.EBREAKU, V)
+  end if
+end function

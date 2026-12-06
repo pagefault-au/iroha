@@ -1,0 +1,132 @@
+instruction VPBROADCASTB, VPBROADCASTW
+  call fill_lanes(trunc(flat(src(0)), width(dst(0))), dst(0))
+end instruction
+
+instruction VPBROADCASTD, VPBROADCASTQ, VBROADCASTSS, VBROADCASTSD forms *_AVX512, *_XMMdq_*, *_YMMqq_*
+  call fill_lanes(trunc(flat(src(0)), width(dst(0))), dst(0))
+end instruction
+
+instruction VBROADCASTF32X2, VBROADCASTI32X2
+  call fill_lanes(trunc(flat(src(0)), 64), dst(0))
+end instruction
+
+instruction VBROADCASTF128, VBROADCASTI128, VBROADCASTF64X2, VBROADCASTI64X2
+  call fill_lanes(trunc(flat(src(0)), 128), dst(0))
+end instruction
+
+instruction VBROADCASTF32X4, VBROADCASTI32X4 forms *_AVX512
+  call fill_lanes(trunc(flat(src(0)), 128), dst(0))
+end instruction
+
+instruction VBROADCASTF32X8, VBROADCASTI32X8
+  call fill_lanes(trunc(flat(src(0)), 256), dst(0))
+end instruction
+
+instruction VBROADCASTF64X4, VBROADCASTI64X4 forms *_AVX512
+  call fill_lanes(trunc(flat(src(0)), 256), dst(0))
+end instruction
+
+instruction VPBROADCASTMB2Q
+  call fill_lanes(zext(trunc(flat(src(0)), 8), 64), dst(0))
+end instruction
+
+instruction VPBROADCASTMW2D
+  call fill_lanes(zext(trunc(flat(src(0)), 16), 32), dst(0))
+end instruction
+
+instruction VBCSTNEBF162PS
+  call fill_lanes(cat(src(0), bits(0, 16)), dst(0))
+end instruction
+
+instruction VBCSTNESH2PS
+  bits(32) :: single
+  bits(8) :: raised
+  if (src(0)[14:10] == 0x1F & src(0)[9:0] != 0) then
+    single = cat(src(0)[15], bits(0xFF, 8), bits(1, 1), src(0)[8:0], bits(0, 13))
+  else
+    call fp_convert(binary16, binary32, src(0), ieee_nearest, single, raised)
+  end if
+  call fill_lanes(single, dst(0))
+end instruction
+
+instruction VCOMPRESSPS, VCOMPRESSPD, VPCOMPRESSB, VPCOMPRESSW, VPCOMPRESSD, VPCOMPRESSQ forms *_[XYZ]MM*_MASKmskw_[XYZ]MM*
+  use decode, only: aaa, z
+  bits(width(dst(0))) :: s(lanes(dst(0))), t(lanes(dst(0)))
+  bits(64) :: chosen
+  bits(7) :: n
+  integer :: i, j
+  s = src(0)
+  chosen = ~bits(0, 64)
+  if (aaa != 0) chosen = operand.aaa
+  n = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (chosen[i]) then
+      t(uint(n)) = s(i)
+      n = n + 1
+    end if
+  end do
+  do j = 0, lanes(dst(0)) - 1
+    if (bits(j, 7) uge n) then
+      t(j) = 0
+      if (z == 0) t(j) = dst(0)(j)
+    end if
+  end do
+  dst(0) = t
+end instruction
+
+instruction VCOMPRESSPS, VCOMPRESSPD, VPCOMPRESSB, VPCOMPRESSW, VPCOMPRESSD, VPCOMPRESSQ forms *_MEM*
+  use decode, only: aaa
+  bits(width(src(0))) :: s(lanes(src(0)))
+  bits(width(mem0%address)) :: at
+  bits(64) :: chosen
+  integer :: i
+  s = src(0)
+  chosen = ~bits(0, 64)
+  if (aaa != 0) chosen = operand.aaa
+  at = mem0%address
+  do i = 0, lanes(src(0)) - 1
+    if (chosen[i]) then
+      mem(mem0%segment, at, width(src(0)) >> 3) = s(i)
+      at = at + bits(width(src(0)) >> 3, width(mem0%address))
+    end if
+  end do
+end instruction
+
+instruction VEXPANDPS, VEXPANDPD, VPEXPANDB, VPEXPANDW, VPEXPANDD, VPEXPANDQ forms *_[XYZ]MM*_MASKmskw_[XYZ]MM*
+  use decode, only: aaa
+  bits(width(dst(0))) :: s(lanes(dst(0))), t(lanes(dst(0)))
+  bits(64) :: chosen
+  bits(7) :: n
+  integer :: i
+  s = src(0)
+  chosen = ~bits(0, 64)
+  if (aaa != 0) chosen = operand.aaa
+  n = 0
+  do i = 0, lanes(dst(0)) - 1
+    t(i) = 0
+    if (chosen[i]) then
+      t(i) = s(uint(n))
+      n = n + 1
+    end if
+  end do
+  dst(0) = t
+end instruction
+
+instruction VEXPANDPS, VEXPANDPD, VPEXPANDB, VPEXPANDW, VPEXPANDD, VPEXPANDQ forms *_MEM*
+  use decode, only: aaa
+  bits(width(dst(0))) :: t(lanes(dst(0)))
+  bits(width(mem0%address)) :: at
+  bits(64) :: chosen
+  integer :: i
+  chosen = ~bits(0, 64)
+  if (aaa != 0) chosen = operand.aaa
+  at = mem0%address
+  do i = 0, lanes(dst(0)) - 1
+    t(i) = 0
+    if (chosen[i]) then
+      t(i) = mem(mem0%segment, at, width(dst(0)) >> 3)
+      at = at + bits(width(dst(0)) >> 3, width(mem0%address))
+    end if
+  end do
+  dst(0) = t
+end instruction

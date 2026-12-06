@@ -21,15 +21,17 @@ instruction FLDCW  category=configuration  requires=x87  group=x87_emulation,x87
     encoding  D9 /5
 
 
-instruction FLDENV  category=configuration  requires=x87  group=x87_emulation,x87_pending  tags=notsx,x87_control
-  state     w  FCW FDP FIP FOP FPU.CS FPU.DS FSW FTW
+instruction FLDENV  category=configuration  requires=x87  flags=test_virtual8086  group=x87_emulation,x87_pending  tags=notsx,x87_control
+  state     w  FCW FDP FIP FPU.CS FPU.DS FSW FTW
 
   form MEMmem14
     operand   r  mem:x87_env14  rm
+    state     w?  FOP
     encoding  o16 D9 /4
 
   form MEMmem28
     operand   r  mem:x87_env28  rm
+    state     w  FOP
     encoding  o32 D9 /4  default_size=nw
 
 
@@ -68,17 +70,20 @@ instruction FNOP  category=hint  requires=x87  group=x87_pointers  tags=nop,nots
     encoding  D9 D0
 
 
-instruction FNSAVE  category=configuration  requires=x87  group=x87_emulation  tags=notsx,x87_control,x87_mmx_state_r,x87_mmx_state_w,x87_nowait
-  state     rw   FCW FDP FIP FOP FSW FTW
+instruction FNSAVE  category=configuration  requires=x87  flags=test_virtual8086  group=x87_emulation  tags=notsx,x87_control,x87_mmx_state_r,x87_mmx_state_w,x87_nowait
+  state     rw   FCW FDP FIP FSW FTW
   state     r?w  FPU.CS FPU.DS
-  state     r    CPU.X87.DEPRECATED_SELECTORS FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7
+  state     r?   CPU.X87.DEPRECATED_SELECTORS
+  state     r    FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7
 
   form MEMmem108
     operand   w  mem:x87_save108  rm
+    state     rw  FOP
     encoding  o32 DD /6  default_size=nw
 
   form MEMmem94
     operand   w  mem:x87_save94  rm
+    state     r?w  FOP
     encoding  o16 DD /6
 
 
@@ -91,18 +96,20 @@ instruction FNSTCW  category=configuration  requires=x87  group=x87_emulation  t
     encoding  D9 /7
 
 
-instruction FNSTENV  category=configuration  requires=x87  group=x87_emulation  tags=notsx,x87_control,x87_nowait
+instruction FNSTENV  category=configuration  requires=x87  flags=test_virtual8086  group=x87_emulation  tags=notsx,x87_control,x87_nowait
   state     rw?  FSW
   state     rw   FCW
-  state     r?   FPU.CS FPU.DS
-  state     r    CPU.X87.DEPRECATED_SELECTORS FDP FIP FOP FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 FTW
+  state     r?   CPU.X87.DEPRECATED_SELECTORS FPU.CS FPU.DS FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7
+  state     r    FDP FIP FTW
 
   form MEMmem14
     operand   w  mem:x87_env14  rm
+    state     r?  FOP
     encoding  o16 D9 /6
 
   form MEMmem28
     operand   w  mem:x87_env28  rm
+    state     r  FOP
     encoding  o32 D9 /6  default_size=nw
 
 
@@ -118,16 +125,18 @@ instruction FNSTSW  category=configuration  requires=x87_status_ax  group=x87_em
     encoding  DD /7
 
 
-instruction FRSTOR  category=configuration  requires=x87  group=x87_emulation,x87_pending  tags=notsx,x87_control,x87_mmx_state_w
-  state     w   FCW FDP FIP FOP FPU.CS FPU.DS FSW FTW
+instruction FRSTOR  category=configuration  requires=x87  flags=test_virtual8086  group=x87_emulation,x87_pending  tags=notsx,x87_control,x87_mmx_state_w
+  state     w   FCW FDP FIP FPU.CS FPU.DS FSW FTW
   state     w?  FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7
 
   form MEMmem108
     operand   r  mem:x87_save108  rm
+    state     w  FOP
     encoding  o32 DD /4  default_size=nw
 
   form MEMmem94
     operand   r  mem:x87_save94  rm
+    state     w?  FOP
     encoding  o16 DD /4
 
 

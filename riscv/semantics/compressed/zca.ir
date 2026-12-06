@@ -1,0 +1,49 @@
+instruction C.ADDI4SPN
+  dst(0) = src(0) + zext(src(1), width(dst(0)))
+end instruction
+
+instruction C.MV
+  dst(0) = src(0)
+end instruction
+
+instruction C.NOP
+end instruction
+
+instruction C.J
+  use decode, only: length
+  dst(0) = relative_target(src(1), length, src(0))
+end instruction
+
+instruction C.BEQZ
+  use decode, only: length
+  bits(width(dst(0))) :: destination
+  destination = relative_target(src(2), length, src(1))
+  if (src(0) == 0) dst(0) = destination
+end instruction
+
+instruction C.BNEZ
+  use decode, only: length
+  bits(width(dst(0))) :: destination
+  destination = relative_target(src(2), length, src(1))
+  if (src(0) != 0) dst(0) = destination
+end instruction
+
+instruction C.JR
+  use decode, only: rs1
+  bits(width(dst(0))) :: destination
+  destination = src(0)
+  destination[0] = 0
+  call arm_landing_pad(rs1)
+  dst(0) = destination
+end instruction
+
+instruction C.JALR
+  use decode, only: rs1
+  bits(width(dst(1))) :: destination, link
+  destination = src(0)
+  destination[0] = 0
+  link = trunc(pc, width(dst(1)))
+  call arm_landing_pad(rs1)
+  dst(0) = link
+  dst(1) = destination
+end instruction

@@ -1,0 +1,228 @@
+instruction ADD, ADD_LOCK
+  use decode, only: nf
+  bits(width(dst(0))) :: a, b
+  a = src(0)
+  b = sext(src(1), width(dst(0)))
+  if (nf == 0) call flags_add(a, b, 0)
+  dst(0) = a + b
+end instruction
+
+instruction ADC, ADC_LOCK
+  bits(width(dst(0))) :: a, b
+  bits(1) :: carry
+  a = src(0)
+  b = sext(src(1), width(dst(0)))
+  carry = CF
+  call flags_add(a, b, carry)
+  dst(0) = a + b + zext(carry, width(dst(0)))
+end instruction
+
+instruction SUB, SUB_LOCK
+  use decode, only: nf
+  bits(width(dst(0))) :: a, b
+  a = src(0)
+  b = sext(src(1), width(dst(0)))
+  if (nf == 0) call flags_subtract(a, b, 0)
+  dst(0) = a - b
+end instruction
+
+instruction SBB, SBB_LOCK
+  bits(width(dst(0))) :: a, b
+  bits(1) :: borrow
+  a = src(0)
+  b = sext(src(1), width(dst(0)))
+  borrow = CF
+  call flags_subtract(a, b, borrow)
+  dst(0) = a - b - zext(borrow, width(dst(0)))
+end instruction
+
+instruction NEG, NEG_LOCK
+  use decode, only: nf
+  bits(width(dst(0))) :: a
+  a = src(0)
+  if (nf == 0) call flags_subtract(bits(0, width(dst(0))), a, 0)
+  dst(0) = -a
+end instruction
+
+instruction INC, INC_LOCK
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  a = src(0)
+  r = a + 1
+  if (nf == 0) call flags_increment(a, r)
+  dst(0) = r
+end instruction
+
+instruction DEC, DEC_LOCK
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  a = src(0)
+  r = a - 1
+  if (nf == 0) call flags_decrement(a, r)
+  dst(0) = r
+end instruction
+
+instruction ADCX
+  bits(width(dst(0)) + 1) :: sum
+  sum = zext(src(0), width(dst(0)) + 1) + zext(src(1), width(dst(0)) + 1) + zext(CF, width(dst(0)) + 1)
+  CF = sum[width(dst(0))]
+  dst(0) = sum[width(dst(0)) - 1 : 0]
+end instruction
+
+instruction ADOX
+  bits(width(dst(0)) + 1) :: sum
+  sum = zext(src(0), width(dst(0)) + 1) + zext(src(1), width(dst(0)) + 1) + zext(OF, width(dst(0)) + 1)
+  OF = sum[width(dst(0))]
+  dst(0) = sum[width(dst(0)) - 1 : 0]
+end instruction
+
+subroutine flags_multiply(product, lost)
+  bits(*), intent(in) :: product
+  bits(1), intent(in) :: lost
+  CF = lost
+  OF = lost
+  SF = multiply_sf(SF, product)
+  ZF = multiply_zf(ZF, product)
+  PF = multiply_pf(PF, product)
+  AF = multiply_af(AF, product)
+end subroutine
+
+subroutine flags_signed_multiply(product, lost)
+  bits(*), intent(in) :: product
+  bits(1), intent(in) :: lost
+  CF = lost
+  OF = lost
+  SF = signed_multiply_sf(SF, product)
+  ZF = signed_multiply_zf(ZF, product)
+  PF = signed_multiply_pf(PF, product)
+  AF = signed_multiply_af(AF, product)
+end subroutine
+
+instruction MUL
+  use decode, only: nf
+  bits(2 * width(src(0))) :: product
+  product = zext(src(0), 2 * width(src(0))) * zext(src(1), 2 * width(src(0)))
+  if (nf == 0) call flags_multiply(product, product[2 * width(src(0)) - 1 : width(src(0))] != 0)
+  if (width(src(0)) == 8) then
+    dst(0) = product
+  else
+    dst(0) = product[width(src(0)) - 1 : 0]
+    dst(1) = product[2 * width(src(0)) - 1 : width(src(0))]
+  end if
+end instruction
+
+instruction IMUL forms IMUL_GPR8*, IMUL_MEM*, IMUL_GPRv, IMUL_GPRv_APX*
+  use decode, only: nf
+  bits(2 * width(src(0))) :: product
+  product = sext(src(0), 2 * width(src(0))) * sext(src(1), 2 * width(src(0)))
+  if (nf == 0) call flags_signed_multiply(product, sext(product[width(src(0)) - 1 : 0], 2 * width(src(0))) != product)
+  if (width(src(0)) == 8) then
+    dst(0) = product
+  else
+    dst(0) = product[width(src(0)) - 1 : 0]
+    dst(1) = product[2 * width(src(0)) - 1 : width(src(0))]
+  end if
+end instruction
+
+instruction IMUL forms IMUL_GPRv_GPRv*, IMUL_GPRv_MEMv*
+  use decode, only: nf
+  bits(2 * width(dst(0))) :: product
+  product = sext(src(0), 2 * width(dst(0))) * sext(src(1), 2 * width(dst(0)))
+  if (nf == 0) call flags_signed_multiply(product, sext(product[width(dst(0)) - 1 : 0], 2 * width(dst(0))) != product)
+  dst(0) = product[width(dst(0)) - 1 : 0]
+end instruction
+
+instruction MULX
+  bits(2 * width(src(0))) :: product
+  product = zext(src(0), 2 * width(src(0))) * zext(src(1), 2 * width(src(0)))
+  dst(1) = product[width(src(0)) - 1 : 0]
+  dst(0) = product[2 * width(src(0)) - 1 : width(src(0))]
+end instruction
+
+subroutine flags_divide(quotient, remainder)
+  bits(*), intent(in) :: quotient, remainder
+  CF = divide_cf(CF, quotient, remainder)
+  PF = divide_pf(PF, quotient, remainder)
+  AF = divide_af(AF, quotient, remainder)
+  ZF = divide_zf(ZF, quotient, remainder)
+  SF = divide_sf(SF, quotient, remainder)
+  OF = divide_of(OF, quotient, remainder)
+end subroutine
+
+subroutine flags_signed_divide(quotient, remainder)
+  bits(*), intent(in) :: quotient, remainder
+  CF = signed_divide_cf(CF, quotient, remainder)
+  PF = divide_pf(PF, quotient, remainder)
+  AF = signed_divide_af(AF, quotient, remainder)
+  ZF = signed_divide_zf(ZF, quotient, remainder)
+  SF = signed_divide_sf(SF, quotient, remainder)
+  OF = signed_divide_of(OF, quotient, remainder)
+end subroutine
+
+subroutine raise_divide_error()
+  if (divide_error_resumes_after()) then
+    trap (divide_error)
+  else
+    fault (divide_error)
+  end if
+end subroutine
+
+instruction DIV
+  use decode, only: nf
+  bits(2 * width(src(0))) :: dividend, divisor, quotient, remainder
+  if (width(src(0)) == 8) then
+    dividend = src(1)
+  else
+    dividend = cat(src(2), src(1))
+  end if
+  divisor = zext(src(0), 2 * width(src(0)))
+  if (divisor == 0) then
+    call raise_divide_error()
+  else
+    quotient = udiv(dividend, divisor)
+    remainder = urem(dividend, divisor)
+    if (quotient[2 * width(src(0)) - 1 : width(src(0))] != 0) then
+      call raise_divide_error()
+    else
+      if (nf == 0) call flags_divide(quotient[width(src(0)) - 1 : 0], remainder[width(src(0)) - 1 : 0])
+      if (width(src(0)) == 8) then
+        dst(0) = cat(remainder[7:0], quotient[7:0])
+      else
+        dst(0) = quotient[width(src(0)) - 1 : 0]
+        dst(1) = remainder[width(src(0)) - 1 : 0]
+      end if
+    end if
+  end if
+end instruction
+
+instruction IDIV
+  use decode, only: nf, rep
+  bits(2 * width(src(0))) :: dividend, divisor, quotient, remainder
+  bits(width(src(0))) :: stored, lowest
+  if (width(src(0)) == 8) then
+    dividend = src(1)
+  else
+    dividend = cat(src(2), src(1))
+  end if
+  divisor = sext(src(0), 2 * width(src(0)))
+  lowest = bits(1, width(src(0))) << (width(src(0)) - 1)
+  if (divisor == 0) then
+    call raise_divide_error()
+  else
+    quotient = sdiv(dividend, divisor)
+    remainder = srem(dividend, divisor)
+    stored = quotient[width(src(0)) - 1 : 0]
+    if (sext(stored, 2 * width(src(0))) != quotient | (stored == lowest & signed_divide_refuses_lowest())) then
+      call raise_divide_error()
+    else
+      if (rep in {2, 3} & repeat_negates_quotient()) stored = -stored
+      if (nf == 0) call flags_signed_divide(stored, remainder[width(src(0)) - 1 : 0])
+      if (width(src(0)) == 8) then
+        dst(0) = cat(remainder[7:0], stored)
+      else
+        dst(0) = stored
+        dst(1) = remainder[width(src(0)) - 1 : 0]
+      end if
+    end if
+  end if
+end instruction

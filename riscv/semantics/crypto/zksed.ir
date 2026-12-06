@@ -1,0 +1,16 @@
+function sm4_term(word, bs) result(byte)
+  bits(32), intent(in) :: word
+  bits(2), intent(in) :: bs
+  bits(32) :: byte
+  bits(32) :: substituted
+  substituted = sm4_substitute(zext(chosen_byte(word, bs), 32))
+  byte = reverse_bytes(zext(substituted[7:0], 32))
+end function
+
+instruction SM4ED
+  dst(0) = src(0) ^ rol(reverse_bytes(sm4_mix(sm4_term(src(1), src(2)))), byte_shift(src(2)))
+end instruction
+
+instruction SM4KS
+  dst(0) = src(0) ^ rol(reverse_bytes(sm4_key_mix(sm4_term(src(1), src(2)))), byte_shift(src(2)))
+end instruction

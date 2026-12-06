@@ -1,0 +1,50 @@
+function carryless_multiply(a, b) result(r)
+  bits(*), intent(in) :: a, b
+  bits(2 * width(a)) :: r
+  integer :: i
+  r = 0
+  do i = 0, width(b) - 1
+    r = r ^ merge(zext(a, 2 * width(a)) << i, 0, b[i])
+  end do
+end function
+
+function gf256_multiply(a, b) result(r)
+  bits(8), intent(in) :: a, b
+  bits(8) :: r
+  bits(16) :: product
+  integer :: i
+  product = carryless_multiply(a, b)
+  do i = 0, 6
+    product = product ^ merge(bits(0x11b, 16) << (6 - i), 0, product[14 - i])
+  end do
+  r = product[7:0]
+end function
+
+function gf256_inverse(x) result(r)
+  bits(8), intent(in) :: x
+  bits(8) :: r
+  bits(8) :: s
+  s = aes_substitute(x)
+  r = rol(s, 1) ^ rol(s, 3) ^ rol(s, 6) ^ 0x05
+end function
+
+function gf2_affine_byte(matrix, x, constant) result(r)
+  bits(64), intent(in) :: matrix
+  bits(8), intent(in) :: x, constant
+  bits(8) :: r
+  integer :: i
+  do i = 0, 7
+    r[i] = poppar(matrix[8 * (7 - i) + 7 : 8 * (7 - i)] & x) ^ constant[i]
+  end do
+end function
+
+function crc32_update(crc, data, polynomial) result(r)
+  bits(32), intent(in) :: crc, polynomial
+  bits(*), intent(in) :: data
+  bits(32) :: r
+  integer :: i
+  r = crc
+  do i = 0, width(data) - 1
+    r = (r >> 1) ^ merge(polynomial, 0, r[0] ^ data[i])
+  end do
+end function

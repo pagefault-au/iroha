@@ -98,10 +98,10 @@ instruction TOP1PS  category=fp_arithmetic  requires=ace_op_fp32  group=ace_e7  
 
   form TMMf32_ZMMf32_ZMMf32
     operand   rw  tmm:tile<f32>  reg
-    operand   r   zmm:[16]f32    rm
-    operand   r   zmm:[16]f32    vvvv
-    state     r       TILECFG
-    state     fp.sae  mxcsr
+    operand   r?  zmm:[16]f32    rm
+    operand   r?  zmm:[16]f32    vvvv
+    state     r            TILECFG
+    state     fp.sae.rows  mxcsr
     encoding  EVEX.512.NP.0F38.W0 48 /r
     encoding  EVEX.LIG.NP.0F38.W0 48 /r  vector=512  round=rc
 
@@ -110,8 +110,8 @@ instruction TOP2BF16PS  category=fp_arithmetic  requires=ace_1  tags=notsx
 
   form TMMf32_ZMMbf16_ZMMbf16
     operand   rw  tmm:tile<f32>  reg
-    operand   r   zmm:[32]bf16   rm
-    operand   r   zmm:[32]bf16   vvvv
+    operand   r?  zmm:[32]bf16   rm
+    operand   r?  zmm:[32]bf16   vvvv
     encoding  EVEX.512.F3.0F38.W0 5C /r
 
 
@@ -119,8 +119,8 @@ instruction TOP2PHPS  category=fp_arithmetic  requires=ace_op_fp16  group=ace_e4
 
   form TMMf32_ZMMf16_ZMMf16
     operand   rw  tmm:tile<f32>  reg
-    operand   r   zmm:[32]f16    rm
-    operand   r   zmm:[32]f16    vvvv
+    operand   r?  zmm:[32]f16    rm
+    operand   r?  zmm:[32]f16    vvvv
     state     r  TILECFG
     encoding  EVEX.512.F2.0F38.W0 5C /r
 
@@ -129,8 +129,8 @@ instruction TOP4BSSD  category=multiply  requires=ace_1  tags=notsx
 
   form TMMu32_ZMMi8_ZMMi8
     operand   rw  tmm:tile<u32>  reg
-    operand   r   zmm:[64]i8     rm
-    operand   r   zmm:[64]i8     vvvv
+    operand   r?  zmm:[64]i8     rm
+    operand   r?  zmm:[64]i8     vvvv
     encoding  EVEX.512.F2.0F38.W0 5E /r
 
 
@@ -138,8 +138,8 @@ instruction TOP4BSUD  category=multiply  requires=ace_1  tags=notsx
 
   form TMMu32_ZMMi8_ZMMu8
     operand   rw  tmm:tile<u32>  reg
-    operand   r   zmm:[64]i8     rm
-    operand   r   zmm:[64]u8     vvvv
+    operand   r?  zmm:[64]i8     rm
+    operand   r?  zmm:[64]u8     vvvv
     encoding  EVEX.512.F3.0F38.W0 5E /r
 
 
@@ -147,8 +147,8 @@ instruction TOP4BUSD  category=multiply  requires=ace_1  tags=notsx
 
   form TMMu32_ZMMu8_ZMMi8
     operand   rw  tmm:tile<u32>  reg
-    operand   r   zmm:[64]u8     rm
-    operand   r   zmm:[64]i8     vvvv
+    operand   r?  zmm:[64]u8     rm
+    operand   r?  zmm:[64]i8     vvvv
     encoding  EVEX.512.66.0F38.W0 5E /r
 
 
@@ -156,8 +156,8 @@ instruction TOP4BUUD  category=multiply  requires=ace_1  tags=notsx
 
   form TMMu32_ZMMu8_ZMMu8
     operand   rw  tmm:tile<u32>  reg
-    operand   r   zmm:[64]u8     rm
-    operand   r   zmm:[64]u8     vvvv
+    operand   r?  zmm:[64]u8     rm
+    operand   r?  zmm:[64]u8     vvvv
     encoding  EVEX.512.NP.0F38.W0 5E /r
 
 
@@ -198,8 +198,8 @@ instruction TOP4MXBSUPS  category=multiply  requires=ace_v2  tags=notsx
 
   form TMMf32_ZMMi8_ZMMu8_IMM8
     operand   rw  tmm:tile<f32>  reg
-    operand   r   zmm:[64]i8     rm
-    operand   r   zmm:[64]u8     vvvv
+    operand   r?  zmm:[64]i8     rm
+    operand   r?  zmm:[64]u8     vvvv
     operand   r   imm:u8         imm
     operand   r   bsr0:[16]u64   hidden
     state     r  TILECFG
@@ -210,8 +210,8 @@ instruction TOP4MXBUSPS  category=multiply  requires=ace_v2  tags=notsx
 
   form TMMf32_ZMMu8_ZMMi8_IMM8
     operand   rw  tmm:tile<f32>  reg
-    operand   r   zmm:[64]u8     rm
-    operand   r   zmm:[64]i8     vvvv
+    operand   r?  zmm:[64]u8     rm
+    operand   r?  zmm:[64]i8     vvvv
     operand   r   imm:u8         imm
     operand   r   bsr0:[16]u64   hidden
     state     r  TILECFG
@@ -222,8 +222,8 @@ instruction TOP4MXBUUPS  category=multiply  requires=ace_v2  tags=notsx
 
   form TMMf32_ZMMu8_ZMMu8_IMM8
     operand   rw  tmm:tile<f32>  reg
-    operand   r   zmm:[64]u8     rm
-    operand   r   zmm:[64]u8     vvvv
+    operand   r?  zmm:[64]u8     rm
+    operand   r?  zmm:[64]u8     vvvv
     operand   r   imm:u8         imm
     operand   r   bsr0:[16]u64   hidden
     state     r  TILECFG
@@ -245,8 +245,8 @@ instruction TOP4MXHF8PS  category=fp_arithmetic  requires=ace_1  tags=notsx
 
   form TMMf32_ZMMhf8_ZMMhf8_IMM8
     operand   r?w  tmm:tile<f32>  reg
-    operand   r    zmm:[64]hf8    rm
-    operand   r    zmm:[64]hf8    vvvv
+    operand   r?   zmm:[64]hf8    rm
+    operand   r?   zmm:[64]hf8    vvvv
     operand   r    imm:u8         imm
     operand   r    bsr0:[16]u64   hidden
     encoding  EVEX.512.66.0F3A.W0 8D /r
@@ -256,8 +256,8 @@ instruction TOP8FMXBF4PS  category=fp_arithmetic  requires=ace_v2  tags=notsx
 
   form TMMf32_ZMMbf4_ZMMbf4_IMM8
     operand   rw  tmm:tile<f32>  reg
-    operand   r   zmm:[128]bf4   rm
-    operand   r   zmm:[128]bf4   vvvv
+    operand   r?  zmm:[128]bf4   rm
+    operand   r?  zmm:[128]bf4   vvvv
     operand   r   imm:u8         imm
     operand   r   bsr0:[16]u64   hidden
     state     r  TILECFG
@@ -268,8 +268,8 @@ instruction TOP8FMXNSSPS  category=multiply  requires=ace_v2  tags=notsx
 
   form TMMf32_ZMMi4_ZMMi4_IMM8
     operand   rw  tmm:tile<f32>  reg
-    operand   r   zmm:[128]i4    rm
-    operand   r   zmm:[128]i4    vvvv
+    operand   r?  zmm:[128]i4    rm
+    operand   r?  zmm:[128]i4    vvvv
     operand   r   imm:u8         imm
     operand   r   bsr0:[16]u64   hidden
     state     r  TILECFG
@@ -280,8 +280,8 @@ instruction TOP8FMXNSUPS  category=multiply  requires=ace_v2  tags=notsx
 
   form TMMf32_ZMMi4_ZMMu4_IMM8
     operand   rw  tmm:tile<f32>  reg
-    operand   r   zmm:[128]i4    rm
-    operand   r   zmm:[128]u4    vvvv
+    operand   r?  zmm:[128]i4    rm
+    operand   r?  zmm:[128]u4    vvvv
     operand   r   imm:u8         imm
     operand   r   bsr0:[16]u64   hidden
     state     r  TILECFG
@@ -292,8 +292,8 @@ instruction TOP8FMXNUSPS  category=multiply  requires=ace_v2  tags=notsx
 
   form TMMf32_ZMMu4_ZMMi4_IMM8
     operand   rw  tmm:tile<f32>  reg
-    operand   r   zmm:[128]u4    rm
-    operand   r   zmm:[128]i4    vvvv
+    operand   r?  zmm:[128]u4    rm
+    operand   r?  zmm:[128]i4    vvvv
     operand   r   imm:u8         imm
     operand   r   bsr0:[16]u64   hidden
     state     r  TILECFG
@@ -304,8 +304,8 @@ instruction TOP8FMXNUUPS  category=multiply  requires=ace_v2  tags=notsx
 
   form TMMf32_ZMMu4_ZMMu4_IMM8
     operand   rw  tmm:tile<f32>  reg
-    operand   r   zmm:[128]u4    rm
-    operand   r   zmm:[128]u4    vvvv
+    operand   r?  zmm:[128]u4    rm
+    operand   r?  zmm:[128]u4    vvvv
     operand   r   imm:u8         imm
     operand   r   bsr0:[16]u64   hidden
     state     r  TILECFG

@@ -1,0 +1,109 @@
+instruction FNSTCW
+  mem0 = FCW
+  call x87_control_codes()
+end instruction
+
+instruction FLDCW
+  bits(16) :: control
+  bits(1) :: pending
+  control = mem0
+  pending = (FSW[5:0] & ~control[5:0]) != 0
+  FCW = (control & 0x1F3F) | 0x0040
+  FSW.ES = pending
+  FSW.B = pending
+  call x87_control_codes()
+end instruction
+
+instruction FNSTSW
+  dst(0) = FSW
+  FSW.C3 = x87_status_store_code(FSW.C3)
+  FSW.C2 = x87_status_store_code(FSW.C2)
+  FSW.C1 = x87_status_store_code(FSW.C1)
+  FSW.C0 = x87_status_store_code(FSW.C0)
+end instruction
+
+instruction FNCLEX
+  FSW[7:0] = 0
+  FSW.B = 0
+  FSW.C3 = x87_clear_code(FSW.C3)
+  FSW.C2 = x87_clear_code(FSW.C2)
+  FSW.C1 = x87_clear_code(FSW.C1)
+  FSW.C0 = x87_clear_code(FSW.C0)
+end instruction
+
+instruction FNINIT
+  call x87_initialise()
+end instruction
+
+instruction FNSTENV forms FNSTENV_MEMmem28
+  mem0 = x87_environment28()
+  FCW[5:0] = 0x3F
+  FSW.ES = 0
+  FSW.B = 0
+  call x87_control_codes()
+end instruction
+
+instruction FNSTENV forms FNSTENV_MEMmem14
+  mem0 = x87_environment14()
+  FCW[5:0] = 0x3F
+  FSW.ES = 0
+  FSW.B = 0
+  call x87_control_codes()
+end instruction
+
+instruction FLDENV forms FLDENV_MEMmem28
+  call x87_set_environment28(mem0)
+end instruction
+
+instruction FLDENV forms FLDENV_MEMmem14
+  call x87_set_environment14(mem0)
+end instruction
+
+instruction FNSAVE forms FNSAVE_MEMmem108
+  mem0 = cat(x87_registers(), x87_environment28())
+  call x87_initialise()
+end instruction
+
+instruction FNSAVE forms FNSAVE_MEMmem94
+  mem0 = cat(x87_registers(), x87_environment14())
+  call x87_initialise()
+end instruction
+
+instruction FRSTOR forms FRSTOR_MEMmem108
+  bits(864) :: image
+  image = mem0
+  call x87_set_environment28(image[223:0])
+  call x87_set_registers(image[863:224], image[45:43])
+end instruction
+
+instruction FRSTOR forms FRSTOR_MEMmem94
+  bits(752) :: image
+  image = mem0
+  call x87_set_environment14(image[111:0])
+  call x87_set_registers(image[751:112], image[29:27])
+end instruction
+
+instruction FNOP
+end instruction
+
+instruction FWAIT
+end instruction
+
+instruction FDISI8087_NOP, FENI8087_NOP, FSETPM287_NOP
+end instruction
+
+instruction FNDISI
+  FCW = FCW | 0x0080
+end instruction
+
+instruction FNENI
+  FCW = FCW & 0xFF7F
+end instruction
+
+instruction FSETPM
+  X87.PROTECTED_MODE = 1
+end instruction
+
+instruction FRSTPM
+  X87.PROTECTED_MODE = 0
+end instruction

@@ -1,0 +1,36 @@
+function stack_address(pointer) result(address)
+  bits(*), intent(in) :: pointer
+  bits(64) :: address
+  address = zext(pointer, 64)
+end function
+
+function stack_pointer_view(top, n) result(view)
+  bits(*), intent(in) :: top
+  integer, intent(in) :: n
+  bits(n) :: view
+  if (n <= width(top)) then
+    view = trunc(top, n)
+  else
+    view = zext(cat(esp[31:16], trunc(top, 16)), n)
+  end if
+end function
+
+function flags_loaded(old, image, interrupts, privileged, nested) result(new)
+  bits(*), intent(in) :: old, image
+  bits(1), intent(in) :: interrupts, privileged, nested
+  bits(width(old)) :: new
+  new = old
+  new[0] = image[0]
+  new[2] = image[2]
+  new[4] = image[4]
+  new[7:6] = image[7:6]
+  new[8] = image[8]
+  new[11:10] = image[11:10]
+  if (nested) new[14] = image[14]
+  if (interrupts) new[9] = image[9]
+  if (privileged) new[13:12] = image[13:12]
+  if (width(old) >= 32) then
+    new[18] = image[18]
+    new[21] = image[21]
+  end if
+end function

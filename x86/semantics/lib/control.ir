@@ -1,0 +1,49 @@
+function near_target(next, displacement) result(landing)
+  bits(*), intent(in) :: next, displacement
+  bits(width(next)) :: landing
+  if (width(displacement) > width(next)) then
+    landing = next + trunc(displacement, width(next))
+  else
+    landing = next + sext(displacement, width(next))
+  end if
+end function
+
+subroutine landing_checked(landing)
+  bits(*), intent(in) :: landing
+  if (width(landing) == 64) then
+    if (~canonical(landing)) fault (general_protection, code = 0)
+  end if
+end subroutine
+
+subroutine shadow_stack_push(next)
+  bits(*), intent(in) :: next
+  if (width(next) == 64) then
+    linear(ssp - 8, 8) = next
+    ssp = ssp - 8
+  else
+    linear(ssp - 4, 4) = zext(next, 32)
+    ssp = ssp - 4
+  end if
+end subroutine
+
+subroutine shadow_stack_return(landing)
+  bits(*), intent(in) :: landing
+  if (width(landing) == 64) then
+    if (linear(ssp, 8) != landing) fault (control_protection, code = 1)
+    ssp = ssp + 8
+  else
+    if (linear(ssp, 4) != zext(landing, 32)) fault (control_protection, code = 1)
+    ssp = ssp + 4
+  end if
+end subroutine
+
+subroutine indirect_branch_tracked()
+  use decode, only: no_track
+  if (endbranch_enabled()) then
+    if (CPL == 3) then
+      if (~MSR.U_CET.SUPPRESS & ((no_track != 2) | ~MSR.U_CET.NO_TRACK_EN)) MSR.U_CET.TRACKER = 1
+    else
+      if (~MSR.S_CET.SUPPRESS & ((no_track != 2) | ~MSR.S_CET.NO_TRACK_EN)) MSR.S_CET.TRACKER = 1
+    end if
+  end if
+end subroutine

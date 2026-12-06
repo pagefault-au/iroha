@@ -1,0 +1,68 @@
+instruction ANDN
+  dst(0) = src(0) & ~src(1)
+end instruction
+
+instruction ORN
+  dst(0) = src(0) | ~src(1)
+end instruction
+
+instruction XNOR
+  dst(0) = ~(src(0) ^ src(1))
+end instruction
+
+instruction CLZ, CLZW
+  dst(0) = zext(leadz(src(0)), width(dst(0)))
+end instruction
+
+instruction CTZ, CTZW
+  dst(0) = zext(trailz(src(0)), width(dst(0)))
+end instruction
+
+instruction CPOP, CPOPW
+  dst(0) = zext(popcnt(src(0)), width(dst(0)))
+end instruction
+
+instruction MAX
+  dst(0) = merge(src(0), src(1), src(0) sge src(1))
+end instruction
+
+instruction MAXU
+  dst(0) = merge(src(0), src(1), src(0) uge src(1))
+end instruction
+
+instruction MIN
+  dst(0) = merge(src(0), src(1), src(0) sle src(1))
+end instruction
+
+instruction MINU
+  dst(0) = merge(src(0), src(1), src(0) ule src(1))
+end instruction
+
+instruction SEXT.B, SEXT.H
+  dst(0) = sext(src(0), width(dst(0)))
+end instruction
+
+instruction ZEXT.H
+  dst(0) = zext(src(0), width(dst(0)))
+end instruction
+
+instruction ROL, ROLW
+  dst(0) = rol(src(0), src(1))
+end instruction
+
+instruction ROR, RORW, RORI, RORIW
+  dst(0) = ror(src(0), src(1))
+end instruction
+
+instruction ORC.B
+  bits(width(dst(0))) :: r
+  integer :: i
+  do i = 0, (width(dst(0)) >> 3) - 1
+    r[8 * i + 7 : 8 * i] = merge(bits(0xff, 8), bits(0, 8), src(0)[8 * i + 7 : 8 * i] != 0)
+  end do
+  dst(0) = r
+end instruction
+
+instruction REV8
+  dst(0) = reverse_bytes(src(0))
+end instruction

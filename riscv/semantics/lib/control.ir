@@ -1,0 +1,67 @@
+function instruction_address(next, size) result(here)
+  bits(*), intent(in) :: next
+  integer, intent(in) :: size
+  bits(width(next)) :: here
+  here = next - bits(size >> 3, width(next))
+end function
+
+function relative_target(next, size, offset) result(destination)
+  bits(*), intent(in) :: next, offset
+  integer, intent(in) :: size
+  bits(width(next)) :: destination
+  destination = instruction_address(next, size) + sext(offset, width(next))
+end function
+
+subroutine check_target(destination)
+  bits(*), intent(in) :: destination
+  if (destination[1] == 1 & four_byte_alignment() == 1) fault (instruction_address_misaligned, code = destination)
+end subroutine
+
+subroutine branch(taken, next, size, offset, counter)
+  bits(1), intent(in) :: taken
+  bits(*), intent(in) :: next, offset
+  integer, intent(in) :: size
+  bits(*), intent(out) :: counter
+  bits(width(next)) :: destination
+  destination = relative_target(next, size, offset)
+  if (taken) then
+    call check_target(destination)
+    counter = destination
+  end if
+end subroutine
+
+function landing_pads_enabled_in(mode, virtual) result(enabled)
+  bits(2), intent(in) :: mode
+  bits(1), intent(in) :: virtual
+  bits(1) :: enabled
+  if (mode == 3) then
+    enabled = mseccfg.MLPE
+  else if (mode == 1) then
+    enabled = merge(henvcfg.LPE, menvcfg.LPE, virtual)
+  else if (misa.S == 1) then
+    enabled = senvcfg.LPE
+  else
+    enabled = menvcfg.LPE
+  end if
+end function
+
+function landing_pads_enabled() result(enabled)
+  bits(1) :: enabled
+  enabled = landing_pads_enabled_in(privilege, V)
+end function
+
+subroutine arm_landing_pad(source)
+  integer, intent(in) :: source
+  if (landing_pads_enabled() == 1 & (source in {1, 5, 7}) == 0) ELP = 1
+end subroutine
+
+function shadow_stack_enabled() result(enabled)
+  bits(1) :: enabled
+  if (privilege == 3 | misa.S == 0) then
+    enabled = 0
+  else if (privilege == 1) then
+    enabled = merge(henvcfg.SSE, menvcfg.SSE, V)
+  else
+    enabled = senvcfg.SSE
+  end if
+end function

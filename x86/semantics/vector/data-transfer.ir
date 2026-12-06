@@ -1,0 +1,186 @@
+instruction MOVAPS, MOVAPD, MOVUPS, MOVUPD, MOVDQA, MOVDQU, MOVNTDQ, MOVNTDQA, MOVNTPD, MOVNTPS, MOVNTQ
+  dst(0) = src(0)
+end instruction
+
+instruction VMOVUPS, VMOVUPD, VMOVDQA, VMOVDQU, VMOVDQU8, VMOVDQU16, VMOVDQU32, VMOVDQU64, VMOVNTDQ, VMOVNTDQA, VMOVNTPD, VMOVNTPS, VMOVRSB, VMOVRSW, VMOVRSD, VMOVRSQ
+  dst(0) = src(0)
+end instruction
+
+instruction VMOVAPS, VMOVAPD, VMOVDQA32, VMOVDQA64 forms *_AVX512*, *_XMM*, *_YMM*
+  dst(0) = src(0)
+end instruction
+
+instruction LDDQU, VLDDQU
+  call recast(src(0), dst(0))
+end instruction
+
+instruction MOVD, MOVQ, VMOVD, VMOVQ, VMOVW, MOVDQ2Q, MOVQ2DQ
+  call fit_bits(src(0), dst(0))
+end instruction
+
+instruction MOVSS, MOVSD_XMM
+  dst(0) = src(0)
+end instruction
+
+instruction VMOVSS, VMOVSD, VMOVSH forms *_MEM*
+  dst(0) = src(0)
+end instruction
+
+instruction VMOVSS, VMOVSD, VMOVSH forms *_XMM*_XMM*_XMM*
+  dst(0) = src(1)
+end instruction
+
+instruction MOVHPS, MOVHPD, MOVLPS, MOVLPD, MOVHLPS, MOVLHPS
+  call recast(src(0), dst(0))
+end instruction
+
+instruction VMOVHPS, VMOVHPD, VMOVLPS, VMOVLPD forms *_MEM*_XMM*
+  call recast(src(0), dst(0))
+end instruction
+
+instruction VMOVHPS, VMOVHPD forms *_XMM*_XMM*_MEM*
+  call join_halves(src(0), src(1), dst(0))
+end instruction
+
+instruction VMOVLPS, VMOVLPD forms *_XMM*_XMM*_MEM*
+  bits(64) :: kept
+  kept = trunc(flat(src(0)) >> 64, 64)
+  call join_halves(src(1), kept, dst(0))
+end instruction
+
+instruction VMOVHLPS
+  call join_halves(src(1), src(0), dst(0))
+end instruction
+
+instruction VMOVLHPS
+  call join_halves(src(0), src(1), dst(0))
+end instruction
+
+instruction MOVDDUP, VMOVDDUP
+  bits(64) :: t(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    if (lanes(src(0)) == 1) then
+      t(i) = src(0)
+    else
+      t(i) = src(0)(i - i % 2)
+    end if
+  end do
+  dst(0) = t
+end instruction
+
+instruction MOVSLDUP, VMOVSLDUP
+  bits(32) :: t(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    t(i) = src(0)(i - i % 2)
+  end do
+  dst(0) = t
+end instruction
+
+instruction MOVSHDUP, VMOVSHDUP
+  bits(32) :: t(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    t(i) = src(0)(i - i % 2 + 1)
+  end do
+  dst(0) = t
+end instruction
+
+instruction MOVMSKPS, MOVMSKPD, PMOVMSKB, VMOVMSKPS, VMOVMSKPD, VPMOVMSKB
+  call fit_bits(sign_bits(src(0)), dst(0))
+end instruction
+
+instruction VPMOVB2M, VPMOVW2M, VPMOVD2M, VPMOVQ2M
+  call fit_bits(sign_bits(src(0)), dst(0))
+end instruction
+
+instruction VPMOVM2B, VPMOVM2W, VPMOVM2D, VPMOVM2Q
+  bits(width(dst(0))) :: t(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    t(i) = sext(src(0)[i], width(dst(0)))
+  end do
+  dst(0) = t
+end instruction
+
+instruction PEXTRB, PEXTRW, PEXTRD, PEXTRQ, EXTRACTPS, VPEXTRB, VPEXTRW, VPEXTRW_C5, VPEXTRD, VPEXTRQ, VEXTRACTPS
+  call fit_bits(src(0)(uint(src(1)) % lanes(src(0))), dst(0))
+end instruction
+
+instruction PEXTRW_SSE4
+  call fit_bits(trunc(flat(src(0)) >> (16 * (uint(src(1)) % 8)), 16), dst(0))
+end instruction
+
+instruction PINSRB, PINSRW, PINSRD, PINSRQ, VPINSRB, VPINSRW, VPINSRD, VPINSRQ
+  bits(width(dst(0))) :: t(lanes(dst(0)))
+  t = src(0)
+  t(uint(src(2)) % lanes(dst(0))) = trunc(flat(src(1)), width(dst(0)))
+  dst(0) = t
+end instruction
+
+instruction INSERTPS, VINSERTPS
+  bits(32) :: t(4)
+  bits(32) :: element
+  integer :: i
+  if (lanes(src(1)) == 1) then
+    element = src(1)
+  else
+    element = src(1)(uint(src(2)[7:6]))
+  end if
+  t = src(0)
+  t(uint(src(2)[5:4])) = element
+  do i = 0, 3
+    if (src(2)[i]) t(i) = 0
+  end do
+  dst(0) = t
+end instruction
+
+instruction VEXTRACTF128, VEXTRACTI128, VEXTRACTF32X4, VEXTRACTF64X2, VEXTRACTI32X4, VEXTRACTI64X2, VEXTRACTF32X8, VEXTRACTF64X4, VEXTRACTI32X8, VEXTRACTI64X4
+  call take_part(src(0), uint(src(1)) % part_count(width(flat(src(0))), width(flat(dst(0)))), dst(0))
+end instruction
+
+instruction VINSERTF128, VINSERTI128, VINSERTF32X4, VINSERTF64X2, VINSERTI32X4, VINSERTI64X2, VINSERTF32X8, VINSERTF64X4, VINSERTI32X8, VINSERTI64X4
+  call replace_part(src(0), src(1), uint(src(2)) % part_count(width(flat(src(0))), width(flat(src(1)))), dst(0))
+end instruction
+
+instruction MASKMOVDQU, VMASKMOVDQU
+  integer :: i
+  if (sign_bits(src(1)) == 0) then
+    if (masked_store_checks()) touch write dst(0)
+  end if
+  do i = 0, lanes(src(0)) - 1
+    if (src(1)(i)[7]) dst(0)(i) = src(0)(i)
+  end do
+end instruction
+
+instruction MASKMOVQ
+  integer :: i
+  if (sign_bits(src(1)) == 0) then
+    if (masked_store_checks()) touch write dst(0)
+  end if
+  do i = 0, 7
+    if (src(1)(i)[7]) dst(0)[8 * i + 7 : 8 * i] = src(0)(i)
+  end do
+end instruction
+
+instruction VMASKMOVPS, VMASKMOVPD, VPMASKMOVD, VPMASKMOVQ forms *_XMM*_XMM*_MEM*, *_YMM*_YMM*_MEM*
+  bits(width(dst(0))) :: t(lanes(dst(0)))
+  bits(64) :: chosen
+  integer :: i
+  chosen = sign_bits(src(0))
+  do i = 0, lanes(dst(0)) - 1
+    t(i) = 0
+    if (chosen[i]) t(i) = src(1)(i)
+  end do
+  dst(0) = t
+end instruction
+
+instruction VMASKMOVPS, VMASKMOVPD, VPMASKMOVD, VPMASKMOVQ forms *_MEM*_XMM*_XMM*, *_MEM*_YMM*_YMM*
+  bits(64) :: chosen
+  integer :: i
+  chosen = sign_bits(src(0))
+  do i = 0, lanes(dst(0)) - 1
+    if (chosen[i]) dst(0)(i) = src(1)(i)
+  end do
+end instruction

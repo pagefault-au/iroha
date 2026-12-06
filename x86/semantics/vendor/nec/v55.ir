@@ -1,0 +1,85 @@
+instruction BSCH
+  bits(8) :: index
+  index = bits(width(src(0)) - 1, 8)
+  if (src(0) != 0) index = trunc(zext(trailz(src(0)), 16), 8)
+  ZF = src(0) == 0
+  CF = bit_search_flag()
+  PF = bit_search_flag()
+  AF = bit_search_flag()
+  SF = bit_search_flag()
+  OF = bit_search_flag()
+  dst(0) = index
+end instruction
+
+instruction MOVDS2, MOVDS3
+  bits(16) :: offset, selector
+  offset = mem0[15:0]
+  selector = mem0[width(mem0) - 1 : width(mem0) - 16]
+  reg1 = offset
+  reg0 = selector
+end instruction
+
+instruction PUSHDS2, PUSHDS3
+  mem0 = zext(reg0, width(mem0))
+  reg2 = reg2 - (width(mem0) >> 3)
+end instruction
+
+instruction POPDS2, POPDS3
+  bits(16) :: selector
+  selector = trunc(mem0, 16)
+  reg2 = reg2 + (width(mem0) >> 3)
+  reg0 = selector
+end instruction
+
+instruction RSTWDT
+  if (imm1 != ~imm0) then
+    fault (device_not_available)
+  else if (NEC.WDM[7] == 0) then
+    NEC.WDM = imm0 & 0x86
+  end if
+end instruction
+
+instruction BTCLRL
+  bits(2048) :: one
+  bits(64) :: landing
+  bits(1) :: found
+  one = bits(1, 2048) << cat(imm0, imm1[2:0])
+  found = (NEC.SFR & one) != 0
+  landing = reg0 + sext(rel0, 64)
+  NEC.SFR = NEC.SFR & ~one
+  if (found) reg0 = landing
+end instruction
+
+instruction IDLE
+  CPU.HALTED = 1
+end instruction
+
+instruction BRKS
+  bits(32) :: vector
+  vector = trunc(REAL.IVT >> cat(imm0, bits(0, 5)), 32)
+  mem0(0) = reg2[15:0]
+  mem0(1) = cs
+  mem0(2) = flags[15:0]
+  reg1 = reg1 - 6
+  TF = 0
+  IF = 0
+  MD = 0
+  cs = vector[31:16]
+  CS.BASE = zext(cat(vector[31:16], bits(0, 4)), width(CS.BASE))
+  reg2 = zext(vector[15:0], 64)
+end instruction
+
+instruction BRKN
+  bits(32) :: vector
+  vector = trunc(REAL.IVT >> cat(imm0, bits(0, 5)), 32)
+  mem0(0) = reg2[15:0]
+  mem0(1) = cs
+  mem0(2) = flags[15:0]
+  reg1 = reg1 - 6
+  TF = 0
+  IF = 0
+  MD = 1
+  cs = vector[31:16]
+  CS.BASE = zext(cat(vector[31:16], bits(0, 4)), width(CS.BASE))
+  reg2 = zext(vector[15:0], 64)
+end instruction

@@ -1,0 +1,14 @@
+instruction DRET
+  bits(2) :: mode
+  bits(1) :: virtual, expected
+  mode = dcsr.PRV
+  virtual = dcsr.V
+  expected = dcsr.PELP
+  dcsr.PELP = 0
+  if (mode != 3) mstatus.MDT = 0
+  call clear_lower_double_trap(mode, virtual)
+  call resume(mode, virtual, expected)
+  V = virtual
+  debug = 0
+  dst(0) = trunc(dpc, width(dst(0)))
+end instruction

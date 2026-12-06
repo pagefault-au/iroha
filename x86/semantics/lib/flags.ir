@@ -1,0 +1,87 @@
+subroutine flags_result(r)
+  bits(*), intent(in) :: r
+  PF = ~poppar(r[7:0])
+  ZF = r == 0
+  SF = r[width(r) - 1]
+end subroutine
+
+subroutine flags_add(a, b, carry_in)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: carry_in
+  bits(width(a)) :: sum
+  bits(1) :: carry, overflow
+  call add_with_carry(a, b, carry_in, sum, carry, overflow)
+  CF = carry
+  OF = overflow
+  AF = a[4] ^ b[4] ^ sum[4]
+  call flags_result(sum)
+end subroutine
+
+subroutine flags_subtract(a, b, borrow_in)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: borrow_in
+  bits(width(a)) :: difference
+  bits(1) :: carry, overflow
+  call add_with_carry(a, ~b, ~borrow_in, difference, carry, overflow)
+  CF = ~carry
+  OF = overflow
+  AF = a[4] ^ b[4] ^ difference[4]
+  call flags_result(difference)
+end subroutine
+
+subroutine flags_increment(a, r)
+  bits(*), intent(in) :: a, r
+  OF = r[width(r) - 1] & ~a[width(a) - 1]
+  AF = a[4] ^ r[4]
+  call flags_result(r)
+end subroutine
+
+subroutine flags_decrement(a, r)
+  bits(*), intent(in) :: a, r
+  OF = a[width(a) - 1] & ~r[width(r) - 1]
+  AF = a[4] ^ r[4]
+  call flags_result(r)
+end subroutine
+
+subroutine flags_logic(a, b, r)
+  bits(*), intent(in) :: a, b, r
+  CF = 0
+  OF = 0
+  AF = logic_af(a, b, r)
+  call flags_result(r)
+end subroutine
+
+subroutine flags_shift_left(a, n, r, carry)
+  bits(*), intent(in) :: a, r
+  bits(8), intent(in) :: n
+  bits(1), intent(in) :: carry
+  CF = carry
+  AF = shift_left_af(AF, a, n, r)
+  call flags_result(r)
+end subroutine
+
+subroutine flags_shift_right(a, n, r, carry)
+  bits(*), intent(in) :: a, r
+  bits(8), intent(in) :: n
+  bits(1), intent(in) :: carry
+  CF = carry
+  AF = shift_right_af(AF, a, n, r)
+  call flags_result(r)
+end subroutine
+
+subroutine flags_default(dfv)
+  bits(4), intent(in) :: dfv
+  OF = dfv[3]
+  SF = dfv[2]
+  ZF = dfv[1]
+  CF = dfv[0]
+  PF = dfv[0]
+  AF = 0
+end subroutine
+
+function count_mask(size) result(mask)
+  integer, intent(in) :: size
+  bits(8) :: mask
+  mask = 31
+  if (size == 64) mask = 63
+end function

@@ -1,0 +1,124 @@
+instruction AAA
+  bits(8) :: low, moved
+  bits(16) :: joined
+  bits(1) :: adjust, overflow
+  low = reg0
+  adjust = (low & 0x0F) ugt 9 | AF
+  moved = low
+  overflow = 0
+  if (adjust) then
+    joined = cat(reg1, low) + 0x0106
+    reg1 = ascii_adjust_high(joined[15:8], reg1 + 1)
+    moved = low + 6
+    overflow = ~low[7] & moved[7]
+  end if
+  reg0 = moved & 0x0F
+  AF = adjust
+  CF = adjust
+  PF = decimal_open_flag(~poppar(moved))
+  ZF = decimal_open_flag(moved == 0)
+  SF = decimal_open_flag(moved[7])
+  OF = decimal_open_flag(overflow)
+end instruction
+
+instruction AAS
+  bits(8) :: low, moved
+  bits(16) :: joined
+  bits(1) :: adjust, overflow
+  low = reg0
+  adjust = (low & 0x0F) ugt 9 | AF
+  moved = low
+  overflow = 0
+  if (adjust) then
+    joined = cat(reg1, low) - 0x0106
+    reg1 = ascii_adjust_high(joined[15:8], reg1 - 1)
+    moved = low - 6
+    overflow = low[7] & ~moved[7]
+  end if
+  reg0 = moved & 0x0F
+  AF = adjust
+  CF = adjust
+  PF = decimal_open_flag(~poppar(moved))
+  ZF = decimal_open_flag(moved == 0)
+  SF = decimal_open_flag(moved[7])
+  OF = decimal_open_flag(overflow)
+end instruction
+
+instruction AAM
+  bits(8) :: low, rest, shown
+  low = reg0
+  if (imm0 == 0) then
+    if (ascii_adjust_zero_quotient()) then
+      reg1 = 0xFF
+      reg0 = low
+      call flags_result(low)
+      CF = decimal_open_flag(0)
+      AF = decimal_open_flag(0)
+      OF = decimal_open_flag(0)
+    else
+      if (ascii_adjust_fault_flags()) then
+        shown = ascii_adjust_fault_value(low)
+        call flags_result(shown)
+        CF = 0
+        AF = 0
+        OF = 0
+        commit
+      end if
+      call raise_divide_error()
+    end if
+  else
+    rest = urem(low, imm0)
+    reg1 = udiv(low, imm0)
+    reg0 = rest
+    call flags_result(rest)
+    CF = decimal_open_flag(0)
+    AF = decimal_open_flag(0)
+    OF = decimal_open_flag(0)
+  end if
+end instruction
+
+instruction AAD
+  bits(8) :: low, product, sum
+  bits(1) :: carry, overflow
+  low = reg0
+  product = reg1 * ascii_adjust_base(imm0)
+  call add_with_carry(low, product, 0, sum, carry, overflow)
+  reg0 = sum
+  reg1 = 0
+  call flags_result(sum)
+  CF = decimal_open_flag(carry)
+  AF = decimal_open_flag(low[4] ^ product[4] ^ sum[4])
+  OF = ascii_adjust_overflow(overflow, carry)
+end instruction
+
+instruction DAA
+  bits(8) :: low, r
+  bits(1) :: digit, tens
+  low = reg0
+  digit = (low & 0x0F) ugt 9 | AF
+  tens = low ugt decimal_adjust_limit(AF) | CF
+  r = low
+  if (digit) r = r + 6
+  if (tens) r = r + 0x60
+  if (digit | tens) reg0 = r
+  AF = digit
+  CF = tens
+  call flags_result(r)
+  OF = decimal_open_flag(~low[7] & r[7])
+end instruction
+
+instruction DAS
+  bits(8) :: low, r
+  bits(1) :: digit, tens
+  low = reg0
+  digit = (low & 0x0F) ugt 9 | AF
+  tens = low ugt decimal_adjust_limit(AF) | CF
+  r = low
+  if (digit) r = r - 6
+  if (tens) r = r - 0x60
+  if (digit | tens) reg0 = r
+  AF = digit
+  CF = tens | decimal_low_borrow(digit & low ult 6)
+  call flags_result(r)
+  OF = decimal_open_flag(low[7] & ~r[7])
+end instruction

@@ -32,7 +32,7 @@ instruction VGATHERDPD  category=load
 
   form ZMM_K1_MVT_MEM0_KNC  requires=knc  tags=gather,memory_fault_suppression,mvex_evict
     operand   r?w?  zmm:[8]f64   reg
-    operand   rw    mask:[16]i1  aaa
+    operand   rw?   mask:[16]i1  aaa
     operand   r?    mem:f64      rm
     encoding  MVEX.66.0F38.W1 92 /r  tuple=mvex8  vsib=zmm  when aaa != 0 & mvex_sss == 0
 
@@ -71,8 +71,9 @@ instruction VGATHERDPS  category=load
 
   form ZMM_K1_MVT_MEM_KNC  requires=knc  tags=gather,memory_fault_suppression,mvex_evict
     operand   r?w?  zmm:[16]f32           reg
-    operand   rw    mask:[16]i1           aaa
+    operand   rw?   mask:[16]i1           aaa
     operand   r?    mem:mvex.element.f32  rm
+    state     r?w?  mxcsr
     encoding  MVEX.66.0F38.W0 92 /r  vsib=zmm  when aaa != 0
 
 
@@ -250,7 +251,7 @@ instruction VPGATHERDD  category=load
 
   form ZMM_K1_MVT_MEM_KNC  requires=knc  tags=gather,memory_fault_suppression,mvex_evict
     operand   r?w?  zmm:[16]i32           reg
-    operand   rw    mask:[16]i1           aaa
+    operand   rw?   mask:[16]i1           aaa
     operand   r?    mem:mvex.element.i32  rm
     encoding  MVEX.66.0F38.W0 90 /r  vsib=zmm  when aaa != 0
 
@@ -289,7 +290,7 @@ instruction VPGATHERDQ  category=load
 
   form ZMM_K1_MVT_MEM0_KNC  requires=knc  tags=gather,memory_fault_suppression,mvex_evict
     operand   r?w?  zmm:[8]i64   reg
-    operand   rw    mask:[16]i1  aaa
+    operand   rw?   mask:[16]i1  aaa
     operand   r?    mem:i64      rm
     encoding  MVEX.66.0F38.W1 90 /r  tuple=mvex8  vsib=zmm  when aaa != 0 & mvex_sss == 0
 
@@ -381,9 +382,9 @@ instruction VPSCATTERDD  category=store  group=avx512_e12
     encoding  EVEX.512.66.0F38.W0 A0 /r  tuple=one  element=32  vsib=zmm
 
   form MVT_K1_ZMM_MEM_KNC  requires=knc  group=knc  tags=memory_fault_suppression,mvex_evict,scatter
-    operand   w?  mem:mvex.element.i32  rm
-    operand   rw  mask:[16]i1           aaa
-    operand   r?  zmm:[16]i32           reg
+    operand   w?   mem:mvex.element.i32  rm
+    operand   rw?  mask:[16]i1           aaa
+    operand   r?   zmm:[16]i32           reg
     encoding  MVEX.66.0F38.W0 A0 /r  vsib=zmm  when aaa != 0
 
 
@@ -408,9 +409,9 @@ instruction VPSCATTERDQ  category=store  requires=avx512f_128  group=avx512_e12 
     encoding  EVEX.512.66.0F38.W1 A0 /r  tuple=one  element=64  vsib=ymm
 
   form MVT_K1_ZMM_MEM0_KNC  requires=knc  group=knc  tags=memory_fault_suppression,mvex_evict,scatter
-    operand   w?  mem:i64      rm
-    operand   rw  mask:[16]i1  aaa
-    operand   r?  zmm:[8]i64   reg
+    operand   w?   mem:i64      rm
+    operand   rw?  mask:[16]i1  aaa
+    operand   r?   zmm:[8]i64   reg
     encoding  MVEX.66.0F38.W1 A0 /r  tuple=mvex8  vsib=zmm  when aaa != 0 & mvex_sss == 0
 
 
@@ -477,9 +478,9 @@ instruction VSCATTERDPD  category=store  requires=avx512f_128  group=avx512_e12 
     encoding  EVEX.512.66.0F38.W1 A2 /r  tuple=one  element=64  vsib=ymm
 
   form MVT_K1_ZMM_MEM0_KNC  requires=knc  group=knc  tags=memory_fault_suppression,mvex_evict,scatter
-    operand   w?  mem:f64      rm
-    operand   rw  mask:[16]i1  aaa
-    operand   r?  zmm:[8]f64   reg
+    operand   w?   mem:f64      rm
+    operand   rw?  mask:[16]i1  aaa
+    operand   r?   zmm:[8]f64   reg
     encoding  MVEX.66.0F38.W1 A2 /r  tuple=mvex8  vsib=zmm  when aaa != 0 & mvex_sss == 0
 
 
@@ -504,9 +505,10 @@ instruction VSCATTERDPS  category=store  group=avx512_e12
     encoding  EVEX.512.66.0F38.W0 A2 /r  tuple=one  element=32  vsib=zmm
 
   form MVT_K1_ZMM_MEM_KNC  requires=knc  group=knc  tags=memory_fault_suppression,mvex_evict,scatter
-    operand   w?  mem:mvex.element.f32  rm
-    operand   rw  mask:[16]i1           aaa
-    operand   r?  zmm:[16]f32           reg
+    operand   w?   mem:mvex.element.f32  rm
+    operand   rw?  mask:[16]i1           aaa
+    operand   r?   zmm:[16]f32           reg
+    state     r?w?  mxcsr
     encoding  MVEX.66.0F38.W0 A2 /r  vsib=zmm  when aaa != 0
 
 

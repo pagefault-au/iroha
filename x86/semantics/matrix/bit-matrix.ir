@@ -1,0 +1,37 @@
+instruction VBMACOR16X16X16
+  bits(16) :: into(lanes(dst(0))), left(lanes(dst(0))), right(lanes(dst(0))), r(lanes(dst(0)))
+  bits(16) :: row
+  integer :: m, i, k
+  into = src(0)
+  left = src(1)
+  right = src(2)
+  do m = 0, (lanes(dst(0)) >> 4) - 1
+    do i = 0, 15
+      row = into(16 * m + i)
+      do k = 0, 15
+        row = row | merge(right(16 * m + k), 0, left(16 * m + i)[k])
+      end do
+      r(16 * m + i) = row
+    end do
+  end do
+  dst(0) = r
+end instruction
+
+instruction VBMACXOR16X16X16
+  bits(16) :: into(lanes(dst(0))), left(lanes(dst(0))), right(lanes(dst(0))), r(lanes(dst(0)))
+  bits(16) :: row
+  integer :: m, i, k
+  into = src(0)
+  left = src(1)
+  right = src(2)
+  do m = 0, (lanes(dst(0)) >> 4) - 1
+    do i = 0, 15
+      row = into(16 * m + i)
+      do k = 0, 15
+        row = row ^ merge(right(16 * m + k), 0, left(16 * m + i)[k])
+      end do
+      r(16 * m + i) = row
+    end do
+  end do
+  dst(0) = r
+end instruction

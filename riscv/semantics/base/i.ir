@@ -1,0 +1,163 @@
+instruction LUI, C.LUI, C.LI
+  dst(0) = sext(src(0), width(dst(0)))
+end instruction
+
+instruction AUIPC
+  use decode, only: length
+  dst(0) = instruction_address(src(1), length) + sext(src(0), width(dst(0)))
+end instruction
+
+instruction JAL, C.JAL
+  use decode, only: length
+  bits(width(dst(1))) :: destination
+  destination = relative_target(src(1), length, src(0))
+  call check_target(destination)
+  dst(0) = src(1)
+  dst(1) = destination
+end instruction
+
+instruction JALR
+  use decode, only: rs1
+  bits(width(dst(1))) :: destination
+  destination = trunc(agen0%address, width(dst(1)))
+  destination[0] = 0
+  call check_target(destination)
+  call arm_landing_pad(rs1)
+  dst(0) = src(0)
+  dst(1) = destination
+end instruction
+
+instruction BEQ
+  use decode, only: length
+  call branch(src(0) == src(1), src(3), length, src(2), dst(0))
+end instruction
+
+instruction BNE
+  use decode, only: length
+  call branch(src(0) != src(1), src(3), length, src(2), dst(0))
+end instruction
+
+instruction BLT
+  use decode, only: length
+  call branch(src(0) slt src(1), src(3), length, src(2), dst(0))
+end instruction
+
+instruction BGE
+  use decode, only: length
+  call branch(src(0) sge src(1), src(3), length, src(2), dst(0))
+end instruction
+
+instruction BLTU
+  use decode, only: length
+  call branch(src(0) ult src(1), src(3), length, src(2), dst(0))
+end instruction
+
+instruction BGEU
+  use decode, only: length
+  call branch(src(0) uge src(1), src(3), length, src(2), dst(0))
+end instruction
+
+instruction LB, LH, LW, LD, C.LH, C.LW, C.LD, C.LWSP, C.LDSP
+  dst(0) = sext(src(0), width(dst(0)))
+end instruction
+
+instruction LBU, LHU, LWU, C.LBU, C.LHU
+  dst(0) = zext(src(0), width(dst(0)))
+end instruction
+
+instruction SB, SH, SW, SD, C.SB, C.SH, C.SW, C.SD, C.SWSP, C.SDSP
+  dst(0) = src(0)
+end instruction
+
+instruction ADDI, ADDIW, C.ADDI, C.ADDIW, C.ADDI16SP
+  dst(0) = src(0) + sext(src(1), width(dst(0)))
+end instruction
+
+instruction SLTI
+  dst(0) = zext(src(0) slt sext(src(1), width(src(0))), width(dst(0)))
+end instruction
+
+instruction SLTIU
+  dst(0) = zext(src(0) ult sext(src(1), width(src(0))), width(dst(0)))
+end instruction
+
+instruction XORI
+  dst(0) = src(0) ^ sext(src(1), width(dst(0)))
+end instruction
+
+instruction ORI
+  dst(0) = src(0) | sext(src(1), width(dst(0)))
+end instruction
+
+instruction ANDI, C.ANDI
+  dst(0) = src(0) & sext(src(1), width(dst(0)))
+end instruction
+
+instruction SLLI, SLLIW, C.SLLI
+  dst(0) = src(0) << src(1)
+end instruction
+
+instruction SRLI, SRLIW, C.SRLI
+  dst(0) = src(0) >> src(1)
+end instruction
+
+instruction SRAI, SRAIW, C.SRAI
+  dst(0) = sar(src(0), src(1))
+end instruction
+
+instruction ADD, ADDW, C.ADD, C.ADDW
+  dst(0) = src(0) + src(1)
+end instruction
+
+instruction SUB, SUBW, C.SUB, C.SUBW
+  dst(0) = src(0) - src(1)
+end instruction
+
+instruction SLT
+  dst(0) = zext(src(0) slt src(1), width(dst(0)))
+end instruction
+
+instruction SLTU
+  dst(0) = zext(src(0) ult src(1), width(dst(0)))
+end instruction
+
+instruction XOR, C.XOR
+  dst(0) = src(0) ^ src(1)
+end instruction
+
+instruction OR, C.OR
+  dst(0) = src(0) | src(1)
+end instruction
+
+instruction AND, C.AND
+  dst(0) = src(0) & src(1)
+end instruction
+
+instruction SLL, SLLW
+  dst(0) = src(0) << shift_count(src(1), width(dst(0)))
+end instruction
+
+instruction SRL, SRLW
+  dst(0) = src(0) >> shift_count(src(1), width(dst(0)))
+end instruction
+
+instruction SRA, SRAW
+  dst(0) = sar(src(0), shift_count(src(1), width(dst(0))))
+end instruction
+
+instruction FENCE
+end instruction
+
+instruction ECALL
+end instruction
+
+instruction EBREAK, C.EBREAK
+  use decode, only: length
+  if (debug == 0) then
+    if (breakpoint_halts() == 1) then
+      call halt(1, instruction_address(pc, length))
+    else
+      fault (breakpoint)
+    end if
+  end if
+end instruction

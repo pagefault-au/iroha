@@ -1,0 +1,65 @@
+instruction MUL, MULW, C.MUL
+  dst(0) = src(0) * src(1)
+end instruction
+
+instruction MULH
+  bits(2 * width(dst(0))) :: product
+  product = sext(src(0), 2 * width(dst(0))) * sext(src(1), 2 * width(dst(0)))
+  dst(0) = product[2 * width(dst(0)) - 1 : width(dst(0))]
+end instruction
+
+instruction MULHSU
+  bits(2 * width(dst(0))) :: product
+  product = sext(src(0), 2 * width(dst(0))) * zext(src(1), 2 * width(dst(0)))
+  dst(0) = product[2 * width(dst(0)) - 1 : width(dst(0))]
+end instruction
+
+instruction MULHU
+  bits(2 * width(dst(0))) :: product
+  product = zext(src(0), 2 * width(dst(0))) * zext(src(1), 2 * width(dst(0)))
+  dst(0) = product[2 * width(dst(0)) - 1 : width(dst(0))]
+end instruction
+
+instruction DIV, DIVW
+  bits(width(dst(0))) :: dividend, divisor
+  dividend = src(0)
+  divisor = src(1)
+  if (divisor == 0) then
+    dst(0) = ones(width(dst(0)))
+  else
+    dst(0) = sdiv(dividend, divisor)
+  end if
+end instruction
+
+instruction DIVU, DIVUW
+  bits(width(dst(0))) :: dividend, divisor
+  dividend = src(0)
+  divisor = src(1)
+  if (divisor == 0) then
+    dst(0) = ones(width(dst(0)))
+  else
+    dst(0) = udiv(dividend, divisor)
+  end if
+end instruction
+
+instruction REM, REMW
+  bits(width(dst(0))) :: dividend, divisor
+  dividend = src(0)
+  divisor = src(1)
+  if (divisor == 0) then
+    dst(0) = dividend
+  else
+    dst(0) = srem(dividend, divisor)
+  end if
+end instruction
+
+instruction REMU, REMUW
+  bits(width(dst(0))) :: dividend, divisor
+  dividend = src(0)
+  divisor = src(1)
+  if (divisor == 0) then
+    dst(0) = dividend
+  else
+    dst(0) = urem(dividend, divisor)
+  end if
+end instruction

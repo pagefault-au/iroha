@@ -1,0 +1,80 @@
+function string_byte(index, i) result(address)
+  bits(*), intent(in) :: index
+  integer, intent(in) :: i
+  bits(64) :: address
+  address = zext(index + bits(i, width(index)), 64)
+end function
+
+subroutine decimal_add_byte(d, s, carry_in, r, carry_out)
+  bits(8), intent(in) :: d, s
+  bits(1), intent(in) :: carry_in
+  bits(8), intent(out) :: r
+  bits(1), intent(out) :: carry_out
+  bits(9) :: sum
+  bits(5) :: low
+  bits(8) :: adjusted
+  bits(1) :: half, upper
+  sum = zext(d, 9) + zext(s, 9) + zext(carry_in, 9)
+  low = zext(d[3:0], 5) + zext(s[3:0], 5) + zext(carry_in, 5)
+  half = low[4]
+  upper = (sum[7:0] ugt packed_decimal_limit(half)) | sum[8]
+  adjusted = sum[7:0]
+  if (half | (sum[3:0] ugt 9)) adjusted = adjusted + 0x06
+  if (upper) adjusted = adjusted + 0x60
+  r = adjusted
+  carry_out = upper
+end subroutine
+
+subroutine decimal_subtract_byte(d, s, borrow_in, r, borrow_out)
+  bits(8), intent(in) :: d, s
+  bits(1), intent(in) :: borrow_in
+  bits(8), intent(out) :: r
+  bits(1), intent(out) :: borrow_out
+  bits(9) :: difference
+  bits(5) :: low
+  bits(8) :: adjusted
+  bits(1) :: half, upper
+  difference = zext(d, 9) - zext(s, 9) - zext(borrow_in, 9)
+  low = zext(d[3:0], 5) - zext(s[3:0], 5) - zext(borrow_in, 5)
+  half = low[4]
+  upper = (difference[7:0] ugt packed_decimal_limit(half)) | difference[8]
+  adjusted = difference[7:0]
+  if (half | (difference[3:0] ugt 9)) adjusted = adjusted - 0x06
+  if (upper) adjusted = adjusted - 0x60
+  r = adjusted
+  borrow_out = upper
+end subroutine
+
+subroutine emulation_flags_add(a, b, carry_in)
+  bits(8), intent(in) :: a, b
+  bits(1), intent(in) :: carry_in
+  bits(8) :: sum
+  bits(1) :: carry, overflow
+  call add_with_carry(a, b, carry_in, sum, carry, overflow)
+  CF = carry
+  AF = a[4] ^ b[4] ^ sum[4]
+  call flags_result(sum)
+end subroutine
+
+subroutine emulation_flags_subtract(a, b, borrow_in)
+  bits(8), intent(in) :: a, b
+  bits(1), intent(in) :: borrow_in
+  bits(8) :: difference
+  bits(1) :: carry, overflow
+  call add_with_carry(a, ~b, ~borrow_in, difference, carry, overflow)
+  CF = ~carry
+  AF = ~(a[4] ^ b[4] ^ difference[4])
+  call flags_result(difference)
+end subroutine
+
+function loadall_attributes(field) result(attributes)
+  bits(32), intent(in) :: field
+  bits(32) :: attributes
+  attributes = zext(cat(field[23:22], bits(0, 6), field[15:8]), 32)
+end function
+
+subroutine emulation_push(segment, pointer, value)
+  integer, intent(in) :: segment
+  bits(16), intent(in) :: pointer, value
+  mem(segment, zext(pointer - 2, 64), 2) = value
+end subroutine

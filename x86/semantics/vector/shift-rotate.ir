@@ -1,0 +1,75 @@
+instruction PSLLW, PSLLD, PSLLQ, VPSLLW, VPSLLD, VPSLLQ forms *[!C]
+  dst(0) = src(0) << packed_shift_count(src(1))
+end instruction
+
+instruction PSRLW, PSRLD, PSRLQ, VPSRLW, VPSRLD, VPSRLQ forms *[!C]
+  dst(0) = src(0) >> packed_shift_count(src(1))
+end instruction
+
+instruction PSRAW, PSRAD, VPSRAW, VPSRAD, VPSRAQ forms *[!C]
+  dst(0) = sar(src(0), packed_shift_count(src(1)))
+end instruction
+
+instruction VPSLLVW, VPSLLVD, VPSLLVQ forms *[!C]
+  dst(0) = src(0) << src(1)
+end instruction
+
+instruction VPSRLVW, VPSRLVD, VPSRLVQ forms *[!C]
+  dst(0) = src(0) >> src(1)
+end instruction
+
+instruction VPSRAVW, VPSRAVD, VPSRAVQ forms *[!C]
+  dst(0) = sar(src(0), src(1))
+end instruction
+
+instruction PSLLDQ, VPSLLDQ forms *[!2]
+  dst(0) = src(0) << (8 * uint(src(1)))
+end instruction
+
+instruction VPSLLDQ forms *_AVX512
+  bits(128) :: part((width(src(0)) * lanes(src(0))) >> 7)
+  part = split(flat(src(0)), 128)
+  dst(0) = split(flat(part << (8 * uint(src(1)))), 8)
+end instruction
+
+instruction PSRLDQ, VPSRLDQ forms *[!2]
+  dst(0) = src(0) >> (8 * uint(src(1)))
+end instruction
+
+instruction VPSRLDQ forms *_AVX512
+  bits(128) :: part((width(src(0)) * lanes(src(0))) >> 7)
+  part = split(flat(src(0)), 128)
+  dst(0) = split(flat(part >> (8 * uint(src(1)))), 8)
+end instruction
+
+instruction VPROLD, VPROLQ
+  dst(0) = rol(src(0), src(1))
+end instruction
+
+instruction VPRORD, VPRORQ
+  dst(0) = ror(src(0), src(1))
+end instruction
+
+instruction VPROLVD, VPROLVQ
+  dst(0) = rol(src(0), src(1))
+end instruction
+
+instruction VPRORVD, VPRORVQ
+  dst(0) = ror(src(0), src(1))
+end instruction
+
+instruction VPSHLDW, VPSHLDD, VPSHLDQ
+  dst(0) = funnel_left(src(0), src(1), src(2) & (width(dst(0)) - 1))
+end instruction
+
+instruction VPSHRDW, VPSHRDD, VPSHRDQ
+  dst(0) = funnel_right(src(1), src(0), src(2) & (width(dst(0)) - 1))
+end instruction
+
+instruction VPSHLDVW, VPSHLDVD, VPSHLDVQ
+  dst(0) = funnel_left(src(0), src(1), src(2) & (width(dst(0)) - 1))
+end instruction
+
+instruction VPSHRDVW, VPSHRDVD, VPSHRDVQ
+  dst(0) = funnel_right(src(1), src(0), src(2) & (width(dst(0)) - 1))
+end instruction

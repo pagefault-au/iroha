@@ -1,0 +1,18 @@
+function byte_shift(bs) result(count)
+  bits(2), intent(in) :: bs
+  bits(5) :: count
+  count = cat(bs, bits(0, 3))
+end function
+
+function chosen_byte(word, bs) result(byte)
+  bits(32), intent(in) :: word
+  bits(2), intent(in) :: bs
+  bits(8) :: byte
+  byte = trunc(word >> byte_shift(bs), 8)
+end function
+
+function aes_state(low, high) result(state)
+  bits(64), intent(in) :: low, high
+  bits(128) :: state
+  state = cat(high, low)
+end function

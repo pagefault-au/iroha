@@ -1,0 +1,108 @@
+instruction XADD, XADD_LOCK
+  bits(width(dst(0))) :: a, b
+  a = src(0)
+  b = src(1)
+  call flags_add(a, b, 0)
+  dst(1) = a
+  dst(0) = a + b
+end instruction
+
+instruction CMPXCHG, CMPXCHG_LOCK
+  use decode, only: mod
+  bits(width(dst(0))) :: old, accumulator
+  old = src(0)
+  accumulator = src(2)
+  call flags_subtract(accumulator, old, 0)
+  if (accumulator == old) then
+    dst(0) = src(1)
+  else
+    dst(1) = old
+    if (mod != 3) dst(0) = old
+  end if
+end instruction
+
+instruction CMPXCHG8B, CMPXCHG8B_LOCK
+  bits(64) :: old, expected, replacement
+  old = mem0
+  expected = cat(reg0, reg1)
+  replacement = cat(reg2, reg3)
+  ZF = old == expected
+  if (old == expected) then
+    mem0 = replacement
+  else
+    reg0 = old[63:32]
+    reg1 = old[31:0]
+    mem0 = old
+  end if
+end instruction
+
+instruction CMPXCHG16B, CMPXCHG16B_LOCK
+  bits(128) :: old, expected, replacement
+  if (mem0%address[3:0] != 0) fault (general_protection, code = 0)
+  old = flat(mem0)
+  expected = cat(reg0, reg1)
+  replacement = cat(reg2, reg3)
+  ZF = old == expected
+  if (old == expected) then
+    mem0 = split(replacement, 32)
+  else
+    reg0 = old[127:64]
+    reg1 = old[63:0]
+    mem0 = split(old, 32)
+  end if
+end instruction
+
+instruction CMPOXADD, CMPNOXADD, CMPBXADD, CMPNBXADD, CMPZXADD, CMPNZXADD, CMPBEXADD, CMPNBEXADD,
+            CMPSXADD, CMPNSXADD, CMPPXADD, CMPNPXADD, CMPLXADD, CMPNLXADD, CMPLEXADD, CMPNLEXADD
+  use decode, only: opcode
+  bits(width(dst(0))) :: old, compared, addend
+  old = src(0)
+  compared = src(1)
+  addend = src(2)
+  call flags_subtract(old, compared, 0)
+  if (compare_condition(bits(opcode, 8)[3:0], old, compared)) then
+    dst(0) = old + addend
+  else
+    dst(0) = old
+  end if
+  dst(1) = old
+end instruction
+
+subroutine remote_atomic_checks(address, size)
+  bits(*), intent(in) :: address
+  integer, intent(in) :: size
+  if ((address[2:0] & bits((size >> 3) - 1, 3)) != 0) fault (general_protection, code = 0)
+  if (MEMTYPE.WB == 0) fault (general_protection, code = 0)
+end subroutine
+
+instruction AADD
+  bits(width(dst(0))) :: a, b
+  call remote_atomic_checks(mem0%address, width(dst(0)))
+  a = src(0)
+  b = src(1)
+  dst(0) = a + b
+end instruction
+
+instruction AAND
+  bits(width(dst(0))) :: a, b
+  call remote_atomic_checks(mem0%address, width(dst(0)))
+  a = src(0)
+  b = src(1)
+  dst(0) = a & b
+end instruction
+
+instruction AOR
+  bits(width(dst(0))) :: a, b
+  call remote_atomic_checks(mem0%address, width(dst(0)))
+  a = src(0)
+  b = src(1)
+  dst(0) = a | b
+end instruction
+
+instruction AXOR
+  bits(width(dst(0))) :: a, b
+  call remote_atomic_checks(mem0%address, width(dst(0)))
+  a = src(0)
+  b = src(1)
+  dst(0) = a ^ b
+end instruction

@@ -1,0 +1,51 @@
+function condition_of(code, cf, pf, zf, sf, of) result(holds)
+  bits(4), intent(in) :: code
+  bits(1), intent(in) :: cf, pf, zf, sf, of
+  bits(1) :: holds, base
+  select case (code[3:1])
+  case (0)
+    base = of
+  case (1)
+    base = cf
+  case (2)
+    base = zf
+  case (3)
+    base = cf | zf
+  case (4)
+    base = sf
+  case (5)
+    base = pf
+  case (6)
+    base = sf ^ of
+  case (7)
+    base = zf | (sf ^ of)
+  end select
+  holds = base ^ code[0]
+end function
+
+function condition(code) result(holds)
+  bits(4), intent(in) :: code
+  bits(1) :: holds
+  holds = condition_of(code, CF, PF, ZF, SF, OF)
+end function
+
+function source_condition(code) result(holds)
+  bits(4), intent(in) :: code
+  bits(1) :: holds
+  if (code == 10) then
+    holds = 1
+  else if (code == 11) then
+    holds = 0
+  else
+    holds = condition(code)
+  end if
+end function
+
+function compare_condition(code, a, b) result(holds)
+  bits(4), intent(in) :: code
+  bits(*), intent(in) :: a, b
+  bits(1) :: holds, carry, overflow
+  bits(width(a)) :: difference
+  call add_with_carry(a, ~b, 1, difference, carry, overflow)
+  holds = condition_of(code, ~carry, ~poppar(difference[7:0]), difference == 0, difference[width(a) - 1], overflow)
+end function

@@ -1,0 +1,35 @@
+instruction SFENCE.VMA
+end instruction
+
+instruction SRET
+  bits(2) :: mode
+  bits(1) :: virtual, expected, enable
+  if (V == 0) then
+    mode = zext(mstatus.SPP, 2)
+    virtual = hstatus.SPV
+    expected = mstatus.SPELP
+    enable = mstatus.SPIE
+    mstatus.SIE = enable
+    mstatus.SPIE = 1
+    mstatus.SPP = 0
+    hstatus.SPV = 0
+    mstatus.SPELP = 0
+    if (privilege == 3) mstatus.MDT = 0
+    mstatus.SDT = 0
+    if (mode == 0 & virtual == 1) vsstatus.SDT = 0
+    call resume(mode, virtual, expected)
+    V = virtual
+    call return_to(sepc, dst(0))
+  else
+    mode = zext(vsstatus.SPP, 2)
+    expected = vsstatus.SPELP
+    enable = vsstatus.SPIE
+    vsstatus.SIE = enable
+    vsstatus.SPIE = 1
+    vsstatus.SPP = 0
+    vsstatus.SPELP = 0
+    vsstatus.SDT = 0
+    call resume(mode, 1, expected)
+    call return_to(vsepc, dst(0))
+  end if
+end instruction

@@ -1,0 +1,56 @@
+instruction AES32DSI
+  bits(8) :: byte
+  byte = aes_inverse_substitute(chosen_byte(src(1), src(2)))
+  dst(0) = src(0) ^ rol(zext(byte, 32), byte_shift(src(2)))
+end instruction
+
+instruction AES32DSMI
+  bits(8) :: byte
+  byte = aes_inverse_substitute(chosen_byte(src(1), src(2)))
+  dst(0) = src(0) ^ rol(aes_inverse_mix_column(zext(byte, 32)), byte_shift(src(2)))
+end instruction
+
+instruction AES64DS
+  dst(0) = trunc(aes_decrypt_last_round(aes_state(src(0), src(1)), 0), 64)
+end instruction
+
+instruction AES64DSM
+  dst(0) = trunc(aes_decrypt_round(aes_state(src(0), src(1)), 0), 64)
+end instruction
+
+instruction AES64IM
+  bits(64) :: key
+  key = src(0)
+  dst(0) = cat(aes_inverse_mix_column(key[63:32]), aes_inverse_mix_column(key[31:0]))
+end instruction
+
+instruction AES64KS1I
+  bits(64) :: key
+  bits(32) :: word
+  bits(8) :: constant
+  bits(4) :: round
+  integer :: i
+  key = src(0)
+  round = src(1)
+  word = key[63:32]
+  constant = 0x01
+  do i = 1, 9
+    if (uint(round) >= i) constant = aes_double(constant)
+  end do
+  if (round == 10) then
+    constant = 0
+  else
+    word = aes_rotate_word(word)
+  end if
+  word = aes_substitute(word) ^ zext(constant, 32)
+  dst(0) = cat(word, word)
+end instruction
+
+instruction AES64KS2
+  bits(64) :: key, earlier
+  bits(32) :: first
+  key = src(0)
+  earlier = src(1)
+  first = key[63:32] ^ earlier[31:0]
+  dst(0) = cat(first ^ earlier[63:32], first)
+end instruction

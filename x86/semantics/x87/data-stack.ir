@@ -1,0 +1,257 @@
+instruction FLD forms FLD_ST0_MEMm64real, FLD_ST0_MEMmem32real
+  bits(80) :: v
+  bits(3) :: c
+  bits(6) :: raised
+  bits(1) :: denormal
+  call x87_widen(mem0, v, denormal)
+  c = x87_class(v)
+  raised = cat(bits(0, 4), denormal, c == 5)
+  if (c == 5) v = x87_quiet(v)
+  call x87_load(v, 0, raised)
+end instruction
+
+instruction FLD forms FLD_ST0_MEMmem80real
+  call x87_load(mem0, 0, 0)
+end instruction
+
+instruction FLD forms FLD_ST0_X87
+  call x87_load(reg1, x87_empty(bits(reg1%number, 3)), 0)
+end instruction
+
+instruction FILD
+  bits(80) :: v
+  call x87_from_integer(mem0, v)
+  call x87_load(v, 0, 0)
+end instruction
+
+instruction FBLD
+  bits(80) :: x, v
+  x = mem0
+  call x87_from_integer(x87_packed_value(x), v)
+  v = cat(x[79], v[78:0])
+  if (~x87_packed_valid(x)) v = x87_packed_invalid(x, v)
+  call x87_load(v, 0, 0)
+end instruction
+
+instruction FLD1
+  call x87_load(0x3FFF8000000000000000, 0, 0)
+end instruction
+
+instruction FLDZ
+  call x87_load(bits(0, 80), 0, 0)
+end instruction
+
+instruction FLDL2T
+  call x87_load(x87_constant(0x4000, 0xD49A784BCD1B8AFE, 0), 0, 0)
+end instruction
+
+instruction FLDL2E
+  call x87_load(x87_constant(0x3FFF, 0xB8AA3B295C17F0BB, 1), 0, 0)
+end instruction
+
+instruction FLDPI
+  call x87_load(x87_constant(0x4000, 0xC90FDAA22168C234, 1), 0, 0)
+end instruction
+
+instruction FLDLG2
+  call x87_load(x87_constant(0x3FFD, 0x9A209A84FBCFF798, 1), 0, 0)
+end instruction
+
+instruction FLDLN2
+  call x87_load(x87_constant(0x3FFE, 0xB17217F7D1CF79AB, 1), 0, 0)
+end instruction
+
+instruction FST forms FST_MEM*
+  bits(width(mem0)) :: r
+  bits(1) :: stored
+  call x87_narrow(reg0, x87_empty(0), r, stored)
+  if (stored) mem0 = r
+end instruction
+
+instruction FSTP forms FSTP_MEMm64real_ST0, FSTP_MEMmem32real_ST0
+  bits(width(mem0)) :: r
+  bits(1) :: stored
+  call x87_narrow(reg0, x87_empty(0), r, stored)
+  if (stored) then
+    mem0 = r
+    call x87_pop()
+  end if
+end instruction
+
+instruction FSTP forms FSTP_MEMmem80real_ST0
+  bits(1) :: empty
+  empty = x87_empty(0)
+  call x87_raise(zext(empty, 6), 0, empty)
+  call x87_codes_open()
+  if (empty) then
+    if (FCW[0]) then
+      mem0 = x87_indefinite()
+      call x87_pop()
+    end if
+  else
+    mem0 = reg0
+    call x87_pop()
+  end if
+end instruction
+
+instruction FST forms FST_X87_ST0
+  bits(1) :: empty
+  empty = x87_empty(0)
+  call x87_raise(zext(empty, 6), 0, empty)
+  call x87_codes_open()
+  if (empty) then
+    if (FCW[0]) then
+      reg0 = x87_indefinite()
+      call x87_retag(x87_slot(bits(reg0%number, 3)), 0)
+    end if
+  else
+    reg0 = reg1
+    call x87_retag(x87_slot(bits(reg0%number, 3)), 0)
+  end if
+end instruction
+
+instruction FSTP forms FSTP_X87_ST0*
+  bits(1) :: empty
+  empty = x87_empty(0)
+  call x87_raise(zext(empty, 6), 0, empty)
+  call x87_codes_open()
+  if (empty) then
+    if (FCW[0]) then
+      reg0 = x87_indefinite()
+      call x87_pop_after_store(bits(reg0%number, 3))
+    end if
+  else
+    reg0 = reg1
+    call x87_pop_after_store(bits(reg0%number, 3))
+  end if
+end instruction
+
+instruction FSTPNCE
+  reg0 = reg1
+  call x87_pop_after_store(bits(reg0%number, 3))
+end instruction
+
+instruction FIST
+  bits(width(mem0)) :: r
+  bits(1) :: stored
+  call x87_to_integer(reg0, x87_empty(0), x87_rounding(), r, stored)
+  if (stored) mem0 = r
+end instruction
+
+instruction FISTP
+  bits(width(mem0)) :: r
+  bits(1) :: stored
+  call x87_to_integer(reg0, x87_empty(0), x87_rounding(), r, stored)
+  if (stored) then
+    mem0 = r
+    call x87_pop()
+  end if
+end instruction
+
+instruction FISTTP
+  bits(width(mem0)) :: r
+  bits(1) :: stored
+  call x87_to_integer(reg0, x87_empty(0), ieee_to_zero, r, stored)
+  if (stored) then
+    mem0 = r
+    call x87_pop()
+  end if
+end instruction
+
+instruction FBSTP
+  bits(80) :: a, r
+  bits(64) :: n, magnitude
+  bits(3) :: ca
+  bits(6) :: raised
+  bits(8) :: e
+  bits(1) :: empty, c1, stored
+  a = reg0
+  empty = x87_empty(0)
+  ca = x87_class(a)
+  raised = 0
+  c1 = 0
+  r = 0xFFFFC000000000000000
+  if (empty | ca == 6 | x87_is_nan(ca) | ca == 3) then
+    raised = 0x01
+  else
+    call fp_to_int(extended80, x87_canonical(a), 64, 1, x87_rounding(), n, e)
+    magnitude = merge(0 - n, n, n[63])
+    if (e[fp_invalid] | magnitude uge 1000000000000000000) then
+      raised = 0x01
+    else
+      raised = cat(e[fp_inexact], bits(0, 5))
+      c1 = e[fp_rounded_up]
+      r = x87_packed(magnitude, a[79])
+    end if
+  end if
+  stored = FCW[0] | raised[0] == 0
+  call x87_raise(raised, c1, empty)
+  call x87_codes_open()
+  if (stored) then
+    mem0 = r
+    call x87_pop()
+  end if
+end instruction
+
+instruction FXCH
+  bits(80) :: a, b
+  bits(1) :: ea, eb
+  a = reg0
+  b = reg1
+  ea = x87_empty(0)
+  eb = x87_empty(bits(reg1%number, 3))
+  if (ea) a = x87_indefinite()
+  if (eb) b = x87_indefinite()
+  call x87_raise(zext(ea | eb, 6), 0, ea | eb)
+  call x87_codes_open()
+  if (FCW[0] | ~(ea | eb)) then
+    reg0 = b
+    reg1 = a
+    call x87_retag(x87_slot(0) | x87_slot(bits(reg1%number, 3)), 0)
+  end if
+end instruction
+
+instruction FCMOVB, FCMOVE, FCMOVBE, FCMOVU, FCMOVNB, FCMOVNE, FCMOVNBE, FCMOVNU
+  use decode, only: opcode, reg
+  bits(1) :: holds, empty
+  select case (reg)
+  case (0)
+    holds = CF
+  case (1)
+    holds = ZF
+  case (2)
+    holds = CF | ZF
+  case default
+    holds = PF
+  end select
+  if (opcode == 0xDB) holds = ~holds
+  empty = x87_empty(0) | x87_empty(bits(reg1%number, 3))
+  call x87_raise(zext(empty, 6), merge(0, FSW.C1, empty), empty)
+  call x87_codes_open()
+  if (empty) then
+    if (FCW[0]) reg0 = x87_indefinite()
+  else if (holds) then
+    reg0 = reg1
+  end if
+end instruction
+
+instruction FINCSTP
+  FSW.C1 = 0
+  call x87_codes_open()
+  TOP = TOP + 1
+end instruction
+
+instruction FDECSTP
+  FSW.C1 = 0
+  call x87_codes_open()
+  TOP = TOP - 1
+end instruction
+
+instruction FFREE
+  call x87_retag(0, x87_slot(bits(reg0%number, 3)))
+end instruction
+
+instruction FFREEP
+  call x87_retag(0, x87_slot(bits(reg0%number, 3)) | x87_slot(0))
+  TOP = TOP + 1
+end instruction

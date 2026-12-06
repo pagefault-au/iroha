@@ -1,0 +1,32 @@
+instruction CLMUL
+  bits(width(dst(0))) :: r, a
+  integer :: i
+  a = src(0)
+  r = 0
+  do i = 0, width(dst(0)) - 1
+    if (src(1)[i]) r = r ^ (a << i)
+  end do
+  dst(0) = r
+end instruction
+
+instruction CLMULH
+  bits(width(dst(0))) :: r, a
+  integer :: i
+  a = src(0)
+  r = 0
+  do i = 1, width(dst(0)) - 1
+    if (src(1)[i]) r = r ^ (a >> (width(dst(0)) - i))
+  end do
+  dst(0) = r
+end instruction
+
+instruction CLMULR
+  bits(width(dst(0))) :: r, a
+  integer :: i
+  a = src(0)
+  r = 0
+  do i = 0, width(dst(0)) - 1
+    if (src(1)[i]) r = r ^ (a >> (width(dst(0)) - i - 1))
+  end do
+  dst(0) = r
+end instruction

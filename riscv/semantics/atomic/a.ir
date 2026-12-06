@@ -1,0 +1,87 @@
+instruction LR.W, LR.D
+  reservation = 1
+  dst(0) = sext(src(0), width(dst(0)))
+end instruction
+
+instruction SC.W, SC.D
+  bits(width(src(0))) :: value
+  bits(1) :: held
+  value = src(0)
+  held = reservation
+  touch write dst(1)
+  if (held == 1) dst(1) = value
+  reservation = 0
+  dst(0) = zext(~held, width(dst(0)))
+end instruction
+
+instruction AMOSWAP.W, AMOSWAP.D, AMOSWAP.B, AMOSWAP.H, SSAMOSWAP.W, SSAMOSWAP.D
+  bits(width(src(1))) :: old, value
+  old = src(1)
+  value = src(0)
+  dst(1) = value
+  dst(0) = sext(old, width(dst(0)))
+end instruction
+
+instruction AMOADD.W, AMOADD.D, AMOADD.B, AMOADD.H
+  bits(width(src(1))) :: old, value
+  old = src(1)
+  value = src(0)
+  dst(1) = old + value
+  dst(0) = sext(old, width(dst(0)))
+end instruction
+
+instruction AMOXOR.W, AMOXOR.D, AMOXOR.B, AMOXOR.H
+  bits(width(src(1))) :: old, value
+  old = src(1)
+  value = src(0)
+  dst(1) = old ^ value
+  dst(0) = sext(old, width(dst(0)))
+end instruction
+
+instruction AMOAND.W, AMOAND.D, AMOAND.B, AMOAND.H
+  bits(width(src(1))) :: old, value
+  old = src(1)
+  value = src(0)
+  dst(1) = old & value
+  dst(0) = sext(old, width(dst(0)))
+end instruction
+
+instruction AMOOR.W, AMOOR.D, AMOOR.B, AMOOR.H
+  bits(width(src(1))) :: old, value
+  old = src(1)
+  value = src(0)
+  dst(1) = old | value
+  dst(0) = sext(old, width(dst(0)))
+end instruction
+
+instruction AMOMIN.W, AMOMIN.D, AMOMIN.B, AMOMIN.H
+  bits(width(src(1))) :: old, value
+  old = src(1)
+  value = src(0)
+  dst(1) = merge(old, value, old sle value)
+  dst(0) = sext(old, width(dst(0)))
+end instruction
+
+instruction AMOMAX.W, AMOMAX.D, AMOMAX.B, AMOMAX.H
+  bits(width(src(1))) :: old, value
+  old = src(1)
+  value = src(0)
+  dst(1) = merge(old, value, old sge value)
+  dst(0) = sext(old, width(dst(0)))
+end instruction
+
+instruction AMOMINU.W, AMOMINU.D, AMOMINU.B, AMOMINU.H
+  bits(width(src(1))) :: old, value
+  old = src(1)
+  value = src(0)
+  dst(1) = merge(old, value, old ule value)
+  dst(0) = sext(old, width(dst(0)))
+end instruction
+
+instruction AMOMAXU.W, AMOMAXU.D, AMOMAXU.B, AMOMAXU.H
+  bits(width(src(1))) :: old, value
+  old = src(1)
+  value = src(0)
+  dst(1) = merge(old, value, old uge value)
+  dst(0) = sext(old, width(dst(0)))
+end instruction

@@ -1,0 +1,46 @@
+instruction AND, AND_LOCK
+  use decode, only: nf
+  bits(width(dst(0))) :: a, b
+  a = src(0)
+  b = sext(src(1), width(dst(0)))
+  if (nf == 0) call flags_logic(a, b, a & b)
+  dst(0) = a & b
+end instruction
+
+instruction OR, OR_LOCK
+  use decode, only: nf
+  bits(width(dst(0))) :: a, b
+  a = src(0)
+  b = sext(src(1), width(dst(0)))
+  if (nf == 0) call flags_logic(a, b, a | b)
+  dst(0) = a | b
+end instruction
+
+instruction XOR, XOR_LOCK
+  use decode, only: nf
+  bits(width(dst(0))) :: a, b
+  a = src(0)
+  b = sext(src(1), width(dst(0)))
+  if (nf == 0) call flags_logic(a, b, a ^ b)
+  dst(0) = a ^ b
+end instruction
+
+instruction NOT, NOT_LOCK
+  dst(0) = ~src(0)
+end instruction
+
+instruction ANDN
+  use decode, only: nf
+  bits(width(dst(0))) :: a, r
+  a = src(0)
+  r = ~a & src(1)
+  if (nf == 0) then
+    ZF = r == 0
+    SF = r[width(dst(0)) - 1]
+    CF = 0
+    OF = 0
+    PF = low_bit_pf(a, r)
+    AF = low_bit_af(a, r)
+  end if
+  dst(0) = r
+end instruction

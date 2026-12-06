@@ -94,18 +94,19 @@ instruction RSTWDT  category=system_register  requires=nec_v55  flags=nec_bank_e
     operand   w?   mem:[3]u16    hidden  base=reg1  fixed_segment=ss
     operand   rw?  gpr.sp:ssz    hidden
     operand   rw?  ip            hidden
-    state     r?  REAL.IVT
-    state     w?  NEC.WDM cs CS.BASE
+    state     r?   REAL.IVT
+    state     w?   cs CS.BASE
+    state     rw?  NEC.WDM
     encoding  NEC0F 96
 
 
 instruction BTCLRL  category=branch  requires=nec_v55  flags=unchanged
 
   form IMMb_IMMb_RELBRb
-    operand   r   imm:u8  imm
-    operand   r   imm:u8  imm1
-    operand   r   rel:i8
-    operand   rw  ip      hidden
+    operand   r    imm:u8  imm
+    operand   r    imm:u8  imm1
+    operand   r    rel:i8
+    operand   rw?  ip      hidden
     state     rw  NEC.SFR
     encoding  NEC0F 9D
 
@@ -240,7 +241,8 @@ instruction BRKS  category=system  requires=nec_software_guard  flags=nec_secure
     operand   rw  gpr.sp:ssz    hidden
     operand   rw  ip            hidden
     state     r   REAL.IVT
-    state     rw  cs CS.BASE
+    state     rw  cs
+    state     w   CS.BASE
     encoding  F1  when feature.ali_hsm == 0
 
 
@@ -253,5 +255,6 @@ instruction BRKN  category=system  requires=nec_software_guard  flags=nec_normal
     operand   rw  gpr.sp:ssz    hidden
     operand   rw  ip            hidden
     state     r   REAL.IVT
-    state     rw  cs CS.BASE
+    state     rw  cs
+    state     w   CS.BASE
     encoding  63  when bitness == 16

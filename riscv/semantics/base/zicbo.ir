@@ -1,0 +1,15 @@
+instruction CBO.CLEAN, CBO.FLUSH, CBO.INVAL
+end instruction
+
+instruction CBO.ZERO
+  use processor, only: cboz_block_size
+  bits(width(mem0%address)) :: base
+  integer :: i
+  base = mem0%address & ~bits(cboz_block_size - 1, width(mem0%address))
+  do i = 0, cboz_block_size - 1
+    mem(base + bits(i, width(mem0%address)), 1) = 0
+  end do
+end instruction
+
+instruction PREFETCH.I, PREFETCH.R, PREFETCH.W
+end instruction

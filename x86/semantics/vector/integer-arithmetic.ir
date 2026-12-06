@@ -1,0 +1,182 @@
+instruction PADDB, PADDW, PADDD, PADDQ, VPADDB, VPADDW, VPADDD, VPADDQ forms *[!C]
+  dst(0) = src(0) + src(1)
+end instruction
+
+instruction PSUBB, PSUBW, PSUBD, PSUBQ, VPSUBB, VPSUBW, VPSUBD, VPSUBQ forms *[!C]
+  dst(0) = src(0) - src(1)
+end instruction
+
+instruction PADDSB, PADDSW, VPADDSB, VPADDSW
+  dst(0) = saturate_signed(sext(src(0), width(dst(0)) + 1) + sext(src(1), width(dst(0)) + 1), width(dst(0)))
+end instruction
+
+instruction PSUBSB, PSUBSW, VPSUBSB, VPSUBSW
+  dst(0) = saturate_signed(sext(src(0), width(dst(0)) + 1) - sext(src(1), width(dst(0)) + 1), width(dst(0)))
+end instruction
+
+instruction PADDUSB, PADDUSW, VPADDUSB, VPADDUSW
+  dst(0) = saturate_unsigned(zext(src(0), width(dst(0)) + 2) + zext(src(1), width(dst(0)) + 2), width(dst(0)))
+end instruction
+
+instruction PSUBUSB, PSUBUSW, VPSUBUSB, VPSUBUSW
+  dst(0) = saturate_unsigned(zext(src(0), width(dst(0)) + 2) - zext(src(1), width(dst(0)) + 2), width(dst(0)))
+end instruction
+
+instruction PAVGB, PAVGW, VPAVGB, VPAVGW
+  dst(0) = trunc((zext(src(0), width(dst(0)) + 1) + zext(src(1), width(dst(0)) + 1) + 1) >> 1, width(dst(0)))
+end instruction
+
+instruction PABSB, PABSW, PABSD, VPABSB, VPABSW, VPABSD, VPABSQ
+  dst(0) = merge(-src(0), src(0), src(0) slt 0)
+end instruction
+
+instruction PSIGNB, PSIGNW, PSIGND, VPSIGNB, VPSIGNW, VPSIGND
+  dst(0) = merge(-src(0), merge(src(0), bits(0, width(dst(0))), src(1) != 0), src(1) slt 0)
+end instruction
+
+instruction PMAXSB, PMAXSW, PMAXSD, VPMAXSB, VPMAXSW, VPMAXSD, VPMAXSQ forms *[!C]
+  dst(0) = merge(src(0), src(1), src(0) sgt src(1))
+end instruction
+
+instruction PMAXUB, PMAXUW, PMAXUD, VPMAXUB, VPMAXUW, VPMAXUD, VPMAXUQ forms *[!C]
+  dst(0) = merge(src(0), src(1), src(0) ugt src(1))
+end instruction
+
+instruction PMINSB, PMINSW, PMINSD, VPMINSB, VPMINSW, VPMINSD, VPMINSQ forms *[!C]
+  dst(0) = merge(src(0), src(1), src(0) slt src(1))
+end instruction
+
+instruction PMINUB, PMINUW, PMINUD, VPMINUB, VPMINUW, VPMINUD, VPMINUQ forms *[!C]
+  dst(0) = merge(src(0), src(1), src(0) ult src(1))
+end instruction
+
+instruction PHMINPOSUW, VPHMINPOSUW
+  bits(16) :: a(8), least, place
+  integer :: i
+  a = src(0)
+  least = a(0)
+  place = 0
+  do i = 1, 7
+    if (a(i) ult least) then
+      least = a(i)
+      place = i
+    end if
+  end do
+  dst(0) = split(zext(cat(place, least), 128), 16)
+end instruction
+
+instruction PMULLW, PMULLD, VPMULLW, VPMULLD, VPMULLQ forms *[!C]
+  dst(0) = src(0) * src(1)
+end instruction
+
+instruction PMULHW, VPMULHW
+  dst(0) = trunc((sext(src(0), 32) * sext(src(1), 32)) >> 16, 16)
+end instruction
+
+instruction PMULHUW, VPMULHUW
+  dst(0) = trunc((zext(src(0), 32) * zext(src(1), 32)) >> 16, 16)
+end instruction
+
+instruction PMULHRSW, VPMULHRSW
+  dst(0) = trunc((((sext(src(0), 32) * sext(src(1), 32)) >> 14) + 1) >> 1, 16)
+end instruction
+
+instruction PMULDQ, VPMULDQ
+  bits(64) :: a((width(src(0)) * lanes(src(0))) >> 6), b((width(src(0)) * lanes(src(0))) >> 6)
+  a = split(flat(src(0)), 64)
+  b = split(flat(src(1)), 64)
+  dst(0) = split(flat(sext(trunc(a, 32), 64) * sext(trunc(b, 32), 64)), width(dst(0)))
+end instruction
+
+instruction PMULUDQ, VPMULUDQ
+  bits(64) :: a((width(src(0)) * lanes(src(0))) >> 6), b((width(src(0)) * lanes(src(0))) >> 6)
+  a = split(flat(src(0)), 64)
+  b = split(flat(src(1)), 64)
+  dst(0) = split(flat(zext(trunc(a, 32), 64) * zext(trunc(b, 32), 64)), width(dst(0)))
+end instruction
+
+instruction VPMADD52LUQ
+  bits(104) :: product(lanes(dst(0)))
+  product = zext(trunc(src(1), 52), 104) * zext(trunc(src(2), 52), 104)
+  dst(0) = src(0) + zext(trunc(product, 52), 64)
+end instruction
+
+instruction VPMADD52HUQ
+  bits(104) :: product(lanes(dst(0)))
+  product = zext(trunc(src(1), 52), 104) * zext(trunc(src(2), 52), 104)
+  dst(0) = src(0) + zext(trunc(product >> 52, 52), 64)
+end instruction
+
+instruction PMADDWD, VPMADDWD
+  dst(0) = split(flat(add_pairs(sext(src(0), 32) * sext(src(1), 32))), width(dst(0)))
+end instruction
+
+instruction PMADDUBSW, VPMADDUBSW
+  bits(8) :: a((width(src(0)) * lanes(src(0))) >> 3), b((width(src(0)) * lanes(src(0))) >> 3)
+  a = split(flat(src(0)), 8)
+  b = split(flat(src(1)), 8)
+  dst(0) = split(flat(saturate_signed(add_pairs(sext(zext(a, 16) * sext(b, 16), 17)), 16)), width(dst(0)))
+end instruction
+
+instruction PSADBW, VPSADBW
+  bits(8) :: a((width(src(0)) * lanes(src(0))) >> 3), b((width(src(0)) * lanes(src(0))) >> 3)
+  a = split(flat(src(0)), 8)
+  b = split(flat(src(1)), 8)
+  dst(0) = split(flat(zext(add_pairs(add_pairs(add_pairs(zext(absolute_difference(a, b), 16)))), 64)), width(dst(0)))
+end instruction
+
+instruction MPSADBW, VMPSADBW
+  bits(128) :: a((width(src(0)) * lanes(src(0))) >> 7), b((width(src(0)) * lanes(src(0))) >> 7), sliding, fixed
+  bits(16) :: r((width(src(0)) * lanes(src(0))) >> 4)
+  bits(3) :: control
+  integer :: part, i
+  a = split(flat(src(0)), 128)
+  b = split(flat(src(1)), 128)
+  do part = 0, ((width(src(0)) * lanes(src(0))) >> 7) - 1
+    control = src(2)[2:0]
+    if (part % 2 == 1) control = src(2)[5:3]
+    sliding = a(part) >> (32 * uint(control[2]))
+    fixed = b(part) >> (32 * uint(control[1:0]))
+    do i = 0, 7
+      r(8 * part + i) = sum_of_differences(trunc(sliding >> (8 * i), 32), trunc(fixed, 32))
+    end do
+  end do
+  dst(0) = split(flat(r), width(dst(0)))
+end instruction
+
+instruction VDBPSADBW
+  bits(128) :: b((width(src(0)) * lanes(src(0))) >> 7), picked((width(src(0)) * lanes(src(0))) >> 7)
+  bits(64) :: a((width(src(0)) * lanes(src(0))) >> 6), t((width(src(0)) * lanes(src(0))) >> 6)
+  bits(64) :: r((width(src(0)) * lanes(src(0))) >> 6)
+  integer :: part, quad
+  a = split(flat(src(0)), 64)
+  b = split(flat(src(1)), 128)
+  do part = 0, ((width(src(0)) * lanes(src(0))) >> 7) - 1
+    picked(part) = cat(trunc(b(part) >> (32 * uint(src(2)[7:6])), 32), trunc(b(part) >> (32 * uint(src(2)[5:4])), 32),
+                       trunc(b(part) >> (32 * uint(src(2)[3:2])), 32), trunc(b(part) >> (32 * uint(src(2)[1:0])), 32))
+  end do
+  t = split(flat(picked), 64)
+  do quad = 0, ((width(src(0)) * lanes(src(0))) >> 6) - 1
+    r(quad) = cat(sum_of_differences(trunc(a(quad) >> 32, 32), trunc(t(quad) >> 24, 32)),
+                  sum_of_differences(trunc(a(quad) >> 32, 32), trunc(t(quad) >> 16, 32)),
+                  sum_of_differences(trunc(a(quad), 32), trunc(t(quad) >> 8, 32)),
+                  sum_of_differences(trunc(a(quad), 32), trunc(t(quad), 32)))
+  end do
+  dst(0) = split(flat(r), 16)
+end instruction
+
+instruction PHADDW, PHADDD, VPHADDW, VPHADDD
+  dst(0) = pair_members(src(0), src(1), 0) + pair_members(src(0), src(1), 1)
+end instruction
+
+instruction PHSUBW, PHSUBD, VPHSUBW, VPHSUBD
+  dst(0) = pair_members(src(0), src(1), 0) - pair_members(src(0), src(1), 1)
+end instruction
+
+instruction PHADDSW, VPHADDSW
+  dst(0) = saturate_signed(sext(pair_members(src(0), src(1), 0), 17) + sext(pair_members(src(0), src(1), 1), 17), 16)
+end instruction
+
+instruction PHSUBSW, VPHSUBSW
+  dst(0) = saturate_signed(sext(pair_members(src(0), src(1), 0), 17) - sext(pair_members(src(0), src(1), 1), 17), 16)
+end instruction

@@ -1,0 +1,35 @@
+function shift_count(count, size) result(n)
+  bits(*), intent(in) :: count
+  integer, intent(in) :: size
+  bits(6) :: n
+  if (size == 64) then
+    n = count[5:0]
+  else
+    n = zext(count[4:0], 6)
+  end if
+end function
+
+function ones(size) result(x)
+  integer, intent(in) :: size
+  bits(size) :: x
+  x = ~bits(0, size)
+end function
+
+function reverse_bytes(x) result(y)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: y
+  integer :: i
+  do i = 0, (width(x) >> 3) - 1
+    y[8 * i + 7 : 8 * i] = x[width(x) - 8 * i - 1 : width(x) - 8 * i - 8]
+  end do
+end function
+
+function bit_field(x, msb, lsb, signed) result(r)
+  bits(*), intent(in) :: x
+  bits(6), intent(in) :: msb, lsb
+  bits(1), intent(in) :: signed
+  bits(width(x)) :: r, up, down
+  up = x << (bits(width(x) - 1, width(x)) - zext(msb, width(x)))
+  down = bits(width(x) - 1, width(x)) - zext(msb, width(x)) + zext(lsb, width(x))
+  r = merge(sar(up, down), up >> down, signed)
+end function

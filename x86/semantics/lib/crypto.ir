@@ -1,0 +1,79 @@
+subroutine put_flat(x, y)
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: y
+  if (width(y) == width(x)) then
+    y = x
+  else
+    y = split(x, width(y))
+  end if
+end subroutine
+
+function block_of(x, k) result(b)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: k
+  bits(128) :: b
+  b = flat(x)[128 * k + 127 : 128 * k]
+end function
+
+function keylocker_refused(handle, kind, restricted) result(refused)
+  bits(*), intent(in) :: handle
+  bits(4), intent(in) :: kind
+  bits(1), intent(in) :: restricted
+  bits(1) :: refused
+  refused = handle[127:28] != 0 | handle[23:3] != 0 | (handle[0] & (CPL != 0)) | restricted | handle[27:24] != kind
+end function
+
+subroutine keylocker_flags(failed)
+  bits(1), intent(in) :: failed
+  ZF = failed
+  CF = 0
+  PF = 0
+  AF = 0
+  SF = 0
+  OF = 0
+end subroutine
+
+subroutine keylocker_open_128(handle, restricted, failed, keys)
+  bits(384), intent(in) :: handle
+  bits(1), intent(in) :: restricted
+  bits(1), intent(out) :: failed
+  bits(128), intent(out) :: keys(11)
+  bits(1) :: bad
+  bad = keylocker_refused(handle, 0, restricted) | ~KL.AUTHENTIC
+  failed = bad
+  if (~bad) call aes_expand_128(KL.KEY[127:0], keys)
+end subroutine
+
+subroutine keylocker_open_256(handle, restricted, failed, keys)
+  bits(512), intent(in) :: handle
+  bits(1), intent(in) :: restricted
+  bits(1), intent(out) :: failed
+  bits(128), intent(out) :: keys(15)
+  bits(1) :: bad
+  bad = keylocker_refused(handle, 1, restricted) | ~KL.AUTHENTIC
+  failed = bad
+  if (~bad) call aes_expand_256(KL.KEY, keys)
+end subroutine
+
+function mldsa_montgomery(a, b) result(c)
+  bits(26), intent(in) :: a
+  bits(25), intent(in) :: b
+  bits(25) :: c
+  bits(51) :: product
+  bits(58) :: factor
+  bits(55) :: multiple
+  bits(57) :: difference
+  product = sext(a, 51) * sext(b, 51)
+  factor = zext(product[31:0], 58) * 58728449
+  multiple = zext(factor[31:0], 55) * 8380417
+  difference = sext(product, 57) - zext(multiple, 57)
+  c = difference[56:32]
+end function
+
+function mldsa_fold(x) result(r)
+  bits(26), intent(in) :: x
+  bits(32) :: r
+  bits(32) :: high
+  high = sext(x[25:23], 32)
+  r = zext(x[22:0], 32) + (high << 13) - high
+end function

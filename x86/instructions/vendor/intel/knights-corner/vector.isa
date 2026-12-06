@@ -175,7 +175,7 @@ instruction VEXP223PS  category=fp_arithmetic  requires=knc
     operand   w.masked  zmm:[16]i32  reg
     operand   mask      mask:[16]i1  aaa
     operand   r.masked  zmm:[16]i32  rm
-    state     fp.knc  mxcsr
+    state     fp.knc.estimate  mxcsr
     encoding  MVEX.66.0F38.W0 C8 /r  when mvex_eh == 0 & mvex_sss == 0
     encoding  MVEX.66.0F38.W0 C8 /r  when mvex_eh == 1
 
@@ -346,7 +346,7 @@ instruction VLOG2PS  category=fp_arithmetic  requires=knc
     operand   w.masked  zmm:[16]i32  reg
     operand   mask      mask:[16]i1  aaa
     operand   r.masked  zmm:[16]i32  rm
-    state     fp.knc  mxcsr
+    state     fp.knc.estimate  mxcsr
     encoding  MVEX.66.0F38.W0 C9 /r  when mvex_eh == 0 & mvex_sss == 0
     encoding  MVEX.66.0F38.W0 C9 /r  when mvex_eh == 1
 
@@ -373,6 +373,7 @@ instruction VMOVNRAPS  category=store  requires=knc  tags=memory_fault_suppressi
     operand   w.masked  mem:mvex.convert.f32  rm
     operand   mask      mask:[16]i1           aaa
     operand   r.masked  zmm:[16]f32           reg
+    state     r?w?  mxcsr
     encoding  MVEX.F2.0F.W0 29 /r  when mvex_eh == 0
 
 
@@ -391,6 +392,7 @@ instruction VMOVNRNGOAPS  category=store  requires=knc  tags=memory_fault_suppre
     operand   w.masked  mem:mvex.convert.f32  rm
     operand   mask      mask:[16]i1           aaa
     operand   r.masked  zmm:[16]f32           reg
+    state     r?w?  mxcsr
     encoding  MVEX.F2.0F.W0 29 /r  when mvex_eh == 1
 
 
@@ -520,16 +522,16 @@ instruction VPMADD233D  category=multiply  requires=knc
 instruction VPMULHD  category=multiply  requires=knc
 
   form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_swizzle
-    operand   w.masked  zmm:[16]f32  reg
+    operand   w.masked  zmm:[16]i32  reg
     operand   mask      mask:[16]i1  aaa
-    operand   r.masked  zmm:[16]f32  vvvv
-    operand   r.masked  zmm:[16]f32  rm
+    operand   r.masked  zmm:[16]i32  vvvv
+    operand   r.masked  zmm:[16]i32  rm
     encoding  MVEX.66.0F38.W0 87 /r
 
   form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
-    operand   w.masked  zmm:[16]f32        reg
+    operand   w.masked  zmm:[16]i32        reg
     operand   mask      mask:[16]i1        aaa
-    operand   r.masked  zmm:[16]f32        vvvv
+    operand   r.masked  zmm:[16]i32        vvvv
     operand   r.masked  mem:mvex.load.i32  rm
     encoding  MVEX.66.0F38.W0 87 /r
 
@@ -537,16 +539,16 @@ instruction VPMULHD  category=multiply  requires=knc
 instruction VPMULHUD  category=multiply  requires=knc
 
   form ZMM_K1_ZMM_ZMMMT_REG_KNC  tags=mvex_swizzle
-    operand   w.masked  zmm:[16]f32  reg
+    operand   w.masked  zmm:[16]u32  reg
     operand   mask      mask:[16]i1  aaa
-    operand   r.masked  zmm:[16]f32  vvvv
-    operand   r.masked  zmm:[16]f32  rm
+    operand   r.masked  zmm:[16]u32  vvvv
+    operand   r.masked  zmm:[16]u32  rm
     encoding  MVEX.66.0F38.W0 86 /r
 
   form ZMM_K1_ZMM_ZMMMT_MEM_KNC  tags=memory_fault_suppression,mvex_evict
-    operand   w.masked  zmm:[16]f32        reg
+    operand   w.masked  zmm:[16]u32        reg
     operand   mask      mask:[16]i1        aaa
-    operand   r.masked  zmm:[16]f32        vvvv
+    operand   r.masked  zmm:[16]u32        vvvv
     operand   r.masked  mem:mvex.load.i32  rm
     encoding  MVEX.66.0F38.W0 86 /r
 
@@ -646,7 +648,7 @@ instruction VRCP23PS  category=fp_arithmetic  requires=knc
     operand   w.masked  zmm:[16]i32  reg
     operand   mask      mask:[16]i1  aaa
     operand   r.masked  zmm:[16]i32  rm
-    state     fp.knc  mxcsr
+    state     fp.knc.estimate  mxcsr
     encoding  MVEX.66.0F38.W0 CA /r  when mvex_eh == 0 & mvex_sss == 0
     encoding  MVEX.66.0F38.W0 CA /r  when mvex_eh == 1
 
@@ -702,7 +704,7 @@ instruction VRSQRT23PS  category=fp_arithmetic  requires=knc
     operand   w.masked  zmm:[16]i32  reg
     operand   mask      mask:[16]i1  aaa
     operand   r.masked  zmm:[16]i32  rm
-    state     fp.knc  mxcsr
+    state     fp.knc.estimate  mxcsr
     encoding  MVEX.66.0F38.W0 CB /r  when mvex_eh == 0 & mvex_sss == 0
     encoding  MVEX.66.0F38.W0 CB /r  when mvex_eh == 1
 

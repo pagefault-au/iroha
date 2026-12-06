@@ -1,0 +1,160 @@
+function sha_choose(x, y, z) result(r)
+  bits(*), intent(in) :: x, y, z
+  bits(width(x)) :: r
+  r = (x & y) ^ (~x & z)
+end function
+
+function sha_majority(x, y, z) result(r)
+  bits(*), intent(in) :: x, y, z
+  bits(width(x)) :: r
+  r = (x & y) ^ (x & z) ^ (y & z)
+end function
+
+function sha_parity(x, y, z) result(r)
+  bits(*), intent(in) :: x, y, z
+  bits(width(x)) :: r
+  r = x ^ y ^ z
+end function
+
+function sha1_function(q, b, c, d) result(r)
+  bits(2), intent(in) :: q
+  bits(32), intent(in) :: b, c, d
+  bits(32) :: r
+  if (q == 0) then
+    r = sha_choose(b, c, d)
+  else if (q == 2) then
+    r = sha_majority(b, c, d)
+  else
+    r = sha_parity(b, c, d)
+  end if
+end function
+
+function sha1_constant(q) result(k)
+  bits(2), intent(in) :: q
+  bits(32) :: k
+  if (q == 0) then
+    k = 0x5a827999
+  else if (q == 1) then
+    k = 0x6ed9eba1
+  else if (q == 2) then
+    k = 0x8f1bbcdc
+  else
+    k = 0xca62c1d6
+  end if
+end function
+
+function sha256_sum0(x) result(r)
+  bits(32), intent(in) :: x
+  bits(32) :: r
+  r = ror(x, 2) ^ ror(x, 13) ^ ror(x, 22)
+end function
+
+function sha256_sum1(x) result(r)
+  bits(32), intent(in) :: x
+  bits(32) :: r
+  r = ror(x, 6) ^ ror(x, 11) ^ ror(x, 25)
+end function
+
+function sha256_sigma0(x) result(r)
+  bits(32), intent(in) :: x
+  bits(32) :: r
+  r = ror(x, 7) ^ ror(x, 18) ^ (x >> 3)
+end function
+
+function sha256_sigma1(x) result(r)
+  bits(32), intent(in) :: x
+  bits(32) :: r
+  r = ror(x, 17) ^ ror(x, 19) ^ (x >> 10)
+end function
+
+function sha512_sum0(x) result(r)
+  bits(64), intent(in) :: x
+  bits(64) :: r
+  r = ror(x, 28) ^ ror(x, 34) ^ ror(x, 39)
+end function
+
+function sha512_sum1(x) result(r)
+  bits(64), intent(in) :: x
+  bits(64) :: r
+  r = ror(x, 14) ^ ror(x, 18) ^ ror(x, 41)
+end function
+
+function sha512_sigma0(x) result(r)
+  bits(64), intent(in) :: x
+  bits(64) :: r
+  r = ror(x, 1) ^ ror(x, 8) ^ (x >> 7)
+end function
+
+function sha512_sigma1(x) result(r)
+  bits(64), intent(in) :: x
+  bits(64) :: r
+  r = ror(x, 19) ^ ror(x, 61) ^ (x >> 6)
+end function
+
+function sha2_sum0(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r
+  if (width(x) == 32) then
+    r = sha256_sum0(x)
+  else
+    r = sha512_sum0(x)
+  end if
+end function
+
+function sha2_sum1(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r
+  if (width(x) == 32) then
+    r = sha256_sum1(x)
+  else
+    r = sha512_sum1(x)
+  end if
+end function
+
+function sha2_sigma0(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r
+  if (width(x) == 32) then
+    r = sha256_sigma0(x)
+  else
+    r = sha512_sigma0(x)
+  end if
+end function
+
+function sha2_sigma1(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r
+  if (width(x) == 32) then
+    r = sha256_sigma1(x)
+  else
+    r = sha512_sigma1(x)
+  end if
+end function
+
+function sha2_round(v, wk) result(r)
+  bits(*), intent(in) :: v, wk
+  bits(width(v)) :: r(8)
+  bits(width(v)) :: t1, t2
+  t1 = v(7) + sha2_sum1(v(4)) + sha_choose(v(4), v(5), v(6)) + wk
+  t2 = sha2_sum0(v(0)) + sha_majority(v(0), v(1), v(2))
+  r(0) = t1 + t2
+  r(1) = v(0)
+  r(2) = v(1)
+  r(3) = v(2)
+  r(4) = v(3) + t1
+  r(5) = v(4)
+  r(6) = v(5)
+  r(7) = v(6)
+end function
+
+function sha1_round(v, q, w) result(r)
+  bits(32), intent(in) :: v(5)
+  bits(2), intent(in) :: q
+  bits(32), intent(in) :: w
+  bits(32) :: r(5)
+  r(0) = rol(v(0), 5) + sha1_function(q, v(1), v(2), v(3)) + v(4) + sha1_constant(q) + w
+  r(1) = v(0)
+  r(2) = rol(v(1), 30)
+  r(3) = v(2)
+  r(4) = v(3)
+end function

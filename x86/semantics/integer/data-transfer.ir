@@ -1,0 +1,66 @@
+instruction MOV forms MOV_GPR8_*, MOV_GPRv_GPRv_*, MOV_GPRv_IMM*, MOV_GPRv_MEMv, MOV_MEM*, MOV_AL_MEMb, MOV_OrAX_MEMv
+  dst(0) = sext(src(0), width(dst(0)))
+end instruction
+
+instruction MOV forms MOV_GPRv_SEG
+  if (width(dst(0)) == 32) then
+    dst(0) = cat(segment_store_upper(), src(0))
+  else
+    dst(0) = zext(src(0), width(dst(0)))
+  end if
+end instruction
+
+instruction MOVZX
+  dst(0) = zext(src(0), width(dst(0)))
+end instruction
+
+instruction MOVSX, MOVSXD
+  dst(0) = sext(src(0), width(dst(0)))
+end instruction
+
+instruction MOVBE
+  dst(0) = byte_reverse(src(0))
+end instruction
+
+instruction BSWAP
+  if (width(dst(0)) == 16) then
+    dst(0) = byte_swap_word(src(0))
+  else
+    dst(0) = byte_reverse(src(0))
+  end if
+end instruction
+
+instruction LEA
+  bits(width(dst(0))) :: r
+  call fit_unsigned(agen0%address, r)
+  dst(0) = r
+end instruction
+
+instruction XCHG
+  bits(width(dst(0))) :: a, b
+  a = src(0)
+  b = src(1)
+  dst(0) = b
+  dst(1) = a
+end instruction
+
+instruction CBW, CWDE, CDQE
+  dst(0) = sext(src(0), width(dst(0)))
+end instruction
+
+instruction CWD, CDQ, CQO
+  dst(0) = sar(src(0), width(src(0)) - 1)
+end instruction
+
+instruction XLAT
+  dst(0) = src(0)
+end instruction
+
+instruction MOVNTI, MOVDIRI, MOVRS
+  dst(0) = src(0)
+end instruction
+
+instruction MOVDIR64B
+  if (mem1%address[5:0] != 0) fault (general_protection, code = 0)
+  mem1 = mem0
+end instruction

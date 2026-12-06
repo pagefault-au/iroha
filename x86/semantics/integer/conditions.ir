@@ -1,0 +1,84 @@
+instruction CMP
+  call flags_subtract(src(0), sext(src(1), width(src(0))), 0)
+end instruction
+
+instruction TEST
+  bits(width(src(0))) :: a, b
+  a = src(0)
+  b = sext(src(1), width(src(0)))
+  call flags_logic(a, b, a & b)
+end instruction
+
+instruction CMOVO, CMOVNO, CMOVB, CMOVNB, CMOVZ, CMOVNZ, CMOVBE, CMOVNBE,
+            CMOVS, CMOVNS, CMOVP, CMOVNP, CMOVL, CMOVNL, CMOVLE, CMOVNLE
+  use decode, only: opcode, nd, bitness
+  bits(width(dst(0))) :: value
+  value = operand.rm
+  if (condition(bits(opcode, 8)[3:0])) then
+    dst(0) = value
+  else if (nd == 1 | (bitness == 64 & width(dst(0)) == 32)) then
+    dst(0) = operand.reg
+  end if
+end instruction
+
+instruction CFCMOVO, CFCMOVNO, CFCMOVB, CFCMOVNB, CFCMOVZ, CFCMOVNZ, CFCMOVBE, CFCMOVNBE,
+            CFCMOVS, CFCMOVNS, CFCMOVP, CFCMOVNP, CFCMOVL, CFCMOVNL, CFCMOVLE, CFCMOVNLE
+  use decode, only: opcode, nd, nf, mod
+  if (condition(bits(opcode, 8)[3:0])) then
+    if (nd == 1) then
+      dst(0) = operand.rm
+    else
+      dst(0) = src(0)
+    end if
+  else if (nd == 1) then
+    dst(0) = operand.reg
+  else if (mod == 3 | nf == 0) then
+    dst(0) = bits(0, width(dst(0)))
+  end if
+end instruction
+
+instruction SETO, SETNO, SETB, SETNB, SETZ, SETNZ, SETBE, SETNBE,
+            SETS, SETNS, SETP, SETNP, SETL, SETNL, SETLE, SETNLE
+  use decode, only: opcode
+  dst(0) = zext(condition(bits(opcode, 8)[3:0]), 8)
+end instruction
+
+instruction CCMPO, CCMPNO, CCMPB, CCMPNB, CCMPZ, CCMPNZ, CCMPBE, CCMPNBE,
+            CCMPS, CCMPNS, CCMPT, CCMPF, CCMPL, CCMPNL, CCMPLE, CCMPNLE
+  use decode, only: scc, mod, opcode
+  bits(width(operand.rm)) :: a, b
+  if (mod != 3) touch read operand.rm
+  if (opcode in {0x3a, 0x3b}) then
+    a = operand.reg
+    b = operand.rm
+  else if (opcode in {0x38, 0x39}) then
+    a = operand.rm
+    b = operand.reg
+  else
+    a = operand.rm
+    b = sext(operand.imm, width(operand.rm))
+  end if
+  if (source_condition(bits(scc, 4))) then
+    call flags_subtract(a, b, 0)
+  else
+    call flags_default(operand.vvvv)
+  end if
+end instruction
+
+instruction CTESTO, CTESTNO, CTESTB, CTESTNB, CTESTZ, CTESTNZ, CTESTBE, CTESTNBE,
+            CTESTS, CTESTNS, CTESTT, CTESTF, CTESTL, CTESTNL, CTESTLE, CTESTNLE
+  use decode, only: scc, mod, opcode
+  bits(width(operand.rm)) :: a, b
+  if (mod != 3) touch read operand.rm
+  a = operand.rm
+  if (opcode in {0xf6, 0xf7}) then
+    b = sext(operand.imm, width(operand.rm))
+  else
+    b = operand.reg
+  end if
+  if (source_condition(bits(scc, 4))) then
+    call flags_logic(a, b, a & b)
+  else
+    call flags_default(operand.vvvv)
+  end if
+end instruction

@@ -1,0 +1,86 @@
+function listed(rlist) result(count)
+  integer, intent(in) :: rlist
+  integer :: count
+  if (rlist == 15) then
+    count = 13
+  else
+    count = rlist - 3
+  end if
+end function
+
+function listed_register(slot) result(number)
+  integer, intent(in) :: slot
+  integer :: number
+  if (slot == 0) then
+    number = 1
+  else if (slot < 3) then
+    number = slot + 7
+  else
+    number = slot + 15
+  end if
+end function
+
+function slot_address(top, count, slot) result(address)
+  bits(*), intent(in) :: top
+  integer, intent(in) :: count, slot
+  bits(width(top)) :: address
+  address = top - bits((count - slot) * (width(top) >> 3), width(top))
+end function
+
+subroutine restore_all(count, top)
+  integer, intent(in) :: count
+  bits(*), intent(in) :: top
+  integer :: slot
+  do slot = 0, 12
+    if (slot < count) x(listed_register(slot)) = sext(mem(slot_address(top, count, slot), width(top) >> 3), 64)
+  end do
+end subroutine
+
+instruction CM.PUSH
+  integer :: count, slot
+  count = listed(uint(imm0))
+  do slot = 0, 12
+    if (slot < count) mem(slot_address(reg0, count, slot), width(reg0) >> 3) = trunc(x(listed_register(slot)), width(reg0))
+  end do
+  reg0 = reg0 - zext(imm1, width(reg0))
+end instruction
+
+instruction CM.POP
+  bits(width(reg0)) :: top
+  top = reg0 + zext(imm1, width(reg0))
+  call restore_all(listed(uint(imm0)), top)
+  reg0 = top
+end instruction
+
+instruction CM.POPRET
+  bits(width(reg0)) :: top, destination
+  integer :: count
+  count = listed(uint(imm0))
+  top = reg0 + zext(imm1, width(reg0))
+  destination = mem(slot_address(top, count, 0), width(top) >> 3)
+  destination[0] = 0
+  call restore_all(count, top)
+  reg0 = top
+  reg1 = destination
+end instruction
+
+instruction CM.POPRETZ
+  bits(width(reg0)) :: top, destination
+  integer :: count
+  count = listed(uint(imm0))
+  top = reg0 + zext(imm1, width(reg0))
+  destination = mem(slot_address(top, count, 0), width(top) >> 3)
+  destination[0] = 0
+  call restore_all(count, top)
+  reg0 = top
+  dst(1) = 0
+  dst(2) = destination
+end instruction
+
+instruction CM.MVSA01, CM.MVA01S
+  bits(width(dst(0))) :: first, second
+  first = src(0)
+  second = src(1)
+  dst(0) = first
+  dst(1) = second
+end instruction

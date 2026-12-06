@@ -1,0 +1,38 @@
+instruction PACK
+  dst(0) = cat(src(1)[(width(dst(0)) >> 1) - 1 : 0], src(0)[(width(dst(0)) >> 1) - 1 : 0])
+end instruction
+
+instruction PACKH, PACKW
+  dst(0) = zext(cat(src(1), src(0)), width(dst(0)))
+end instruction
+
+instruction BREV8
+  bits(width(dst(0))) :: r
+  integer :: i, j
+  do i = 0, (width(dst(0)) >> 3) - 1
+    do j = 0, 7
+      r[8 * i + j] = src(0)[8 * i + 7 - j]
+    end do
+  end do
+  dst(0) = r
+end instruction
+
+instruction ZIP
+  bits(width(dst(0))) :: r
+  integer :: i
+  do i = 0, (width(dst(0)) >> 1) - 1
+    r[2 * i] = src(0)[i]
+    r[2 * i + 1] = src(0)[i + (width(dst(0)) >> 1)]
+  end do
+  dst(0) = r
+end instruction
+
+instruction UNZIP
+  bits(width(dst(0))) :: r
+  integer :: i
+  do i = 0, (width(dst(0)) >> 1) - 1
+    r[i] = src(0)[2 * i]
+    r[i + (width(dst(0)) >> 1)] = src(0)[2 * i + 1]
+  end do
+  dst(0) = r
+end instruction

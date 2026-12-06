@@ -1,0 +1,144 @@
+instruction FCOM forms FCOM_*X87*
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_compare(src(0), src(1), x87_empty(0), x87_empty(bits(src(1)%number, 3)), 0, 1, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+end instruction
+
+instruction FCOM forms FCOM_*MEM*
+  bits(80) :: b
+  bits(1) :: denormal, c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_widen(src(1), b, denormal)
+  call x87_compare(src(0), b, x87_empty(0), 0, denormal, 1, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+end instruction
+
+instruction FCOMP forms FCOMP_*X87*
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_compare(src(0), src(1), x87_empty(0), x87_empty(bits(src(1)%number, 3)), 0, 1, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+  if (done) call x87_pop()
+end instruction
+
+instruction FCOMP forms FCOMP_*MEM*
+  bits(80) :: b
+  bits(1) :: denormal, c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_widen(src(1), b, denormal)
+  call x87_compare(src(0), b, x87_empty(0), 0, denormal, 1, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+  if (done) call x87_pop()
+end instruction
+
+instruction FCOMPP
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_compare(src(0), src(1), x87_empty(0), x87_empty(1), 0, 1, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+  if (done) call x87_pop_twice()
+end instruction
+
+instruction FICOM
+  bits(80) :: b
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_from_integer(src(1), b)
+  call x87_compare(src(0), b, x87_empty(0), 0, 0, 1, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+end instruction
+
+instruction FICOMP
+  bits(80) :: b
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_from_integer(src(1), b)
+  call x87_compare(src(0), b, x87_empty(0), 0, 0, 1, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+  if (done) call x87_pop()
+end instruction
+
+instruction FTST
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_compare(src(0), bits(0, 80), x87_empty(0), 0, 0, 1, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+end instruction
+
+instruction FUCOM
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_compare(src(0), src(1), x87_empty(0), x87_empty(bits(src(1)%number, 3)), 0, 0, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+end instruction
+
+instruction FUCOMP
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_compare(src(0), src(1), x87_empty(0), x87_empty(bits(src(1)%number, 3)), 0, 0, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+  if (done) call x87_pop()
+end instruction
+
+instruction FUCOMPP
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_compare(src(0), src(1), x87_empty(0), x87_empty(1), 0, 0, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+  if (done) call x87_pop_twice()
+end instruction
+
+instruction FCOMI
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_compare(src(0), src(1), x87_empty(0), x87_empty(bits(src(1)%number, 3)), 0, 1, c3, c2, c0, raised, stack)
+  call x87_compare_to_flags(c3, c2, c0, raised, stack, done)
+end instruction
+
+instruction FCOMIP
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_compare(src(0), src(1), x87_empty(0), x87_empty(bits(src(1)%number, 3)), 0, 1, c3, c2, c0, raised, stack)
+  call x87_compare_to_flags(c3, c2, c0, raised, stack, done)
+  if (done) call x87_pop()
+end instruction
+
+instruction FUCOMI
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_compare(src(0), src(1), x87_empty(0), x87_empty(bits(src(1)%number, 3)), 0, 0, c3, c2, c0, raised, stack)
+  call x87_compare_to_flags(c3, c2, c0, raised, stack, done)
+end instruction
+
+instruction FUCOMIP
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_compare(src(0), src(1), x87_empty(0), x87_empty(bits(src(1)%number, 3)), 0, 0, c3, c2, c0, raised, stack)
+  call x87_compare_to_flags(c3, c2, c0, raised, stack, done)
+  if (done) call x87_pop()
+end instruction
+
+instruction FXAM
+  bits(80) :: a
+  bits(3) :: ca, code
+  a = src(0)
+  ca = x87_class(a)
+  select case (ca)
+  case (0)
+    code = 0b100
+  case (1)
+    code = 0b110
+  case (2)
+    code = 0b010
+  case (3)
+    code = 0b011
+  case (4, 5)
+    code = 0b001
+  case default
+    code = 0b000
+  end select
+  if (x87_empty(0)) code = 0b101
+  FSW.C1 = a[79]
+  call x87_codes(code[2], code[1], code[0])
+end instruction

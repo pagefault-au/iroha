@@ -1,0 +1,47 @@
+instruction CSRRW, CSRRWI
+  use decode, only: rd
+  bits(width(dst(1))) :: value
+  value = zext(src(1), width(dst(1)))
+  if (rd != 0) then
+    dst(0) = src(0)
+  else
+    dst(0) = 0
+  end if
+  dst(1) = value
+end instruction
+
+instruction CSRRS
+  use decode, only: rs1
+  bits(width(dst(1))) :: old, mask
+  old = src(0)
+  mask = src(1)
+  dst(0) = old
+  if (rs1 != 0) dst(1) = old | mask
+end instruction
+
+instruction CSRRC
+  use decode, only: rs1
+  bits(width(dst(1))) :: old, mask
+  old = src(0)
+  mask = src(1)
+  dst(0) = old
+  if (rs1 != 0) dst(1) = old & ~mask
+end instruction
+
+instruction CSRRSI
+  use decode, only: uimm
+  bits(width(dst(1))) :: old, mask
+  old = src(0)
+  mask = zext(src(1), width(dst(1)))
+  dst(0) = old
+  if (uimm != 0) dst(1) = old | mask
+end instruction
+
+instruction CSRRCI
+  use decode, only: uimm
+  bits(width(dst(1))) :: old, mask
+  old = src(0)
+  mask = zext(src(1), width(dst(1)))
+  dst(0) = old
+  if (uimm != 0) dst(1) = old & ~mask
+end instruction

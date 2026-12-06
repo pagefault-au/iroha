@@ -1,0 +1,136 @@
+bits(64), parameter :: reverse_stage_masks(6) = [0x5555555555555555, 0x3333333333333333, 0x0f0f0f0f0f0f0f0f,
+                                                 0x00ff00ff00ff00ff, 0x0000ffff0000ffff, 0x00000000ffffffff]
+
+function generalized_reverse(x, control) result(r)
+  bits(*), intent(in) :: x, control
+  bits(width(x)) :: r, low
+  integer :: stage
+  r = x
+  do stage = 0, 3 + (width(x) >> 5)
+    low = trunc(reverse_stage_masks(stage), width(x))
+    if (control[stage] == 1) r = ((r & low) << (1 << stage)) | ((r >> (1 << stage)) & low)
+  end do
+end function
+
+instruction GREV, GREVI, GREVW, GREVIW
+  dst(0) = generalized_reverse(src(0), src(1))
+end instruction
+
+function generalized_or_combine(x, control) result(r)
+  bits(*), intent(in) :: x, control
+  bits(width(x)) :: r, low
+  integer :: stage
+  r = x
+  do stage = 0, 3 + (width(x) >> 5)
+    low = trunc(reverse_stage_masks(stage), width(x))
+    if (control[stage] == 1) r = r | ((r & low) << (1 << stage)) | ((r >> (1 << stage)) & low)
+  end do
+end function
+
+instruction GORC, GORCI, GORCW, GORCIW
+  dst(0) = generalized_or_combine(src(0), src(1))
+end instruction
+
+function shuffle_stage(x, stage) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: stage
+  bits(width(x)) :: r, left, right
+  left = trunc(reverse_stage_masks(stage) & ~reverse_stage_masks(stage + 1), width(x))
+  right = left >> (1 << stage)
+  r = (x & ~(left | right)) | ((x << (1 << stage)) & left) | ((x >> (1 << stage)) & right)
+end function
+
+function generalized_shuffle(x, control) result(r)
+  bits(*), intent(in) :: x, control
+  bits(width(x)) :: r
+  integer :: last, step
+  last = 2 + (width(x) >> 5)
+  r = x
+  do step = 0, last
+    if (control[last - step] == 1) r = shuffle_stage(r, last - step)
+  end do
+end function
+
+function generalized_unshuffle(x, control) result(r)
+  bits(*), intent(in) :: x, control
+  bits(width(x)) :: r
+  integer :: stage
+  r = x
+  do stage = 0, 2 + (width(x) >> 5)
+    if (control[stage] == 1) r = shuffle_stage(r, stage)
+  end do
+end function
+
+instruction SHFL, SHFLI, SHFLW
+  dst(0) = generalized_shuffle(src(0), src(1))
+end instruction
+
+instruction UNSHFL, UNSHFLI, UNSHFLW
+  dst(0) = generalized_unshuffle(src(0), src(1))
+end instruction
+
+instruction BFP, BFPW
+  bits(width(dst(0))) :: config, length, offset, field
+  config = src(1) >> (width(dst(0)) >> 1)
+  if ((config >> 30) == 2) config = config >> 16
+  length = (config >> 8) & ((width(dst(0)) >> 1) - 1)
+  if (length == 0) length = width(dst(0)) >> 1
+  offset = config & (width(dst(0)) - 1)
+  field = ~(ones(width(dst(0))) << length) << offset
+  dst(0) = ((src(1) << offset) & field) | (src(0) & ~field)
+end instruction
+
+instruction PACKU, PACKUW
+  dst(0) = cat(src(1)[width(dst(0)) - 1 : width(dst(0)) >> 1], src(0)[width(dst(0)) - 1 : width(dst(0)) >> 1])
+end instruction
+
+instruction XPERM.H
+  bits(width(dst(0))) :: r, index
+  integer :: i
+  do i = 0, (width(dst(0)) >> 4) - 1
+    index = zext(src(1)[16 * i + 15 : 16 * i], width(dst(0)))
+    r[16 * i + 15 : 16 * i] = (src(0) >> (index << 4))[15:0]
+  end do
+  dst(0) = r
+end instruction
+
+instruction XPERM.W
+  bits(width(dst(0))) :: r, index
+  integer :: i
+  do i = 0, (width(dst(0)) >> 5) - 1
+    index = zext(src(1)[32 * i + 31 : 32 * i], width(dst(0)))
+    r[32 * i + 31 : 32 * i] = (src(0) >> (index << 5))[31:0]
+  end do
+  dst(0) = r
+end instruction
+
+function ones_below(mask, i) result(count)
+  bits(*), intent(in) :: mask
+  integer, intent(in) :: i
+  bits(width(mask)) :: count
+  count = popcnt(mask & ~(ones(width(mask)) << i))
+end function
+
+instruction BCOMPRESS, BCOMPRESSW
+  bits(width(dst(0))) :: value, mask, r
+  integer :: i
+  value = src(0)
+  mask = src(1)
+  r = 0
+  do i = 0, width(dst(0)) - 1
+    if (mask[i] == 1) r = r | (zext(value[i], width(dst(0))) << ones_below(mask, i))
+  end do
+  dst(0) = r
+end instruction
+
+instruction BDECOMPRESS, BDECOMPRESSW
+  bits(width(dst(0))) :: value, mask, r
+  integer :: i
+  value = src(0)
+  mask = src(1)
+  r = 0
+  do i = 0, width(dst(0)) - 1
+    if (mask[i] == 1) r[i] = (value >> ones_below(mask, i))[0]
+  end do
+  dst(0) = r
+end instruction

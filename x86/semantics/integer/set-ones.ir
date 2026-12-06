@@ -1,0 +1,34 @@
+subroutine flags_all_ones()
+  CF = 0
+  AF = 0
+  ZF = 0
+  OF = 0
+  PF = 1
+  SF = 1
+end subroutine
+
+instruction SETMO forms SETMO_GPR8, SETMO_GPR16
+  dst(0) = ~bits(0, width(dst(0)))
+  call flags_all_ones()
+end instruction
+
+instruction SETMO forms SETMO_MEMb, SETMO_MEMw
+  touch read dst(0)
+  dst(0) = ~bits(0, width(dst(0)))
+  call flags_all_ones()
+end instruction
+
+instruction SETMOC forms SETMOC_GPR8_CL, SETMOC_GPR16_CL
+  if (reg1 != 0) then
+    dst(0) = ~bits(0, width(dst(0)))
+    call flags_all_ones()
+  end if
+end instruction
+
+instruction SETMOC forms SETMOC_MEMb_CL, SETMOC_MEMw_CL
+  touch read mem0
+  if (reg0 != 0) then
+    mem0 = ~bits(0, width(mem0))
+    call flags_all_ones()
+  end if
+end instruction

@@ -1,0 +1,34 @@
+instruction LPAD
+  bits(20) :: label, expected
+  label = src(0)
+  expected = x7[31:12]
+  if (landing_pads_enabled() == 1 & ELP == 1) then
+    if (pc[1:0] != 0) fault (software_check, code = 2)
+    if (label != 0 & label != expected) fault (software_check, code = 2)
+    ELP = 0
+  end if
+end instruction
+
+instruction SSPUSH, C.SSPUSH
+  bits(width(dst(1))) :: link, top
+  link = src(0)
+  top = src(1) - (width(dst(1)) >> 3)
+  if (shadow_stack_enabled() == 1) then
+    mem(top, width(dst(1)) >> 3) = link
+    dst(1) = top
+  end if
+end instruction
+
+instruction SSPOPCHK, C.SSPOPCHK
+  bits(width(dst(0))) :: link, pointer
+  link = src(0)
+  pointer = src(2)
+  if (shadow_stack_enabled() == 1) then
+    if (src(1) != link) fault (software_check, code = 3)
+    dst(0) = pointer + (width(dst(0)) >> 3)
+  end if
+end instruction
+
+instruction SSRDP
+  dst(0) = merge(src(0), bits(0, width(dst(0))), shadow_stack_enabled())
+end instruction

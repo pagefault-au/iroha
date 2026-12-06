@@ -1,0 +1,95 @@
+instruction CRC32
+  dst(0) = zext(crc32_update(src(0)[31:0], src(1), 0x82f63b78), width(dst(0)))
+end instruction
+
+instruction PCLMULQDQ, VPCLMULQDQ
+  bits(64) :: a(lanes(src(0))), b(lanes(src(0)))
+  bits(64 * lanes(src(0))) :: r
+  integer :: k
+  a = src(0)
+  b = src(1)
+  do k = 0, (lanes(src(0)) >> 1) - 1
+    r[128 * k + 127 : 128 * k] = carryless_multiply(merge(a(2 * k + 1), a(2 * k), src(2)[0]),
+                                                    merge(b(2 * k + 1), b(2 * k), src(2)[4]))
+  end do
+  call put_flat(r, dst(0))
+end instruction
+
+instruction GF2P8MULB, VGF2P8MULB
+  bits(8) :: a(lanes(dst(0))), b(lanes(dst(0))), r(lanes(dst(0)))
+  integer :: i
+  a = src(0)
+  b = src(1)
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = gf256_multiply(a(i), b(i))
+  end do
+  dst(0) = r
+end instruction
+
+instruction GF2P8AFFINEQB, VGF2P8AFFINEQB
+  bits(8) :: x(lanes(dst(0))), r(lanes(dst(0)))
+  bits(64) :: matrix(lanes(dst(0)) >> 3)
+  integer :: i
+  x = src(0)
+  matrix = src(1)
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = gf2_affine_byte(matrix(i >> 3), x(i), src(2))
+  end do
+  dst(0) = r
+end instruction
+
+instruction GF2P8AFFINEINVQB, VGF2P8AFFINEINVQB
+  bits(8) :: x(lanes(dst(0))), r(lanes(dst(0)))
+  bits(64) :: matrix(lanes(dst(0)) >> 3)
+  integer :: i
+  x = src(0)
+  matrix = src(1)
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = gf2_affine_byte(matrix(i >> 3), gf256_inverse(x(i)), src(2))
+  end do
+  dst(0) = r
+end instruction
+
+instruction VPMLDSABFLYDQ
+  bits(width(dst(0)) * lanes(dst(0))) :: first, second, third, r
+  bits(25) :: a, b, z, product
+  bits(26) :: upper, lower
+  integer :: j
+  first = flat(src(0))
+  second = flat(src(1))
+  third = flat(src(2))
+  do j = 0, (width(dst(0)) * lanes(dst(0)) >> 6) - 1
+    if (src(3)[3:2] == 0) then
+      a = first[64 * j + 24 : 64 * j]
+      b = second[64 * j + 24 : 64 * j]
+    else if (src(3)[3:2] == 1) then
+      a = first[64 * j + 56 : 64 * j + 32]
+      b = second[64 * j + 56 : 64 * j + 32]
+    else if (src(3)[3:2] == 2) then
+      a = second[128 * (j >> 1) + 32 * (j % 2) + 24 : 128 * (j >> 1) + 32 * (j % 2)]
+      b = second[128 * (j >> 1) + 32 * (j % 2) + 88 : 128 * (j >> 1) + 32 * (j % 2) + 64]
+    else
+      a = second[64 * j + 24 : 64 * j]
+      b = second[64 * j + 56 : 64 * j + 32]
+    end if
+    if (src(3)[1:0] == 1) then
+      z = third[128 * (j >> 1) + 88 : 128 * (j >> 1) + 64]
+    else if (src(3)[1:0] == 2) then
+      z = third[64 * j + 24 : 64 * j]
+    else
+      z = third[128 * (j >> 1) + 24 : 128 * (j >> 1)]
+    end if
+    if (src(3)[4] == 0) then
+      product = mldsa_montgomery(sext(b, 26), z)
+      upper = sext(a, 26) + sext(product, 26)
+      lower = sext(a, 26) - sext(product, 26)
+    else
+      product = mldsa_montgomery(sext(a, 26) - sext(b, 26), z)
+      upper = sext(a, 26) + sext(b, 26)
+      lower = sext(product, 26)
+    end if
+    r[64 * j + 31 : 64 * j] = mldsa_fold(upper)
+    r[64 * j + 63 : 64 * j + 32] = mldsa_fold(lower)
+  end do
+  call put_flat(r, dst(0))
+end instruction

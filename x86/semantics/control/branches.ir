@@ -1,0 +1,80 @@
+instruction JO, JNO, JB, JNB, JZ, JNZ, JBE, JNBE, JS, JNS, JP, JNP, JL, JNL, JLE, JNLE
+  use decode, only: opcode
+  bits(width(dst(0))) :: landing
+  landing = near_target(src(1), src(0))
+  if (condition(bits(opcode, 8)[3:0])) then
+    call landing_checked(landing)
+    dst(0) = landing
+  end if
+end instruction
+
+instruction JCXZ, JECXZ, JRCXZ
+  bits(width(dst(0))) :: landing
+  landing = near_target(src(2), src(0))
+  if (src(1) == 0) then
+    call landing_checked(landing)
+    dst(0) = landing
+  end if
+end instruction
+
+instruction LOOP
+  bits(width(dst(0))) :: count
+  bits(width(dst(1))) :: landing
+  count = src(1) - 1
+  landing = near_target(src(2), src(0))
+  if (count != 0) call landing_checked(landing)
+  dst(0) = count
+  if (count != 0) dst(1) = landing
+end instruction
+
+instruction LOOPE
+  bits(width(dst(0))) :: count
+  bits(width(dst(1))) :: landing
+  count = src(1) - 1
+  landing = near_target(src(2), src(0))
+  if (count != 0 & ZF) call landing_checked(landing)
+  dst(0) = count
+  if (count != 0 & ZF) dst(1) = landing
+end instruction
+
+instruction LOOPNE
+  bits(width(dst(0))) :: count
+  bits(width(dst(1))) :: landing
+  count = src(1) - 1
+  landing = near_target(src(2), src(0))
+  if (count != 0 & ~ZF) call landing_checked(landing)
+  dst(0) = count
+  if (count != 0 & ~ZF) dst(1) = landing
+end instruction
+
+instruction JMP forms JMP_RELBRb, JMP_RELBRd, JMP_RELBRz
+  bits(width(dst(0))) :: landing
+  landing = near_target(src(1), src(0))
+  call landing_checked(landing)
+  dst(0) = landing
+end instruction
+
+instruction JMP forms JMP_GPRv, JMP_MEMv
+  bits(width(dst(0))) :: landing
+  landing = zext(src(0), width(dst(0)))
+  call landing_checked(landing)
+  call indirect_branch_tracked()
+  dst(0) = landing
+end instruction
+
+instruction JMP forms JMP_MEMb_FEr4
+  dst(0) = zext(cat(bits(0xFF, 8), src(0)), width(dst(0)))
+end instruction
+
+instruction JMP forms JMP_GPR16_FEr4
+  use decode, only: rm
+  bits(16) :: word
+  word = src(0)
+  if (rm >= 4) word = cat(word[7:0], word[15:8])
+  dst(0) = zext(word, width(dst(0)))
+end instruction
+
+instruction JMPABS
+  call landing_checked(src(0))
+  dst(0) = src(0)
+end instruction

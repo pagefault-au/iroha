@@ -1,0 +1,208 @@
+subroutine recast(x, y)
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: y
+  if (lanes(y) == 1) then
+    y = flat(x)
+  else
+    y = split(flat(x), width(y))
+  end if
+end subroutine
+
+subroutine fit_bits(x, y)
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: y
+  bits(width(y) * lanes(y)) :: whole
+  if (width(y) * lanes(y) >= width(flat(x))) then
+    whole = zext(flat(x), width(y) * lanes(y))
+  else
+    whole = trunc(flat(x), width(y) * lanes(y))
+  end if
+  call recast(whole, y)
+end subroutine
+
+subroutine join_halves(low, high, y)
+  bits(*), intent(in) :: low, high
+  bits(*), intent(out) :: y
+  call recast(cat(flat(high), flat(low)), y)
+end subroutine
+
+subroutine take_part(x, n, y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(*), intent(out) :: y
+  call recast(trunc(flat(x) >> (n * width(y) * lanes(y)), width(y) * lanes(y)), y)
+end subroutine
+
+subroutine replace_part(x, piece, n, y)
+  bits(*), intent(in) :: x, piece
+  integer, intent(in) :: n
+  bits(*), intent(out) :: y
+  bits(width(flat(x))) :: hole, placed
+  hole = zext(~bits(0, width(flat(piece))), width(flat(x))) << (n * width(flat(piece)))
+  placed = zext(flat(piece), width(flat(x))) << (n * width(flat(piece)))
+  call recast((flat(x) & ~hole) | placed, y)
+end subroutine
+
+function sign_bits(x) result(m)
+  bits(*), intent(in) :: x
+  bits(64) :: m
+  integer :: i
+  m = 0
+  do i = 0, lanes(x) - 1
+    m[i] = x(i)[width(x) - 1]
+  end do
+end function
+
+function part_count(whole, piece) result(n)
+  integer, intent(in) :: whole, piece
+  integer :: n
+  n = 2
+  if (whole == 4 * piece) n = 4
+end function
+
+subroutine opmask_result(x, n, y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(*), intent(out) :: y
+  call fit_bits(trunc(flat(x), n), y)
+end subroutine
+
+subroutine fill_lanes(piece, y)
+  bits(*), intent(in) :: piece
+  bits(*), intent(out) :: y
+  bits(width(y)) :: t(lanes(y))
+  integer :: i
+  do i = 0, lanes(y) - 1
+    t(i) = trunc(piece >> ((i * width(y)) % width(piece)), width(y))
+  end do
+  y = t
+end subroutine
+
+subroutine place_half(x, high, y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: high
+  bits(*), intent(out) :: y
+  if (width(flat(x)) == width(y) * lanes(y)) then
+    call recast(x, y)
+  else if (high == 1) then
+    call recast(cat(flat(x), bits(0, width(flat(x)))), y)
+  else
+    call recast(zext(flat(x), width(y) * lanes(y)), y)
+  end if
+end subroutine
+
+subroutine interleave_lanes(first, second, high, per, y)
+  bits(*), intent(in) :: first, second
+  integer, intent(in) :: high, per
+  bits(*), intent(out) :: y
+  bits(width(y)) :: t(lanes(y))
+  integer :: i
+  do i = 0, lanes(y) - 1
+    if (i % 2 == 0) then
+      t(i) = first(i - i % per + ((i % per) >> 1) + high * (per >> 1))
+    else
+      t(i) = second(i - i % per + ((i % per) >> 1) + high * (per >> 1))
+    end if
+  end do
+  y = t
+end subroutine
+
+subroutine shuffle_fours(x, control, y)
+  bits(*), intent(in) :: x
+  bits(8), intent(in) :: control
+  bits(*), intent(out) :: y
+  bits(width(y)) :: t(lanes(y))
+  integer :: i
+  do i = 0, lanes(y) - 1
+    t(i) = x(i - i % 4 + uint(control[2 * (i % 4) + 1 : 2 * (i % 4)]))
+  end do
+  y = t
+end subroutine
+
+subroutine shuffle_words(x, control, high, y)
+  bits(*), intent(in) :: x
+  bits(8), intent(in) :: control
+  integer, intent(in) :: high
+  bits(*), intent(out) :: y
+  bits(16) :: t(lanes(y))
+  integer :: i
+  do i = 0, lanes(y) - 1
+    if (((i % 8) >> 2) == high) then
+      t(i) = x(i - i % 4 + uint(control[2 * (i % 4) + 1 : 2 * (i % 4)]))
+    else
+      t(i) = x(i)
+    end if
+  end do
+  y = t
+end subroutine
+
+subroutine shuffle_pairs(a, b, control, y)
+  bits(*), intent(in) :: a, b
+  bits(8), intent(in) :: control
+  bits(*), intent(out) :: y
+  bits(32) :: t(lanes(y))
+  integer :: i
+  do i = 0, lanes(y) - 1
+    if (i % 4 < 2) then
+      t(i) = a(i - i % 4 + uint(control[2 * (i % 4) + 1 : 2 * (i % 4)]))
+    else
+      t(i) = b(i - i % 4 + uint(control[2 * (i % 4) + 1 : 2 * (i % 4)]))
+    end if
+  end do
+  y = t
+end subroutine
+
+subroutine align_bytes(upper, lower, count, per, y)
+  bits(*), intent(in) :: upper, lower
+  bits(8), intent(in) :: count
+  integer, intent(in) :: per
+  bits(*), intent(out) :: y
+  bits(8) :: t(lanes(y))
+  integer :: i
+  do i = 0, lanes(y) - 1
+    if (uint(count) + i % per < per) then
+      t(i) = lower(i + uint(count))
+    else if (uint(count) + i % per < 2 * per) then
+      t(i) = upper(i + uint(count) - per)
+    else
+      t(i) = 0
+    end if
+  end do
+  y = t
+end subroutine
+
+subroutine blend_lanes(a, b, choice, y)
+  bits(*), intent(in) :: a, b
+  bits(64), intent(in) :: choice
+  bits(*), intent(out) :: y
+  bits(width(y)) :: t(lanes(y))
+  integer :: i
+  do i = 0, lanes(y) - 1
+    t(i) = a(i)
+    if (choice[i]) t(i) = b(i)
+  end do
+  y = t
+end subroutine
+
+subroutine permute_lanes(table, index, y)
+  bits(*), intent(in) :: table, index
+  bits(*), intent(out) :: y
+  bits(width(y)) :: t(lanes(y))
+  integer :: i
+  do i = 0, lanes(y) - 1
+    t(i) = table(uint(index(i)) % lanes(y))
+  end do
+  y = t
+end subroutine
+
+function picked_half(a, b, which, at) result(r)
+  bits(*), intent(in) :: a, b
+  bits(2), intent(in) :: which
+  integer, intent(in) :: at
+  bits(width(a)) :: r
+  if (which[1]) then
+    r = b(uint(which[0]) * (lanes(a) >> 1) + at)
+  else
+    r = a(uint(which[0]) * (lanes(a) >> 1) + at)
+  end if
+end function
