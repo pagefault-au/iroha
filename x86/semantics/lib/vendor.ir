@@ -1,0 +1,852 @@
+subroutine widened_to(value, to)
+  bits(*), intent(in) :: value
+  bits(*), intent(out) :: to
+  to = zext(value, width(to))
+end subroutine
+
+function cyrix_smm_allowed() result(ok)
+  bits(1) :: ok
+  ok = (CYRIX.ARR3[3:0] != 0) & (CPL == 0) & (CYRIX.CCR1[2:2] | SMM) & CYRIX.CCR1[1:1] & CYRIX.CCR1[7:7]
+end function
+
+function cyrix_descriptor(base, limit, attributes) result(d)
+  bits(64), intent(in) :: base
+  bits(32), intent(in) :: limit, attributes
+  bits(64) :: d
+  bits(32) :: units
+  units = merge(limit >> 12, limit, attributes[15:15])
+  d = cat(base[31:24], attributes[15:12], units[19:16], attributes[7:0], base[23:0], units[15:0])
+end function
+
+subroutine cyrix_round(x, mode, to)
+  bits(80), intent(in) :: x
+  integer, intent(in) :: mode
+  bits(80), intent(out) :: to
+  bits(80) :: r
+  bits(3) :: ca
+  bits(6) :: raised
+  bits(8) :: e
+  bits(1) :: stack, proceed, c1
+  call x87_unary_checks(x, x87_empty(0), ca, raised, stack, proceed, r)
+  c1 = 0
+  if (proceed) then
+    call fp_rint(extended80, x87_canonical(x), mode, r, e)
+    raised = raised | x87_numeric(e)
+    c1 = e[fp_rounded_up]
+  end if
+  call x87_raise(raised, c1, stack)
+  call x87_codes_open()
+  if (x87_writes(raised)) to = r
+end subroutine
+
+subroutine x87_vendor_available()
+  if ((cr0.EM == 1) | (cr0.TS == 1)) fault (device_not_available)
+end subroutine
+
+function eflags_image() result(image)
+  bits(32) :: image
+  image = zext(cat(ID, bits(0, 2), AC, VM, RF, bits(0, 1), NT, IOPL, OF, DF, IF, TF, SF, ZF, bits(0, 1), AF, bits(0, 1), PF, bits(1, 1), CF), 32)
+end function
+
+subroutine eflags_load(image)
+  bits(32), intent(in) :: image
+  CF = image[0]
+  PF = image[2]
+  AF = image[4]
+  ZF = image[6]
+  SF = image[7]
+  TF = image[8]
+  IF = image[9]
+  DF = image[10]
+  OF = image[11]
+  IOPL = image[13:12]
+  NT = image[14]
+  RF = image[16]
+  VM = image[17]
+  AC = image[18]
+  ID = image[21]
+end subroutine
+
+subroutine fraction_of(f, a, mode, r, e, whole)
+  integer, intent(in) :: f, mode
+  bits(*), intent(in) :: a
+  bits(*), intent(out) :: r, e, whole
+  bits(width(a)) :: truncated(lanes(a)), v(lanes(a))
+  bits(8) :: d(lanes(a)), w(lanes(a))
+  call fp_rint(f, a, ieee_to_zero, truncated, w)
+  call fp_sub(f, a, truncated, mode, v, d)
+  r = v
+  e = d
+  whole = w
+end subroutine
+
+function sse5_holds(less, equal, greater, unordered, cond) result(h)
+  bits(*), intent(in) :: less, equal, greater, unordered
+  bits(4), intent(in) :: cond
+  bits(1) :: h(lanes(less))
+  select case (uint(cond))
+  case (0)
+    h = equal
+  case (1)
+    h = less
+  case (2)
+    h = less | equal
+  case (3)
+    h = unordered
+  case (4)
+    h = unordered | less | greater
+  case (5)
+    h = unordered | greater | equal
+  case (6)
+    h = unordered | greater
+  case (7)
+    h = ~unordered
+  case (8)
+    h = unordered | equal
+  case (9)
+    h = unordered | less
+  case (10)
+    h = unordered | less | equal
+  case (11)
+    h = less & 0
+  case (12)
+    h = less | greater
+  case (13)
+    h = greater | equal
+  case (14)
+    h = greater
+  case default
+    h = ~(less & 0)
+  end select
+end function
+
+function sse5_loud(cond) result(l)
+  bits(4), intent(in) :: cond
+  bits(1) :: l
+  l = (cond == 1) | (cond == 2) | (cond == 5) | (cond == 6)
+end function
+
+function shifted_modulo(a, count, arithmetic) result(r)
+  bits(*), intent(in) :: a, count
+  integer, intent(in) :: arithmetic
+  bits(width(a)) :: r(lanes(a)), left(lanes(a)), right(lanes(a))
+  bits(8) :: n(lanes(a))
+  n = trunc(count, 8)
+  left = zext(n, width(a)) & bits(width(a) - 1, width(a))
+  right = zext(-n, width(a)) & bits(width(a) - 1, width(a))
+  if (arithmetic == 1) then
+    r = merge(sar(a, right), a << left, n slt 0)
+  else
+    r = merge(a >> right, a << left, n slt 0)
+  end if
+end function
+
+function sse5_pi(n) result(v)
+  integer, intent(in) :: n
+  bits(n) :: v
+  if (n == 32) then
+    v = merge(bits(0x40490FDA, 32), bits(0x40490FDB, 32), mxcsr[13:13])
+  else
+    v = merge(bits(0x400921FB54442D19, 64), bits(0x400921FB54442D18, 64), mxcsr[14:13] == 2)
+  end if
+end function
+
+function sse5_modified(f, x, op, pi) result(y)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, pi
+  bits(3), intent(in) :: op
+  bits(width(x)) :: y
+  select case (uint(op))
+  case (0)
+    y = x
+  case (1)
+    y = ieee_magnitude(x)
+  case (2)
+    y = ieee_negated(x)
+  case (3)
+    y = ieee_magnitude(x) | ieee_sign_mask(width(x))
+  case (4)
+    y = 0
+  case (5)
+    y = ieee_one(f, width(x)) | ieee_sign_mask(width(x))
+  case (6)
+    y = ieee_one(f, width(x))
+  case default
+    y = pi
+  end select
+end function
+
+bits(32), parameter :: sha256_k(64) = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]
+
+procedure padlock_flags()
+  if (feature(via_padlock_aes)) PADLOCK.LOADED = 0
+  commit
+end procedure
+
+function padlock_big_word(block, t) result(w)
+  bits(512), intent(in) :: block
+  integer, intent(in) :: t
+  bits(32) :: w
+  w = trunc(block >> (32 * t), 32)
+  w = cat(w[7:0], w[15:8], w[23:16], w[31:24])
+end function
+
+function padlock_sha1_block(h, block) result(r)
+  bits(32), intent(in) :: h(5)
+  bits(512), intent(in) :: block
+  bits(32) :: r(5), v(5), w(16)
+  integer :: t
+  do t = 0, 15
+    w(t) = padlock_big_word(block, t)
+  end do
+  v = h
+  do t = 0, 79
+    if (t >= 16) w(t % 16) = rol(w((t - 3) % 16) ^ w((t - 8) % 16) ^ w((t - 14) % 16) ^ w(t % 16), 1)
+    v = sha1_round(v, bits(t / 20, 2), w(t % 16))
+  end do
+  r = h + v
+end function
+
+function padlock_sha256_block(h, block) result(r)
+  bits(32), intent(in) :: h(8)
+  bits(512), intent(in) :: block
+  bits(32) :: r(8), v(8), w(16)
+  integer :: t
+  do t = 0, 15
+    w(t) = padlock_big_word(block, t)
+  end do
+  v = h
+  do t = 0, 63
+    if (t >= 16) w(t % 16) = sha2_sigma1(w((t - 2) % 16)) + w((t - 7) % 16) + sha2_sigma0(w((t - 15) % 16)) + w(t % 16)
+    v = sha2_round(v, w(t % 16) + sha256_k(t))
+  end do
+  r = h + v
+end function
+
+function padlock_tail(base, segment, remaining, total, second) result(block)
+  bits(*), intent(in) :: base, total
+  integer, intent(in) :: segment, remaining, second
+  bits(512) :: block
+  bits(64) :: length
+  integer :: i, at
+  length = zext(total, 64) << 3
+  block = 0
+  do i = 0, 63
+    at = 64 * second + i
+    if (at < remaining) block[8 * i + 7:8 * i] = mem(segment, base + bits(at, width(base)), 1)
+    if (at == remaining) block[8 * i + 7:8 * i] = 0x80
+  end do
+  if ((second == 1) | (remaining < 56)) block[511:448] = cat(length[7:0], length[15:8], length[23:16], length[31:24], length[39:32], length[47:40], length[55:48], length[63:56])
+end function
+
+bits(64), parameter :: sha512_k(80) = [
+  0x428a2f98d728ae22, 0x7137449123ef65cd, 0xb5c0fbcfec4d3b2f, 0xe9b5dba58189dbbc,
+  0x3956c25bf348b538, 0x59f111f1b605d019, 0x923f82a4af194f9b, 0xab1c5ed5da6d8118,
+  0xd807aa98a3030242, 0x12835b0145706fbe, 0x243185be4ee4b28c, 0x550c7dc3d5ffb4e2,
+  0x72be5d74f27b896f, 0x80deb1fe3b1696b1, 0x9bdc06a725c71235, 0xc19bf174cf692694,
+  0xe49b69c19ef14ad2, 0xefbe4786384f25e3, 0x0fc19dc68b8cd5b5, 0x240ca1cc77ac9c65,
+  0x2de92c6f592b0275, 0x4a7484aa6ea6e483, 0x5cb0a9dcbd41fbd4, 0x76f988da831153b5,
+  0x983e5152ee66dfab, 0xa831c66d2db43210, 0xb00327c898fb213f, 0xbf597fc7beef0ee4,
+  0xc6e00bf33da88fc2, 0xd5a79147930aa725, 0x06ca6351e003826f, 0x142929670a0e6e70,
+  0x27b70a8546d22ffc, 0x2e1b21385c26c926, 0x4d2c6dfc5ac42aed, 0x53380d139d95b3df,
+  0x650a73548baf63de, 0x766a0abb3c77b2a8, 0x81c2c92e47edaee6, 0x92722c851482353b,
+  0xa2bfe8a14cf10364, 0xa81a664bbc423001, 0xc24b8b70d0f89791, 0xc76c51a30654be30,
+  0xd192e819d6ef5218, 0xd69906245565a910, 0xf40e35855771202a, 0x106aa07032bbd1b8,
+  0x19a4c116b8d2d0c8, 0x1e376c085141ab53, 0x2748774cdf8eeb99, 0x34b0bcb5e19b48a8,
+  0x391c0cb3c5c95a63, 0x4ed8aa4ae3418acb, 0x5b9cca4f7763e373, 0x682e6ff3d6b2b8a3,
+  0x748f82ee5defb2fc, 0x78a5636f43172f60, 0x84c87814a1f0ab72, 0x8cc702081a6439ec,
+  0x90befffa23631e28, 0xa4506cebde82bde9, 0xbef9a3f7b2c67915, 0xc67178f2e372532b,
+  0xca273eceea26619c, 0xd186b8c721c0c207, 0xeada7dd6cde0eb1e, 0xf57d4f7fee6ed178,
+  0x06f067aa72176fba, 0x0a637dc5a2c898a6, 0x113f9804bef90dae, 0x1b710b35131c471b,
+  0x28db77f523047d84, 0x32caab7b40c72493, 0x3c9ebe0a15c9bebc, 0x431d67c49c100d4c,
+  0x4cc5d4becb3e42b6, 0x597f299cfc657e2a, 0x5fcb6fab3ad6faec, 0x6c44198c4a475817]
+
+function padlock_big_long(block, t) result(w)
+  bits(1024), intent(in) :: block
+  integer, intent(in) :: t
+  bits(64) :: w
+  w = trunc(block >> (64 * t), 64)
+  w = cat(w[7:0], w[15:8], w[23:16], w[31:24], w[39:32], w[47:40], w[55:48], w[63:56])
+end function
+
+function padlock_sha512_block(h, block) result(r)
+  bits(64), intent(in) :: h(8)
+  bits(1024), intent(in) :: block
+  bits(64) :: r(8), v(8), w(16)
+  integer :: t
+  do t = 0, 15
+    w(t) = padlock_big_long(block, t)
+  end do
+  v = h
+  do t = 0, 79
+    if (t >= 16) w(t % 16) = sha2_sigma1(w((t - 2) % 16)) + w((t - 7) % 16) + sha2_sigma0(w((t - 15) % 16)) + w(t % 16)
+    v = sha2_round(v, w(t % 16) + sha512_k(t))
+  end do
+  r = h + v
+end function
+
+function padlock_sm3_block(h, block) result(r)
+  bits(32), intent(in) :: h(8)
+  bits(512), intent(in) :: block
+  bits(32) :: r(8), v(8), w(68)
+  integer :: t
+  do t = 0, 15
+    w(t) = padlock_big_word(block, t)
+  end do
+  do t = 16, 67
+    w(t) = sm3_p1(w(t - 16) ^ w(t - 9) ^ rol(w(t - 3), 15)) ^ rol(w(t - 13), 7) ^ w(t - 6)
+  end do
+  v = h
+  do t = 0, 63
+    v = sm3_round(v, (t >= 16), rol(sm3_constant((t >= 16)), t % 32), w(t), w(t + 4))
+  end do
+  r = h ^ v
+end function
+
+function padlock_byte_swapped(x) result(r)
+  bits(32), intent(in) :: x
+  bits(32) :: r
+  r = cat(x[7:0], x[15:8], x[23:16], x[31:24])
+end function
+
+function padlock_words(block) result(x)
+  bits(128), intent(in) :: block
+  bits(32) :: x(4)
+  integer :: i
+  do i = 0, 3
+    x(i) = padlock_byte_swapped(block[32 * i + 31 : 32 * i])
+  end do
+end function
+
+function padlock_block(x) result(block)
+  bits(32), intent(in) :: x(4)
+  bits(128) :: block
+  integer :: i
+  do i = 0, 3
+    block[32 * i + 31 : 32 * i] = padlock_byte_swapped(x(i))
+  end do
+end function
+
+function padlock_sm4(block, key, decrypt) result(r)
+  bits(128), intent(in) :: block, key
+  bits(1), intent(in) :: decrypt
+  bits(128) :: r
+  bits(32) :: rk(32)
+  call sm4_expand(padlock_words(key), rk)
+  r = padlock_block(sm4_crypt(padlock_words(block), rk, decrypt))
+end function
+
+function padlock_counter_next(counter) result(r)
+  bits(128), intent(in) :: counter
+  bits(128) :: r
+  bits(16) :: c
+  c = cat(counter[119:112], counter[127:120]) + 1
+  r = cat(c[7:0], c[15:8], counter[111:0])
+end function
+
+function padlock_misaligned(offset) result(m)
+  bits(*), intent(in) :: offset
+  bits(1) :: m
+  m = (ES.BASE[3:0] + offset[3:0]) != 0
+end function
+
+function padlock_key_at(keys, index) result(k)
+  bits(128), intent(in) :: keys(17)
+  bits(5), intent(in) :: index
+  bits(128) :: k
+  k = trunc(flat(keys) >> zext(cat(index, bits(0, 7)), 2176), 128)
+end function
+
+function padlock_loaded_keys(first, rest) result(keys)
+  bits(128), intent(in) :: first
+  bits(1920), intent(in) :: rest
+  bits(128) :: keys(17)
+  integer :: i
+  keys(0) = first
+  do i = 1, 15
+    keys(i) = rest[128 * i - 1 : 128 * i - 128]
+  end do
+end function
+
+function padlock_expanded_keys(key, inverse, n) result(keys)
+  bits(128), intent(in) :: key
+  bits(1), intent(in) :: inverse
+  bits(5), intent(in) :: n
+  bits(128) :: keys(17), ek(17), k
+  bits(32) :: w(68)
+  bits(8) :: rcon
+  integer :: i
+  do i = 0, 3
+    w(i) = key[32 * i + 31 : 32 * i]
+  end do
+  rcon = 0x01
+  do i = 4, 67
+    if (i % 4 == 0) then
+      w(i) = w(i - 4) ^ aes_substitute(aes_rotate_word(w(i - 1))) ^ zext(rcon, 32)
+      rcon = aes_double(rcon)
+    else
+      w(i) = w(i - 4) ^ w(i - 1)
+    end if
+  end do
+  ek = split(flat(w), 128)
+  do i = 0, 16
+    k = padlock_key_at(ek, n - bits(i, 5))
+    if (i != 0) k = merge(k, aes_inverse_mix_columns(k), bits(i, 5) == n)
+    keys(i) = merge(k, ek(i), inverse)
+  end do
+end function
+
+function padlock_aes(block, keys, n, inverse) result(r)
+  bits(128), intent(in) :: block
+  bits(128), intent(in) :: keys(17)
+  bits(5), intent(in) :: n
+  bits(1), intent(in) :: inverse
+  bits(128) :: r, s
+  integer :: i
+  s = block ^ keys(0)
+  if (inverse == 1) then
+    do i = 1, 15
+      if (bits(i, 5) ult n) s = aes_decrypt_round(s, keys(i))
+    end do
+    r = aes_decrypt_last_round(s, padlock_key_at(keys, n))
+  else
+    do i = 1, 15
+      if (bits(i, 5) ult n) s = aes_encrypt_round(s, keys(i))
+    end do
+    r = aes_encrypt_last_round(s, padlock_key_at(keys, n))
+  end if
+end function
+
+function padlock_random_count(quality) result(count)
+  bits(2), intent(in) :: quality
+  bits(5) :: count
+  count = bits(8, 5) >> zext(quality, 5)
+end function
+
+function padlock_random_bytes(bytes, count) result(r)
+  bits(64), intent(in) :: bytes
+  bits(5), intent(in) :: count
+  bits(64) :: r
+  r = bytes & ~(~bits(0, 64) << zext(cat(count, bits(0, 3)), 64))
+end function
+
+function padlock_offset(pointer, extra, like) result(address)
+  bits(32), intent(in) :: pointer
+  integer, intent(in) :: extra
+  bits(*), intent(in) :: like
+  bits(width(like)) :: address
+  address = zext(pointer, width(like)) + bits(extra, width(like))
+end function
+
+function padlock_size_refused(size) result(refused)
+  bits(*), intent(in) :: size
+  bits(1) :: refused
+  refused = (size ult 256) | (size ugt 32768) | (size[6:0] != 0)
+end function
+
+function padlock_round_field(control) result(r)
+  bits(128), intent(in) :: control
+  bits(4) :: r
+  r = control[3:0]
+end function
+
+function padlock_digest(control) result(b)
+  bits(128), intent(in) :: control
+  bits(1) :: b
+  b = control[4]
+end function
+
+function padlock_unaligned(control) result(b)
+  bits(128), intent(in) :: control
+  bits(1) :: b
+  b = control[5]
+end function
+
+function padlock_loaded_schedule(control) result(b)
+  bits(128), intent(in) :: control
+  bits(1) :: b
+  b = control[7]
+end function
+
+function padlock_decrypting(control) result(b)
+  bits(128), intent(in) :: control
+  bits(1) :: b
+  b = control[9]
+end function
+
+function ccs_selected(control) result(b)
+  bits(*), intent(in) :: control
+  bits(1) :: b
+  b = control[5]
+end function
+
+function ccs_mode(control) result(m)
+  bits(*), intent(in) :: control
+  bits(5) :: m
+  m = control[10:6]
+end function
+
+function ccs_mac(control) result(b)
+  bits(*), intent(in) :: control
+  bits(1) :: b
+  b = control[11]
+end function
+
+function ccs_decrypting(control) result(b)
+  bits(*), intent(in) :: control
+  bits(1) :: b
+  b = control[0]
+end function
+
+function padlock_quality(edx) result(q)
+  bits(32), intent(in) :: edx
+  bits(2) :: q
+  q = edx[1:0]
+end function
+
+bits(256), parameter :: sm2_curve(6) = [
+  0xfffffffeffffffffffffffffffffffffffffffff00000000ffffffffffffffff,
+  0xfffffffeffffffffffffffffffffffffffffffff00000000fffffffffffffffc,
+  0x28e9fa9e9d9f5e344d5a9e4bcf6509a7f39789f515ab8f92ddbcbd414d940e93,
+  0xfffffffeffffffffffffffffffffffff7203df6b21c6052b53bbf40939d54123,
+  0x32c4ae2c1f1981195f9904466a39c9948fe30bbff2660be1715a4589334c74c7,
+  0xbc3736a2f4f6779c59bdcee36b692153d0a9877cc62a474002df32e52139f0a0]
+
+function sm2_prime() result(v)
+  bits(256) :: v
+  v = sm2_curve(0)
+end function
+
+function sm2_order() result(v)
+  bits(256) :: v
+  v = sm2_curve(3)
+end function
+
+function sm2_mul(x, y, m) result(r)
+  bits(256), intent(in) :: x, y, m
+  bits(256) :: r
+  r = trunc(urem(zext(x, 512) * zext(y, 512), zext(m, 512)), 256)
+end function
+
+function sm2_add_mod(x, y, m) result(r)
+  bits(256), intent(in) :: x, y, m
+  bits(256) :: r
+  r = trunc(urem(zext(x, 257) + zext(y, 257), zext(m, 257)), 256)
+end function
+
+function sm2_sub_mod(x, y, m) result(r)
+  bits(256), intent(in) :: x, y, m
+  bits(256) :: r
+  r = sm2_add_mod(x, m - trunc(urem(zext(y, 257), zext(m, 257)), 256), m)
+end function
+
+function sm2_inverse(x, m) result(r)
+  bits(256), intent(in) :: x, m
+  bits(256) :: r, e
+  integer :: i
+  e = m - 2
+  r = 1
+  do i = 0, 255
+    r = sm2_mul(r, r, m)
+    if (e[255 - i] == 1) r = sm2_mul(r, x, m)
+  end do
+end function
+
+function sm2_double(q) result(r)
+  bits(256), intent(in) :: q(3)
+  bits(256) :: r(3), p, delta, gamma, beta, alpha, x3
+  p = sm2_prime()
+  delta = sm2_mul(q(2), q(2), p)
+  gamma = sm2_mul(q(1), q(1), p)
+  beta = sm2_mul(q(0), gamma, p)
+  alpha = sm2_mul(3, sm2_mul(sm2_sub_mod(q(0), delta, p), sm2_add_mod(q(0), delta, p), p), p)
+  x3 = sm2_sub_mod(sm2_mul(alpha, alpha, p), sm2_mul(8, beta, p), p)
+  r(0) = x3
+  r(1) = sm2_sub_mod(sm2_mul(alpha, sm2_sub_mod(sm2_mul(4, beta, p), x3, p), p), sm2_mul(8, sm2_mul(gamma, gamma, p), p), p)
+  r(2) = sm2_sub_mod(sm2_sub_mod(sm2_mul(sm2_add_mod(q(1), q(2), p), sm2_add_mod(q(1), q(2), p), p), gamma, p), delta, p)
+end function
+
+function sm2_sum(q, s) result(r)
+  bits(256), intent(in) :: q(3), s(3)
+  bits(256) :: r(3), none(3), p, z1z1, z2z2, u1, u2, s1, s2, h, rr, hh, hhh, x3
+  p = sm2_prime()
+  none(0) = 1
+  none(1) = 1
+  z1z1 = sm2_mul(q(2), q(2), p)
+  z2z2 = sm2_mul(s(2), s(2), p)
+  u1 = sm2_mul(q(0), z2z2, p)
+  u2 = sm2_mul(s(0), z1z1, p)
+  s1 = sm2_mul(q(1), sm2_mul(s(2), z2z2, p), p)
+  s2 = sm2_mul(s(1), sm2_mul(q(2), z1z1, p), p)
+  h = sm2_sub_mod(u2, u1, p)
+  rr = sm2_sub_mod(s2, s1, p)
+  hh = sm2_mul(h, h, p)
+  hhh = sm2_mul(h, hh, p)
+  x3 = sm2_sub_mod(sm2_sub_mod(sm2_mul(rr, rr, p), hhh, p), sm2_mul(2, sm2_mul(u1, hh, p), p), p)
+  r(0) = x3
+  r(1) = sm2_sub_mod(sm2_mul(rr, sm2_sub_mod(sm2_mul(u1, hh, p), x3, p), p), sm2_mul(s1, hhh, p), p)
+  r(2) = sm2_mul(h, sm2_mul(q(2), s(2), p), p)
+  if (h == 0) r = merge(sm2_double(q), none, rr == 0)
+  if (q(2) == 0) r = s
+  if (s(2) == 0) r = q
+end function
+
+function sm2_multiply(k, x, y) result(r)
+  bits(256), intent(in) :: k, x, y
+  bits(256) :: r(3), g(3)
+  integer :: i, top
+  g(0) = x
+  g(1) = y
+  g(2) = 1
+  r(0) = 1
+  r(1) = 1
+  top = 255 - uint(leadz(k))
+  do i = 0, top
+    r = sm2_double(r)
+    if (trunc(k >> (top - i), 1) == 1) r = sm2_sum(r, g)
+  end do
+end function
+
+subroutine sm2_affine(q, x, y)
+  bits(256), intent(in) :: q(3)
+  bits(256), intent(out) :: x, y
+  bits(256) :: p, zi, zi2
+  p = sm2_prime()
+  zi = sm2_inverse(q(2), p)
+  zi2 = sm2_mul(zi, zi, p)
+  x = sm2_mul(q(0), zi2, p)
+  y = sm2_mul(q(1), sm2_mul(zi2, zi, p), p)
+end subroutine
+
+function sm2_on_curve(x, y) result(on)
+  bits(256), intent(in) :: x, y
+  bits(1) :: on
+  bits(256) :: p, right
+  p = sm2_prime()
+  right = sm2_add_mod(sm2_add_mod(sm2_mul(sm2_mul(x, x, p), x, p), sm2_mul(sm2_curve(1), x, p), p), sm2_curve(2), p)
+  on = (x ult p) & (y ult p) & (sm2_mul(y, y, p) == right)
+end function
+
+function sm2_octets(v) result(o)
+  bits(256), intent(in) :: v
+  bits(256) :: o
+  integer :: i
+  do i = 0, 31
+    o[8 * i + 7 : 8 * i] = v[255 - 8 * i : 248 - 8 * i]
+  end do
+end function
+
+function sm2_hash(prefix, plen, segment, address, mlen, suffix, slen) result(d)
+  bits(2048), intent(in) :: prefix
+  integer, intent(in) :: plen, segment, slen
+  bits(*), intent(in) :: address
+  bits(64), intent(in) :: mlen
+  bits(1536), intent(in) :: suffix
+  bits(256) :: d
+  bits(32) :: h(8)
+  bits(512) :: block
+  bits(64) :: total, bitlen
+  bits(8) :: byte
+  integer :: blocks, k, j, pos, i
+  total = bits(plen, 64) + mlen + bits(slen, 64)
+  bitlen = total << 3
+  blocks = (uint(total) + 8) / 64 + 1
+  h = sm3_iv
+  do k = 0, blocks - 1
+    do j = 0, 63
+      pos = 64 * k + j
+      if (pos < plen) then
+        byte = trunc(prefix >> (8 * pos), 8)
+      else if (bits(pos - plen, 64) ult mlen) then
+        byte = mem(segment, address + bits(pos - plen, width(address)), 1)
+      else if (bits(pos, 64) ult total) then
+        byte = trunc(suffix >> (8 * (pos - plen - uint(mlen))), 8)
+      else if (bits(pos, 64) == total) then
+        byte = 0x80
+      else if (pos >= 64 * blocks - 8) then
+        byte = trunc(bitlen >> (8 * (64 * blocks - 1 - pos)), 8)
+      else
+        byte = 0
+      end if
+      block[8 * j + 7 : 8 * j] = byte
+    end do
+    h = padlock_sm3_block(h, block)
+  end do
+  do i = 0, 7
+    d[32 * i + 31 : 32 * i] = padlock_byte_swapped(h(i))
+  end do
+end function
+
+function sm2_identity(segment, address, x, y) result(z)
+  integer, intent(in) :: segment
+  bits(*), intent(in) :: address
+  bits(256), intent(in) :: x, y
+  bits(256) :: z
+  bits(16) :: entl
+  bits(1536) :: tail
+  entl = mem(segment, address, 2)
+  tail = cat(sm2_octets(y), sm2_octets(x), sm2_octets(sm2_curve(5)), sm2_octets(sm2_curve(4)), sm2_octets(sm2_curve(2)), sm2_octets(sm2_curve(1)))
+  z = sm2_hash(0, 0, segment, address, zext(cat(entl[7:0], entl[15:8]) >> 3, 64) + 2, tail, 192)
+end function
+
+function sm2_derive(z, zlen, counter, segment, address) result(d)
+  bits(2048), intent(in) :: z
+  integer, intent(in) :: zlen, segment
+  bits(32), intent(in) :: counter
+  bits(*), intent(in) :: address
+  bits(256) :: d
+  d = sm2_hash(z, zlen, segment, address, 0, zext(padlock_byte_swapped(counter), 1536), 4)
+end function
+
+function sm2_coordinate(segment, address) result(v)
+  integer, intent(in) :: segment
+  bits(*), intent(in) :: address
+  bits(256) :: v
+  v = sm2_octets(mem(segment, address, 32))
+end function
+
+function sm2_wide(x) result(r)
+  bits(256), intent(in) :: x
+  bits(256) :: r
+  r = (x & ((bits(1, 256) << 127) - 1)) | (bits(1, 256) << 127)
+end function
+
+function sm2_confirm(tag, y, inner, segment, address) result(d)
+  bits(8), intent(in) :: tag
+  bits(256), intent(in) :: y, inner
+  integer, intent(in) :: segment
+  bits(*), intent(in) :: address
+  bits(256) :: d
+  d = sm2_hash(zext(cat(inner, sm2_octets(y), tag), 2048), 65, segment, address, 0, 0, 0)
+end function
+
+subroutine sm2_point_at(segment, address, x, y, valid)
+  integer, intent(in) :: segment
+  bits(*), intent(in) :: address
+  bits(256), intent(out) :: x, y
+  bits(1), intent(out) :: valid
+  bits(256) :: a, b
+  a = sm2_coordinate(segment, address + 1)
+  b = sm2_coordinate(segment, address + 33)
+  x = a
+  y = b
+  valid = (mem(segment, address, 1) == 4) & sm2_on_curve(a, b)
+end subroutine
+
+subroutine sm2_put_point(segment, address, x, y)
+  integer, intent(in) :: segment
+  bits(*), intent(in) :: address
+  bits(256), intent(in) :: x, y
+  mem(segment, address, 1) = 4
+  mem(segment, address + 1, 32) = sm2_octets(x)
+  mem(segment, address + 33, 32) = sm2_octets(y)
+end subroutine
+
+subroutine sm2_shared(d, r, own_x, px, py, rx, ry, x, y)
+  bits(256), intent(in) :: d, r, own_x, px, py, rx, ry
+  bits(256), intent(out) :: x, y
+  bits(256) :: n, t, qx, qy, p(3)
+  n = sm2_order()
+  t = sm2_add_mod(d, sm2_mul(sm2_wide(own_x), r, n), n)
+  p(0) = px
+  p(1) = py
+  p(2) = 1
+  call sm2_affine(sm2_sum(p, sm2_multiply(sm2_wide(rx), rx, ry)), qx, qy)
+  call sm2_affine(sm2_multiply(t, qx, qy), x, y)
+end subroutine
+
+subroutine sm2_der(r, s, der, length)
+  bits(256), intent(in) :: r, s
+  bits(576), intent(out) :: der
+  integer, intent(out) :: length
+  bits(576) :: o
+  integer :: rn, sn, rl, sl, i, at
+  rn = 32 - uint(leadz(r)) / 8
+  sn = 32 - uint(leadz(s)) / 8
+  rl = rn + uint(trunc(r >> (8 * rn - 1), 1))
+  sl = sn + uint(trunc(s >> (8 * sn - 1), 1))
+  o = zext(cat(bits(rl, 8), bits(0x02, 8), bits(4 + rl + sl, 8), bits(0x30, 8)), 576)
+  at = 4 + rl - rn
+  do i = 0, rn - 1
+    o = o | (zext(trunc(r >> (8 * (rn - 1 - i)), 8), 576) << (8 * (at + i)))
+  end do
+  at = 4 + rl
+  o = o | (zext(cat(bits(sl, 8), bits(0x02, 8)), 576) << (8 * at))
+  at = at + 2 + sl - sn
+  do i = 0, sn - 1
+    o = o | (zext(trunc(s >> (8 * (sn - 1 - i)), 8), 576) << (8 * (at + i)))
+  end do
+  der = o
+  length = 6 + rl + sl
+end subroutine
+
+subroutine sm2_integer_at(segment, address, value, size, valid)
+  integer, intent(in) :: segment
+  bits(*), intent(in) :: address
+  bits(256), intent(out) :: value
+  integer, intent(out) :: size
+  bits(1), intent(out) :: valid
+  bits(264) :: v
+  bits(8) :: length
+  integer :: i
+  length = mem(segment, address + 1, 1)
+  if ((length uge 1) & (length ule 33)) then
+    do i = 0, uint(length) - 1
+      v = (v << 8) | zext(mem(segment, address + bits(2 + i, width(address)), 1), 264)
+    end do
+  end if
+  value = trunc(v, 256)
+  size = 2 + uint(length)
+  valid = (mem(segment, address, 1) == 0x02) & (length uge 1) & (length ule 33) & (v[263:256] == 0)
+end subroutine
+
+function sm2_step(c, x, y, add, wx, wy) result(r)
+  bits(256), intent(in) :: c, x, y, wx, wy
+  bits(1), intent(in) :: add
+  bits(256) :: r(2), q(3), a(3), rx, ry
+  a(0) = wx
+  a(1) = wy
+  a(2) = zext(add, 256)
+  q = sm2_sum(sm2_multiply(c, x, y), a)
+  call sm2_affine(q, rx, ry)
+  r(0) = rx
+  r(1) = ry
+end function
+
+subroutine sm2_stream(z, zlen, segment, target, source, from, count, zero)
+  bits(1024), intent(in) :: z
+  integer, intent(in) :: zlen, segment
+  bits(*), intent(in) :: target, source
+  bits(1), intent(in) :: from
+  bits(64), intent(in) :: count
+  bits(1), intent(out) :: zero
+  bits(256) :: t
+  bits(8) :: b, m
+  bits(1) :: none
+  integer :: chunk, j, index
+  none = 1
+  do chunk = 0, (uint(count) + 255) / 256 - 1
+    t = sm2_derive(zext(z, 2048), zlen, bits(chunk + 1, 32), segment, target)
+    do j = 0, 31
+      index = 32 * chunk + j
+      if (bits(8 * index, 64) ult count) then
+        m = t[8 * j + 7 : 8 * j]
+        if (bits(8 * index + 8, 64) ugt count) m = m & ~(bits(0xff, 8) >> trunc(count & 7, 8))
+        none = none & (m == 0)
+        b = m
+        if (from == 1) b = b ^ mem(segment, source + bits(index, width(source)), 1)
+        mem(segment, target + bits(index, width(target)), 1) = b
+      end if
+    end do
+    commit
+  end do
+  zero = none
+end subroutine

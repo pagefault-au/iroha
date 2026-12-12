@@ -1,0 +1,16 @@
+instruction JKZD, JKNZD
+  use decode, only: opcode
+  bits(width(dst(0))) :: landing
+  landing = near_target(src(2), src(1))
+  if ((src(0) == 0) ^ bits(opcode, 8)[0:0]) then
+    call landing_checked(landing)
+    dst(0) = landing
+  end if
+end instruction
+
+instruction DELAY
+end instruction
+
+instruction SPFLT
+  MSR.PERF_SPFLT_CTRL[63:63] = src(0)[0:0]
+end instruction

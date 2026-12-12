@@ -1,0 +1,54 @@
+instruction IN
+  bits(16) :: number
+  number = zext(src(0), 16)
+  fence({r, w, i, o}, {i}, complete)
+  dst(0) = port(number, width(dst(0)) >> 3)
+  fence({i}, {r, w, i, o})
+end instruction
+
+instruction OUT
+  bits(16) :: number
+  number = zext(src(0), 16)
+  fence({r, w, i, o}, {o}, complete)
+  port(number, width(src(1)) >> 3) = src(1)
+  fence({o}, {r, w, x, i, o}, complete)
+end instruction
+
+instruction ENQCMD
+  bits(512) :: command
+  bits(20) :: pasid
+  command = flat(mem0)
+  if (~MSR.PASID.VALID) fault (general_protection, code = 0)
+  pasid = MSR.PASID.PASID
+  if (VMX.NONROOT) then
+    if (vmx_control(2, 21)) call pasid_translation(MSR.PASID.PASID, 72, pasid)
+  end if
+  command[19:0] = pasid
+  command[31:20] = 0
+  ZF = ENQCMD.RETRY
+  CF = 0
+  PF = 0
+  AF = 0
+  SF = 0
+  OF = 0
+  mem1 = split(command, 32)
+end instruction
+
+instruction ENQCMDS
+  bits(512) :: command
+  bits(20) :: pasid
+  command = flat(mem0)
+  if (command[30:20] != 0) fault (general_protection, code = 0)
+  pasid = command[19:0]
+  if (VMX.NONROOT) then
+    if (vmx_control(2, 21)) call pasid_translation(command[19:0], 73, pasid)
+  end if
+  command[19:0] = pasid
+  ZF = ENQCMD.RETRY
+  CF = 0
+  PF = 0
+  AF = 0
+  SF = 0
+  OF = 0
+  mem1 = split(command, 32)
+end instruction

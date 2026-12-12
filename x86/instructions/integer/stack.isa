@@ -155,7 +155,7 @@ instruction POPAD  category=stack  requires=i386  tags=fixed_base0,scalable,stac
     encoding  o32 61  when not64
 
 
-instruction POPF  category=stack  requires=i86  tags=fixed_base0,notsx,stackpop0
+instruction POPF  category=stack  requires=i86  group=popf_intercepts,padlock_flags  tags=fixed_base0,notsx,stackpop0
   syntax att=popf{size}
 
   form
@@ -164,12 +164,11 @@ instruction POPF  category=stack  requires=i86  tags=fixed_base0,notsx,stackpop0
     operand   r   mem:i16       hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz    hidden
     state     r?  CPL cr4
-    context   r   SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
     context   r?  VIP
     encoding  o16 9D
 
 
-instruction POPFD  category=stack  requires=i386  tags=fixed_base0,notsx,stackpop0
+instruction POPFD  category=stack  requires=i386  group=popf_intercepts,padlock_flags  tags=fixed_base0,notsx,stackpop0
   syntax att=popf{size}
 
   form
@@ -178,19 +177,16 @@ instruction POPFD  category=stack  requires=i386  tags=fixed_base0,notsx,stackpo
     operand   r   mem:i32       hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz    hidden
     state     r?  CPL
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
     encoding  o32 9D  when not64
 
 
-instruction POPFQ  category=stack  requires=longmode  tags=fixed_base0,notsx,stackpop0
+instruction POPFQ  category=stack  requires=longmode  group=popf_intercepts,padlock_flags  tags=fixed_base0,notsx,stackpop0
 
   form
     operand   -   stackpop:i64  hidden
     operand   rw  flags:u64     hidden
     operand   r   mem:i64       hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz    hidden
-    state     r  CPL
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
     encoding  o64 9D  default_size=d64
 
 
@@ -362,7 +358,7 @@ instruction PUSHAD  category=stack  requires=i386  tags=fixed_base0,scalable,sta
     encoding  o32 60  when not64
 
 
-instruction PUSHF  category=stack  requires=i86  tags=fixed_base0,stackpush0
+instruction PUSHF  category=stack  requires=i86  group=pushf_intercepts,padlock_flags  tags=fixed_base0,stackpush0
   syntax att=pushf{size}
 
   form
@@ -371,11 +367,10 @@ instruction PUSHF  category=stack  requires=i86  tags=fixed_base0,stackpush0
     operand   w   mem:i16        hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz     hidden
     state     r?  cr4
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
     encoding  o16 9C
 
 
-instruction PUSHFD  category=stack  requires=i386  tags=fixed_base0,stackpush0
+instruction PUSHFD  category=stack  requires=i386  group=pushf_intercepts,padlock_flags  tags=fixed_base0,stackpush0
   syntax att=pushf{size}
 
   form
@@ -383,18 +378,16 @@ instruction PUSHFD  category=stack  requires=i386  tags=fixed_base0,stackpush0
     operand   r   eflags:u32     hidden
     operand   w   mem:i32        hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz     hidden
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
     encoding  o32 9C  when not64
 
 
-instruction PUSHFQ  category=stack  requires=longmode  tags=fixed_base0,stackpush0
+instruction PUSHFQ  category=stack  requires=longmode  group=pushf_intercepts,padlock_flags  tags=fixed_base0,stackpush0
 
   form
     operand   -   stackpush:i64  hidden
     operand   r   flags:u64      hidden
     operand   w   mem:i64        hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz     hidden
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
     encoding  o64 9C  default_size=d64
 
 

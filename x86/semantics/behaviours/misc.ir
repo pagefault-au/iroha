@@ -1,0 +1,70 @@
+behaviour mfence_serializing() result(s)
+  bits(1) :: s
+  select chip
+  case (amd)
+    s = 1
+  case default
+    s = 0
+  end select
+end behaviour
+
+behaviour wrmsr_serializing(index) result(s)
+  bits(32), intent(in) :: index
+  bits(1) :: s
+  select chip
+  case (amd)
+    s = ~(index in {0x48, 0x49} | (index uge 0x800 & index ule 0x8FF))
+  case default
+    s = ~(index in {0x48, 0x49, 0x122, 0x6E0, 0x6E1, 0x774} | (index uge 0x802 & index ule 0x83F))
+  end select
+end behaviour
+
+behaviour trailing_bit_open(a, r) result(flag)
+  bits(*), intent(in) :: a, r
+  bits(1) :: flag
+  select chip
+  case default
+    flag = undefined
+  end select
+end behaviour
+
+behaviour extract_immediate_sf(a, r) result(sf)
+  bits(*), intent(in) :: a, r
+  bits(1) :: sf
+  select chip
+  case default
+    sf = undefined
+  end select
+end behaviour
+
+behaviour field_out_of_range(wrapped) result(r)
+  bits(64), intent(in) :: wrapped
+  bits(64) :: r
+  select chip
+  case (amd_zenplus)
+    r = wrapped
+  case default
+    r = undefined
+  end select
+end behaviour
+
+behaviour random_failed_value() result(r)
+  bits(64) :: r
+  select chip
+  case (intel)
+    r = 0
+  case (amd)
+    r = 0
+  case default
+    r = undefined
+  end select
+end behaviour
+
+behaviour read_register_carry(valid) result(cf)
+  bits(1), intent(in) :: valid
+  bits(1) :: cf
+  select chip
+  case default
+    cf = valid
+  end select
+end behaviour

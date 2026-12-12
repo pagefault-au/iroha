@@ -1,0 +1,97 @@
+function cet_active() result(on)
+  bits(1) :: on
+  on = cr4.CET & cr0.PE & ~VM
+end function
+
+function shadow_stack_at(level) result(holds)
+  bits(2), intent(in) :: level
+  bits(1) :: holds
+  if (level == 3) then
+    holds = cr4.CET & MSR.U_CET.SH_STK_EN
+  else
+    holds = cr4.CET & MSR.S_CET.SH_STK_EN
+  end if
+end function
+
+function tracking_at(level) result(holds)
+  bits(2), intent(in) :: level
+  bits(1) :: holds
+  if (level == 3) then
+    holds = cr4.CET & MSR.U_CET.ENDBR_EN
+  else
+    holds = cr4.CET & MSR.S_CET.ENDBR_EN
+  end if
+end function
+
+function shadow_stack_enabled() result(on)
+  bits(1) :: on
+  on = cet_active() & shadow_stack_at(CPL)
+end function
+
+function endbranch_enabled() result(on)
+  bits(1) :: on
+  on = cet_active() & tracking_at(CPL)
+end function
+
+subroutine wait_for_endbranch(level)
+  bits(2), intent(in) :: level
+  if (tracking_at(level)) then
+    if (level == 3) then
+      MSR.U_CET.TRACKER = 1
+      MSR.U_CET.SUPPRESS = 0
+    else
+      MSR.S_CET.TRACKER = 1
+      MSR.S_CET.SUPPRESS = 0
+    end if
+  end if
+end subroutine
+
+function linear_address(segment, offset) result(address)
+  use decode, only: bitness
+  integer, intent(in) :: segment
+  bits(64), intent(in) :: offset
+  bits(64) :: address, base
+  base = 0
+  if (bitness != 64 | segment >= 4) then
+    select case (segment)
+    case (0)
+      base = ES.BASE
+    case (1)
+      base = CS.BASE
+    case (2)
+      base = SS.BASE
+    case (3)
+      base = DS.BASE
+    case (4)
+      base = FS.BASE
+    case (5)
+      base = GS.BASE
+    end select
+  end if
+  address = base + offset
+end function
+
+function restore_token(pointer) result(token)
+  bits(64), intent(in) :: pointer
+  bits(64) :: token
+  token = pointer | zext(code64(), 64)
+end function
+
+function previous_token(pointer) result(token)
+  bits(64), intent(in) :: pointer
+  bits(64) :: token
+  token = pointer | zext(code64(), 64) | 2
+end function
+
+function supervisor_token_free(place) result(free)
+  bits(64), intent(in) :: place
+  bits(1) :: free
+  free = linear(place, 8) == place
+end function
+
+subroutine supervisor_token_take(place)
+  bits(64), intent(in) :: place
+  if (place[2:0] != 0) fault (general_protection, code = 0)
+  if (~supervisor_token_free(place)) fault (control_protection, code = 5)
+  linear(place, 8) = place | 1
+end subroutine

@@ -1,0 +1,98 @@
+instruction PREFETCHNTA
+  prefetch({r}, mem0, locality = nta)
+end instruction
+
+instruction PREFETCHT0
+  prefetch({r}, mem0, locality = t0)
+end instruction
+
+instruction PREFETCHT1
+  prefetch({r}, mem0, locality = t1)
+end instruction
+
+instruction PREFETCHT2
+  prefetch({r}, mem0, locality = t2)
+end instruction
+
+instruction PREFETCHW
+  prefetch({w}, mem0)
+end instruction
+
+instruction PREFETCHWT1
+  prefetch({w}, mem0, locality = t1)
+end instruction
+
+instruction PREFETCH_EXCLUSIVE, PREFETCH_RESERVED
+  prefetch({r}, mem0)
+end instruction
+
+instruction PREFETCHIT0
+  prefetch({x}, mem0, locality = t0)
+end instruction
+
+instruction PREFETCHIT1
+  prefetch({x}, mem0, locality = t1)
+end instruction
+
+instruction PREFETCHRST2
+  prefetch({r}, mem0, locality = shared)
+end instruction
+
+instruction CLDEMOTE
+  cache(demote, mem0)
+end instruction
+
+instruction CLFLUSH, CLFLUSHOPT
+  cache(clean_invalidate, mem0)
+end instruction
+
+instruction CLWB
+  cache(clean, mem0, to = persistence)
+end instruction
+
+instruction CLZERO
+  cache(zero, mem0)
+end instruction
+
+instruction INVD
+  cache(invalidate, all)
+  call serialize()
+end instruction
+
+instruction WBINVD
+  cache(clean_invalidate, all)
+  call serialize()
+end instruction
+
+instruction WBNOINVD
+  cache(clean, all)
+  call serialize()
+end instruction
+
+instruction PCOMMIT
+  cache(clean, all, to = persistence)
+end instruction
+
+instruction LFENCE
+  fence({r}, {r})
+  fence(speculation)
+end instruction
+
+instruction MFENCE
+  fence({r, w}, {r, w})
+  if (mfence_serializing()) call serialize()
+end instruction
+
+instruction SFENCE
+  fence({w}, {w})
+end instruction
+
+instruction MCOMMIT
+  fence({w}, {w}, complete)
+  CF = ~MCOMMIT.ERROR
+  PF = 0
+  AF = 0
+  ZF = 0
+  SF = 0
+  OF = 0
+end instruction

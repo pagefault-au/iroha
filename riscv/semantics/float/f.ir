@@ -1,0 +1,238 @@
+instruction FLW, FLD, FLQ, FLH
+  call write_float(dst(0), src(0))
+end instruction
+
+instruction FSW, FSD, FSQ, FSH
+  dst(0) = src(0)
+end instruction
+
+instruction FMADD.S, FMADD.D, FMADD.Q, FMADD.H
+  bits(width(dst(0))) :: a, b, c
+  bits(1) :: da, db, dc
+  integer :: mode
+  mode = rounding_mode(src(3))
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call float_operand(format(dst(0)), src(2), src(2)%register, c, dc)
+  call fused(format(dst(0)), a, b, c, mode, da | db | dc, dst(0))
+end instruction
+
+instruction FMSUB.S, FMSUB.D, FMSUB.Q, FMSUB.H
+  bits(width(dst(0))) :: a, b, c
+  bits(1) :: da, db, dc
+  integer :: mode
+  mode = rounding_mode(src(3))
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call float_operand(format(dst(0)), src(2), src(2)%register, c, dc)
+  call fused(format(dst(0)), a, b, negated(c), mode, da | db | dc, dst(0))
+end instruction
+
+instruction FNMSUB.S, FNMSUB.D, FNMSUB.Q, FNMSUB.H
+  bits(width(dst(0))) :: a, b, c
+  bits(1) :: da, db, dc
+  integer :: mode
+  mode = rounding_mode(src(3))
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call float_operand(format(dst(0)), src(2), src(2)%register, c, dc)
+  call fused(format(dst(0)), negated(a), b, c, mode, da | db | dc, dst(0))
+end instruction
+
+instruction FNMADD.S, FNMADD.D, FNMADD.Q, FNMADD.H
+  bits(width(dst(0))) :: a, b, c
+  bits(1) :: da, db, dc
+  integer :: mode
+  mode = rounding_mode(src(3))
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call float_operand(format(dst(0)), src(2), src(2)%register, c, dc)
+  call fused(format(dst(0)), negated(a), b, negated(c), mode, da | db | dc, dst(0))
+end instruction
+
+instruction FADD.S, FADD.D, FADD.Q, FADD.H
+  bits(width(dst(0))) :: a, b, r
+  bits(1) :: da, db
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(2))
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call fp_add(format(dst(0)), a, b, mode, r, e)
+  call deliver_arithmetic(format(dst(0)), r, e, da | db, dst(0))
+end instruction
+
+instruction FSUB.S, FSUB.D, FSUB.Q, FSUB.H
+  bits(width(dst(0))) :: a, b, r
+  bits(1) :: da, db
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(2))
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call fp_sub(format(dst(0)), a, b, mode, r, e)
+  call deliver_arithmetic(format(dst(0)), r, e, da | db, dst(0))
+end instruction
+
+instruction FMUL.S, FMUL.D, FMUL.Q, FMUL.H
+  bits(width(dst(0))) :: a, b, r
+  bits(1) :: da, db
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(2))
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call fp_mul(format(dst(0)), a, b, mode, r, e)
+  call deliver_arithmetic(format(dst(0)), r, e, da | db, dst(0))
+end instruction
+
+instruction FDIV.S, FDIV.D, FDIV.Q, FDIV.H
+  bits(width(dst(0))) :: a, b, r
+  bits(1) :: da, db
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(2))
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call fp_div(format(dst(0)), a, b, mode, r, e)
+  call deliver_divide(format(dst(0)), r, e, da | db, dst(0))
+end instruction
+
+instruction FSQRT.S, FSQRT.D, FSQRT.Q, FSQRT.H
+  bits(width(dst(0))) :: a, r
+  bits(1) :: da
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(1))
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call fp_sqrt(format(dst(0)), a, mode, r, e)
+  call deliver_root(format(dst(0)), r, e, da, dst(0))
+end instruction
+
+instruction FSGNJ.S, FSGNJ.D, FSGNJ.Q, FSGNJ.H
+  bits(width(dst(0))) :: a, b
+  a = unboxed(format(dst(0)), src(0), src(0)%register)
+  b = unboxed(format(dst(0)), src(1), src(1)%register)
+  call write_float(dst(0), magnitude(a) | sign_of(b))
+end instruction
+
+instruction FSGNJN.S, FSGNJN.D, FSGNJN.Q, FSGNJN.H
+  bits(width(dst(0))) :: a, b
+  a = unboxed(format(dst(0)), src(0), src(0)%register)
+  b = unboxed(format(dst(0)), src(1), src(1)%register)
+  call write_float(dst(0), magnitude(a) | sign_of(~b))
+end instruction
+
+instruction FSGNJX.S, FSGNJX.D, FSGNJX.Q, FSGNJX.H
+  bits(width(dst(0))) :: a, b
+  a = unboxed(format(dst(0)), src(0), src(0)%register)
+  b = unboxed(format(dst(0)), src(1), src(1)%register)
+  call write_float(dst(0), a ^ sign_of(b))
+end instruction
+
+instruction FMIN.S, FMIN.D, FMIN.Q, FMIN.H
+  bits(width(dst(0))) :: a, b
+  bits(1) :: da, db
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call extreme(format(dst(0)), a, b, 0, 0, da | db, dst(0))
+end instruction
+
+instruction FMAX.S, FMAX.D, FMAX.Q, FMAX.H
+  bits(width(dst(0))) :: a, b
+  bits(1) :: da, db
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call extreme(format(dst(0)), a, b, 1, 0, da | db, dst(0))
+end instruction
+
+instruction FCVT.W.S, FCVT.W.D, FCVT.W.Q, FCVT.W.H, FCVT.L.S, FCVT.L.D, FCVT.L.Q, FCVT.L.H
+  bits(width(src(0))) :: a
+  bits(width(dst(0))) :: r
+  bits(1) :: da
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(1))
+  call float_operand(format(src(0)), src(0), src(0)%register, a, da)
+  call fp_to_int(format(src(0)), a, width(dst(0)), 1, mode, r, e)
+  if (is_nan(format(src(0)), a)) r = largest_integer(width(dst(0)), 1)
+  call report_to_integer(raised_flags(e), da)
+  dst(0) = r
+end instruction
+
+instruction FCVT.WU.S, FCVT.WU.D, FCVT.WU.Q, FCVT.WU.H, FCVT.LU.S, FCVT.LU.D, FCVT.LU.Q, FCVT.LU.H
+  bits(width(src(0))) :: a
+  bits(width(dst(0))) :: r
+  bits(1) :: da
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(1))
+  call float_operand(format(src(0)), src(0), src(0)%register, a, da)
+  call fp_to_int(format(src(0)), a, width(dst(0)), 0, mode, r, e)
+  if (is_nan(format(src(0)), a)) r = largest_integer(width(dst(0)), 0)
+  call report_to_integer(raised_flags(e), da)
+  dst(0) = r
+end instruction
+
+instruction FCVT.S.W, FCVT.S.L, FCVT.D.W, FCVT.D.L, FCVT.Q.W, FCVT.Q.L, FCVT.H.W, FCVT.H.L
+  bits(width(dst(0))) :: r
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(1))
+  call fp_from_int(format(dst(0)), src(0), 1, mode, r, e)
+  call deliver_from_integer(format(dst(0)), r, e, width(src(0)), dst(0))
+end instruction
+
+instruction FCVT.S.WU, FCVT.S.LU, FCVT.D.WU, FCVT.D.LU, FCVT.Q.WU, FCVT.Q.LU, FCVT.H.WU, FCVT.H.LU
+  bits(width(dst(0))) :: r
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(1))
+  call fp_from_int(format(dst(0)), src(0), 0, mode, r, e)
+  call deliver_from_integer(format(dst(0)), r, e, width(src(0)), dst(0))
+end instruction
+
+instruction FMV.X.W, FMV.X.D, FMV.X.H, FMVH.X.D, FMVH.X.Q
+  dst(0) = src(0)
+end instruction
+
+instruction FMV.W.X, FMV.D.X, FMV.H.X
+  call write_float(dst(0), src(0))
+end instruction
+
+instruction FEQ.S, FEQ.D, FEQ.Q, FEQ.H
+  bits(width(src(0))) :: a, b
+  bits(1) :: da, db, less, equal
+  bits(5) :: raised
+  call float_operand(format(src(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(src(0)), src(1), src(1)%register, b, db)
+  call compare(format(src(0)), a, b, 0, less, equal, raised)
+  call report_invalid(raised, da | db)
+  dst(0) = zext(equal, width(dst(0)))
+end instruction
+
+instruction FLT.S, FLT.D, FLT.Q, FLT.H
+  bits(width(src(0))) :: a, b
+  bits(1) :: da, db, less, equal
+  bits(5) :: raised
+  call float_operand(format(src(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(src(0)), src(1), src(1)%register, b, db)
+  call compare(format(src(0)), a, b, 1, less, equal, raised)
+  call report_invalid(raised, da | db)
+  dst(0) = zext(less, width(dst(0)))
+end instruction
+
+instruction FLE.S, FLE.D, FLE.Q, FLE.H
+  bits(width(src(0))) :: a, b
+  bits(1) :: da, db, less, equal
+  bits(5) :: raised
+  call float_operand(format(src(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(src(0)), src(1), src(1)%register, b, db)
+  call compare(format(src(0)), a, b, 1, less, equal, raised)
+  call report_invalid(raised, da | db)
+  dst(0) = zext(less | equal, width(dst(0)))
+end instruction
+
+instruction FCLASS.S, FCLASS.D, FCLASS.Q, FCLASS.H
+  dst(0) = zext(class_mask(format(src(0)), unboxed(format(src(0)), src(0), src(0)%register)), width(dst(0)))
+end instruction

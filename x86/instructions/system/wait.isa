@@ -1,11 +1,12 @@
-instruction HLT  category=wait  requires=i86  group=ring0  tags=notsx
+instruction HLT  category=wait  requires=i86  tags=notsx  group=ring0,hlt_intercepts
+  event  wait  until=interrupt
 
   form
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+    state     w  CPU.HALTED
     encoding  F4
 
 
-instruction MONITOR  category=wait  requires=monitor  tags=notsx
+instruction MONITOR  category=wait  requires=monitor  tags=notsx  group=monitor_mwait,monitor_extensions,monitor_intercepts
 
   form
     operand   r  gpr.ax:asz  hidden
@@ -13,11 +14,10 @@ instruction MONITOR  category=wait  requires=monitor  tags=notsx
     operand   r  edx         hidden
     operand   -  agen:8      hidden  base=reg0  fixed_segment=ds  overridable=true  check_access=read
     state     w  MONITOR.ADDRESS MONITOR.ARMED UMONITOR.ARMED
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
     encoding  NP 0F 01 C8
 
 
-instruction MONITORX  category=wait  requires=monitorx
+instruction MONITORX  category=wait  requires=monitorx  group=monitor_extensions,monitorx_intercepts
 
   form
     operand   r  gpr.ax:asz  hidden
@@ -25,44 +25,44 @@ instruction MONITORX  category=wait  requires=monitorx
     operand   r  edx         hidden
     operand   -  agen:8      hidden  base=reg0  fixed_segment=ds  overridable=true  check_access=read
     state     w  MONITOR.ADDRESS MONITOR.ARMED
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4
     encoding  NP 0F 01 FA
 
 
-instruction MWAIT  category=wait  requires=monitor  tags=notsx
-  on -mwait_irq_break  group=monitor_mwait,mwait_ecx_break
+instruction MWAIT  category=wait  requires=monitor  tags=notsx  group=monitor_mwait,mwait_extensions,mwait_intercepts
+  event  wait  until=interrupt,monitor
+  on -mwait_irq_break  group=monitor_mwait,mwait_ecx_break,mwait_extensions,mwait_intercepts
 
   form
     operand   r  eax  hidden
     operand   r  ecx  hidden
     state     rw  MONITOR.ARMED
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
     encoding  NP 0F 01 C9
 
 
-instruction MWAITX  category=wait  requires=monitorx
+instruction MWAITX  category=wait  requires=monitorx  group=mwaitx_extensions,mwaitx_intercepts,tsc_offsetting
+  event  wait  until=interrupt,monitor
+  event  wait  until=interrupt,monitor,deadline
+  on -mwait_irq_break  group=mwait_ecx_break,mwaitx_extensions,mwaitx_intercepts,tsc_offsetting
 
   form
     operand   r   eax  hidden
     operand   r   ecx  hidden
     operand   r?  ebx  hidden
     state     rw  MONITOR.ARMED
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4
+    state     r?  tsc
     encoding  NP 0F 01 FB
 
 
-instruction PAUSE  category=hint  requires=pause  tags=notsx
+instruction PAUSE  category=hint  requires=pause  tags=notsx  group=pause_intercepts
 
   form
-    state     r     CPL SVM.GUEST_MODE VMCS.PLE_GAP VMX.NONROOT tsc
-    state     r?    VMCB.PAUSE_FILTER_COUNT VMCB.PAUSE_FILTER_THRESHOLD
-    state     r?w?  SVM.PAUSE_COUNT SVM.PAUSE_LAST
-    state     rw?   VMX.PLE_LAST_PAUSE
-    state     w?    VMX.PLE_LOOP_START
+    state     r?    CPL VMCS.PLE_GAP VMCS.PLE_WINDOW tsc VMCB.PAUSE_FILTER_COUNT VMCB.PAUSE_FILTER_THRESHOLD
+    state     r?w?  SVM.PAUSE_COUNT SVM.PAUSE_LAST VMX.PLE_LAST_PAUSE VMX.PLE_LOOP_START
     encoding  F3 90+r  when b == 0 & b4 == 0 & srm == 0
 
 
-instruction TPAUSE  category=wait  requires=waitpkg  flags=carry_only
+instruction TPAUSE  category=wait  requires=waitpkg  flags=carry_only  group=enable_user_wait_and_pause,tsd,tsc_read,tpause_intercepts
+  event  wait  until=interrupt,deadline
 
   form GPR32u32
     operand   r  gpr:u32  rm
@@ -74,15 +74,15 @@ instruction TPAUSE  category=wait  requires=waitpkg  flags=carry_only
 
 instruction UMONITOR  category=wait  requires=waitpkg  tags=notsx
 
-  form GPRa  group=-
+  form GPRa  group=enable_user_wait_and_pause
     operand   r  gpr:asz  rm
     operand   -  agen:8   hidden  base=reg0  fixed_segment=ds  overridable=true  check_access=read
     state     w  MONITOR.ARMED UMONITOR.ADDRESS UMONITOR.ARMED
-    context   r  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
     encoding  F3 0F AE /6
 
 
-instruction UMWAIT  category=wait  requires=waitpkg  flags=carry_only  tags=notsx
+instruction UMWAIT  category=wait  requires=waitpkg  flags=carry_only  tags=notsx  group=enable_user_wait_and_pause,tsd,tsc_read,umwait_intercepts
+  event  wait  until=interrupt,monitor,deadline
 
   form GPR32
     operand   r  gpr:u32  rm

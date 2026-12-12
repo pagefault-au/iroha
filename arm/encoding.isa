@@ -10,8 +10,9 @@ enum category
   string branch jump cfi fence hint wait system system_register configuration flags crypto fixed_point
   permute reduce mask fp_arithmetic fp_compare fp_convert fp_move fp_sign fp_load fp_store
 
-field major  => a64[28:26] | a32[27:25] | t16[15:13] | t32[31:29]
-field hw1    => halfword[15:11]
+field major     => a64[28:26] | a32[27:25] | t16[15:13] | t32[31:29]
+field hw1       => halfword[15:11]
+field a32.cond  => a32[31:28]
 
 field space                        enum=space    error=unallocated
 field bitness          of=caller   enum=bitness  error=mode
@@ -243,7 +244,7 @@ relation it.mask
   default  => itstate[3:0]
 
 relation transfer.condition
-  arm     => cond
+  arm     => a32.cond
     when space == a32
   thumb   => itstate[7:4]
     when it.mask != 0

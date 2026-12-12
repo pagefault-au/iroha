@@ -1,0 +1,183 @@
+instruction MUL forms MUL_A1
+  operand.Rd = operand.Rn * operand.Rm
+end instruction
+
+instruction MUL forms MULS_A1
+  bits(32) :: answer
+  answer = operand.Rn * operand.Rm
+  call flags_nz(answer)
+  operand.Rd = answer
+end instruction
+
+instruction MUL forms MUL_T1
+  dst(0) = src(0) * src(1)
+end instruction
+
+instruction MUL forms MULS_T1
+  bits(32) :: answer
+  answer = src(0) * src(1)
+  call flags_nz(answer)
+  dst(0) = answer
+end instruction
+
+instruction MLA forms MLA_A1, MLA_T1
+  operand.Rd = operand.Rn * operand.Rm + reg3
+end instruction
+
+instruction MLA forms MLAS_A1
+  bits(32) :: answer
+  answer = operand.Rn * operand.Rm + reg3
+  call flags_nz(answer)
+  operand.Rd = answer
+end instruction
+
+instruction MLS
+  operand.Rd = reg3 - operand.Rn * operand.Rm
+end instruction
+
+instruction UMULL forms UMULL_A1
+  bits(64) :: answer
+  answer = zext(operand.Rn, 64) * zext(operand.Rm, 64)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction UMULL forms UMULLS_A1
+  bits(64) :: answer
+  answer = zext(operand.Rn, 64) * zext(operand.Rm, 64)
+  call flags_nz(answer)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMULL forms SMULL_A1
+  bits(64) :: answer
+  answer = sext(operand.Rn, 64) * sext(operand.Rm, 64)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMULL forms SMULLS_A1
+  bits(64) :: answer
+  answer = sext(operand.Rn, 64) * sext(operand.Rm, 64)
+  call flags_nz(answer)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction UMLAL forms UMLAL_A1
+  bits(64) :: answer
+  answer = zext(operand.Rn, 64) * zext(operand.Rm, 64) + cat(reg1, reg0)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction UMLAL forms UMLALS_A1
+  bits(64) :: answer
+  answer = zext(operand.Rn, 64) * zext(operand.Rm, 64) + cat(reg1, reg0)
+  call flags_nz(answer)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMLAL forms SMLAL_A1
+  bits(64) :: answer
+  answer = sext(operand.Rn, 64) * sext(operand.Rm, 64) + cat(reg1, reg0)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMLAL forms SMLALS_A1
+  bits(64) :: answer
+  answer = sext(operand.Rn, 64) * sext(operand.Rm, 64) + cat(reg1, reg0)
+  call flags_nz(answer)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction UMAAL
+  bits(64) :: answer
+  answer = zext(operand.Rn, 64) * zext(operand.Rm, 64) + zext(reg1, 64) + zext(reg0, 64)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMLABB forms SMLABB_A1, SMLABB_T1
+  call halfword_accumulate(operand.Rn, operand.Rm, reg3, 0, 0, operand.Rd)
+end instruction
+
+instruction SMLABB forms SMLABT_A1, SMLABT_T1
+  call halfword_accumulate(operand.Rn, operand.Rm, reg3, 0, 1, operand.Rd)
+end instruction
+
+instruction SMLABB forms SMLATB_A1, SMLATB_T1
+  call halfword_accumulate(operand.Rn, operand.Rm, reg3, 1, 0, operand.Rd)
+end instruction
+
+instruction SMLABB forms SMLATT_A1, SMLATT_T1
+  call halfword_accumulate(operand.Rn, operand.Rm, reg3, 1, 1, operand.Rd)
+end instruction
+
+instruction SMULBB forms SMULBB_A1
+  operand.Rd = trunc(signed_half(operand.Rn, 0) * signed_half(operand.Rm, 0), 32)
+end instruction
+
+instruction SMULBB forms SMULBT_A1
+  operand.Rd = trunc(signed_half(operand.Rn, 0) * signed_half(operand.Rm, 1), 32)
+end instruction
+
+instruction SMULBB forms SMULTB_A1
+  operand.Rd = trunc(signed_half(operand.Rn, 1) * signed_half(operand.Rm, 0), 32)
+end instruction
+
+instruction SMULBB forms SMULTT_A1
+  operand.Rd = trunc(signed_half(operand.Rn, 1) * signed_half(operand.Rm, 1), 32)
+end instruction
+
+instruction SMLALBB forms SMLALBB_A1
+  bits(64) :: answer
+  answer = signed_half(operand.Rn, 0) * signed_half(operand.Rm, 0) + cat(reg1, reg0)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMLALBB forms SMLALBT_A1
+  bits(64) :: answer
+  answer = signed_half(operand.Rn, 0) * signed_half(operand.Rm, 1) + cat(reg1, reg0)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMLALBB forms SMLALTB_A1
+  bits(64) :: answer
+  answer = signed_half(operand.Rn, 1) * signed_half(operand.Rm, 0) + cat(reg1, reg0)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMLALBB forms SMLALTT_A1
+  bits(64) :: answer
+  answer = signed_half(operand.Rn, 1) * signed_half(operand.Rm, 1) + cat(reg1, reg0)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMLAWB forms SMLAWB_A1, SMLAWB_T1
+  call word_halfword_accumulate(operand.Rn, operand.Rm, reg3, 0, operand.Rd)
+end instruction
+
+instruction SMLAWB forms SMLAWT_A1, SMLAWT_T1
+  call word_halfword_accumulate(operand.Rn, operand.Rm, reg3, 1, operand.Rd)
+end instruction
+
+instruction SMULWB forms SMULWB_A1
+  bits(64) :: product
+  product = sext(operand.Rn, 64) * signed_half(operand.Rm, 0)
+  operand.Rd = product[47:16]
+end instruction
+
+instruction SMULWB forms SMULWT_A1
+  bits(64) :: product
+  product = sext(operand.Rn, 64) * signed_half(operand.Rm, 1)
+  operand.Rd = product[47:16]
+end instruction

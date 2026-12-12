@@ -82,6 +82,7 @@ instruction VGATHERPF0DPD  category=hint  requires=avx512pf_512  tags=dword_indi
   form MEMf64_MASKmskw_AVX512PF_VL512
     operand   -  mem:f64      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=r  on=mem0  locality=t0
     encoding  EVEX.L2.66.0F38.W1 C6 /1  tuple=one  element=64  vsib=ymm
 
 
@@ -90,11 +91,13 @@ instruction VGATHERPF0DPS  category=hint
   form MEMf32_MASKmskw_AVX512PF_VL512  requires=avx512pf_512  tags=dword_indices,gather,memory_fault_suppression,prefetch,special_agen_required
     operand   -  mem:f32      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=r  on=mem0  locality=t0
     encoding  EVEX.L2.66.0F38.W0 C6 /1  tuple=one  element=32  vsib=zmm
 
   form MVT_K1_MEM_KNC  requires=knc  tags=mvex_evict,prefetch
     operand   -   mem:mvex.element.f32  rm  value_kind=address
     operand   rw  mask:[16]i1           aaa
+    event     prefetch  kind=r  on=mem0  locality=t0
     encoding  MVEX.66.0F38.W0 C6 /1  vsib=zmm  when aaa != 0
 
 
@@ -103,6 +106,7 @@ instruction VGATHERPF0QPD  category=hint  requires=avx512pf_512  tags=gather,mem
   form MEMf64_MASKmskw_AVX512PF_VL512
     operand   -  mem:f64      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=r  on=mem0  locality=t0
     encoding  EVEX.L2.66.0F38.W1 C7 /1  tuple=one  element=64  vsib=zmm
 
 
@@ -111,6 +115,7 @@ instruction VGATHERPF0QPS  category=hint  requires=avx512pf_512  tags=gather,mem
   form MEMf32_MASKmskw_AVX512PF_VL512
     operand   -  mem:f32      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=r  on=mem0  locality=t0
     encoding  EVEX.L2.66.0F38.W0 C7 /1  tuple=one  element=32  vsib=zmm
 
 
@@ -119,6 +124,7 @@ instruction VGATHERPF1DPD  category=hint  requires=avx512pf_512  tags=dword_indi
   form MEMf64_MASKmskw_AVX512PF_VL512
     operand   -  mem:f64      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=r  on=mem0  locality=t1
     encoding  EVEX.L2.66.0F38.W1 C6 /2  tuple=one  element=64  vsib=ymm
 
 
@@ -127,11 +133,13 @@ instruction VGATHERPF1DPS  category=hint
   form MEMf32_MASKmskw_AVX512PF_VL512  requires=avx512pf_512  tags=dword_indices,gather,memory_fault_suppression,prefetch,special_agen_required
     operand   -  mem:f32      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=r  on=mem0  locality=t1
     encoding  EVEX.L2.66.0F38.W0 C6 /2  tuple=one  element=32  vsib=zmm
 
   form MVT_K1_MEM_KNC  requires=knc  tags=mvex_evict,prefetch
     operand   -   mem:mvex.element.f32  rm  value_kind=address
     operand   rw  mask:[16]i1           aaa
+    event     prefetch  kind=r  on=mem0  locality=t1
     encoding  MVEX.66.0F38.W0 C6 /2  vsib=zmm  when aaa != 0
 
 
@@ -140,6 +148,7 @@ instruction VGATHERPF1QPD  category=hint  requires=avx512pf_512  tags=gather,mem
   form MEMf64_MASKmskw_AVX512PF_VL512
     operand   -  mem:f64      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=r  on=mem0  locality=t1
     encoding  EVEX.L2.66.0F38.W1 C7 /2  tuple=one  element=64  vsib=zmm
 
 
@@ -148,6 +157,7 @@ instruction VGATHERPF1QPS  category=hint  requires=avx512pf_512  tags=gather,mem
   form MEMf32_MASKmskw_AVX512PF_VL512
     operand   -  mem:f32      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=r  on=mem0  locality=t1
     encoding  EVEX.L2.66.0F38.W0 C7 /2  tuple=one  element=32  vsib=zmm
 
 
@@ -517,6 +527,7 @@ instruction VSCATTERPF0DPD  category=hint  requires=avx512pf_512  tags=dword_ind
   form MEMf64_MASKmskw_AVX512PF_VL512
     operand   -  mem:f64      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=w  on=mem0  locality=t0
     encoding  EVEX.L2.66.0F38.W1 C6 /5  tuple=one  element=64  vsib=ymm
 
 
@@ -525,11 +536,13 @@ instruction VSCATTERPF0DPS  category=hint
   form MEMf32_MASKmskw_AVX512PF_VL512  requires=avx512pf_512  tags=dword_indices,memory_fault_suppression,prefetch,scatter,special_agen_required
     operand   -  mem:f32      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=w  on=mem0  locality=t0
     encoding  EVEX.L2.66.0F38.W0 C6 /5  tuple=one  element=32  vsib=zmm
 
   form MVT_K1_MEM_KNC  requires=knc  tags=mvex_evict,prefetch
     operand   -   mem:mvex.element.f32  rm  value_kind=address
     operand   rw  mask:[16]i1           aaa
+    event     prefetch  kind=w  on=mem0  locality=t0
     encoding  MVEX.66.0F38.W0 C6 /5  vsib=zmm  when aaa != 0
 
 
@@ -538,6 +551,7 @@ instruction VSCATTERPF0QPD  category=hint  requires=avx512pf_512  tags=memory_fa
   form MEMf64_MASKmskw_AVX512PF_VL512
     operand   -  mem:f64      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=w  on=mem0  locality=t0
     encoding  EVEX.L2.66.0F38.W1 C7 /5  tuple=one  element=64  vsib=zmm
 
 
@@ -546,6 +560,7 @@ instruction VSCATTERPF0QPS  category=hint  requires=avx512pf_512  tags=memory_fa
   form MEMf32_MASKmskw_AVX512PF_VL512
     operand   -  mem:f32      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=w  on=mem0  locality=t0
     encoding  EVEX.L2.66.0F38.W0 C7 /5  tuple=one  element=32  vsib=zmm
 
 
@@ -554,6 +569,7 @@ instruction VSCATTERPF1DPD  category=hint  requires=avx512pf_512  tags=dword_ind
   form MEMf64_MASKmskw_AVX512PF_VL512
     operand   -  mem:f64      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=w  on=mem0  locality=t1
     encoding  EVEX.L2.66.0F38.W1 C6 /6  tuple=one  element=64  vsib=ymm
 
 
@@ -562,11 +578,13 @@ instruction VSCATTERPF1DPS  category=hint
   form MEMf32_MASKmskw_AVX512PF_VL512  requires=avx512pf_512  tags=dword_indices,memory_fault_suppression,prefetch,scatter,special_agen_required
     operand   -  mem:f32      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=w  on=mem0  locality=t1
     encoding  EVEX.L2.66.0F38.W0 C6 /6  tuple=one  element=32  vsib=zmm
 
   form MVT_K1_MEM_KNC  requires=knc  tags=mvex_evict,prefetch
     operand   -   mem:mvex.element.f32  rm  value_kind=address
     operand   rw  mask:[16]i1           aaa
+    event     prefetch  kind=w  on=mem0  locality=t1
     encoding  MVEX.66.0F38.W0 C6 /6  vsib=zmm  when aaa != 0
 
 
@@ -575,6 +593,7 @@ instruction VSCATTERPF1QPD  category=hint  requires=avx512pf_512  tags=memory_fa
   form MEMf64_MASKmskw_AVX512PF_VL512
     operand   -  mem:f64      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=w  on=mem0  locality=t1
     encoding  EVEX.L2.66.0F38.W1 C7 /6  tuple=one  element=64  vsib=zmm
 
 
@@ -583,6 +602,7 @@ instruction VSCATTERPF1QPS  category=hint  requires=avx512pf_512  tags=memory_fa
   form MEMf32_MASKmskw_AVX512PF_VL512
     operand   -  mem:f32      rm  value_kind=address
     operand   r  mask:[64]i1  aaa  merge  nonzero
+    event     prefetch  kind=w  on=mem0  locality=t1
     encoding  EVEX.L2.66.0F38.W0 C7 /6  tuple=one  element=32  vsib=zmm
 
 

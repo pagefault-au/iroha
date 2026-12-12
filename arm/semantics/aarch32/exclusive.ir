@@ -1,0 +1,99 @@
+instruction LDA
+  call check_aligned32(operand.Rn, 4, 1, 0)
+  operand.Rt = word_at(operand.Rn)
+end instruction
+
+instruction LDAH
+  call check_aligned32(operand.Rn, 2, 1, 0)
+  operand.Rt = zext(mem(zext(operand.Rn, 64), 2), 32)
+end instruction
+
+instruction LDAB
+  operand.Rt = zext(mem(zext(operand.Rn, 64), 1), 32)
+end instruction
+
+instruction STL
+  call check_aligned32(operand.Rn, 4, 1, 1)
+  mem(zext(operand.Rn, 64), 4) = operand.Rt
+end instruction
+
+instruction STLH
+  call check_aligned32(operand.Rn, 2, 1, 1)
+  mem(zext(operand.Rn, 64), 2) = operand.Rt[15:0]
+end instruction
+
+instruction STLB
+  mem(zext(operand.Rn, 64), 1) = operand.Rt[7:0]
+end instruction
+
+instruction LDREX, LDAEX
+  call check_aligned32(operand.Rn, 4, 1, 0)
+  call mark_exclusive(zext(operand.Rn, 64), 4)
+  operand.Rt = word_at(operand.Rn)
+end instruction
+
+instruction LDREXH, LDAEXH
+  call check_aligned32(operand.Rn, 2, 1, 0)
+  call mark_exclusive(zext(operand.Rn, 64), 2)
+  operand.Rt = zext(mem(zext(operand.Rn, 64), 2), 32)
+end instruction
+
+instruction LDREXB, LDAEXB
+  call mark_exclusive(zext(operand.Rn, 64), 1)
+  operand.Rt = zext(mem(zext(operand.Rn, 64), 1), 32)
+end instruction
+
+instruction LDREXD, LDAEXD forms LDREXD_A1, LDAEXD_A1
+  bits(32) :: address
+  address = operand.Rn
+  call check_aligned32(address, 8, 1, 0)
+  call mark_exclusive(zext(address, 64), 8)
+  call load_dual(address, operand.Rt, r(operand.Rt%number + 1))
+end instruction
+
+instruction LDREXD, LDAEXD forms LDREXD_T1, LDAEXD_T1
+  bits(32) :: address
+  address = operand.Rn
+  call check_aligned32(address, 8, 1, 0)
+  call mark_exclusive(zext(address, 64), 8)
+  call load_dual(address, operand.Rt, reg1)
+end instruction
+
+instruction STREX, STLEX
+  bits(1) :: passed
+  call check_aligned32(operand.Rn, 4, 1, 1)
+  call exclusive_pass(zext(operand.Rn, 64), 4, passed)
+  if (passed == 1) mem(zext(operand.Rn, 64), 4) = operand.Rt
+  operand.Rd = zext(~passed, 32)
+end instruction
+
+instruction STREXH, STLEXH
+  bits(1) :: passed
+  call check_aligned32(operand.Rn, 2, 1, 1)
+  call exclusive_pass(zext(operand.Rn, 64), 2, passed)
+  if (passed == 1) mem(zext(operand.Rn, 64), 2) = operand.Rt[15:0]
+  operand.Rd = zext(~passed, 32)
+end instruction
+
+instruction STREXB, STLEXB
+  bits(1) :: passed
+  call exclusive_pass(zext(operand.Rn, 64), 1, passed)
+  if (passed == 1) mem(zext(operand.Rn, 64), 1) = operand.Rt[7:0]
+  operand.Rd = zext(~passed, 32)
+end instruction
+
+instruction STREXD, STLEXD forms STREXD_A1, STLEXD_A1
+  bits(1) :: passed
+  call check_aligned32(operand.Rn, 8, 1, 1)
+  call exclusive_pass(zext(operand.Rn, 64), 8, passed)
+  if (passed == 1) call store_dual(operand.Rn, operand.Rt, r(operand.Rt%number + 1))
+  operand.Rd = zext(~passed, 32)
+end instruction
+
+instruction STREXD, STLEXD forms STREXD_T1, STLEXD_T1
+  bits(1) :: passed
+  call check_aligned32(operand.Rn, 8, 1, 1)
+  call exclusive_pass(zext(operand.Rn, 64), 8, passed)
+  if (passed == 1) call store_dual(operand.Rn, operand.Rt, reg2)
+  operand.Rd = zext(~passed, 32)
+end instruction

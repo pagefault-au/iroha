@@ -1,0 +1,27 @@
+function double_fault_pair(first, second) result(doubled)
+  use cause, only: contributory, page_fault
+  integer, intent(in) :: first, second
+  bits(1) :: doubled
+  doubled = contributory(second) & (contributory(first) | page_fault(first)) | page_fault(second) & page_fault(first)
+end function
+
+procedure deliver(cause, code, during, address)
+  use cause, only: error_code, restartable, shutdown
+  integer, intent(in)  :: cause, during
+  bits(32), intent(in) :: code
+  bits(64), intent(in) :: address
+  call padlock_flags()
+  call exception_exits(bits(cause, 8), error_code(cause), code, address)
+  if (cause == 14) cr2 = address
+  if (during >= 0) then
+    if (shutdown(during)) then
+      CPU.SHUTDOWN = 1
+      return
+    end if
+    if (double_fault_pair(during, cause)) then
+      commit
+      fault (double_fault, code = 0)
+    end if
+  end if
+  call deliver_event(bits(cause, 8), 3, error_code(cause), code, restartable(cause), during >= 0)
+end procedure

@@ -1,0 +1,289 @@
+service vm_exit(reason, qualification) event
+  bits(32), intent(in) :: reason
+  bits(64), intent(in) :: qualification
+  reads cr0, cr3, cr4, dr7, rsp, ip, flags, cs, ss, ds, es, fs, gs, ldtr, tr,
+    CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, DS.BASE, DS.LIMIT, DS.ATTR,
+    ES.BASE, ES.LIMIT, ES.ATTR, FS.BASE, FS.LIMIT, FS.ATTR, GS.BASE, GS.LIMIT, GS.ATTR,
+    LDTR.BASE, LDTR.LIMIT, LDTR.ATTR, TR.BASE, TR.LIMIT, TR.ATTR, gdtr, idtr, EFER,
+    MSR.SYSENTER_CS, MSR.SYSENTER_ESP, MSR.SYSENTER_EIP, MSR.S_CET, ssp, MSR.PKRS,
+    SHADOW.STI, SHADOW.MOV_SS, NMI.BLOCKED, PENDING_DB.SINGLE_STEP, CPU.HALTED, msrs,
+    VMCS.PIN_BASED_VM_EXECUTION_CONTROLS, VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS,
+    VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, physical
+  writes VMCS.GUEST_RIP, VMCS.GUEST_RSP, VMCS.GUEST_RFLAGS, VMX.NONROOT, CPL,
+    cr0, cr3, cr4, dr7, rsp, ip, flags, cs, ss, ds, es, fs, gs, ldtr, tr,
+    CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, DS.BASE, DS.LIMIT, DS.ATTR,
+    ES.BASE, ES.LIMIT, ES.ATTR, FS.BASE, FS.LIMIT, FS.ATTR, GS.BASE, GS.LIMIT, GS.ATTR,
+    LDTR.BASE, LDTR.LIMIT, LDTR.ATTR, TR.BASE, TR.LIMIT, TR.ATTR, gdtr, idtr, EFER,
+    MSR.SYSENTER_CS, MSR.SYSENTER_ESP, MSR.SYSENTER_EIP, MSR.S_CET, ssp, MSR.PKRS,
+    SHADOW.STI, SHADOW.MOV_SS, VMX.BLOCKED_BY_MOV_SS, NMI.BLOCKED, PENDING_DB.SINGLE_STEP,
+    CPU.HALTED, PDPTE0, PDPTE1, PDPTE2, PDPTE3, TLB.CLOCK, TLB.ALL_AT, TLB.NONGLOBAL_AT,
+    msrs, physical
+end service
+
+service vm_entry_check(launch) result(outcome)
+  bits(1), intent(in) :: launch
+  bits(64) :: outcome
+  reads VMCS.GUEST_RIP, VMCS.GUEST_RSP, VMCS.GUEST_RFLAGS, VMCS.PIN_BASED_VM_EXECUTION_CONTROLS,
+    VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS,
+    VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, VMCS.EPT_POINTER, MSR.VMX_CR0_FIXED0,
+    MSR.VMX_CR0_FIXED1, MSR.VMX_CR4_FIXED0, MSR.VMX_CR4_FIXED1, CPUID.MAXPHYADDR, physical
+end service
+
+service vm_entry_load(launch)
+  bits(1), intent(in) :: launch
+  reads VMCS.PIN_BASED_VM_EXECUTION_CONTROLS, VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS,
+    VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, VMCS.TSC_OFFSET, VMCS.TSC_MULTIPLIER,
+    msrs, physical
+  writes cr0, cr3, cr4, dr7, cs, ss, ds, es, fs, gs, ldtr, tr, CPL,
+    CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, DS.BASE, DS.LIMIT, DS.ATTR,
+    ES.BASE, ES.LIMIT, ES.ATTR, FS.BASE, FS.LIMIT, FS.ATTR, GS.BASE, GS.LIMIT, GS.ATTR,
+    LDTR.BASE, LDTR.LIMIT, LDTR.ATTR, TR.BASE, TR.LIMIT, TR.ATTR, gdtr, idtr, EFER,
+    MSR.SYSENTER_CS, MSR.SYSENTER_ESP, MSR.SYSENTER_EIP, MSR.S_CET, ssp, MSR.PKRS,
+    SHADOW.STI, SHADOW.MOV_SS, NMI.BLOCKED, PENDING_DB.SINGLE_STEP, CPU.HALTED,
+    PDPTE0, PDPTE1, PDPTE2, PDPTE3, TLB.CLOCK, TLB.ALL_AT, TLB.NONGLOBAL_AT, msrs
+end service
+
+service vmcs_load(pointer) result(launched)
+  bits(64), intent(in) :: pointer
+  bits(1) :: launched
+  reads VMX.CURRENT_VMCS, physical
+  writes VMCS.ADDRESS_OF_IO_BITMAP_A, VMCS.ADDRESS_OF_IO_BITMAP_B, VMCS.ADDRESS_OF_MSR_BITMAPS,
+    VMCS.TSC_OFFSET, VMCS.VM_FUNCTION_CONTROLS, VMCS.EPT_POINTER, VMCS.EPTP_LIST_ADDRESS,
+    VMCS.VMREAD_BITMAP_ADDRESS, VMCS.VMWRITE_BITMAP_ADDRESS, VMCS.XSS_EXITING_BITMAP,
+    VMCS.ENCLS_EXITING_BITMAP, VMCS.TSC_MULTIPLIER, VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS,
+    VMCS.ENCLV_EXITING_BITMAP, VMCS.PCONFIG_EXITING_BITMAP, VMCS.IA32_SPEC_CTRL_SHADOW,
+    VMCS.GUEST_DEADLINE_SHADOW, VMCS.PIN_BASED_VM_EXECUTION_CONTROLS,
+    VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, VMCS.EXCEPTION_BITMAP, VMCS.CR3_TARGET_COUNT,
+    VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, VMCS.PLE_GAP, VMCS.VM_INSTRUCTION_ERROR,
+    VMCS.CR0_GUEST_HOST_MASK, VMCS.CR4_GUEST_HOST_MASK, VMCS.CR0_READ_SHADOW, VMCS.CR4_READ_SHADOW,
+    VMCS.CR3_TARGET_VALUE_0, VMCS.CR3_TARGET_VALUE_1, VMCS.CR3_TARGET_VALUE_2,
+    VMCS.CR3_TARGET_VALUE_3, VMCS.GUEST_RSP, VMCS.GUEST_RIP, VMCS.GUEST_RFLAGS,
+    VMCS.CONTROLS_VALID, VMCS.HOST_STATE_VALID, physical
+end service
+
+service vmcs_clear(pointer)
+  bits(64), intent(in) :: pointer
+  reads VMX.CURRENT_VMCS, VMCS.LAUNCHED, physical
+  writes physical
+end service
+
+service vmcs_link_read(field) result(value)
+  bits(32), intent(in) :: field
+  bits(64) :: value
+  reads VMCS.VMCS_LINK_POINTER, physical
+end service
+
+service vmcs_link_write(field, value)
+  bits(32), intent(in) :: field
+  bits(64), intent(in) :: value
+  reads VMCS.VMCS_LINK_POINTER
+  writes physical
+end service
+
+service smm_vm_exit() event
+  reads cr0, cr3, cr4, dr7, rsp, ip, flags, cs, ss, ds, es, fs, gs, ldtr, tr, gdtr, idtr, EFER,
+    VMX.CURRENT_VMCS, msrs, physical
+  writes SMM, VMX.CURRENT_VMCS, CPL, cr0, cr3, cr4, dr7, rsp, ip, flags, cs, ss, ds, es, fs, gs,
+    ldtr, tr, CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, DS.BASE, DS.LIMIT, DS.ATTR,
+    ES.BASE, ES.LIMIT, ES.ATTR, FS.BASE, FS.LIMIT, FS.ATTR, GS.BASE, GS.LIMIT, GS.ATTR,
+    LDTR.BASE, LDTR.LIMIT, LDTR.ATTR, TR.BASE, TR.LIMIT, TR.ATTR, gdtr, idtr, EFER, msrs, physical
+end service
+
+service send_ipi(vector, destination, x2apic)
+  bits(8), intent(in) :: vector
+  bits(32), intent(in) :: destination
+  bits(1), intent(in) :: x2apic
+  reads MSR.APIC_BASE
+end service
+
+service smx_leaf(leaf) result(refused)
+  bits(32), intent(in) :: leaf
+  bits(1) :: refused
+  reads cr0, cr4, EFER, CPL, SMM, VMX.OPERATION, SMX.ACMODEFLAG, SMX.SENTERFLAG, SMX.ACRAM_SIZE,
+    SMX.AC_MIN_SIZE, SMX.CAPABILITIES, SMX.IERR, SMX.MCA_HANDLING, SMX.MISC_ENABLE_MASK,
+    SMX.PEERS_READY, SMX.SENTER_EDX_MASK, SMX.THERMAL_OTHER_ENABLED, SMX.TPM_PRESENT,
+    SMX.SAVED_CR4_FRED, gdtr, cs, CS.LIMIT, rbx, ebx, ecx, edx, msrs, physical
+  writes SMX.ACMODEFLAG, SMX.SENTERFLAG, SMX.SAVED_CR4_FRED, SMX.A20M_MASKED, SMX.INIT_MASKED,
+    SMX.LOCALITY3_OPEN, SMX.MEMORY_PROTECT, SMX.NMI_MASKED, SMX.PRIVATE_OPEN, SMX.SMI_MASKED,
+    SMX.SMRAM_UNLOCKED, CPU.A20M, MONITOR.ARMED, cr0, cr3, cr4, dr7, EFER, gdtr, cs, ds, es, ss,
+    CS.ATTR, CS.BASE, CS.LIMIT, DS.ATTR, DS.BASE, DS.LIMIT, ES.ATTR, ES.BASE, ES.LIMIT, SS.ATTR,
+    SS.BASE, SS.LIMIT, TLB.CLOCK, TLB.ALL_AT, eax, ebx, ecx, edx, ebp, rbx, rdx, flags, ip, msrs,
+    physical
+end service
+
+service smx_signal(leaf)
+  bits(32), intent(in) :: leaf
+end service
+
+service encls_leaf(leaf, first, second, third) result(outcome)
+  bits(32), intent(in) :: leaf
+  bits(64), intent(in) :: first, second, third
+  bits(320) :: outcome
+  reads SGX.ENCLAVE, SGX.NEXT_EID, CPUID.D, SGX.ATTRIBUTES_MASK, XCR0.SUPPORTED, linear, physical
+  writes SGX.NEXT_EID, flags, linear, physical
+end service
+
+service enclu_leaf(leaf, first, second, third) result(outcome)
+  bits(32), intent(in) :: leaf
+  bits(64), intent(in) :: first, second, third
+  bits(320) :: outcome
+  reads CPUID.D, CS.BASE, CS.LIMIT, DS.ATTR, ES.ATTR, ES.BASE, MSR.S_CET, MXCSR_MASK, SS.ATTR, SS.BASE,
+    VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, VMX.NONROOT,
+    FS.ATTR, FS.LIMIT, GS.ATTR, GS.LIMIT, MSR.U_CET, PENDING_DB.SINGLE_STEP, SGX.ACTIVE_SECS, SGX.DBGOPTIN,
+    SGX.ELRANGE_BASE, SGX.ELRANGE_SIZE, SGX.ENCLAVE, SGX.SAVE_FS_ATTR, SGX.SAVE_FS_BASE, SGX.SAVE_FS_LIMIT,
+    SGX.SAVE_FS_SEL, SGX.SAVE_GS_ATTR, SGX.SAVE_GS_BASE, SGX.SAVE_GS_LIMIT, SGX.SAVE_GS_SEL, SGX.SAVE_SSP,
+    SGX.SAVE_TF, SGX.SAVE_U_CET, SGX.SAVE_XCR0, SGX.TCS_PA, fs, FS.BASE, gs, GS.BASE, ip, rbp, rsp, ssp, xcr0,
+    linear, physical
+  writes FS.ATTR, FS.LIMIT, GS.ATTR, GS.LIMIT, MSR.U_CET, PENDING_DB.SINGLE_STEP, SGX.ACTIVE_SECS, SGX.DBGOPTIN,
+    SGX.ELRANGE_BASE, SGX.ELRANGE_SIZE, SGX.ENCLAVE, SGX.SAVE_FS_ATTR, SGX.SAVE_FS_BASE, SGX.SAVE_FS_LIMIT,
+    SGX.SAVE_FS_SEL, SGX.SAVE_GS_ATTR, SGX.SAVE_GS_BASE, SGX.SAVE_GS_LIMIT, SGX.SAVE_GS_SEL, SGX.SAVE_SSP,
+    SGX.SAVE_TF, SGX.SAVE_U_CET, SGX.SAVE_XCR0, SGX.TCS_PA, SGX.CET_SAVE_AREA_PA, SGX.GPR_PA, SGX.TCS_LA, fs,
+    FS.BASE, gs, GS.BASE, ip, rbp, rsp, ssp, xcr0, r8, r9, r10, r11, r12, r13, r14, r15, rdi, rsi, flags, linear,
+    physical
+end service
+
+service enclv_leaf(leaf, first, second, third) result(outcome)
+  bits(32), intent(in) :: leaf
+  bits(64), intent(in) :: first, second, third
+  bits(320) :: outcome
+  reads linear, physical
+  writes flags, linear, physical
+end service
+
+service seamops_leaf(leaf) result(refused)
+  bits(64), intent(in) :: leaf
+  bits(1) :: refused
+  reads CPUID.7.0.ECX, TDX.BASE_KEY_FAILURE, TDX.CPUSVN, TDX.DB_MRSIGNER, TDX.DERIVED_KEY, TDX.FEATURES,
+    TDX.HASH_TEE_TCB_INFO, TDX.LOADER_MODE, TDX.PENDING_TEE_KEYS_REFRESH, TDX.RANDOM, TDX.RANDOM_NONCE,
+    TDX.REPORT_MAC, TDX.REPORT_MAC_KEY, TDX.SEAMDB, TDX.SEAMDB_NEXT, TDX.SEAMDB_SIZE, TDX.SEAMEXTEND,
+    TDX.SVNMAC_LOCK_BUSY, TDX.TDSTATE_INFO, MSR.FMASK, MSR.KERNEL_GS_BASE, MSR.LSTAR, MSR.STAR, MSR.TSC_AUX, msrs,
+    cr2, dr0, dr1, dr2, dr3, dr6, rbx, rcx, rdx, r8, r9, r10, r11, r12, r13, r14, linear, physical
+  writes rax, rbx, rcx, rdx, r10, r11, r12, r13, r14, r15, flags, TDX.PENDING_TEE_KEYS_REFRESH, TDX.REPORT_MAC_KEY,
+    TDX.SEAMDB, TDX.SEAMDB_NEXT, MSR.FMASK, MSR.KERNEL_GS_BASE, MSR.LSTAR, MSR.STAR, MSR.TSC_AUX, msrs, cr2, dr0,
+    dr1, dr2, dr3, dr6, linear, physical
+end service
+
+service seam_return() result(link)
+  bits(64) :: link
+  reads msrs, physical
+  writes flags, ip, rsp, cr0, cr3, cr4, cs, ss, CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, msrs,
+    physical
+end service
+
+service seam_enter(loader) result(entered)
+  bits(1), intent(in) :: loader
+  bits(1) :: entered
+  reads TDX.SEAMEXTEND, TDX.SEAMLDR_MUTEX, TDX.SEAMLDR_RR_BASE, msrs, physical
+  writes TDX.SEAM_ROOT, TDX.LOADER_MODE, TDX.SEAMLDR_MUTEX, VMX.CURRENT_VMCS, NMI.BLOCKED,
+    flags, ip, rsp, cr0, cr3, cr4, cs, ss, CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR,
+    msrs
+end service
+
+service svm_exit(code, info1, info2) event
+  bits(64), intent(in) :: code, info1, info2
+  reads SVM.VMCB_PA, es, cs, ss, ds, ES.BASE, ES.LIMIT, ES.ATTR, CS.BASE, CS.LIMIT, CS.ATTR,
+    SS.BASE, SS.LIMIT, SS.ATTR, DS.BASE, DS.LIMIT, DS.ATTR, gdtr, idtr, EFER, cr0, cr2, cr3, cr4,
+    flags, ip, rsp, rax, dr6, dr7, CPL, SHADOW.STI, SHADOW.MOV_SS, physical
+  writes VMCB.ES.SEL, VMCB.ES.BASE, VMCB.ES.LIMIT, VMCB.ES.ATTR, VMCB.CS.SEL, VMCB.CS.BASE,
+    VMCB.CS.LIMIT, VMCB.CS.ATTR, VMCB.SS.SEL, VMCB.SS.BASE, VMCB.SS.LIMIT, VMCB.SS.ATTR,
+    VMCB.DS.SEL, VMCB.DS.BASE, VMCB.DS.LIMIT, VMCB.DS.ATTR, VMCB.GDTR.BASE, VMCB.GDTR.LIMIT,
+    VMCB.IDTR.BASE, VMCB.IDTR.LIMIT, VMCB.EFER, VMCB.CR0, VMCB.CR2, VMCB.CR3, VMCB.CR4,
+    VMCB.RFLAGS, VMCB.RIP, VMCB.RSP, VMCB.RAX, VMCB.DR6, VMCB.DR7, VMCB.CPL,
+    SVM.GUEST_MODE, SVM.GIF, es, cs, ss, ds, ES.BASE, ES.LIMIT, ES.ATTR, CS.BASE, CS.LIMIT,
+    CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, DS.BASE, DS.LIMIT, DS.ATTR, gdtr, idtr, EFER, cr0, cr3,
+    cr4, PDPTE0, PDPTE1, PDPTE2, PDPTE3, flags, ip, rsp, rax, dr7, CPL, CPU.SHUTDOWN, physical
+end service
+
+service svm_host_save()
+  reads es, cs, ss, ds, gdtr, idtr, EFER, cr0, cr3, cr4, flags, NEXT_RIP, rsp, rax, msrs
+  writes physical
+end service
+
+service vmrun_controls_refused(address) result(refused)
+  bits(64), intent(in) :: address
+  bits(1) :: refused
+  reads VMCB.NESTED_CONTROL, VMCB.GUEST_ASID, physical
+end service
+
+service vmrun_controls(address)
+  bits(64), intent(in) :: address
+  reads VMCB.NESTED_CONTROL, VMCB.GUEST_ASID, VMCB.TSC_OFFSET, physical
+  writes SHADOW.STI, SHADOW.MOV_SS, TLB.CLOCK, TLB.ALL_AT, TLB.NONGLOBAL_AT, msrs
+end service
+
+service vmrun_inject()
+  reads cr0, cr4, EFER, idtr, gdtr, cs, ss, CS.ATTR, SS.ATTR, flags, ip, rsp, CPL, physical
+  writes flags, ip, rsp, cs, ss, CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, CPL, cr2,
+    physical
+end service
+
+service skinit_measure(base)
+  bits(32), intent(in) :: base
+  reads physical
+end service
+
+service guest_translate(address) result(walk)
+  bits(64), intent(in) :: address
+  bits(192) :: walk
+  reads cr0, cr3, cr4, EFER, CPL, PKRU, MSR.PKRS, PDPTE0, PDPTE1, PDPTE2, PDPTE3, TLB.ALL_AT,
+    TLB.NONGLOBAL_AT, CPUID.1.0.EDX, CPUID.80000001.0.EDX, CPUID.MAXPHYADDR, CPUID.80000008.0.EAX,
+    VMCB.NESTED_CONTROL, VMCB.GUEST_ASID, physical
+end service
+
+service nested_translate(address) result(walk)
+  bits(64), intent(in) :: address
+  bits(192) :: walk
+  reads VMCB.NESTED_CONTROL, VMCB.GUEST_ASID, CPUID.MAXPHYADDR, physical
+end service
+
+service rmpopt(region, operation) result(optimized)
+  bits(64), intent(in) :: region, operation
+  bits(1) :: optimized
+  reads MSR.RMPOPT_BASE, MSR.RMP_BASE, MSR.RMP_END, MSR.RMP_CFG, rmp
+end service
+
+service dual_monitor_activate() result(error)
+  bits(32) :: error
+  reads VMCS.PIN_BASED_VM_EXECUTION_CONTROLS, msrs, physical
+  writes VMX.DUAL_MONITOR_ACTIVE, SMM, CPL, cr0, cr3, cr4, dr7, rsp, ip, flags, cs, ss, ds, es,
+    fs, gs, ldtr, tr, CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, DS.BASE, DS.LIMIT,
+    DS.ATTR, ES.BASE, ES.LIMIT, ES.ATTR, FS.BASE, FS.LIMIT, FS.ATTR, GS.BASE, GS.LIMIT, GS.ATTR,
+    gdtr, idtr, EFER, msrs, physical
+end service
+
+service ia64_enter(target)
+  bits(32), intent(in) :: target
+  reads CPL
+  writes IA64.PSR_IS
+end service
+
+service nexgen_hypercode_call()
+  reads esi, eax, ebx, CPL
+  writes eax, ebx, ecx, edx, CF
+end service
+
+service nexgen_mortal_return() result(ip)
+  bits(32) :: ip
+end service
+
+service nexgen_mortal_exception(vector) event
+  bits(8), intent(in) :: vector
+end service
+
+service udbg_read(command, address) result(r)
+  bits(64), intent(in) :: command, address
+  bits(128) :: r
+  reads UDBG.UARCH
+end service
+
+service udbg_write(command, address, low, high) result(r)
+  bits(64), intent(in) :: command, address, low, high
+  bits(128) :: r
+  reads UDBG.UARCH
+  writes UDBG.UARCH
+end service
+
+service superstate_v_call(vector, modrm) event
+  bits(32), intent(in) :: vector
+  bits(8), intent(in) :: modrm
+end service

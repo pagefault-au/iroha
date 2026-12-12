@@ -221,9 +221,7 @@ subroutine x87_widen(x, r, denormal)
   bits(1), intent(out) :: denormal
   bits(8) :: e
   denormal = 0
-  if (width(x) == 80) then
-    r = x
-  else if (width(x) == 32) then
+  if (width(x) == 32) then
     if (x[30:23] == 0xFF) then
       r = cat(x[31], bits(0x7FFF, 15), bits(1, 1), x[22:0], bits(0, 40))
     else
@@ -552,6 +550,18 @@ subroutine x87_pop_after_store(i)
   bits(3), intent(in) :: i
   call x87_retag(x87_slot(i), x87_slot(0))
   TOP = TOP + 1
+end subroutine
+
+subroutine x87_result(r)
+  bits(80), intent(in) :: r
+  dst(0) = r
+  call x87_retag(x87_slot(bits(dst(0)%number, 3)), 0)
+end subroutine
+
+subroutine x87_result_popped(r)
+  bits(80), intent(in) :: r
+  dst(0) = r
+  call x87_pop_after_store(bits(dst(0)%number, 3))
 end subroutine
 
 subroutine x87_pair(a, first_value, second_value, first, second, push, done)

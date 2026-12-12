@@ -3,7 +3,7 @@ instruction LB.AQ  category=atomic  requires=zalasr
 
   form
     operand   w  gpr:xlen  rd
-    operand   r  mem:i8    rs1
+    operand   r  mem:i8    rs1  atomic=1  order=load_acquire_order  align=1
     encoding  001101 rl 00000 rs1 000 rd 0101111
 
 
@@ -12,7 +12,7 @@ instruction LH.AQ  category=atomic  requires=zalasr
 
   form
     operand   w  gpr:xlen  rd
-    operand   r  mem:i16   rs1
+    operand   r  mem:i16   rs1  atomic=2  order=load_acquire_order  align=2
     encoding  001101 rl 00000 rs1 001 rd 0101111
 
 
@@ -21,7 +21,7 @@ instruction LW.AQ  category=atomic  requires=zalasr
 
   form
     operand   w  gpr:xlen  rd
-    operand   r  mem:i32   rs1
+    operand   r  mem:i32   rs1  atomic=4  order=load_acquire_order  align=4
     encoding  001101 rl 00000 rs1 010 rd 0101111
 
 
@@ -30,7 +30,7 @@ instruction SB.RL  category=atomic  requires=zalasr  group=store
 
   form
     operand   r  gpr:u8  rs2
-    operand   w  mem:u8  rs1
+    operand   w  mem:u8  rs1  atomic=1  order=store_release_order  align=1
     encoding  00111 aq 1 rs2 rs1 000 00000 0101111
 
 
@@ -39,7 +39,7 @@ instruction SH.RL  category=atomic  requires=zalasr  group=store
 
   form
     operand   r  gpr:u16  rs2
-    operand   w  mem:u16  rs1
+    operand   w  mem:u16  rs1  atomic=2  order=store_release_order  align=2
     encoding  00111 aq 1 rs2 rs1 001 00000 0101111
 
 
@@ -48,7 +48,7 @@ instruction SW.RL  category=atomic  requires=zalasr  group=store
 
   form
     operand   r  gpr:u32  rs2
-    operand   w  mem:u32  rs1
+    operand   w  mem:u32  rs1  atomic=4  order=store_release_order  align=4
     encoding  00111 aq 1 rs2 rs1 010 00000 0101111
 
 
@@ -57,7 +57,7 @@ instruction LD.AQ  category=atomic  requires=zalasr
 
   form
     operand   w  gpr:xlen  rd
-    operand   r  mem:i64   rs1
+    operand   r  mem:i64   rs1  atomic=8  order=load_acquire_order  align=8
     encoding  001101 rl 00000 rs1 011 rd 0101111  when rv64
 
 
@@ -66,5 +66,5 @@ instruction SD.RL  category=atomic  requires=zalasr  group=store
 
   form
     operand   r  gpr:xlen  rs2
-    operand   w  mem:u64   rs1
+    operand   w  mem:u64   rs1  atomic=8  order=store_release_order  align=8
     encoding  00111 aq 1 rs2 rs1 011 00000 0101111  when rv64

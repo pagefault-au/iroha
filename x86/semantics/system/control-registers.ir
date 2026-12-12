@@ -1,0 +1,434 @@
+instruction CLI
+  if (~VM) then
+    if (IOPL uge CPL) then
+      IF = 0
+    else if (CPL == 3 & cr4.PVI) then
+      VIF = 0
+    else
+      fault (general_protection, code = 0)
+    end if
+  else
+    if (IOPL == 3) then
+      IF = 0
+    else if (cr4.VME) then
+      VIF = 0
+    else
+      fault (general_protection, code = 0)
+    end if
+  end if
+end instruction
+
+instruction STI
+  if (~VM) then
+    if (IOPL uge CPL) then
+      SHADOW.STI = ~IF
+      IF = 1
+    else if (CPL == 3 & cr4.PVI & ~VIP) then
+      VIF = 1
+    else
+      fault (general_protection, code = 0)
+    end if
+  else
+    if (IOPL == 3) then
+      SHADOW.STI = ~IF
+      IF = 1
+    else if (cr4.VME & ~VIP) then
+      VIF = 1
+    else
+      fault (general_protection, code = 0)
+    end if
+  end if
+end instruction
+
+instruction CLTS
+  if (SVM.GUEST_MODE) then
+    if (VMCB.INTERCEPT_VECTOR_0[16]) call svm_exit(0x10, 0, 0)
+  end if
+  if (VMX.NONROOT) then
+    if (VMCS.CR0_GUEST_HOST_MASK[3] & VMCS.CR0_READ_SHADOW[3]) call vm_exit(28, 0x20)
+  end if
+  if (~(VMX.NONROOT & VMCS.CR0_GUEST_HOST_MASK[3])) then
+    if (cr0_vmx_refused(cr0 & 0xFFFF_FFFF_FFFF_FFF7)) fault (general_protection, code = 0)
+    cr0.TS = 0
+  end if
+end instruction
+
+instruction MOV_CR forms MOV_CR_GPR32_CR, MOV_CR_GPR64_CR
+  bits(64) :: value
+  call flags_control_move()
+  call svm_cr_intercept(src(0)%number, dst(0)%number, 0, 0)
+  value = zext(src(0), 64)
+  if (VMX.NONROOT) then
+    select case (src(0)%number)
+    case (0)
+      value = (value & ~VMCS.CR0_GUEST_HOST_MASK) | (VMCS.CR0_READ_SHADOW & VMCS.CR0_GUEST_HOST_MASK)
+    case (3)
+      if (vmx_control(1, 16)) call vm_exit(28, bits(19 + (dst(0)%number << 8), 64))
+    case (4)
+      value = (value & ~VMCS.CR4_GUEST_HOST_MASK) | (VMCS.CR4_READ_SHADOW & VMCS.CR4_GUEST_HOST_MASK)
+    case (8)
+      if (vmx_control(1, 20)) call vm_exit(28, bits(24 + (dst(0)%number << 8), 64))
+      if (vmx_control(1, 21)) value = zext(physical(VMCS.VIRTUAL_APIC_ADDRESS + 0x80, 4)[7:4], 64)
+    end select
+  end if
+  if (SVM.GUEST_MODE & (src(0)%number == 8) & VMCB.V_INTR_MASKING) value = zext(VMCB.V_TPR[3:0], 64)
+  dst(0) = trunc(value, width(dst(0)))
+end instruction
+
+instruction MOV_CR forms MOV_CR_CR_GPR32, MOV_CR_CR_GPR64
+  bits(64) :: value
+  bits(1) :: pae_after
+  value = zext(src(0), 64)
+  call flags_control_move()
+  if (VMX.NONROOT) call cr_write_exits(dst(0)%number, value, src(0)%number)
+  select case (dst(0)%number)
+  case (0)
+    if (VMX.NONROOT) value = (value & ~VMCS.CR0_GUEST_HOST_MASK) | (cr0 & VMCS.CR0_GUEST_HOST_MASK)
+    if (cr0_refused(value) | cr0_vmx_refused(value)) fault (general_protection, code = 0)
+    call svm_cr_intercept(0, src(0)%number, 1, value ^ cr0)
+    pae_after = value[31] & cr4.PAE & ~EFER.LME
+    if (pae_after & ((value ^ cr0) & 0xE000_0000) != 0) call load_pdptes(cr3)
+    if (cr0.PG & ~value[31]) call flush_translations(1)
+    EFER.LMA = EFER.LME & value[31]
+    dst(0) = trunc(value, width(dst(0)))
+  case (2)
+    call svm_cr_intercept(2, src(0)%number, 1, 0)
+    dst(0) = trunc(value, width(dst(0)))
+  case (3)
+    if (cr3_refused(value)) fault (general_protection, code = 0)
+    call svm_cr_intercept(3, src(0)%number, 1, 0)
+    if (cr0.PG & cr4.PAE & ~EFER.LMA) call load_pdptes(value)
+    if (~(cr4.PCIDE & value[63])) call flush_translations(0)
+    dst(0) = trunc(value & 0x7FFF_FFFF_FFFF_FFFF, width(dst(0)))
+  case (4)
+    if (VMX.NONROOT) value = (value & ~VMCS.CR4_GUEST_HOST_MASK) | (cr4 & VMCS.CR4_GUEST_HOST_MASK)
+    if (cr4_refused(value) | cr4_vmx_refused(value)) fault (general_protection, code = 0)
+    call svm_cr_intercept(4, src(0)%number, 1, 0)
+    pae_after = cr0.PG & value[5] & ~EFER.LMA
+    if (pae_after & ((value ^ cr4) & 0x1000B0) != 0) call load_pdptes(cr3)
+    if (((value ^ cr4) & 0x1200B0) != 0) call flush_translations(1)
+    dst(0) = trunc(value, width(dst(0)))
+  case (8)
+    if (value[63:4] != 0) fault (general_protection, code = 0)
+    call svm_cr_intercept(8, src(0)%number, 1, 0)
+    if (VMX.NONROOT & vmx_control(1, 21)) then
+      call tpr_shadow_write(value[3:0])
+    else if (SVM.GUEST_MODE) then
+      VMCB.V_TPR = zext(value[3:0], 8)
+      if (~VMCB.V_INTR_MASKING) dst(0) = trunc(value, width(dst(0)))
+    else
+      dst(0) = trunc(value, width(dst(0)))
+    end if
+  case default
+    fault (invalid_opcode)
+  end select
+  if (dst(0)%number != 8) call serialize()
+end instruction
+
+instruction MOV_DR forms MOV_DR_GPR32_DR, MOV_DR_GPR64_DR
+  if (dr7[13]) then
+    dr6[13:13] = 1
+    commit
+    fault (debug)
+  end if
+  call svm_dr_intercept(src(0)%number, dst(0)%number, 0)
+  call flags_control_move()
+  dst(0) = trunc(zext(src(0), 64), width(dst(0)))
+end instruction
+
+instruction MOV_DR forms MOV_DR_DR_GPR32, MOV_DR_DR_GPR64
+  bits(64) :: value
+  value = zext(src(0), 64)
+  if (dr7[13]) then
+    dr6[13:13] = 1
+    commit
+    fault (debug)
+  end if
+  if ((dst(0)%number in {4, 5, 6, 7}) & value[63:32] != 0) fault (general_protection, code = 0)
+  call svm_dr_intercept(dst(0)%number, src(0)%number, 1)
+  call flags_control_move()
+  dst(0) = trunc(value, width(dst(0)))
+  call serialize()
+end instruction
+
+instruction MOV_TR
+  dst(0) = src(0)
+end instruction
+
+instruction SERIALIZE
+  fence({r, w, x, i, o}, {r, w, x, i, o}, complete)
+  fence(context)
+end instruction
+
+instruction IBHF
+  fence(speculation)
+end instruction
+
+instruction HRESET
+  if ((src(0) & ~MSR.HRESET_ENABLE[31:0]) != 0) fault (general_protection, code = 0)
+end instruction
+
+instruction RDMSR forms RDMSR
+  bits(64) :: value
+  call msr_exits(src(0), 0, 0, 0)
+  call msr_intercepts(src(0), 0)
+  value = msr_value(src(0))
+  dst(0) = value[31:0]
+  dst(1) = value[63:32]
+end instruction
+
+instruction RDMSR forms RDMSR_GPR64u64_IMM32*
+  call msr_exits(src(0), 0, 0, 0)
+  dst(0) = msr_value(src(0))
+end instruction
+
+instruction WRMSR forms WRMSR
+  call msr_exits(src(2), 1, 0, 0)
+  call msr_intercepts(src(2), 1)
+  msr(src(2)) = cat(src(1), src(0))
+  if (wrmsr_serializing(src(2))) call serialize()
+end instruction
+
+instruction WRMSRNS forms WRMSRNS
+  call msr_exits(src(2), 1, 0, 1)
+  msr(src(2)) = cat(src(1), src(0))
+end instruction
+
+instruction WRMSRNS forms WRMSRNS_IMM32_GPR64u64*
+  call msr_exits(src(0), 1, 0, 0)
+  msr(src(0)) = src(1)
+end instruction
+
+instruction RDMSRLIST
+  use form, only: vmx_exit
+  integer :: n
+  bits(64) :: entry, left
+  if (VMX.NONROOT) then
+    if (~vmx_control(1, 28)) call vm_exit(vmx_exit, 0)
+  end if
+  if (reg2 != 0) then
+    if (reg0[2:0] != 0 | reg1[2:0] != 0) fault (general_protection, code = 0)
+    n = uint(trailz(reg2))
+    entry = mem0(n)
+    if (entry[63:32] != 0) fault (general_protection, code = 0)
+    call msr_exits(entry[31:0], 0, 0, bits(n, 64))
+    left = reg2 & ~(bits(1, 64) << n)
+    mem1(n) = msr_value(entry[31:0])
+    reg2 = left
+    if (left != 0) repeat
+  end if
+end instruction
+
+instruction WRMSRLIST
+  use form, only: vmx_exit
+  integer :: n
+  bits(64) :: entry, left
+  if (VMX.NONROOT) then
+    if (~vmx_control(1, 28)) call vm_exit(vmx_exit, 0)
+  end if
+  if (reg2 != 0) then
+    if (reg0[2:0] != 0 | reg1[2:0] != 0) fault (general_protection, code = 0)
+    n = uint(trailz(reg2))
+    entry = mem0(n)
+    if (entry[63:32] != 0) fault (general_protection, code = 0)
+    call msr_exits(entry[31:0], 1, 0, bits(n, 64))
+    left = reg2 & ~(bits(1, 64) << n)
+    msr(entry[31:0]) = mem1(n)
+    reg2 = left
+    if (left != 0) repeat
+  end if
+end instruction
+
+instruction URDMSR
+  bits(64) :: address
+  address = zext(src(0), 64)
+  if (address[63:14] != 0) fault (general_protection, code = 0)
+  if (~user_msr_allowed(address, 0)) fault (general_protection, code = 0)
+  call msr_exits(address[31:0], 0, 1, 0)
+  dst(0) = msr_value(address[31:0])
+end instruction
+
+instruction UWRMSR
+  bits(64) :: address
+  address = zext(src(0), 64)
+  if (address[63:14] != 0) fault (general_protection, code = 0)
+  if (~user_msr_allowed(address, 1)) fault (general_protection, code = 0)
+  call msr_exits(address[31:0], 1, 1, 0)
+  if (address != 0x1B01) fault (general_protection, code = 0)
+  msr(address[31:0]) = src(1)
+end instruction
+
+instruction RDDOITM
+  bits(2) :: level
+  level = doitm_level()
+  if (level == 1 & MSR.SPEC_CTRL.USER_DOITM_EN) then
+    dst(0) = zext(MSR.UARCH_MISC_CTL.DOITM_U, width(dst(0)))
+  else if (level == 2 & MSR.SPEC_CTRL.SUP_DOITM_EN) then
+    dst(0) = zext(MSR.SPEC_CTRL.DOITM_S, width(dst(0)))
+  end if
+end instruction
+
+instruction SETDOITM
+  bits(2) :: level
+  level = doitm_level()
+  if (level == 1 & MSR.SPEC_CTRL.USER_DOITM_EN) then
+    MSR.UARCH_MISC_CTL.DOITM_U = 1
+  else if (level == 2 & MSR.SPEC_CTRL.SUP_DOITM_EN) then
+    MSR.SPEC_CTRL.DOITM_S = 1
+  end if
+end instruction
+
+instruction WRDOITM
+  bits(2) :: level
+  level = doitm_level()
+  if (level == 1 & MSR.SPEC_CTRL.USER_DOITM_EN) then
+    MSR.UARCH_MISC_CTL.DOITM_U = src(0)[0]
+  else if (level == 2 & MSR.SPEC_CTRL.SUP_DOITM_EN) then
+    MSR.SPEC_CTRL.DOITM_S = src(0)[0]
+  end if
+end instruction
+
+instruction INVLPG
+  use decode, only: bitness
+  bits(64) :: page
+  page = linear_address(mem0%segment, zext(mem0%address, 64))
+  if (bitness != 64 | canonical(page)) then
+    translation(invalidate, address = page)
+    TLB.CLOCK = TLB.CLOCK + 1
+  end if
+  call serialize()
+end instruction
+
+instruction INVPCID
+  bits(128) :: descriptor
+  descriptor = flat(src(1))
+  if (src(0) ugt 3) fault (general_protection, code = 0)
+  if (descriptor[63:12] != 0) fault (general_protection, code = 0)
+  if ((src(0) ule 1) & descriptor[11:0] != 0 & ~cr4.PCIDE) fault (general_protection, code = 0)
+  if (src(0) == 0 & ~canonical(descriptor[127:64])) fault (general_protection, code = 0)
+  if (src(0) == 0) then
+    translation(invalidate, address = descriptor[127:64], pcid = descriptor[11:0])
+    TLB.CLOCK = TLB.CLOCK + 1
+  else
+    if (src(0) == 1) translation(invalidate, pcid = descriptor[11:0])
+    if (src(0) == 2) translation(global)
+    if (src(0) == 3) translation(invalidate)
+    call flush_translations(src(0) == 2)
+  end if
+end instruction
+
+instruction INVLPGB
+  bits(64) :: request, page, stride
+  bits(32) :: asid
+  bits(16) :: pages
+  bits(3) :: limits
+  request = zext(src(0), 64)
+  if (request[11:7] != 0) fault (general_protection, code = 0)
+  if (request[6] & ~EFER[24]) fault (general_protection, code = 0)
+  if (request[5] & ~CPUID.80000008.0.EBX[21]) fault (general_protection, code = 0)
+  if (src(1)[31:28] != 0) fault (general_protection, code = 0)
+  if (~cr4.PCIDE & src(1)[27:16] != 0) fault (general_protection, code = 0)
+  if (~EFER.SVME & src(1)[15:0] != 0) fault (general_protection, code = 0)
+  if (zext(src(1)[15:0], 32) ugt CPUID.8000000A.0.EBX) fault (general_protection, code = 0)
+  if (src(2)[15:0] ugt CPUID.80000008.0.EDX[15:0]) fault (general_protection, code = 0)
+  if (cr0.PG & ~cr4.PAE & cr4.PSE) fault (general_protection, code = 0)
+  page = cat(request[63:12], bits(0, 12))
+  pages = src(2)[15:0]
+  stride = 0x1000
+  if (src(2)[31]) stride = 0x20_0000
+  asid = zext(src(1)[15:0], 32)
+  if (SVM.GUEST_MODE) asid = VMCB.GUEST_ASID
+  limits = cat(request[2] | SVM.GUEST_MODE, request[1:0])
+  if (request[3]) then
+    select case (uint(limits))
+    case (0)
+      translation(global, last_level = request[4], nested = request[5], iommu = request[6])
+    case (1)
+      translation(global, address = page, pages = pages, stride = stride, last_level = request[4], nested = request[5], iommu = request[6])
+    case (2)
+      translation(global, pcid = src(1)[27:16], last_level = request[4], nested = request[5], iommu = request[6])
+    case (3)
+      translation(global, address = page, pcid = src(1)[27:16], pages = pages, stride = stride, last_level = request[4], nested = request[5], iommu = request[6])
+    case (4)
+      translation(global, asid = asid, last_level = request[4], nested = request[5], iommu = request[6])
+    case (5)
+      translation(global, address = page, asid = asid, pages = pages, stride = stride, last_level = request[4], nested = request[5], iommu = request[6])
+    case (6)
+      translation(global, pcid = src(1)[27:16], asid = asid, last_level = request[4], nested = request[5], iommu = request[6])
+    case default
+      translation(global, address = page, pcid = src(1)[27:16], asid = asid, pages = pages, stride = stride, last_level = request[4], nested = request[5], iommu = request[6])
+    end select
+  else
+    select case (uint(limits))
+    case (0)
+      translation(invalidate, last_level = request[4], nested = request[5], iommu = request[6])
+    case (1)
+      translation(invalidate, address = page, pages = pages, stride = stride, last_level = request[4], nested = request[5], iommu = request[6])
+    case (2)
+      translation(invalidate, pcid = src(1)[27:16], last_level = request[4], nested = request[5], iommu = request[6])
+    case (3)
+      translation(invalidate, address = page, pcid = src(1)[27:16], pages = pages, stride = stride, last_level = request[4], nested = request[5], iommu = request[6])
+    case (4)
+      translation(invalidate, asid = asid, last_level = request[4], nested = request[5], iommu = request[6])
+    case (5)
+      translation(invalidate, address = page, asid = asid, pages = pages, stride = stride, last_level = request[4], nested = request[5], iommu = request[6])
+    case (6)
+      translation(invalidate, pcid = src(1)[27:16], asid = asid, last_level = request[4], nested = request[5], iommu = request[6])
+    case default
+      translation(invalidate, address = page, pcid = src(1)[27:16], asid = asid, pages = pages, stride = stride, last_level = request[4], nested = request[5], iommu = request[6])
+    end select
+  end if
+  TLB.BROADCAST_INVALIDATE = 1
+end instruction
+
+instruction TLBSYNC
+  if (EFER[24] & rax[63:1] != 0) fault (general_protection, code = 0)
+  translation(synchronize)
+end instruction
+
+instruction RSM forms RSM
+  bits(64) :: base
+  if (SMM == 0) fault (invalid_opcode)
+  if (VMX.NONROOT) call vm_exit(17, 0)
+  if (CPL != 0) then
+    if (msr(0xCF)[3]) fault (general_protection, code = 0)
+  end if
+  base = zext(SMBASE, 64) + 0x8000
+  if (~feature(intel64)) then
+    call rsm_intel(base, 0)
+  else if (smram_format()) then
+    call rsm_amd(base)
+  else
+    call rsm_intel(base, 1)
+  end if
+  call serialize()
+end instruction
+
+instruction RSM forms RSM_CYRIX
+  bits(384) :: header
+  bits(64) :: d
+  bits(4) :: fields
+  header = CYRIX.SMM_HEADER
+  d = header[191:128]
+  fields = cyrix_header_fields(header)
+  if (fields[1]) then
+    if (fields[0]) then
+      esi = header[31:0]
+    else
+      edi = header[31:0]
+    end if
+  end if
+  dr7 = zext(header[383:352], 64)
+  cr0 = zext(header[319:288], 64)
+  dst(0) = header[255:224]
+  cs = header[207:192]
+  CS.BASE = descriptor_base(d)
+  CS.LIMIT = descriptor_limit(d)
+  CS.ATTR = descriptor_attributes(d)
+  CPL = fields[3:2]
+  call flags_restored(zext(header[351:320], 64), 0)
+  NMI.BLOCKED = 0
+  if (CYRIX.CCR6[0]) CYRIX.CCR6[6] = 1
+  SMM = 0
+  call serialize()
+end instruction

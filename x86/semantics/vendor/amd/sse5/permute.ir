@@ -1,0 +1,31 @@
+instruction PCMOV
+  dst(0) = (src(0) & src(2)) | (src(1) & ~src(2))
+end instruction
+
+instruction PPERM
+  bits(8) :: a(16), b(16), control(16), r(16)
+  integer :: i
+  a = src(0)
+  b = src(1)
+  control = src(2)
+  do i = 0, 15
+    r(i) = permuted_byte(merge(b(uint(control(i)[3:0])), a(uint(control(i)[3:0])), control(i)[4]), control(i)[7:5])
+  end do
+  dst(0) = r
+end instruction
+
+instruction PERMPS, PERMPD
+  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0))), control(lanes(dst(0))), both(2 * lanes(dst(0))), r(lanes(dst(0)))
+  integer :: i
+  a = src(0)
+  b = src(1)
+  control = src(2)
+  do i = 0, lanes(dst(0)) - 1
+    both(i) = a(i)
+    both(lanes(dst(0)) + i) = b(i)
+  end do
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = sse5_modified(format(dst(0)), both(uint(control(i)[2:0]) % (2 * lanes(dst(0)))), control(i)[7:5], sse5_pi(width(dst(0))))
+  end do
+  dst(0) = r
+end instruction

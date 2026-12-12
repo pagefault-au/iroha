@@ -1,15 +1,31 @@
-instruction CBO.CLEAN, CBO.FLUSH, CBO.INVAL
+instruction CBO.CLEAN
+  cache(clean, mem0)
+end instruction
+
+instruction CBO.FLUSH
+  cache(clean_invalidate, mem0)
+end instruction
+
+instruction CBO.INVAL
+  if (invalidate_as_flush() == 1) then
+    cache(clean_invalidate, mem0)
+  else
+    cache(invalidate, mem0)
+  end if
 end instruction
 
 instruction CBO.ZERO
-  use processor, only: cboz_block_size
-  bits(width(mem0%address)) :: base
-  integer :: i
-  base = mem0%address & ~bits(cboz_block_size - 1, width(mem0%address))
-  do i = 0, cboz_block_size - 1
-    mem(base + bits(i, width(mem0%address)), 1) = 0
-  end do
+  cache(zero, mem0)
 end instruction
 
-instruction PREFETCH.I, PREFETCH.R, PREFETCH.W
+instruction PREFETCH.I
+  prefetch({x}, mem0)
+end instruction
+
+instruction PREFETCH.R
+  prefetch({r}, mem0)
+end instruction
+
+instruction PREFETCH.W
+  prefetch({w}, mem0)
 end instruction

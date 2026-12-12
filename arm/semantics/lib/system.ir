@@ -1,0 +1,215 @@
+function secure_el2_enabled() result(yes)
+  bits(1) :: yes
+  yes = feature(el2) & feature(sel2) & merge(~EL3.aarch32 & SCR_EL3.EEL2, secure_only(), feature(el3))
+end function
+
+function el2_enabled() result(yes)
+  bits(1) :: yes
+  yes = feature(el2) & (~feature(el3) | SCR_EL3.NS | secure_el2_enabled())
+end function
+
+function e2h() result(yes)
+  bits(1) :: yes
+  yes = feature(vhe) & (~feature(e2h0) | HCR_EL2.E2H)
+end function
+
+function el0_in_host() result(yes)
+  bits(1) :: yes
+  yes = feature(vhe) & ~EL2.aarch32 & el2_enabled() & e2h() & HCR_EL2.TGE
+end function
+
+function hcrx_enabled() result(yes)
+  bits(1) :: yes
+  yes = feature(hcx) & ~EL2.aarch32 & ~(feature(el3) & ~SCR_EL3.HXEn) & el2_enabled()
+end function
+
+function sctlr2_el2_enabled() result(yes)
+  bits(1) :: yes
+  yes = feature(sctlr2) & ~(feature(el3) & ~SCR_EL3.SCTLR2En) & el2_enabled()
+end function
+
+function sctlr2_el1_enabled() result(yes)
+  bits(1) :: yes, above, below
+  above = ~(feature(el3) & ~SCR_EL3.SCTLR2En)
+  below = ~(el2_enabled() & ~(hcrx_enabled() & HCRX_EL2.SCTLR2En))
+  yes = feature(sctlr2) & above & below
+end function
+
+function second_control(at3, at2, at2_for0, at1, at1_for0) result(y)
+  bits(1), intent(in) :: at3, at2, at2_for0, at1, at1_for0
+  bits(1) :: y
+  select case (PSTATE.EL)
+  case (0)
+    y = merge(sctlr2_el2_enabled() & at2_for0, sctlr2_el1_enabled() & at1_for0, el0_in_host())
+  case (1)
+    y = sctlr2_el1_enabled() & at1
+  case (2)
+    y = sctlr2_el2_enabled() & at2
+  case (3)
+    y = at3
+  end select
+end function
+
+function el2_in_host() result(yes)
+  bits(1) :: yes
+  yes = feature(vhe) & ~EL2.aarch32 & el2_enabled() & e2h()
+end function
+
+function in_host() result(yes)
+  bits(1) :: yes
+  yes = ((PSTATE.EL == 2) & el2_in_host()) | ((PSTATE.EL == 0) & el0_in_host())
+end function
+
+function secure_below_el3() result(yes)
+  bits(1) :: yes
+  if (feature(el3)) then
+    yes = ~SCR_EL3.NS
+  else if (feature(el2) & ~feature(sel2)) then
+    yes = 0
+  else
+    yes = secure_only()
+  end if
+end function
+
+function secure_at(level) result(yes)
+  bits(2), intent(in) :: level
+  bits(1) :: yes
+  yes = secure_below_el3()
+  if (feature(el3) & (level == 3)) yes = ~feature(rme)
+end function
+
+function level_implemented(level) result(yes)
+  bits(2), intent(in) :: level
+  bits(1) :: yes
+  yes = 1
+  if (level == 2) yes = feature(el2)
+  if (level == 3) yes = feature(el3)
+end function
+
+function nested() result(nvx)
+  bits(3) :: nvx
+  bits(1) :: first, second
+  nvx = 0
+  if (el2_enabled() & feature(nv)) then
+    first = HCR_EL2.NV1 & ~(~feature(e2h0) & nv1_reads_zero())
+    if (HCR_EL2.NV == 0) then
+      if (first == 1) nvx = nv1_without_nv()
+    else
+      second = feature(nv2) & (HCR_EL2.NV2 | nv_without_nv2_acts_as_both())
+      nvx[0:0] = 1
+      nvx[1:1] = first
+      nvx[2:2] = second
+    end if
+  end if
+end function
+
+function regime_of(level) result(regime)
+  bits(2), intent(in) :: level
+  bits(2) :: regime
+  regime = level
+  if (level == 0) then
+    regime = 1
+    if (el0_in_host()) regime = 2
+  end if
+end function
+
+function top_byte_ignored(address, fetched, level) result(yes)
+  bits(64), intent(in) :: address
+  bits(1), intent(in) :: fetched
+  bits(2), intent(in) :: level
+  bits(1) :: yes, ignored, data_only
+  select case (regime_of(level))
+  case (1)
+    ignored = merge(TCR_EL1.TBI1, TCR_EL1.TBI0, address[55])
+    data_only = merge(TCR_EL1.TBID1, TCR_EL1.TBID0, address[55])
+  case (2)
+    if (((level == 2) & el2_in_host()) | ((level == 0) & el0_in_host())) then
+      ignored = merge(TCR_EL2.TBI1, TCR_EL2.TBI0, address[55])
+      data_only = merge(TCR_EL2.TBID1, TCR_EL2.TBID0, address[55])
+    else
+      ignored = TCR_EL2.TBI
+      data_only = TCR_EL2.TBID
+    end if
+  case (3)
+    ignored = TCR_EL3.TBI
+    data_only = TCR_EL3.TBID
+  end select
+  yes = ignored & ~(feature(pauth) & data_only & fetched)
+end function
+
+function branch_address(address, level) result(y)
+  bits(64), intent(in) :: address
+  bits(2), intent(in) :: level
+  bits(64) :: y
+  bits(1) :: two_ranges
+  two_ranges = (level == 0) | (level == 1) | ((level == 2) & el2_in_host())
+  y = address
+  if (top_byte_ignored(address, 1, level)) then
+    y = zext(address[55:0], 64)
+    if (two_ranges & address[55]) y = sext(address[55:0], 64)
+  end if
+end function
+
+subroutine set_streaming_mode(value)
+  bits(1), intent(in) :: value
+  integer :: n
+  if (PSTATE.SM != value) then
+    do n = 0, 31
+      z(n) = 0
+    end do
+    do n = 0, 15
+      p(n) = 0
+    end do
+    ffr = 0
+    FPSR = 0x0800009F
+    if (feature(fpmr)) FPMR = 0
+    PSTATE.SM = value
+  end if
+end subroutine
+
+subroutine set_za_storage(value)
+  bits(1), intent(in) :: value
+  if (PSTATE.ZA != value) then
+    if (value == 1) then
+      za = 0
+      if (feature(sme2)) zt0 = 0
+    end if
+    PSTATE.ZA = value
+  end if
+end subroutine
+
+function gcs_enabled() result(yes)
+  bits(1) :: yes, selected, low
+  low = (PSTATE.EL == 0) | (PSTATE.EL == 1)
+  select case (PSTATE.EL)
+  case (0)
+    selected = GCSCRE0_EL1.PCRSEL
+  case (1)
+    selected = GCSCR_EL1.PCRSEL
+  case (2)
+    selected = GCSCR_EL2.PCRSEL
+  case (3)
+    selected = GCSCR_EL3.PCRSEL
+  end select
+  yes = feature(gcs) & selected
+  if (feature(el3) & (PSTATE.EL != 3) & ~SCR_EL3.GCSEn) yes = 0
+  if (low & el2_enabled() & ~el0_in_host() & ~(hcrx_enabled() & HCRX_EL2.GCSEn)) yes = 0
+end function
+
+function pacm_enabled_at(level) result(yes)
+  bits(2), intent(in) :: level
+  bits(1) :: yes, allowed
+  allowed = 1
+  if (((level == 0) | (level == 1)) & el2_enabled() & ~((level == 0) & el0_in_host())) allowed = hcrx_enabled() & HCRX_EL2.PACMEn
+  select case (level)
+  case (0)
+    yes = merge(sctlr2_el2_enabled() & SCTLR2_EL2.EnPACM0, sctlr2_el1_enabled() & SCTLR2_EL1.EnPACM0, el0_in_host())
+  case (1)
+    yes = sctlr2_el1_enabled() & SCTLR2_EL1.EnPACM
+  case (2)
+    yes = sctlr2_el2_enabled() & SCTLR2_EL2.EnPACM
+  case (3)
+    yes = SCTLR2_EL3.EnPACM
+  end select
+  yes = yes & allowed & ~(feature(pacimp) & pacm_is_trivial())
+end function

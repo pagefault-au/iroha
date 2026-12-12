@@ -1,0 +1,92 @@
+behaviour cyrix_smint_sm3(sm3) result(ok)
+  bits(1), intent(in) :: sm3
+  bits(1) :: ok
+  select chip
+  case (cyrix_cx486s | mediagx)
+    ok = 1
+  case default
+    ok = sm3
+  end select
+end behaviour
+
+behaviour cyrix_smint_flags(writable) result(word)
+  bits(1), intent(in) :: writable
+  bits(32) :: word
+  select chip
+  case (cyrix_6x86mx | mediagx)
+    word = zext(cat(bits(1, 1), bits(0, 2), writable), 32)
+  case default
+    word = 0x8
+  end select
+end behaviour
+
+behaviour cyrix_smint_io_fields() result(fields)
+  bits(96) :: fields
+  select chip
+  case default
+    fields = undefined
+  end select
+end behaviour
+
+behaviour cyrix_smm_entry_cr0(old) result(value)
+  bits(64), intent(in) :: old
+  bits(64) :: value
+  select chip
+  case (cyrix_cx486s & !mediagx)
+    value = 0x10 | (old & 0x4)
+  case default
+    value = 0x60000010
+  end select
+end behaviour
+
+behaviour cyrix_smm_entry_limit() result(limit)
+  bits(32) :: limit
+  select chip
+  case (cyrix_cx486s & !mediagx)
+    limit = 0xFFFF
+  case default
+    limit = 0xFFFFFFFF
+  end select
+end behaviour
+
+behaviour storeall_unstated() result(image)
+  bits(816) :: image
+  select chip
+  case default
+    image = undefined
+  end select
+end behaviour
+
+behaviour nexgen_not_model() result(m)
+  bits(4) :: m
+  select chip
+  case (nexgen_nx586)
+    m = 0xF
+  case default
+    m = undefined
+  end select
+end behaviour
+
+behaviour nexgen_not_stepping() result(s)
+  bits(4) :: s
+  select chip
+  case default
+    s = undefined
+  end select
+end behaviour
+
+behaviour nexgen_most_unused() result(u)
+  bits(24) :: u
+  select chip
+  case default
+    u = undefined
+  end select
+end behaviour
+
+behaviour ct_version() result(version)
+  bits(32) :: version
+  select chip
+  case default
+    version = undefined
+  end select
+end behaviour

@@ -1,0 +1,257 @@
+instruction CLGI
+  if (svm_refused()) then
+    fault (invalid_opcode)
+  else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[5]) then
+    call svm_exit(0x85, 0, 0)
+  else
+    SVM.GIF = 0
+  end if
+end instruction
+
+instruction STGI
+  if (skinit_refused()) then
+    fault (invalid_opcode)
+  else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[4]) then
+    call svm_exit(0x84, 0, 0)
+  else
+    SVM.GIF = 1
+  end if
+end instruction
+
+instruction INVLPGA
+  if (svm_refused()) then
+    fault (invalid_opcode)
+  else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_3[26]) then
+    call svm_exit(0x7A, 0, 0)
+  else
+    translation(invalidate, address = zext(src(0), 64), asid = src(1))
+    TLB.INVALIDATE = cat(src(1), zext(src(0), 64))
+  end if
+end instruction
+
+instruction VMMCALL
+  if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[1]) then
+    call svm_exit(0x81, 0, 0)
+  else
+    fault (invalid_opcode)
+  end if
+end instruction
+
+instruction VMGEXIT
+  call svm_exit(0x403, 0, 0)
+end instruction
+
+instruction VMLOAD
+  bits(64) :: address
+  address = zext(src(0), 64)
+  if (svm_refused()) then
+    fault (invalid_opcode)
+  else if (svm_address_refused(address)) then
+    fault (general_protection, code = 0)
+  else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[2]) then
+    call svm_exit(0x82, 0, 0)
+  else
+    fs = VMCB.FS.SEL
+    FS.BASE = VMCB.FS.BASE
+    FS.LIMIT = VMCB.FS.LIMIT
+    FS.ATTR = vmcb_attributes(VMCB.FS.ATTR)
+    gs = VMCB.GS.SEL
+    GS.BASE = VMCB.GS.BASE
+    GS.LIMIT = VMCB.GS.LIMIT
+    GS.ATTR = vmcb_attributes(VMCB.GS.ATTR)
+    tr = VMCB.TR.SEL
+    TR.BASE = VMCB.TR.BASE
+    TR.LIMIT = VMCB.TR.LIMIT
+    TR.ATTR = vmcb_attributes(VMCB.TR.ATTR)
+    ldtr = VMCB.LDTR.SEL
+    LDTR.BASE = VMCB.LDTR.BASE
+    LDTR.LIMIT = VMCB.LDTR.LIMIT
+    LDTR.ATTR = vmcb_attributes(VMCB.LDTR.ATTR)
+    MSR.KERNEL_GS_BASE = VMCB.MSR.KERNEL_GS_BASE
+    MSR.STAR = VMCB.MSR.STAR
+    MSR.LSTAR = VMCB.MSR.LSTAR
+    MSR.CSTAR = VMCB.MSR.CSTAR
+    MSR.FMASK = VMCB.MSR.FMASK
+    MSR.SYSENTER_CS = VMCB.MSR.SYSENTER_CS
+    MSR.SYSENTER_ESP = VMCB.MSR.SYSENTER_ESP
+    MSR.SYSENTER_EIP = VMCB.MSR.SYSENTER_EIP
+  end if
+end instruction
+
+instruction VMSAVE
+  bits(64) :: address
+  address = zext(src(0), 64)
+  if (svm_refused()) then
+    fault (invalid_opcode)
+  else if (svm_address_refused(address)) then
+    fault (general_protection, code = 0)
+  else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[3]) then
+    call svm_exit(0x83, 0, 0)
+  else
+    VMCB.FS.SEL = fs
+    VMCB.FS.BASE = FS.BASE
+    VMCB.FS.LIMIT = FS.LIMIT
+    VMCB.FS.ATTR = vmcb_packed(FS.ATTR)
+    VMCB.GS.SEL = gs
+    VMCB.GS.BASE = GS.BASE
+    VMCB.GS.LIMIT = GS.LIMIT
+    VMCB.GS.ATTR = vmcb_packed(GS.ATTR)
+    VMCB.TR.SEL = tr
+    VMCB.TR.BASE = TR.BASE
+    VMCB.TR.LIMIT = TR.LIMIT
+    VMCB.TR.ATTR = vmcb_packed(TR.ATTR)
+    VMCB.LDTR.SEL = ldtr
+    VMCB.LDTR.BASE = LDTR.BASE
+    VMCB.LDTR.LIMIT = LDTR.LIMIT
+    VMCB.LDTR.ATTR = vmcb_packed(LDTR.ATTR)
+    VMCB.MSR.KERNEL_GS_BASE = MSR.KERNEL_GS_BASE
+    VMCB.MSR.STAR = MSR.STAR
+    VMCB.MSR.LSTAR = MSR.LSTAR
+    VMCB.MSR.CSTAR = MSR.CSTAR
+    VMCB.MSR.FMASK = MSR.FMASK
+    VMCB.MSR.SYSENTER_CS = MSR.SYSENTER_CS
+    VMCB.MSR.SYSENTER_ESP = MSR.SYSENTER_ESP
+    VMCB.MSR.SYSENTER_EIP = MSR.SYSENTER_EIP
+  end if
+end instruction
+
+instruction VMRUN
+  bits(64) :: address
+  address = zext(src(0), 64)
+  if (svm_refused()) then
+    fault (invalid_opcode)
+  else if (svm_address_refused(address)) then
+    fault (general_protection, code = 0)
+  else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[0]) then
+    call svm_exit(0x80, 0, 0)
+  else if (vmrun_refused() | vmrun_controls_refused(address)) then
+    call svm_host_save()
+    call svm_exit(0xFFFF_FFFF_FFFF_FFFF, 0, 0)
+  else
+    call svm_host_save()
+    SVM.VMCB_PA = address
+    es = VMCB.ES.SEL
+    ES.BASE = VMCB.ES.BASE
+    ES.LIMIT = VMCB.ES.LIMIT
+    ES.ATTR = vmcb_attributes(VMCB.ES.ATTR)
+    cs = VMCB.CS.SEL
+    CS.BASE = VMCB.CS.BASE
+    CS.LIMIT = VMCB.CS.LIMIT
+    CS.ATTR = vmcb_attributes(VMCB.CS.ATTR)
+    ss = VMCB.SS.SEL
+    SS.BASE = VMCB.SS.BASE
+    SS.LIMIT = VMCB.SS.LIMIT
+    SS.ATTR = vmcb_attributes(VMCB.SS.ATTR)
+    ds = VMCB.DS.SEL
+    DS.BASE = VMCB.DS.BASE
+    DS.LIMIT = VMCB.DS.LIMIT
+    DS.ATTR = vmcb_attributes(VMCB.DS.ATTR)
+    gdtr = cat(VMCB.GDTR.BASE, VMCB.GDTR.LIMIT[15:0])
+    idtr = cat(VMCB.IDTR.BASE, VMCB.IDTR.LIMIT[15:0])
+    EFER = VMCB.EFER
+    cr0 = VMCB.CR0
+    cr4 = VMCB.CR4
+    cr3 = VMCB.CR3
+    cr2 = VMCB.CR2
+    flags = VMCB.RFLAGS
+    ip = VMCB.RIP
+    rsp = VMCB.RSP
+    rax = VMCB.RAX
+    dr7 = VMCB.DR7
+    dr6 = VMCB.DR6
+    if (~VMCB.CR0[0]) then
+      CPL = 0
+    else if (VMCB.RFLAGS[17]) then
+      CPL = 3
+    else
+      CPL = VMCB.CPL[1:0]
+    end if
+    SVM.GUEST_MODE = 1
+    call vmrun_controls(address)
+    SVM.GIF = 1
+    commit
+    call vmrun_inject()
+  end if
+end instruction
+
+instruction SKINIT
+  bits(32) :: base
+  bits(16) :: entry
+  base = src(0) & 0xFFFF_0000
+  if (skinit_refused()) then
+    fault (invalid_opcode)
+  else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[6]) then
+    call svm_exit(0x86, 0, 0)
+  else
+    call skinit_measure(base)
+    entry = physical(zext(base, 64), 2)
+    cr0 = (cr0 & 0x6000_0000) | 0x11
+    cr2 = 0
+    cr3 = 0
+    cr4 = 0
+    cr8 = 0
+    EFER = 0
+    flags = 2
+    cs = 0x0008
+    CS.BASE = 0
+    CS.LIMIT = 0xFFFF_FFFF
+    CS.ATTR = 0xC09B
+    ss = 0x0010
+    SS.BASE = 0
+    SS.LIMIT = 0xFFFF_FFFF
+    SS.ATTR = 0xC093
+    ds = 0
+    DS.BASE = 0
+    DS.LIMIT = 0xFFFF
+    DS.ATTR = 0x92
+    es = 0
+    ES.BASE = 0
+    ES.LIMIT = 0xFFFF
+    ES.ATTR = 0x92
+    fs = 0
+    FS.BASE = 0
+    FS.LIMIT = 0xFFFF
+    FS.ATTR = 0x92
+    gs = 0
+    GS.BASE = 0
+    GS.LIMIT = 0xFFFF
+    GS.ATTR = 0x92
+    gdtr = 0xFFFF
+    idtr = 0xFFFF
+    ldtr = 0
+    LDTR.BASE = 0
+    LDTR.LIMIT = 0xFFFF
+    LDTR.ATTR = 0x82
+    tr = 0
+    TR.BASE = 0
+    TR.LIMIT = 0xFFFF
+    TR.ATTR = 0x83
+    dr0 = 0
+    dr1 = 0
+    dr2 = 0
+    dr3 = 0
+    dr6 = 0xFFFF_0FF0
+    dr7 = 0x400
+    dst(0) = base
+    rdx = zext(CPUID.1.0.EAX, 64)
+    rsp = zext(base + 0x1_0000, 64)
+    rbx = 0
+    rcx = 0
+    rbp = 0
+    rsi = 0
+    rdi = 0
+    r8 = 0
+    r9 = 0
+    r10 = 0
+    r11 = 0
+    r12 = 0
+    r13 = 0
+    r14 = 0
+    r15 = 0
+    MSR.VM_CR.DPD = 1
+    MSR.VM_CR.R_INIT = 1
+    MSR.VM_CR.DIS_A20M = 1
+    SVM.GIF = 0
+    ip = zext(base + zext(entry, 32), 64)
+  end if
+end instruction

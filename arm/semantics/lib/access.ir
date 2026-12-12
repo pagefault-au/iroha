@@ -1,0 +1,38 @@
+subroutine memory_fault(status, writing)
+  bits(6), intent(in) :: status
+  bits(1), intent(in) :: writing
+  bits(32) :: syndrome
+  syndrome = (zext(writing, 32) << 6) | zext(status, 32)
+  if (PSTATE.EL == 0) then
+    fault (data_abort_lower, code = syndrome)
+  else
+    fault (data_abort, code = syndrome)
+  end if
+end subroutine
+
+subroutine alignment_fault(writing)
+  bits(1), intent(in) :: writing
+  call memory_fault(0b100001, writing)
+end subroutine
+
+subroutine mark_exclusive(address, nbytes)
+  bits(64), intent(in) :: address
+  integer, intent(in) :: nbytes
+  ExclusiveMonitor = 1
+  ExclusiveAddress = address
+  ExclusiveBytes = bits(nbytes, 8)
+end subroutine
+
+subroutine exclusive_pass(address, nbytes, passed)
+  bits(64), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(1), intent(out) :: passed
+  bits(1) :: marked
+  marked = (ExclusiveAddress == address) & (ExclusiveBytes == bits(nbytes, 8))
+  passed = 0
+  if (ExclusiveMonitor == 1) then
+    passed = 1
+    if (~marked) passed = exclusive_elsewhere_passes()
+  end if
+  ExclusiveMonitor = 0
+end subroutine

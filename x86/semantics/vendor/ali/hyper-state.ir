@@ -1,0 +1,60 @@
+function ali_eflags_image() result(image)
+  bits(32) :: image
+  image = zext(cat(VM, RF, bits(0, 1), NT, IOPL, OF, DF, IF, TF, SF, ZF, bits(0, 1), AF, bits(0, 1), PF, bits(1, 1), CF), 32)
+end function
+
+subroutine ali_eflags_load(image)
+  bits(32), intent(in) :: image
+  CF = image[0]
+  PF = image[2]
+  AF = image[4]
+  ZF = image[6]
+  SF = image[7]
+  TF = image[8]
+  IF = image[9]
+  DF = image[10]
+  OF = image[11]
+  IOPL = image[13:12]
+  NT = image[14]
+  RF = image[16]
+  VM = image[17]
+end subroutine
+
+instruction BRKPM
+  bits(32) :: eip_
+  eip_ = trunc(src(0), 32)
+  ALI.HSM_SAVE[223:192] = cr0[31:0]
+  ALI.HSM_SAVE[191:160] = ali_eflags_image()
+  ALI.HSM_SAVE[159:128] = CS.LIMIT
+  ALI.HSM_SAVE[127:96] = CS.BASE[31:0]
+  ALI.HSM_SAVE[95:64] = eip_
+  ALI.HSM_SAVE[31:0] = zext(cs, 32)
+  ALI.HSM = 1
+  cr0 = cr0 & ~0x80000001
+  call ali_eflags_load(0x2)
+  cs = ALI.UGRS[19:4]
+  CS.BASE = zext(ALI.UGRS, 64)
+  CS.LIMIT = 0xFFFF
+  CS.ATTR = 0x93
+  dst(0) = bits(0xFF90, width(dst(0)))
+end instruction
+
+instruction RETPM
+  bits(224) :: saved
+  saved = ALI.HSM_SAVE
+  cr0 = zext(saved[223:192], 64)
+  call ali_eflags_load(saved[191:160])
+  CS.LIMIT = saved[159:128]
+  CS.BASE = zext(saved[127:96], 64)
+  cs = saved[15:0]
+  ALI.HSM = 0
+  dst(0) = zext(saved[95:64], width(dst(0)))
+end instruction
+
+instruction LDUSR
+  dst(0) = src(0)
+end instruction
+
+instruction MOVPWRCR
+  ALI.PWRCR = src(0)
+end instruction

@@ -5,10 +5,10 @@ instruction EMMS  category=configuration  requires=pentiummmx  group=em,ts,x87_p
     encoding  NP 0F 77
 
 
-instruction FXRSTOR  category=configuration  requires=fxsave  tags=notsx,requires_alignment,x87_control,x87_mmx_state_w,x87_nowait,xmm_state_w
+instruction FXRSTOR  category=configuration  requires=fxsave  tags=notsx,x87_control,x87_mmx_state_w,x87_nowait,xmm_state_w
 
   form MEMmfpxenv
-    operand   r  mem:fxsave  rm
+    operand   r  mem:fxsave  rm  align=16
     state     w   FCW FDP FIP FOP FSW FTW mxcsr
     state     r?  CPL EFER
     state     w?  FPU.CS FPU.DS FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7
@@ -17,33 +17,33 @@ instruction FXRSTOR  category=configuration  requires=fxsave  tags=notsx,require
     encoding  NP W0 0F AE /1
 
 
-instruction FXRSTOR64  category=configuration  requires=fxsave64  tags=notsx,requires_alignment,x87_control,x87_mmx_state_w,x87_nowait,xmm_state_w
+instruction FXRSTOR64  category=configuration  requires=fxsave64  tags=notsx,x87_control,x87_mmx_state_w,x87_nowait,xmm_state_w
 
   form MEMmfpxenv
-    operand   r  mem:fxsave64  rm
+    operand   r  mem:fxsave64  rm  align=16
     state     w   FCW FDP FIP FOP FSW FTW mxcsr
-    state     r   CPL EFER
+    state     r   EFER
     state     w?  FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9
     state     w?  xmm10 xmm11 xmm12 xmm13 xmm14 xmm15
     context   r  MXCSR_MASK
     encoding  NP REX.W 0F AE /1
 
 
-instruction FXSAVE  category=configuration  requires=fxsave  tags=notsx,requires_alignment,x87_control,x87_mmx_state_r,x87_nowait,xmm_state_r
+instruction FXSAVE  category=configuration  requires=fxsave  tags=notsx,x87_control,x87_mmx_state_r,x87_nowait,xmm_state_r
 
   form MEMmfpxenv
-    operand   w  mem:fxsave  rm
+    operand   w  mem:fxsave  rm  align=16
     state     r   CPU.X87.DEPRECATED_SELECTORS FCW FDP FIP FOP FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 FSW FTW
     state     r   MXCSR_MASK mxcsr
     state     r?  CPL EFER FPU.CS FPU.DS xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9 xmm10 xmm11 xmm12 xmm13 xmm14 xmm15
     encoding  NP W0 0F AE /0
 
 
-instruction FXSAVE64  category=configuration  requires=fxsave64  tags=notsx,requires_alignment,x87_control,x87_mmx_state_r,x87_nowait,xmm_state_r
+instruction FXSAVE64  category=configuration  requires=fxsave64  tags=notsx,x87_control,x87_mmx_state_r,x87_nowait,xmm_state_r
 
   form MEMmfpxenv
-    operand   w  mem:fxsave64  rm
-    state     r   CPL EFER FCW FDP FIP FOP FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 FSW FTW MXCSR_MASK mxcsr
+    operand   w  mem:fxsave64  rm  align=16
+    state     r   EFER FCW FDP FIP FOP FPU.R0 FPU.R1 FPU.R2 FPU.R3 FPU.R4 FPU.R5 FPU.R6 FPU.R7 FSW FTW MXCSR_MASK mxcsr
     state     r?  xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9 xmm10 xmm11 xmm12 xmm13 xmm14 xmm15
     encoding  NP REX.W 0F AE /0
 
@@ -108,10 +108,10 @@ instruction XGETBV  category=system_register  requires=xsave  group=osxsave
     encoding  NP 0F 01 D0
 
 
-instruction XRSTOR  category=configuration  requires=xsave  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_cw,xmm_state_cw
+instruction XRSTOR  category=configuration  requires=xsave  tags=notsx,special_agen_required,x87_mmx_state_cw,xmm_state_cw
 
   form MEMmxsave
-    operand   r  mem:xsave_prefix  rm
+    operand   r  mem:xsave_prefix  rm  align=64
     operand   r  edx               hidden
     operand   r  eax               hidden
     operand   r  xcr0              hidden
@@ -119,20 +119,20 @@ instruction XRSTOR  category=configuration  requires=xsave  tags=notsx,requires_
     encoding  NP W0 0F AE /5  when rex2 == 0
 
 
-instruction XRSTOR64  category=configuration  requires=xsave  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_cw,xmm_state_cw
+instruction XRSTOR64  category=configuration  requires=xsave  tags=notsx,special_agen_required,x87_mmx_state_cw,xmm_state_cw
 
   form MEMmxsave
-    operand   r  mem:xsave_prefix64  rm
+    operand   r  mem:xsave_prefix64  rm  align=64
     operand   r  edx                 hidden
     operand   r  eax                 hidden
     operand   r  xcr0                hidden
     encoding  NP REX.W 0F AE /5  when rex2 == 0
 
 
-instruction XRSTORS  category=configuration  requires=xsaves  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_w,xmm_state_w
+instruction XRSTORS  category=configuration  requires=xsaves  group=xrstors_intercepts,xsave_restore,supervisor_xsave  tags=notsx,special_agen_required,x87_mmx_state_w,xmm_state_w
 
   form MEMmxsave
-    operand   r  mem:xsave_prefix  rm
+    operand   r  mem:xsave_prefix  rm  align=64
     operand   r  edx               hidden
     operand   r  eax               hidden
     operand   r  xcr0              hidden
@@ -140,20 +140,20 @@ instruction XRSTORS  category=configuration  requires=xsaves  tags=notsx,require
     encoding  NP W0 0F C7 /3  when rex2 == 0
 
 
-instruction XRSTORS64  category=configuration  requires=xsaves  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_w,xmm_state_w
+instruction XRSTORS64  category=configuration  requires=xsaves  group=xrstors_intercepts,xsave_restore,supervisor_xsave  tags=notsx,special_agen_required,x87_mmx_state_w,xmm_state_w
 
   form MEMmxsave
-    operand   r  mem:xsave_prefix64  rm
+    operand   r  mem:xsave_prefix64  rm  align=64
     operand   r  edx                 hidden
     operand   r  eax                 hidden
     operand   r  xcr0                hidden
     encoding  NP REX.W 0F C7 /3  when rex2 == 0
 
 
-instruction XSAVE  category=configuration  requires=xsave  group=xsave_save  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+instruction XSAVE  category=configuration  requires=xsave  group=xsave_save  tags=notsx,special_agen_required,x87_mmx_state_r,xmm_state_r
 
   form MEMmxsave
-    operand   rw?  mem:xsave_prefix  rm
+    operand   rw?  mem:xsave_prefix  rm  align=64
     operand   r    edx               hidden
     operand   r    eax               hidden
     operand   r    xcr0              hidden
@@ -161,20 +161,20 @@ instruction XSAVE  category=configuration  requires=xsave  group=xsave_save  tag
     encoding  NP W0 0F AE /4  when rex2 == 0
 
 
-instruction XSAVE64  category=configuration  requires=xsave  group=xsave_save  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+instruction XSAVE64  category=configuration  requires=xsave  group=xsave_save  tags=notsx,special_agen_required,x87_mmx_state_r,xmm_state_r
 
   form MEMmxsave
-    operand   rw?  mem:xsave_prefix64  rm
+    operand   rw?  mem:xsave_prefix64  rm  align=64
     operand   r    edx                 hidden
     operand   r    eax                 hidden
     operand   r    xcr0                hidden
     encoding  NP REX.W 0F AE /4  when rex2 == 0
 
 
-instruction XSAVEC  category=configuration  requires=xsavec  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+instruction XSAVEC  category=configuration  requires=xsavec  tags=notsx,special_agen_required,x87_mmx_state_r,xmm_state_r
 
   form MEMmxsave
-    operand   w  mem:xsave_prefix  rm
+    operand   w  mem:xsave_prefix  rm  align=64
     operand   r  edx               hidden
     operand   r  eax               hidden
     operand   r  xcr0              hidden
@@ -182,20 +182,20 @@ instruction XSAVEC  category=configuration  requires=xsavec  tags=notsx,requires
     encoding  NP W0 0F C7 /4  when rex2 == 0
 
 
-instruction XSAVEC64  category=configuration  requires=xsavec  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+instruction XSAVEC64  category=configuration  requires=xsavec  tags=notsx,special_agen_required,x87_mmx_state_r,xmm_state_r
 
   form MEMmxsave
-    operand   w  mem:xsave_prefix64  rm
+    operand   w  mem:xsave_prefix64  rm  align=64
     operand   r  edx                 hidden
     operand   r  eax                 hidden
     operand   r  xcr0                hidden
     encoding  NP REX.W 0F C7 /4  when rex2 == 0
 
 
-instruction XSAVEOPT  category=configuration  requires=xsaveopt  tags=notsx,requires_alignment,x87_mmx_state_r,xmm_state_r
+instruction XSAVEOPT  category=configuration  requires=xsaveopt  tags=notsx,x87_mmx_state_r,xmm_state_r
 
   form MEMmxsave
-    operand   rw?  mem:xsave_prefix  rm
+    operand   rw?  mem:xsave_prefix  rm  align=64
     operand   r    edx               hidden
     operand   r    eax               hidden
     operand   r    xcr0              hidden
@@ -204,10 +204,10 @@ instruction XSAVEOPT  category=configuration  requires=xsaveopt  tags=notsx,requ
     encoding  NP W0 0F AE /6  when rex2 == 0
 
 
-instruction XSAVEOPT64  category=configuration  requires=xsaveopt  tags=notsx,requires_alignment,x87_mmx_state_r,xmm_state_r
+instruction XSAVEOPT64  category=configuration  requires=xsaveopt  tags=notsx,x87_mmx_state_r,xmm_state_r
 
   form MEMmxsave
-    operand   rw?  mem:xsave_prefix64  rm
+    operand   rw?  mem:xsave_prefix64  rm  align=64
     operand   r    edx                 hidden
     operand   r    eax                 hidden
     operand   r    xcr0                hidden
@@ -216,10 +216,10 @@ instruction XSAVEOPT64  category=configuration  requires=xsaveopt  tags=notsx,re
     encoding  NP REX.W 0F AE /6  when rex2 == 0
 
 
-instruction XSAVES  category=configuration  requires=xsaves  group=xsave_save,supervisor_xsave  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+instruction XSAVES  category=configuration  requires=xsaves  group=xsaves_intercepts,xsave_save,supervisor_xsave  tags=notsx,special_agen_required,x87_mmx_state_r,xmm_state_r
 
   form MEMmxsave
-    operand   w  mem:xsave_prefix  rm
+    operand   w  mem:xsave_prefix  rm  align=64
     operand   r  edx               hidden
     operand   r  eax               hidden
     operand   r  xcr0              hidden
@@ -228,10 +228,10 @@ instruction XSAVES  category=configuration  requires=xsaves  group=xsave_save,su
     encoding  NP W0 0F C7 /5  when rex2 == 0
 
 
-instruction XSAVES64  category=configuration  requires=xsaves  group=xsave_save,supervisor_xsave  tags=notsx,requires_alignment,special_agen_required,x87_mmx_state_r,xmm_state_r
+instruction XSAVES64  category=configuration  requires=xsaves  group=xsaves_intercepts,xsave_save,supervisor_xsave  tags=notsx,special_agen_required,x87_mmx_state_r,xmm_state_r
 
   form MEMmxsave
-    operand   w  mem:xsave_prefix64  rm
+    operand   w  mem:xsave_prefix64  rm  align=64
     operand   r  edx                 hidden
     operand   r  eax                 hidden
     operand   r  xcr0                hidden
@@ -240,12 +240,12 @@ instruction XSAVES64  category=configuration  requires=xsaves  group=xsave_save,
     encoding  NP REX.W 0F C7 /5  when rex2 == 0
 
 
-instruction XSETBV  category=system_register  requires=xsave  group=ring0,osxsave  tags=notsx
+instruction XSETBV  category=system_register  requires=xsave  group=ring0,osxsave,xsetbv_intercepts  tags=notsx
 
   form
     operand   r  ecx   hidden
     operand   r  edx   hidden
     operand   r  eax   hidden
     operand   w  xcr0  hidden
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4 VMX.NONROOT XCR0.SUPPORTED
+    context   r  XCR0.SUPPORTED
     encoding  NP 0F 01 D1

@@ -1,0 +1,557 @@
+subroutine flags_trailing_bit(a, r, carry)
+  bits(*), intent(in) :: a, r
+  bits(1), intent(in) :: carry
+  CF = carry
+  ZF = r == 0
+  SF = r[width(r) - 1]
+  OF = 0
+  PF = trailing_bit_open(a, r)
+  AF = trailing_bit_open(a, r)
+end subroutine
+
+function field_length(code) result(n)
+  bits(6), intent(in) :: code
+  bits(7) :: n
+  n = zext(code, 7)
+  if (code == 0) n = 64
+end function
+
+function field_mask(n) result(mask)
+  bits(7), intent(in) :: n
+  bits(64) :: mask
+  mask = ~(~bits(0, 64) << n)
+end function
+
+function extract_field(value, length, index) result(r)
+  bits(64), intent(in) :: value
+  bits(6), intent(in) :: length, index
+  bits(64) :: r
+  bits(7) :: n
+  n = field_length(length)
+  if (zext(index, 8) + zext(n, 8) ugt 64) then
+    r = field_out_of_range((value >> index) & field_mask(n))
+  else
+    r = (value >> index) & field_mask(n)
+  end if
+end function
+
+function insert_field(old, value, length, index) result(r)
+  bits(64), intent(in) :: old, value
+  bits(6), intent(in) :: length, index
+  bits(64) :: r
+  bits(64) :: mask
+  bits(7) :: n
+  n = field_length(length)
+  mask = field_mask(n) << index
+  if (zext(index, 8) + zext(n, 8) ugt 64) then
+    r = field_out_of_range((old & ~mask) | ((value << index) & mask))
+  else
+    r = (old & ~mask) | ((value << index) & mask)
+  end if
+end function
+
+subroutine serialize()
+  fence({r, w, x, i, o}, {r, w, x, i, o}, complete)
+  fence(context)
+end subroutine
+
+function time_stamp() result(now)
+  bits(64) :: now
+  bits(128) :: product
+  now = tsc
+  if (VMX.NONROOT) then
+    if (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[3]) then
+      if (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[25]) then
+        product = zext(now, 128) * zext(VMCS.TSC_MULTIPLIER, 128)
+        now = product[111:48]
+      end if
+      now = now + VMCS.TSC_OFFSET
+    end if
+  end if
+  if (SVM.GUEST_MODE) then
+    product = zext(now, 128) * zext(MSR.TSC_RATIO[39:0], 128)
+    now = product[95:32] + VMCB.TSC_OFFSET
+  end if
+end function
+
+function msr_value(index) result(value)
+  bits(32), intent(in) :: index
+  bits(64) :: value
+  if (index == 0x10) then
+    value = time_stamp()
+  else if (VMX.NONROOT & (index == 0x48) & vmx_control(3, 7)) then
+    value = VMCS.IA32_SPEC_CTRL_SHADOW
+  else if (VMX.NONROOT & (index == 0x6E0) & vmx_control(3, 8)) then
+    value = VMCS.GUEST_DEADLINE_SHADOW
+  else
+    value = msr(index)
+  end if
+end function
+
+procedure vmx_unconditional_exits()
+  use form, only: vmx_exit
+  if (VMX.NONROOT) call vm_exit(vmx_exit, 0)
+end procedure
+
+procedure vmx_exits()
+  use form, only: vmx_exit, vmx_control_word, vmx_control_bit, vmx_qualification
+  if (VMX.NONROOT) then
+    if (vmx_control(vmx_control_word, vmx_control_bit)) call vm_exit(vmx_exit, vmx_qualification)
+  end if
+end procedure
+
+procedure mwait_exits()
+  use form, only: vmx_exit, vmx_control_word, vmx_control_bit
+  if (VMX.NONROOT) then
+    if (vmx_control(vmx_control_word, vmx_control_bit)) call vm_exit(vmx_exit, zext(MONITOR.ARMED, 64))
+  end if
+end procedure
+
+procedure armed_mwait_intercepts()
+  if (SVM.GUEST_MODE) then
+    if (VMCB.INTERCEPT_VECTOR_4[12] & MONITOR.ARMED) call svm_exit(0x8C, 0, 0)
+  end if
+end procedure
+
+procedure svm_intercepts()
+  call svm_intercept_taken()
+end procedure
+
+procedure svm_early_intercepts()
+  call svm_intercept_taken()
+end procedure
+
+subroutine svm_intercept_taken()
+  use form, only: svm_exit, svm_intercept_word, svm_intercept_bit
+  if (SVM.GUEST_MODE) then
+    if (svm_intercept(svm_intercept_word, svm_intercept_bit)) call svm_exit(svm_exit, 0, 0)
+  end if
+end subroutine
+
+procedure descriptor_table_exits()
+  use form, only: vmx_exit
+  use decode, only: memory.form
+  bits(64) :: qualification
+  if (VMX.NONROOT) then
+    if (memory.form == 1) qualification = sext(operand.rm%disp, 64)
+    if (vmx_control(2, 2)) call vm_exit(vmx_exit, qualification)
+  end if
+end procedure
+
+procedure idle_hlt_intercepts()
+  bits(64) :: virtual
+  if (SVM.GUEST_MODE) then
+    virtual = VMCB.VIRTUAL_INTERRUPT_CONTROL
+    if (feature(idle_hlt) & VMCB.INTERCEPT_VECTOR_5[6] & ~virtual[8] & ~virtual[11]) call svm_exit(0xA6, 0, 0)
+  end if
+end procedure
+
+procedure pause_loop_intercepts()
+  bits(64) :: now, start
+  bits(1) :: reload, exits
+  if (SVM.GUEST_MODE) then
+    if (VMCB.INTERCEPT_VECTOR_3[23]) then
+      exits = 1
+      if (feature(pause_filter)) then
+        reload = 0
+        if (feature(pf_threshold)) then
+          if (VMCB.PAUSE_FILTER_THRESHOLD != 0) then
+            now = tsc
+            reload = (now - SVM.PAUSE_LAST) ugt zext(VMCB.PAUSE_FILTER_THRESHOLD, 64)
+            SVM.PAUSE_LAST = now
+          end if
+        end if
+        if (reload) then
+          SVM.PAUSE_COUNT = VMCB.PAUSE_FILTER_COUNT
+          exits = 0
+        else if (SVM.PAUSE_COUNT != 0) then
+          SVM.PAUSE_COUNT = SVM.PAUSE_COUNT - 1
+          exits = 0
+        end if
+      end if
+      if (exits) call svm_exit(0x77, 0, 0)
+    end if
+  end if
+  if (VMX.NONROOT) then
+    if (CPL == 0) then
+      if (vmx_control(2, 10)) then
+        now = tsc
+        start = VMX.PLE_LOOP_START
+        if ((now - VMX.PLE_LAST_PAUSE) ugt zext(VMCS.PLE_GAP, 64)) then
+          VMX.PLE_LOOP_START = now
+        else
+          if ((now - start) ugt zext(VMCS.PLE_WINDOW, 64)) call vm_exit(40, 0)
+        end if
+        VMX.PLE_LAST_PAUSE = now
+      end if
+    end if
+  end if
+end procedure
+
+procedure io_intercepts()
+  use form, only: io_direction, io_operand_encoding
+  if (io_direction == 1) then
+    call io_intercept(zext(src(0), 16), width(dst(0)), io_direction, io_operand_encoding, 0, 0)
+  else
+    call io_intercept(zext(src(0), 16), width(src(1)), io_direction, io_operand_encoding, 0, 0)
+  end if
+end procedure
+
+procedure ins_intercepts()
+  use form, only: io_repeat
+  call io_intercept(reg1, width(mem0), 1, 0, 1 + 2 * io_repeat, 0)
+end procedure
+
+procedure outs_intercepts()
+  use form, only: io_repeat
+  call io_intercept(reg0, width(mem0), 0, 0, 1 + 2 * io_repeat, svm_segment_number())
+end procedure
+
+function svm_segment_number() result(number)
+  use decode, only: segment
+  integer :: number
+  number = 3
+  if (segment == es) number = 0
+  if (segment == cs) number = 1
+  if (segment == ss) number = 2
+  if (segment == fs) number = 4
+  if (segment == gs) number = 5
+end function
+
+function vmx_control(word, bit) result(set)
+  integer, intent(in) :: word, bit
+  bits(1) :: set
+  if (word == 1) then
+    set = VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[bit]
+  else if (word == 2) then
+    set = VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[bit]
+  else if (word == 3) then
+    set = VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[17] & VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[bit]
+  end if
+end function
+
+procedure invlpg_exits()
+  use form, only: vmx_exit, svm_exit
+  bits(64) :: page, info
+  page = linear_address(mem0%segment, zext(mem0%address, 64))
+  if (VMX.NONROOT) then
+    if (vmx_control(1, 9)) call vm_exit(vmx_exit, page)
+  end if
+  if (SVM.GUEST_MODE) then
+    info = 0
+    if (feature(decode_assists)) info = page
+    if (VMCB.INTERCEPT_VECTOR_3[25]) call svm_exit(svm_exit, info, 0)
+  end if
+end procedure
+
+procedure mov_dr_exits()
+  use form, only: dr_direction
+  if (VMX.NONROOT) then
+    if (vmx_control(1, 23)) then
+      if (dr_direction == 1) then
+        call vm_exit(29, bits(src(0)%number + 16 + (dst(0)%number << 8), 64))
+      else
+        call vm_exit(29, bits(dst(0)%number + (src(0)%number << 8), 64))
+      end if
+    end if
+  end if
+end procedure
+
+subroutine svm_dr_intercept(number, register, writing)
+  integer, intent(in) :: number, register, writing
+  bits(64) :: info
+  if (SVM.GUEST_MODE) then
+    info = 0
+    if (feature(decode_assists)) info = bits(register, 64)
+    if (VMCB.INTERCEPT_VECTOR_1[uint(bits(number + (writing << 4), 5))]) call svm_exit(bits(32 + number + (writing << 4), 64), info, 0)
+  end if
+end subroutine
+
+procedure xss_exits()
+  use form, only: vmx_exit
+  if (VMX.NONROOT) then
+    if ((cat(edx, eax) & MSR.XSS & VMCS.XSS_EXITING_BITMAP) != 0) call vm_exit(vmx_exit, 0)
+  end if
+end procedure
+
+procedure pconfig_exits()
+  use form, only: vmx_exit
+  bits(64) :: shifted
+  if (VMX.NONROOT) then
+    shifted = VMCS.PCONFIG_EXITING_BITMAP >> 63
+    if (eax ult 63) shifted = VMCS.PCONFIG_EXITING_BITMAP >> zext(eax, 64)
+    if (shifted[0]) call vm_exit(vmx_exit, 0)
+  end if
+end procedure
+
+function msr_bitmap_exits(index, stores, user) result(exits)
+  bits(32), intent(in) :: index
+  integer, intent(in) :: stores, user
+  bits(1) :: exits
+  bits(64) :: at
+  bits(8) :: map
+  exits = 1
+  if (vmx_control(1, 28)) then
+    at = VMCS.ADDRESS_OF_MSR_BITMAPS + bits(2048 * stores, 64) + zext(index[12:3], 64)
+    if (index[31:13] == 0) then
+      map = physical(at, 1) >> index[2:0]
+      exits = map[0]
+    else if ((user == 0) & (index[31:13] == 0x60000)) then
+      map = physical(at + 1024, 1) >> index[2:0]
+      exits = map[0]
+    end if
+  end if
+end function
+
+function msr_permission_intercepted(index, stores) result(hit)
+  bits(32), intent(in) :: index
+  integer, intent(in) :: stores
+  bits(1) :: hit
+  bits(64) :: at
+  bits(8) :: map
+  hit = 1
+  if (index[31:13] in {0, 0x60000, 0x60008}) then
+    at = (VMCB.MSRPM_BASE_PA & ~bits(0xFFF, 64)) + zext(index[12:2], 64)
+    if (index[31:13] == 0x60000) at = at + 0x800
+    if (index[31:13] == 0x60008) at = at + 0x1000
+    map = physical(at, 1) >> cat(index[1:0], bits(stores, 1))
+    hit = map[0]
+  end if
+end function
+
+subroutine msr_exits(index, stores, user, qualification)
+  use form, only: vmx_exit
+  bits(32), intent(in) :: index
+  integer, intent(in) :: stores, user
+  bits(64), intent(in) :: qualification
+  if (VMX.NONROOT) then
+    if (msr_bitmap_exits(index, stores, user)) call vm_exit(vmx_exit, qualification)
+  end if
+end subroutine
+
+subroutine msr_intercepts(index, stores)
+  use form, only: svm_exit
+  bits(32), intent(in) :: index
+  integer, intent(in) :: stores
+  if (SVM.GUEST_MODE) then
+    if (VMCB.INTERCEPT_VECTOR_3[28] & msr_permission_intercepted(index, stores)) call svm_exit(svm_exit, bits(stores, 64), 0)
+  end if
+end subroutine
+
+function svm_intercept(word, bit) result(set)
+  integer, intent(in) :: word, bit
+  bits(1) :: set
+  if (word == 0x0C) then
+    set = VMCB.INTERCEPT_VECTOR_3[bit]
+  else if (word == 0x10) then
+    set = VMCB.INTERCEPT_VECTOR_4[bit]
+  else if (word == 0x14) then
+    set = VMCB.INTERCEPT_VECTOR_5[bit]
+  end if
+end function
+
+function io_bitmap_exits(port, nbytes) result(exits)
+  bits(16), intent(in) :: port
+  integer, intent(in) :: nbytes
+  bits(1) :: exits
+  bits(17) :: last
+  bits(16) :: at
+  bits(8) :: map
+  integer :: i
+  last = zext(port, 17) + bits(nbytes - 1, 17)
+  exits = last[16]
+  do i = 0, nbytes - 1
+    at = port + bits(i, 16)
+    if (at[15]) then
+      map = physical(VMCS.ADDRESS_OF_IO_BITMAP_B + zext(at[14:3], 64), 1)
+    else
+      map = physical(VMCS.ADDRESS_OF_IO_BITMAP_A + zext(at[14:3], 64), 1)
+    end if
+    map = map >> at[2:0]
+    exits = exits | map[0]
+  end do
+end function
+
+function io_permission_intercepted(port, nbytes) result(hit)
+  bits(16), intent(in) :: port
+  integer, intent(in) :: nbytes
+  bits(1) :: hit
+  bits(17) :: at
+  bits(8) :: map
+  integer :: i
+  hit = 0
+  do i = 0, nbytes - 1
+    at = zext(port, 17) + bits(i, 17)
+    map = physical((VMCB.IOPM_BASE_PA & ~bits(0xFFF, 64)) + zext(at[16:3], 64), 1)
+    map = map >> at[2:0]
+    hit = hit | map[0]
+  end do
+end function
+
+subroutine io_intercept(port, size, direction, encoding, string, segment)
+  use decode, only: address_size
+  bits(16), intent(in) :: port
+  integer, intent(in) :: size, direction, encoding, string, segment
+  bits(64) :: info, qualification
+  bits(1) :: exits
+  if (SVM.GUEST_MODE) then
+    if (VMCB.INTERCEPT_VECTOR_3[27] & io_permission_intercepted(port, size / 8)) then
+      info = (zext(port, 64) << 16) | (bits(segment, 64) << 10) | (bits(string, 64) << 2) | bits(direction, 64)
+      if (size == 8) info = info | bits(0x10, 64)
+      if (size == 16) info = info | bits(0x20, 64)
+      if (size == 32) info = info | bits(0x40, 64)
+      if (address_size == 16) info = info | bits(0x80, 64)
+      if (address_size == 32) info = info | bits(0x100, 64)
+      if (address_size == 64) info = info | bits(0x200, 64)
+      call svm_exit(0x7B, info, ip)
+    end if
+  end if
+  if (VMX.NONROOT) then
+    exits = VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[24]
+    if (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[25]) exits = io_bitmap_exits(port, size / 8)
+    if (exits) then
+      qualification = ((zext(port, 64) << 16) | (bits(encoding, 64) << 6) | (bits(string, 64) << 4) | (bits(direction, 64) << 3)
+        | bits(size / 8 - 1, 64))
+      call vm_exit(30, qualification)
+    end if
+  end if
+end subroutine
+
+subroutine pasid_translation(guest, reason, host)
+  bits(20), intent(in) :: guest
+  integer, intent(in) :: reason
+  bits(20), intent(out) :: host
+  bits(64) :: directory
+  bits(32) :: entry
+  if (guest[19]) then
+    directory = physical(VMCS.HIGH_PASID_DIRECTORY_ADDRESS + (zext(guest[18:10], 64) << 3), 8)
+  else
+    directory = physical(VMCS.LOW_PASID_DIRECTORY_ADDRESS + (zext(guest[18:10], 64) << 3), 8)
+  end if
+  if (~directory[0] | (directory[11:1] != 0) | ((directory >> CPUID.MAXPHYADDR) != 0)) call vm_exit(reason, 0)
+  entry = physical((directory & ~bits(0xFFF, 64)) + (zext(guest[9:0], 64) << 2), 4)
+  if (~entry[31] | (entry[30:20] != 0)) call vm_exit(reason, 0)
+  host = entry[19:0]
+end subroutine
+
+function line_address(address) result(base)
+  bits(*), intent(in) :: address
+  bits(width(address)) :: base
+  base = address & ~bits(63, width(address))
+end function
+
+function lane_half(x, upper) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: upper
+  bits(width(x)) :: r(lanes(x) >> 1)
+  bits(2 * width(x)) :: pair(lanes(x) >> 1)
+  pair = split(flat(x), 2 * width(x))
+  r = trunc(pair >> (upper * width(x)), width(x))
+end function
+
+function widen_pairs_signed(x) result(r)
+  bits(*), intent(in) :: x
+  bits(2 * width(x)) :: r(lanes(x) >> 1)
+  r = sext(lane_half(x, 0), 2 * width(x)) + sext(lane_half(x, 1), 2 * width(x))
+end function
+
+function widen_pairs_unsigned(x) result(r)
+  bits(*), intent(in) :: x
+  bits(2 * width(x)) :: r(lanes(x) >> 1)
+  r = zext(lane_half(x, 0), 2 * width(x)) + zext(lane_half(x, 1), 2 * width(x))
+end function
+
+function narrow_pairs_signed(x) result(r)
+  bits(*), intent(in) :: x
+  bits(2 * width(x)) :: r(lanes(x) >> 1)
+  r = sext(lane_half(x, 0), 2 * width(x)) - sext(lane_half(x, 1), 2 * width(x))
+end function
+
+function compare_mask_signed(a, b, code) result(m)
+  bits(*), intent(in) :: a, b
+  bits(3), intent(in) :: code
+  bits(width(a)) :: m(lanes(a))
+  bits(1) :: holds(lanes(a))
+  select case (uint(code))
+  case (0)
+    holds = a slt b
+  case (1)
+    holds = a sle b
+  case (2)
+    holds = a sgt b
+  case (3)
+    holds = a sge b
+  case (4)
+    holds = a == b
+  case (5)
+    holds = a != b
+  case (6)
+    holds = a != a
+  case default
+    holds = a == a
+  end select
+  m = sext(holds, width(a))
+end function
+
+function compare_mask_unsigned(a, b, code) result(m)
+  bits(*), intent(in) :: a, b
+  bits(3), intent(in) :: code
+  bits(width(a)) :: m(lanes(a))
+  bits(1) :: holds(lanes(a))
+  select case (uint(code))
+  case (0)
+    holds = a ult b
+  case (1)
+    holds = a ule b
+  case (2)
+    holds = a ugt b
+  case (3)
+    holds = a uge b
+  case (4)
+    holds = a == b
+  case (5)
+    holds = a != b
+  case (6)
+    holds = a != a
+  case default
+    holds = a == a
+  end select
+  m = sext(holds, width(a))
+end function
+
+function reverse_byte(x) result(y)
+  bits(8), intent(in) :: x
+  bits(8) :: y
+  y = cat(x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7])
+end function
+
+function permuted_byte(x, operation) result(y)
+  bits(8), intent(in) :: x
+  bits(3), intent(in) :: operation
+  bits(8) :: y
+  select case (uint(operation))
+  case (0)
+    y = x
+  case (1)
+    y = ~x
+  case (2)
+    y = reverse_byte(x)
+  case (3)
+    y = ~reverse_byte(x)
+  case (4)
+    y = 0
+  case (5)
+    y = 0xFF
+  case (6)
+    y = sext(x[7], 8)
+  case default
+    y = ~sext(x[7], 8)
+  end select
+end function
+
+function permute_zeroed(match, control) result(zeroed)
+  bits(1), intent(in) :: match
+  bits(2), intent(in) :: control
+  bits(1) :: zeroed
+  zeroed = ((control == 2) & match) | ((control == 3) & ~match)
+end function

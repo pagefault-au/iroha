@@ -28,7 +28,7 @@ enum hint  standard
 enum special        none nonzero norsp merge
 enum immediate      none u s
 enum overridable    false true
-enum memory_access  none read
+enum memory_access  none read flush
 
 enum category
   arithmetic multiply divide logic shift bit compare conditional move convert address load store atomic stack
@@ -92,12 +92,14 @@ field base           of=base           match=no
 field sib.base       of=sib.base       match=no
 field sib.index      of=sib.index      match=no
 
-field bitness        of=caller          error=mode  enum=bitness
-field stack_segment  of=caller          enum=bitness
-field emulation8080  of=caller  bits=1  error=mode
-field unaligned      of=caller  bits=1
-field beyond_limit   of=caller  bits=1
-field port_denied    of=caller  bits=1
+field bitness         of=caller          error=mode  enum=bitness
+field stack_segment   of=caller          enum=bitness
+field emulation8080   of=caller  bits=1  error=mode
+field unaligned       of=caller  bits=1
+field misaligned      of=caller  bits=1
+field misaligned_sse  of=caller  bits=1
+field beyond_limit    of=caller  bits=1
+field port_denied     of=caller  bits=1
 
 field modrm         of=encoding  enum=modrm
 field tuple         of=encoding  enum=tuple
@@ -507,6 +509,9 @@ relation operand.reg
     when rex2 == 1 & bank in {xmm,ymm,zmm}
   wide              file=operand    error=register           => {r4, r, reg}
 
+relation operand.reg.implied
+  pair  file=operand  error=register  values=0=1,1=0,2=3,3=2,4=5,5=4,6=7,7=6  => lut{reg}
+
 relation operand.rm  kinds=mem,agen  base=base  index=index  scale=scale  displacement=displacement  segment=memory.segment  address=address_size
                      length=layout.length  broadcast=layout.broadcast
   bound             file=operand                    => rm
@@ -572,6 +577,10 @@ relation operand.imm  kinds=imm
 
 relation operand.imm1  kinds=imm
   default  => imm1
+
+relation operand.rm.default  kinds=mem  base=base  index=index  scale=scale  displacement=displacement  segment=memory.default_segment
+                             address=address_size
+  default  => rm
 
 relation operand.moffs  kinds=mem  displacement=operand.moffs  segment=memory.segment  address=address_size
   default  => moffs
@@ -738,11 +747,14 @@ relation memory.segment
     when ds3_prefix == 1
   override  given=prefix  file=seg  values=1=1,2=3,3=0,4=4,5=5,6=2  => lut{segment}
     when segment in {fs,gs} | not64 & segment in {cs,ds,es,ss}
-  stack.16                file=seg                                  => 0b010
+  default                 file=seg                                  => memory.default_segment
+
+relation memory.default_segment
+  stack.16  file=seg  => 0b010
     when easz == 16 & rm[2:1] == 1 | easz == 16 & mod in {1,2} & rm == 6
-  stack                   file=seg                                  => 0b010
+  stack     file=seg  => 0b010
     when easz in {32,64} & base in {4,5}
-  data                    file=seg                                  => 0b011
+  data      file=seg  => 0b011
 
 relation register_file  result=flag
   enabled  => 1
@@ -885,7 +897,6 @@ reject dr8_15             attached  error=register  when r == 1
 reject test_register_memory  attached  error=register  when mod != 3 & feature.test_register_mod_alias == 0
 
 tag address32_or_64
-tag atomic
 tag att_operand_order_exception
 tag byteop
 tag default_flags
@@ -922,16 +933,12 @@ tag mvex_swizzle
 tag no_reg_match
 tag no_rip_rel
 tag no_src_dest_match
-tag nontemporal
 tag nop
 tag notsx
 tag notsx_cond
 tag prefetch
 tag qword_indices
 tag rep
-tag requires_alignment
-tag requires_alignment_4b
-tag requires_alignment_8b
 tag scalable
 tag scatter
 tag simd_scalar

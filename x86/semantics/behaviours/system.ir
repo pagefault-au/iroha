@@ -1,0 +1,72 @@
+behaviour null_segment_base() result(base)
+  bits(64) :: base
+  select chip
+  case (null_sel_clr_base)
+    base = 0
+  case default
+    base = undefined
+  end select
+end behaviour
+
+behaviour null_segment_limit() result(limit)
+  bits(32) :: limit
+  select chip
+  case (null_sel_clr_base)
+    limit = 0
+  case default
+    limit = undefined
+  end select
+end behaviour
+
+behaviour null_fs_gs_base(old) result(base)
+  bits(64), intent(in) :: old
+  bits(64) :: base
+  select chip
+  case (null_sel_clr_base)
+    base = 0
+  case (amd & !null_sel_clr_base)
+    base = old
+  case default
+    base = undefined
+  end select
+end behaviour
+
+behaviour null_fs_gs_limit(old) result(limit)
+  bits(32), intent(in) :: old
+  bits(32) :: limit
+  select chip
+  case (null_sel_clr_base)
+    limit = 0
+  case (amd & !null_sel_clr_base)
+    limit = old
+  case default
+    limit = undefined
+  end select
+end behaviour
+
+behaviour msw_upper(high) result(upper)
+  bits(16), intent(in) :: high
+  bits(16) :: upper
+  select chip
+  case (amd)
+    upper = high
+  case default
+    upper = undefined
+  end select
+end behaviour
+
+behaviour alias_far_counter() result(counter)
+  bits(16) :: counter
+  select chip
+  case default
+    counter = undefined
+  end select
+end behaviour
+
+behaviour access_rights_gap() result(gap)
+  bits(4) :: gap
+  select chip
+  case default
+    gap = undefined
+  end select
+end behaviour

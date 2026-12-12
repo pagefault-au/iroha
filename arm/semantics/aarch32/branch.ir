@@ -1,0 +1,242 @@
+instruction B forms B_A1
+  reg0 = branch_target(pc_value(reg0, 1, 0) + sext(rel0, 32), 1)
+end instruction
+
+instruction B forms B_T2, B_T4
+  use decode, only: space
+  reg0 = branch_target(pc_value(reg0, 0, space == t16) + sext(rel0, 32), 0)
+end instruction
+
+instruction B forms B_T1, B_T3
+  use decode, only: space, cond
+  reg0 = merge(branch_target(pc_value(reg0, 0, space == t16) + sext(rel0, 32), 0), reg0, condition(bits(cond, 4)))
+end instruction
+
+instruction BL_I forms BL_i_A1
+  bits(64) :: next
+  next = reg0
+  reg1 = next[31:0]
+  reg0 = branch_target(word_aligned(pc_value(next, 1, 0)) + sext(rel0, 32), 1)
+end instruction
+
+instruction BL_I forms BL_i_A2
+  bits(64) :: next
+  next = reg0
+  reg1 = next[31:0]
+  PSTATE.T = 1
+  reg0 = branch_target(word_aligned(pc_value(next, 1, 0)) + sext(rel0, 32), 0)
+end instruction
+
+instruction BL_I forms BL_i_T1
+  bits(64) :: next
+  next = reg0
+  reg1 = next[31:0] | 1
+  reg0 = branch_target(pc_value(next, 0, 0) + sext(rel0, 32), 0)
+end instruction
+
+instruction BL_I forms BL_i_T2
+  bits(64) :: next
+  next = reg0
+  reg1 = next[31:0] | 1
+  PSTATE.T = 0
+  reg0 = branch_target(word_aligned(pc_value(next, 0, 0)) + sext(rel0, 32), 1)
+end instruction
+
+instruction STM forms STM_A1, STM_T2
+  use decode, only: W
+  call store_multiple(imm0, operand.Rn, operand.Rn%number, bits(W, 1), pc)
+  if (W == 1) operand.Rn = operand.Rn + listed_bytes(imm0)
+end instruction
+
+instruction STM forms STM_T1
+  call store_multiple(imm0, operand.Rn, operand.Rn%number, 1, pc)
+  operand.Rn = operand.Rn + listed_bytes(imm0)
+end instruction
+
+instruction STMDA
+  use decode, only: W
+  call store_multiple(imm0, operand.Rn - listed_bytes(imm0) + 4, operand.Rn%number, bits(W, 1), pc)
+  if (W == 1) operand.Rn = operand.Rn - listed_bytes(imm0)
+end instruction
+
+instruction STMDB forms STMDB_A1, STMDB_T1
+  use decode, only: W
+  call store_multiple(imm0, operand.Rn - listed_bytes(imm0), operand.Rn%number, bits(W, 1), pc)
+  if (W == 1) operand.Rn = operand.Rn - listed_bytes(imm0)
+end instruction
+
+instruction STMIB
+  use decode, only: W
+  call store_multiple(imm0, operand.Rn + 4, operand.Rn%number, bits(W, 1), pc)
+  if (W == 1) operand.Rn = operand.Rn + listed_bytes(imm0)
+end instruction
+
+instruction LDM forms LDM_A1
+  use decode, only: W, register_list
+  bits(16) :: list
+  list = bits(register_list, 16)
+  call load_multiple(list, operand.Rn, operand.Rn%number, bits(W, 1), operand.Rn + listed_bytes(list), operand.Rn, reg1)
+end instruction
+
+instruction LDM forms LDM_T1
+  use decode, only: register_list
+  bits(16) :: list
+  list = bits(register_list, 16)
+  call load_multiple(list, operand.Rn, operand.Rn%number, ~listed(list, operand.Rn%number), operand.Rn + listed_bytes(list),
+                     operand.Rn, reg1)
+end instruction
+
+instruction LDM forms LDM_T2
+  use decode, only: W, P, M, register_list
+  bits(16) :: list
+  list = cat(bits(P, 1), bits(M, 1), bits(register_list, 14))
+  call load_multiple(list, operand.Rn, operand.Rn%number, bits(W, 1), operand.Rn + listed_bytes(list), operand.Rn, reg1)
+end instruction
+
+instruction LDMDA
+  use decode, only: W, register_list
+  bits(16) :: list
+  list = bits(register_list, 16)
+  call load_multiple(list, operand.Rn - listed_bytes(list) + 4, operand.Rn%number, bits(W, 1),
+                     operand.Rn - listed_bytes(list), operand.Rn, reg1)
+end instruction
+
+instruction LDMDB forms LDMDB_A1
+  use decode, only: W, register_list
+  bits(16) :: list
+  list = bits(register_list, 16)
+  call load_multiple(list, operand.Rn - listed_bytes(list), operand.Rn%number, bits(W, 1),
+                     operand.Rn - listed_bytes(list), operand.Rn, reg1)
+end instruction
+
+instruction LDMDB forms LDMDB_T1
+  use decode, only: W, P, M, register_list
+  bits(16) :: list
+  list = cat(bits(P, 1), bits(M, 1), bits(register_list, 14))
+  call load_multiple(list, operand.Rn - listed_bytes(list), operand.Rn%number, bits(W, 1),
+                     operand.Rn - listed_bytes(list), operand.Rn, reg1)
+end instruction
+
+instruction LDMIB
+  use decode, only: W, register_list
+  bits(16) :: list
+  list = bits(register_list, 16)
+  call load_multiple(list, operand.Rn + 4, operand.Rn%number, bits(W, 1), operand.Rn + listed_bytes(list), operand.Rn, reg1)
+end instruction
+
+instruction STM_U
+  use decode, only: P, U
+  bits(32) :: address
+  integer :: k
+  address = user_start(operand.Rn, imm0, bits(P, 1), bits(U, 1))
+  call check_aligned32(address, 4, 1, 1)
+  do k = 0, 14
+    if (imm0[k] == 1) then
+      if (k < 8) then
+        mem(zext(address, 64), 4) = r(k)
+      else
+        mem(zext(address, 64), 4) = user_register(k)
+      end if
+      address = address + 4
+    end if
+  end do
+  if (imm0[15] == 1) mem(zext(address, 64), 4) = pc_value(pc, 1, 0)
+end instruction
+
+instruction LDM_U
+  use decode, only: P, U, register_list
+  bits(16) :: list
+  bits(32) :: address
+  integer :: k
+  list = bits(register_list, 16)
+  address = user_start(operand.Rn, list, bits(P, 1), bits(U, 1))
+  call check_aligned32(address, 4, 1, 0)
+  do k = 0, 14
+    if (list[k] == 1) then
+      if (k < 8) then
+        r(k) = word_at(address)
+      else
+        call user_register_write(k, word_at(address))
+      end if
+      address = address + 4
+    end if
+  end do
+end instruction
+
+instruction LDM_E
+  use decode, only: P, U, W, register_list
+  bits(16) :: list
+  bits(32) :: address, base
+  integer :: k
+  list = bits(register_list, 16) & 0x7FFF
+  base = operand.Rn
+  if (PSTATE.EL == 2) fault (unknown_reason)
+  if (PSTATE.M in {0b10000, 0b11111}) then
+    if (exception_return_undefined() == 1) fault (unknown_reason)
+  else
+    address = user_start(base, list | 0x8000, bits(P, 1), bits(U, 1))
+    call check_aligned32(address, 4, 1, 0)
+    do k = 0, 14
+      if (list[k] == 1) then
+        if ((k != operand.Rn%number) | (W == 0)) r(k) = word_at(address)
+        address = address + 4
+      end if
+    end do
+    if (W == 1) operand.Rn = merge(base + listed_bytes(list | 0x8000), base - listed_bytes(list | 0x8000), bits(U, 1))
+    call return_from_exception(word_at(address), aarch32.SPSR, reg1)
+  end if
+end instruction
+
+instruction RFE forms RFEDA_A1_AS
+  use decode, only: W
+  call return_state(operand.Rn - 4, operand.Rn - 8, bits(W, 1), operand.Rn, reg1)
+end instruction
+
+instruction RFE forms RFEDB_A1_AS
+  use decode, only: W
+  call return_state(operand.Rn - 8, operand.Rn - 8, bits(W, 1), operand.Rn, reg1)
+end instruction
+
+instruction RFE forms RFEIA_A1_AS
+  use decode, only: W
+  call return_state(operand.Rn, operand.Rn + 8, bits(W, 1), operand.Rn, reg1)
+end instruction
+
+instruction RFE forms RFEIB_A1_AS
+  use decode, only: W
+  call return_state(operand.Rn + 4, operand.Rn + 8, bits(W, 1), operand.Rn, reg1)
+end instruction
+
+instruction RFE forms RFE_T1_AS
+  use decode, only: W
+  call return_state(operand.Rn - 8, operand.Rn - 8, bits(W, 1), operand.Rn, pc)
+end instruction
+
+instruction RFE forms RFE_T2_AS
+  use decode, only: W
+  call return_state(operand.Rn, operand.Rn + 8, bits(W, 1), operand.Rn, pc)
+end instruction
+
+instruction SRS forms SRSDA_A1_AS
+  use decode, only: W
+  touch read reg0
+  call save_state(imm0, 0xFFFFFFFC, 0, bits(W, 1))
+end instruction
+
+instruction SRS forms SRSDB_A1_AS, SRS_T1_AS
+  use decode, only: W
+  touch read reg0
+  call save_state(imm0, 0xFFFFFFF8, 0, bits(W, 1))
+end instruction
+
+instruction SRS forms SRSIA_A1_AS, SRS_T2_AS
+  use decode, only: W
+  touch read reg0
+  call save_state(imm0, 0, 1, bits(W, 1))
+end instruction
+
+instruction SRS forms SRSIB_A1_AS
+  use decode, only: W
+  touch read reg0
+  call save_state(imm0, 4, 1, bits(W, 1))
+end instruction

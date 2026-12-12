@@ -1,0 +1,64 @@
+behaviour syscall_resume_flag(resume) result(kept)
+  bits(1), intent(in) :: resume
+  bits(1) :: kept
+  select chip
+  case (amd)
+    kept = 0
+  case default
+    kept = resume
+  end select
+end behaviour
+
+behaviour sysret_checks_target() result(checks)
+  bits(1) :: checks
+  select chip
+  case (amd)
+    checks = 0
+  case default
+    checks = 1
+  end select
+end behaviour
+
+behaviour sysret_stack_selector(selector) result(loaded)
+  bits(16), intent(in) :: selector
+  bits(16) :: loaded
+  select chip
+  case (amd)
+    loaded = selector
+  case default
+    loaded = selector | 3
+  end select
+end behaviour
+
+behaviour sysret_stack_base(old) result(base)
+  bits(64), intent(in) :: old
+  bits(64) :: base
+  select chip
+  case (amd)
+    base = old
+  case default
+    base = 0
+  end select
+end behaviour
+
+behaviour sysret_stack_limit(old) result(limit)
+  bits(32), intent(in) :: old
+  bits(32) :: limit
+  select chip
+  case (amd)
+    limit = old
+  case default
+    limit = 0xFFFF_FFFF
+  end select
+end behaviour
+
+behaviour sysret_stack_attributes(old) result(attributes)
+  bits(32), intent(in) :: old
+  bits(32) :: attributes
+  select chip
+  case (amd)
+    attributes = old
+  case default
+    attributes = 0xC0F3
+  end select
+end behaviour

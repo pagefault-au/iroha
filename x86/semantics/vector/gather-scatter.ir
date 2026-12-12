@@ -43,5 +43,58 @@ instruction VSCATTERDPS, VSCATTERDPD, VSCATTERQPS, VSCATTERQPD, VPSCATTERDD, VPS
   operand.aaa = 0
 end instruction
 
-instruction VGATHERPF0DPS, VGATHERPF0DPD, VGATHERPF0QPS, VGATHERPF0QPD, VGATHERPF1DPS, VGATHERPF1DPD, VGATHERPF1QPS, VGATHERPF1QPD, VSCATTERPF0DPS, VSCATTERPF0DPD, VSCATTERPF0QPS, VSCATTERPF0QPD, VSCATTERPF1DPS, VSCATTERPF1DPD, VSCATTERPF1QPS, VSCATTERPF1QPD forms *_AVX512PF_*
+instruction VGATHERPF0DPS forms *_AVX512PF_*
+  integer :: i
+  do i = 0, 15
+    if (operand.aaa[i]) prefetch({r}, mem0(i), locality = t0)
+  end do
+end instruction
+
+instruction VGATHERPF0DPD, VGATHERPF0QPS, VGATHERPF0QPD forms *_AVX512PF_*
+  integer :: i
+  do i = 0, 7
+    if (operand.aaa[i]) prefetch({r}, mem0(i), locality = t0)
+  end do
+end instruction
+
+instruction VGATHERPF1DPS forms *_AVX512PF_*
+  integer :: i
+  do i = 0, 15
+    if (operand.aaa[i]) prefetch({r}, mem0(i), locality = t1)
+  end do
+end instruction
+
+instruction VGATHERPF1DPD, VGATHERPF1QPS, VGATHERPF1QPD forms *_AVX512PF_*
+  integer :: i
+  do i = 0, 7
+    if (operand.aaa[i]) prefetch({r}, mem0(i), locality = t1)
+  end do
+end instruction
+
+instruction VSCATTERPF0DPS forms *_AVX512PF_*
+  integer :: i
+  do i = 0, 15
+    if (operand.aaa[i]) prefetch({w}, mem0(i), locality = t0)
+  end do
+end instruction
+
+instruction VSCATTERPF0DPD, VSCATTERPF0QPS, VSCATTERPF0QPD forms *_AVX512PF_*
+  integer :: i
+  do i = 0, 7
+    if (operand.aaa[i]) prefetch({w}, mem0(i), locality = t0)
+  end do
+end instruction
+
+instruction VSCATTERPF1DPS forms *_AVX512PF_*
+  integer :: i
+  do i = 0, 15
+    if (operand.aaa[i]) prefetch({w}, mem0(i), locality = t1)
+  end do
+end instruction
+
+instruction VSCATTERPF1DPD, VSCATTERPF1QPS, VSCATTERPF1QPD forms *_AVX512PF_*
+  integer :: i
+  do i = 0, 7
+    if (operand.aaa[i]) prefetch({w}, mem0(i), locality = t1)
+  end do
 end instruction

@@ -1,25 +1,30 @@
 instruction CBO.CLEAN  category=cache  requires=zicbom
+  event  cache  op=clean  on=mem0
 
   form
-    operand   -  mem  rs1  value_kind=address
+    operand   -  mem  rs1  value_kind=address  check_access=management
     encoding  0000000 00001 rs1 010 00000 0001111
 
 
 instruction CBO.FLUSH  category=cache  requires=zicbom
+  event  cache  op=clean_invalidate  on=mem0
 
   form
-    operand   -  mem  rs1  value_kind=address
+    operand   -  mem  rs1  value_kind=address  check_access=management
     encoding  0000000 00010 rs1 010 00000 0001111
 
 
 instruction CBO.INVAL  category=cache  requires=zicbom  group=cbo_inval
+  event  cache  op=clean_invalidate  on=mem0  when (privilege != 3 & menvcfg.CBIE == 1) | (privilege == 0 & misa.S == 1 & senvcfg.CBIE == 1) | (V == 1 & privilege == 1 & henvcfg.CBIE == 1) | (V == 1 & privilege == 0 & (henvcfg.CBIE == 1 | senvcfg.CBIE == 1))
+  event  cache  op=invalidate  on=mem0  when (privilege == 3 | menvcfg.CBIE != 1) & (privilege != 0 | misa.S != 1 | senvcfg.CBIE != 1) & (V != 1 | privilege != 1 | henvcfg.CBIE != 1) & (V != 1 | privilege != 0 | henvcfg.CBIE != 1 & senvcfg.CBIE != 1)
 
   form
-    operand   -  mem  rs1  value_kind=address
+    operand   -  mem  rs1  value_kind=address  check_access=management
     encoding  0000000 00000 rs1 010 00000 0001111
 
 
 instruction CBO.ZERO  category=cache  requires=zicboz  group=cbo_zero
+  event  cache  op=zero  on=mem0
 
   form
     operand   w  mem  rs1
@@ -27,6 +32,7 @@ instruction CBO.ZERO  category=cache  requires=zicboz  group=cbo_zero
 
 
 instruction PREFETCH.I  category=hint  requires=zicbop
+  event  prefetch  kind=x  on=mem0
 
   form
     operand   -  mem:u8  rs1  displacement=imm  value_kind=address
@@ -34,6 +40,7 @@ instruction PREFETCH.I  category=hint  requires=zicbop
 
 
 instruction PREFETCH.R  category=hint  requires=zicbop
+  event  prefetch  kind=r  on=mem0
 
   form
     operand   -  mem:u8  rs1  displacement=imm  value_kind=address
@@ -41,6 +48,7 @@ instruction PREFETCH.R  category=hint  requires=zicbop
 
 
 instruction PREFETCH.W  category=hint  requires=zicbop
+  event  prefetch  kind=w  on=mem0
 
   form
     operand   -  mem:u8  rs1  displacement=imm  value_kind=address

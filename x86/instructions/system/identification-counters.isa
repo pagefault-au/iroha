@@ -1,12 +1,12 @@
-instruction CPUID  category=system  requires=cpuid_instruction  group=enclave_illegal  tags=notsx
+instruction CPUID  category=system  requires=cpuid_instruction  tags=notsx  group=enclave_illegal,cpuid_intercepts
+  event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
+  event  fence  context
 
   form
     operand   rw   eax  hidden
     operand   w    ebx  hidden
     operand   r?w  ecx  hidden
     operand   w    edx  hidden
-    context   r?  RTM.ABORT_STATUS
-    context   r   RTM.ACTIVE SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3 VMX.NONROOT
     encoding  0F A2
 
 
@@ -24,8 +24,7 @@ instruction PTWRITE  category=system  requires=ptwrite  tags=scalable  when osz 
     encoding  F3 0F AE /4  default_size=o32
 
 
-instruction RDPID  category=system_register  requires=rdpid
-  context   r  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+instruction RDPID  category=system_register  requires=rdpid  group=enable_rdtscp
 
   form GPR32u32
     operand   w  gpr:u32              rm
@@ -38,18 +37,17 @@ instruction RDPID  category=system_register  requires=rdpid
     encoding  F3 0F C7 /7  default_size=d64  when mode64
 
 
-instruction RDPMC  category=system_register  requires=rdpmc  group=pce,enclave_illegal
+instruction RDPMC  category=system_register  requires=rdpmc  group=pce,enclave_illegal,rdpmc_counter,rdpmc_intercepts
 
   form
     operand   w  eax  hidden
     operand   w  edx  hidden
     operand   r  ecx  hidden
     state     r  msrs
-    context   r  PMC.VALID SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
     encoding  0F 33
 
 
-instruction RDPRU  category=system_register  requires=rdpru  flags=carry_only  group=tsd_ud
+instruction RDPRU  category=system_register  requires=rdpru  flags=carry_only  group=tsd_ud,rdpru_intercepts
 
   form
     operand   w  edx:i32  hidden
@@ -57,48 +55,43 @@ instruction RDPRU  category=system_register  requires=rdpru  flags=carry_only  g
     operand   r  ecx:i32  hidden
     state     r   CPUID.80000008.0.EDX
     state     r?  MSR.APERF MSR.MPERF
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_4
     encoding  0F 01 FD      when not64 & rep[2:1] != 1
     encoding  NFx 0F 01 FD  when mode64
 
 
-instruction RDRAND  category=crypto  requires=rdrand  flags=carry_only  tags=scalable
+instruction RDRAND  category=crypto  requires=rdrand  flags=carry_only  tags=scalable  group=rdrand_intercepts
 
   form GPRv
     operand   w  gpr:v  rm
     state     r   RNG.READY
     state     r?  RNG.VALUE
-    context   r  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
     encoding  NFx 0F C7 /6
 
 
-instruction RDSEED  category=crypto  requires=rdseed  flags=carry_only  tags=scalable
+instruction RDSEED  category=crypto  requires=rdseed  flags=carry_only  tags=scalable  group=rdseed_intercepts
 
   form GPRv
     operand   w  gpr:v  rm
     state     r   RNG.READY
     state     r?  RNG.VALUE
-    context   r  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
     encoding  NFx 0F C7 /7
 
 
-instruction RDTSC  category=system_register  requires=tsc  group=tsd,enclave_illegal,tsc_read
-  on sgx2  group=tsd,tsc_read
+instruction RDTSC  category=system_register  requires=tsc  group=tsd,enclave_illegal,tsc_read,rdtsc_intercepts
+  on sgx2  group=tsd,tsc_read,rdtsc_intercepts
 
   form
     operand   w  eax  hidden
     operand   w  edx  hidden
-    context   r?  VMCB.INTERCEPT_VECTOR_3
     encoding  0F 31
 
 
-instruction RDTSCP  category=system_register  requires=rdtscp  group=tsd,enclave_illegal,tsc_read
-  on sgx2  group=tsd,tsc_read
+instruction RDTSCP  category=system_register  requires=rdtscp  group=enable_rdtscp,tsd,enclave_illegal,tsc_read,rdtscp_intercepts
+  on sgx2  group=enable_rdtscp,tsd,tsc_read,rdtscp_intercepts
 
   form
     operand   w  eax  hidden
     operand   w  edx  hidden
     operand   w  ecx  hidden
     state     r  MSR.TSC_AUX.AUX
-    context   r?  VMCB.INTERCEPT_VECTOR_4
     encoding  0F 01 F9

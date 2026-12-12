@@ -4,3 +4,23 @@ space msr(index) bits(64)
 space cpuid(leaf, subleaf) bits(128)
 space linear(address, nbytes)
 space physical(address, nbytes)
+stage before padlock_flags when form.group in {padlock_flags}
+stage between svm_early_intercepts ahead of {ring0} when form.group in {svm_early_intercepts}
+stage between vmx_unconditional_exits when form.group in {vmx_unconditional_exits}
+stage between vmx_exits ahead of {monitor_extensions, rdpmc_counter} when form.group in {vmx_exits}
+stage between mwait_exits ahead of {mwait_ecx_break, mwait_extensions} when form.group in {mwait_exits}
+stage between armed_mwait_intercepts when form.group in {armed_mwait_intercepts}
+stage between svm_intercepts ahead of {alignment_check, code_limit} when form.group in {svm_intercepts}
+stage between descriptor_table_exits ahead of {alignment_check} when form.group in {descriptor_table_exiting}
+stage between invlpg_exits when form.group in {invlpg_intercepts}
+stage between mov_dr_exits ahead of {ring0, dr4, dr5} when form.group in {mov_dr_intercepts}
+stage between xss_exits ahead of {alignment_check} when form.group in {xsaves_intercepts, xrstors_intercepts}
+stage between pconfig_exits when form.group in {pconfig_intercepts}
+stage between idle_hlt_intercepts when form.group in {idle_hlt_intercepts}
+stage between pause_loop_intercepts when form.group in {pause_loop_intercepts}
+stage between io_intercepts when form.group in {io_intercepts}
+stage between ins_intercepts when form.group in {ins_intercepts}
+stage between outs_intercepts when form.group in {outs_intercepts}
+stage after x87_pointers when form.group in {x87_pointers}
+stage after x87_operand_pointer when form.group in {x87_memory}
+stage after mmx_environment when form.bank in {mmx}

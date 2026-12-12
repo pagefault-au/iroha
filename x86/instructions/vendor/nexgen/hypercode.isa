@@ -75,62 +75,67 @@ instruction RDMOST  category=system_register  requires=nexgen_hypercode  flags=u
 
 
 instruction WRB  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented  when not64
-  state     w  NEXGEN.DESCRIPTOR_CACHE
 
   form SEG_GPR32
     operand   r  gpr:u32  rm
+    state     w?  ES.BASE CS.BASE SS.BASE DS.BASE FS.BASE GS.BASE NEXGEN.DESCRIPTOR_CACHE
     encoding  NP 0F F0 /r
 
   form SYSTEM_GPR32
     operand   r  gpr:u32  rm
+    state     w?  LDTR.BASE TR.BASE gdtr idtr NEXGEN.DESCRIPTOR_CACHE
     encoding  NP 0F F1 /r  when reg < 5
 
 
 instruction RDB  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented  when not64
-  state     r  NEXGEN.DESCRIPTOR_CACHE
 
   form GPR32_SEG
     operand   w  gpr:u32  rm
+    state     r?  ES.BASE CS.BASE SS.BASE DS.BASE FS.BASE GS.BASE NEXGEN.DESCRIPTOR_CACHE
     encoding  NP 0F F2 /r
 
   form GPR32_SYSTEM
     operand   w  gpr:u32  rm
+    state     r?  LDTR.BASE TR.BASE gdtr idtr NEXGEN.DESCRIPTOR_CACHE
     encoding  NP 0F F3 /r  when reg < 5
 
 
 instruction WRAR  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented  when not64
-  state     w  NEXGEN.DESCRIPTOR_CACHE
 
   form SEG_GPR32
     operand   r  gpr:u32  rm
+    state     w?  ES.ATTR ES.LIMIT CS.ATTR CS.LIMIT SS.ATTR SS.LIMIT DS.ATTR DS.LIMIT FS.ATTR FS.LIMIT GS.ATTR GS.LIMIT NEXGEN.DESCRIPTOR_CACHE
     encoding  NP 0F F4 /r
 
   form SYSTEM_GPR32
     operand   r  gpr:u32  rm
+    state     w?  LDTR.ATTR LDTR.LIMIT TR.ATTR TR.LIMIT gdtr idtr NEXGEN.DESCRIPTOR_CACHE
     encoding  NP 0F F5 /r  when reg < 5
 
 
 instruction RDAR  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented  when not64
-  state     r  NEXGEN.DESCRIPTOR_CACHE
 
   form GPR32_SEG
     operand   w  gpr:u32  rm
+    state     r?  ES.ATTR ES.LIMIT CS.ATTR CS.LIMIT SS.ATTR SS.LIMIT DS.ATTR DS.LIMIT FS.ATTR FS.LIMIT GS.ATTR GS.LIMIT NEXGEN.DESCRIPTOR_CACHE
     encoding  NP 0F F6 /r
 
   form GPR32_SYSTEM
     operand   w  gpr:u32  rm
+    state     r?  LDTR.ATTR LDTR.LIMIT TR.ATTR TR.LIMIT gdtr idtr NEXGEN.DESCRIPTOR_CACHE
     encoding  NP 0F F7 /r  when reg < 5
 
 
 instruction WRSEL  category=system_register  requires=nexgen_hypercode  flags=unchanged  tags=undocumented  when not64
-  state     w  NEXGEN.DESCRIPTOR_CACHE
 
   form SEG_GPR32
     operand   r  gpr:u32  rm
+    state     w?  es cs ss ds fs gs NEXGEN.DESCRIPTOR_CACHE
     encoding  NP 0F F8 /r
 
   form SYSTEM_GPR32
     operand   r  gpr:u32  rm
+    state     w?  ldtr tr NEXGEN.DESCRIPTOR_CACHE
     encoding  NP 0F F9 /r  when reg < 5
 
 
@@ -138,7 +143,7 @@ instruction RDSEL  category=system_register  requires=nexgen_hypercode  flags=un
 
   form GPR32_SYSTEM
     operand   w  gpr:u32  rm
-    state     r  NEXGEN.DESCRIPTOR_CACHE
+    state     r?  ldtr tr NEXGEN.DESCRIPTOR_CACHE
     encoding  NP 0F FB /r  when not64 & reg < 5
 
 

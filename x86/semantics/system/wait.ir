@@ -1,0 +1,69 @@
+instruction HLT
+  wait({interrupt})
+  CPU.HALTED = 1
+end instruction
+
+instruction PAUSE
+end instruction
+
+instruction MONITOR
+  MONITOR.ADDRESS = zext(agen0%address, 64)
+  MONITOR.ARMED = 1
+  UMONITOR.ARMED = 0
+end instruction
+
+instruction MONITORX
+  MONITOR.ADDRESS = zext(agen0%address, 64)
+  MONITOR.ARMED = 1
+end instruction
+
+instruction MWAIT
+  wait({interrupt, monitor})
+  MONITOR.ARMED = 0
+end instruction
+
+instruction MWAITX
+  if (ecx[1] & ebx != 0) then
+    wait({interrupt, monitor, deadline = time_stamp() + zext(ebx, 64)})
+  else
+    wait({interrupt, monitor})
+  end if
+  MONITOR.ARMED = 0
+end instruction
+
+instruction UMONITOR
+  UMONITOR.ADDRESS = zext(agen0%address, 64)
+  UMONITOR.ARMED = 1
+  MONITOR.ARMED = 0
+end instruction
+
+instruction TPAUSE
+  bits(64) :: limit, ends
+  if (reg0[31:1] != 0) fault (general_protection, code = 0)
+  limit = zext(MSR.UMWAIT_CONTROL.MAX_TIME, 64) << 2
+  ends = cat(reg1, reg2)
+  if (limit != 0 & (time_stamp() + limit) ult ends) ends = time_stamp() + limit
+  wait({interrupt, deadline = ends})
+  CF = (limit != 0) & ((time_stamp() + limit) ult cat(reg1, reg2)) & WAIT.TSC_REACHED
+  PF = 0
+  AF = 0
+  ZF = 0
+  SF = 0
+  OF = 0
+end instruction
+
+instruction UMWAIT
+  bits(64) :: limit, ends
+  if (reg0[31:1] != 0) fault (general_protection, code = 0)
+  limit = zext(MSR.UMWAIT_CONTROL.MAX_TIME, 64) << 2
+  ends = cat(reg1, reg2)
+  if (limit != 0 & (time_stamp() + limit) ult ends) ends = time_stamp() + limit
+  wait({interrupt, monitor, deadline = ends})
+  CF = (limit != 0) & ((time_stamp() + limit) ult cat(reg1, reg2)) & UMONITOR.ARMED & WAIT.TSC_REACHED
+  PF = 0
+  AF = 0
+  ZF = 0
+  SF = 0
+  OF = 0
+  UMONITOR.ARMED = 0
+end instruction

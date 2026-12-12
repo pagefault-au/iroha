@@ -1,0 +1,1330 @@
+bits(18), parameter :: rcp14_base(64) = [
+  260119, 256148, 252296, 248558, 244929, 241405, 237981, 234652,
+  231416, 228266, 225202, 222220, 219314, 216485, 213727, 211038,
+  208417, 205859, 203364, 200929, 198551, 196229, 193960, 191743,
+  189576, 187458, 185387, 183360, 181377, 179439, 177540, 175681,
+  173860, 172077, 170330, 168618, 166940, 165295, 163682, 162101,
+  160550, 159027, 157535, 156069, 154631, 153219, 151832, 150470,
+  149133, 147819, 146528, 145260, 144012, 142787, 141582, 140397,
+  139232, 138085, 136959, 135853, 134763, 133689, 132631, 131589]
+
+bits(10), parameter :: rcp14_slope(64) = [
+  1009, 977, 949, 921, 893, 869, 843, 821, 797, 777, 755, 735, 717, 699, 681, 663,
+  647, 631, 617, 601, 587, 573, 561, 547, 535, 523, 513, 501, 491, 479, 469, 459,
+  451, 441, 433, 423, 415, 407, 399, 391, 385, 377, 369, 363, 357, 349, 343, 337,
+  331, 325, 319, 315, 309, 303, 299, 293, 289, 285, 279, 275, 271, 267, 263, 259]
+
+bits(19), parameter :: rsqrt14_base_odd(32) = [
+  520261, 512437, 504953, 497790, 490922, 484331, 478001, 471909,
+  466046, 460397, 454947, 449688, 444606, 439694, 434939, 430335,
+  425875, 421551, 417355, 413284, 409329, 405487, 401748, 398111,
+  394571, 391127, 387770, 384498, 381307, 378194, 375155, 372190]
+
+bits(10), parameter :: rsqrt14_slope_odd(32) = [
+  1001, 955, 915, 877, 841, 807, 775, 747, 719, 693, 669, 647, 625, 603, 585, 567,
+  549, 533, 517, 501, 487, 473, 461, 449, 437, 425, 415, 403, 393, 385, 375, 367]
+
+bits(19), parameter :: rsqrt14_base_even(32) = [
+  367881, 362349, 357056, 351992, 347136, 342475, 337997, 333693,
+  329545, 325551, 321697, 317977, 314385, 310910, 307549, 304295,
+  301139, 298079, 295115, 292237, 289439, 286722, 284080, 281508,
+  279006, 276569, 274195, 271882, 269625, 267425, 265276, 263178]
+
+bits(10), parameter :: rsqrt14_slope_even(32) = [
+  707, 675, 647, 619, 595, 571, 549, 527, 509, 491, 473, 457, 441, 427, 413, 401,
+  389, 377, 365, 355, 345, 335, 325, 317, 309, 301, 293, 285, 279, 271, 265, 259]
+
+bits(12), parameter :: zen_rcp_base(256) = [
+  0xffe, 0xfde, 0xfbf, 0xf9f, 0xf81, 0xf62, 0xf43, 0xf25, 0xf07, 0xee9, 0xecb, 0xeae, 0xe91, 0xe74, 0xe57, 0xe3a,
+  0xe1c, 0xe00, 0xde4, 0xdc9, 0xdad, 0xd92, 0xd77, 0xd5c, 0xd41, 0xd26, 0xd0c, 0xcf2, 0xcd8, 0xcbe, 0xca4, 0xc8b,
+  0xc70, 0xc57, 0xc3e, 0xc25, 0xc0d, 0xbf4, 0xbdc, 0xbc4, 0xbac, 0xb94, 0xb7d, 0xb65, 0xb4e, 0xb37, 0xb20, 0xb09,
+  0xaf1, 0xadb, 0xac4, 0xaae, 0xa98, 0xa82, 0xa6c, 0xa56, 0xa41, 0xa2b, 0xa16, 0xa01, 0x9ec, 0x9d7, 0x9c2, 0x9ae,
+  0x998, 0x984, 0x970, 0x95c, 0x948, 0x934, 0x920, 0x90d, 0x8f9, 0x8e6, 0x8d2, 0x8bf, 0x8ac, 0x899, 0x886, 0x874,
+  0x861, 0x84f, 0x83c, 0x82a, 0x818, 0x806, 0x7f4, 0x7e2, 0x7d0, 0x7bf, 0x7ad, 0x79c, 0x78a, 0x779, 0x768, 0x757,
+  0x745, 0x734, 0x724, 0x713, 0x702, 0x6f2, 0x6e2, 0x6d1, 0x6c1, 0x6b1, 0x6a1, 0x691, 0x681, 0x672, 0x662, 0x652,
+  0x642, 0x633, 0x623, 0x614, 0x605, 0x5f6, 0x5e7, 0x5d8, 0x5c9, 0x5ba, 0x5ac, 0x59d, 0x58f, 0x580, 0x572, 0x563,
+  0x555, 0x547, 0x538, 0x52a, 0x51d, 0x50f, 0x501, 0x4f3, 0x4e6, 0x4d8, 0x4ca, 0x4bd, 0x4b0, 0x4a2, 0x495, 0x488,
+  0x47a, 0x46d, 0x460, 0x453, 0x447, 0x43a, 0x42d, 0x420, 0x414, 0x407, 0x3fb, 0x3ee, 0x3e2, 0x3d6, 0x3c9, 0x3bd,
+  0x3b1, 0x3a5, 0x399, 0x38d, 0x381, 0x375, 0x369, 0x35e, 0x352, 0x346, 0x33b, 0x32f, 0x324, 0x318, 0x30d, 0x302,
+  0x2f6, 0x2eb, 0x2e0, 0x2d5, 0x2ca, 0x2bf, 0x2b4, 0x2a9, 0x29e, 0x293, 0x288, 0x27e, 0x273, 0x269, 0x25e, 0x253,
+  0x248, 0x23e, 0x234, 0x229, 0x21f, 0x215, 0x20b, 0x201, 0x1f6, 0x1ec, 0x1e2, 0x1d8, 0x1cf, 0x1c5, 0x1bb, 0x1b1,
+  0x1a7, 0x19e, 0x194, 0x18a, 0x181, 0x177, 0x16e, 0x164, 0x15b, 0x151, 0x148, 0x13f, 0x136, 0x12c, 0x123, 0x11a,
+  0x110, 0x107, 0x0fe, 0x0f5, 0x0ec, 0x0e3, 0x0db, 0x0d2, 0x0c9, 0x0c0, 0x0b7, 0x0af, 0x0a6, 0x09d, 0x095, 0x08c,
+  0x084, 0x07b, 0x073, 0x06a, 0x062, 0x05a, 0x051, 0x049, 0x041, 0x039, 0x030, 0x028, 0x020, 0x018, 0x010, 0x008]
+
+bits(5), parameter :: zen_rcp_offset(256) = [
+  0, 2, 3, 5, 7, 9, 11, 13, 15, 17, 18, 20, 22, 24, 26, 28,
+  0, 1, 3, 5, 6, 8, 10, 11, 13, 15, 16, 18, 20, 21, 23, 25,
+  0, 1, 3, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22,
+  0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20,
+  0, 1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 15, 17, 18,
+  0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17,
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  0, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+  0, 1, 2, 2, 3, 4, 5, 6, 7, 8, 8, 9, 10, 11, 12, 13,
+  0, 1, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9, 9, 10, 11, 12,
+  0, 1, 2, 2, 3, 4, 4, 5, 6, 7, 7, 8, 9, 10, 10, 11,
+  0, 1, 1, 2, 3, 3, 4, 5, 5, 6, 7, 7, 8, 9, 9, 10,
+  0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 7, 7, 8, 8, 9,
+  0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6, 7, 8, 8, 9,
+  0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6, 7, 7, 8,
+  0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8]
+
+bits(12), parameter :: zen_rsqrt_even_base(256) = [
+  0xfff, 0xfef, 0xfdf, 0xfd0, 0xfc0, 0xfb0, 0xfa1, 0xf92, 0xf82, 0xf73, 0xf64, 0xf55, 0xf46, 0xf37, 0xf28, 0xf1a,
+  0xf0b, 0xefc, 0xeee, 0xedf, 0xed1, 0xec3, 0xeb5, 0xea7, 0xe99, 0xe8b, 0xe7d, 0xe6f, 0xe61, 0xe54, 0xe46, 0xe39,
+  0xe2b, 0xe1e, 0xe10, 0xe03, 0xdf6, 0xde9, 0xddc, 0xdcf, 0xdc2, 0xdb5, 0xda9, 0xd9c, 0xd8f, 0xd83, 0xd76, 0xd6a,
+  0xd5d, 0xd51, 0xd44, 0xd38, 0xd2c, 0xd20, 0xd14, 0xd08, 0xcfc, 0xcf0, 0xce5, 0xcd9, 0xccd, 0xcc2, 0xcb6, 0xcab,
+  0xc9e, 0xc93, 0xc88, 0xc7c, 0xc71, 0xc66, 0xc5b, 0xc50, 0xc45, 0xc3a, 0xc2f, 0xc24, 0xc19, 0xc0e, 0xc04, 0xbf9,
+  0xbee, 0xbe4, 0xbd9, 0xbcf, 0xbc4, 0xbba, 0xbaf, 0xba5, 0xb9b, 0xb91, 0xb86, 0xb7c, 0xb72, 0xb68, 0xb5e, 0xb54,
+  0xb4a, 0xb40, 0xb36, 0xb2c, 0xb22, 0xb19, 0xb0f, 0xb05, 0xafc, 0xaf2, 0xae9, 0xadf, 0xad6, 0xacc, 0xac3, 0xaba,
+  0xab0, 0xaa7, 0xa9e, 0xa94, 0xa8b, 0xa82, 0xa79, 0xa70, 0xa67, 0xa5e, 0xa55, 0xa4c, 0xa43, 0xa3b, 0xa32, 0xa29,
+  0xa21, 0xa18, 0xa0f, 0xa07, 0x9fe, 0x9f6, 0x9ed, 0x9e5, 0x9dc, 0x9d4, 0x9cb, 0x9c3, 0x9bb, 0x9b2, 0x9aa, 0x9a2,
+  0x999, 0x991, 0x989, 0x981, 0x979, 0x971, 0x969, 0x961, 0x959, 0x951, 0x949, 0x941, 0x939, 0x932, 0x92a, 0x922,
+  0x91a, 0x912, 0x90b, 0x903, 0x8fb, 0x8f4, 0x8ec, 0x8e5, 0x8dd, 0x8d6, 0x8ce, 0x8c7, 0x8bf, 0x8b8, 0x8b1, 0x8a9,
+  0x8a2, 0x89b, 0x894, 0x88d, 0x885, 0x87e, 0x877, 0x870, 0x869, 0x862, 0x85b, 0x854, 0x84d, 0x846, 0x83f, 0x838,
+  0x830, 0x829, 0x822, 0x81c, 0x815, 0x80e, 0x807, 0x800, 0x7fa, 0x7f3, 0x7ec, 0x7e6, 0x7df, 0x7d8, 0x7d2, 0x7cb,
+  0x7c5, 0x7be, 0x7b8, 0x7b1, 0x7ab, 0x7a4, 0x79e, 0x797, 0x791, 0x78b, 0x784, 0x77e, 0x778, 0x771, 0x76b, 0x765,
+  0x75e, 0x758, 0x752, 0x74c, 0x746, 0x740, 0x73a, 0x733, 0x72d, 0x727, 0x721, 0x71b, 0x715, 0x70f, 0x709, 0x703,
+  0x6fd, 0x6f7, 0x6f1, 0x6eb, 0x6e5, 0x6e0, 0x6da, 0x6d4, 0x6ce, 0x6c8, 0x6c3, 0x6bd, 0x6b7, 0x6b1, 0x6ac, 0x6a6]
+
+bits(5), parameter :: zen_rsqrt_even_offset(256) = [
+  0, 1, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 13, 14,
+  0, 1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 12, 13,
+  0, 1, 2, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 11, 12,
+  0, 1, 2, 2, 3, 4, 4, 5, 6, 7, 7, 8, 9, 10, 10, 11,
+  0, 0, 1, 2, 2, 3, 4, 5, 5, 6, 7, 7, 8, 9, 9, 10,
+  0, 1, 1, 2, 3, 3, 4, 5, 5, 6, 6, 7, 8, 8, 9, 10,
+  0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 8, 8, 9,
+  0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6, 7, 8, 8,
+  0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8,
+  0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7,
+  0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+  0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 7,
+  0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6,
+  0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 5, 5, 5, 6,
+  0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5, 6,
+  0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5]
+
+bits(12), parameter :: zen_rsqrt_odd_base(256) = [
+  0x6a0, 0x695, 0x68a, 0x67e, 0x673, 0x669, 0x65e, 0x653, 0x648, 0x63d, 0x633, 0x628, 0x61d, 0x613, 0x608, 0x5fe,
+  0x5f3, 0x5e9, 0x5df, 0x5d4, 0x5ca, 0x5c0, 0x5b6, 0x5ac, 0x5a2, 0x599, 0x58f, 0x585, 0x57b, 0x572, 0x568, 0x55f,
+  0x555, 0x54b, 0x542, 0x539, 0x52f, 0x526, 0x51d, 0x514, 0x50b, 0x502, 0x4f9, 0x4f0, 0x4e7, 0x4de, 0x4d5, 0x4cc,
+  0x4c3, 0x4bb, 0x4b2, 0x4a9, 0x4a1, 0x498, 0x490, 0x487, 0x47f, 0x477, 0x46e, 0x466, 0x45e, 0x455, 0x44d, 0x445,
+  0x43d, 0x435, 0x42d, 0x425, 0x41d, 0x415, 0x40d, 0x405, 0x3fd, 0x3f5, 0x3ee, 0x3e6, 0x3de, 0x3d7, 0x3cf, 0x3c8,
+  0x3c0, 0x3b9, 0x3b1, 0x3aa, 0x3a2, 0x39b, 0x394, 0x38c, 0x385, 0x37e, 0x377, 0x36f, 0x368, 0x361, 0x35a, 0x353,
+  0x34c, 0x345, 0x33e, 0x337, 0x330, 0x329, 0x322, 0x31b, 0x315, 0x30e, 0x307, 0x300, 0x2fa, 0x2f3, 0x2ec, 0x2e6,
+  0x2df, 0x2d9, 0x2d2, 0x2cc, 0x2c5, 0x2bf, 0x2b8, 0x2b2, 0x2ac, 0x2a5, 0x29f, 0x299, 0x292, 0x28c, 0x286, 0x280,
+  0x279, 0x273, 0x26d, 0x267, 0x261, 0x25b, 0x255, 0x24f, 0x249, 0x243, 0x23d, 0x237, 0x231, 0x22b, 0x225, 0x220,
+  0x21a, 0x214, 0x20e, 0x209, 0x203, 0x1fd, 0x1f7, 0x1f2, 0x1ec, 0x1e7, 0x1e1, 0x1db, 0x1d6, 0x1d0, 0x1cb, 0x1c5,
+  0x1c0, 0x1bb, 0x1b5, 0x1b0, 0x1aa, 0x1a5, 0x1a0, 0x19a, 0x195, 0x190, 0x18a, 0x185, 0x180, 0x17b, 0x176, 0x170,
+  0x16b, 0x166, 0x161, 0x15c, 0x157, 0x152, 0x14d, 0x148, 0x143, 0x13e, 0x139, 0x134, 0x12f, 0x12a, 0x125, 0x120,
+  0x11a, 0x116, 0x111, 0x10c, 0x107, 0x102, 0x0fd, 0x0f9, 0x0f4, 0x0ef, 0x0ea, 0x0e6, 0x0e1, 0x0dc, 0x0d8, 0x0d3,
+  0x0ce, 0x0ca, 0x0c5, 0x0c1, 0x0bc, 0x0b7, 0x0b3, 0x0ae, 0x0aa, 0x0a5, 0x0a1, 0x09c, 0x098, 0x093, 0x08f, 0x08b,
+  0x086, 0x082, 0x07d, 0x079, 0x075, 0x070, 0x06c, 0x068, 0x063, 0x05f, 0x05b, 0x057, 0x052, 0x04e, 0x04a, 0x046,
+  0x041, 0x03d, 0x039, 0x035, 0x031, 0x02d, 0x029, 0x024, 0x020, 0x01c, 0x018, 0x014, 0x010, 0x00c, 0x008, 0x004]
+
+bits(5), parameter :: zen_rsqrt_odd_offset(256) = [
+  0, 1, 1, 2, 3, 3, 4, 5, 5, 6, 7, 7, 8, 9, 9, 10,
+  0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 7, 7, 8, 9, 9,
+  0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7, 8, 8,
+  0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8,
+  0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7,
+  0, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 7,
+  0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6,
+  0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 5, 5, 6, 6,
+  0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5,
+  0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5,
+  0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5,
+  0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5,
+  0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4,
+  0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4,
+  0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4,
+  0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4]
+
+bits(76), parameter :: er28_rcp(256) = [
+  0x1fffffff0_300009_3fa0, 0x1fe01fdf1_301fd9_3ee4, 0x1fc07f00f_303f4b_3e28, 0x1fa11ca90_305e5f_3d73,
+  0x1f81f81e9_307d18_3cbe, 0x1f6310abb_309b77_3c0b, 0x1f44659d5_30b97d_3b5b, 0x1f25f6434_30d72b_3ab0,
+  0x1f07c1efa_30f483_3a07, 0x1ee9c7f77_311186_3961, 0x1ecc07b22_312e36_38bb, 0x1eae8079e_314a93_381a,
+  0x1e9131ab1_31669f_377b, 0x1e741aa4c_31825c_36da, 0x1e573ac83_319dc9_3641, 0x1e3a91790_31b8e9_35a8,
+  0x1e1e1e1d4_31d3bd_350f, 0x1e01e01d3_31ee45_347b, 0x1de5d6e32_320883_33e8, 0x1dca01dc0_322277_335b,
+  0x1dae6075f_323c24_32cc, 0x1d92f2225_32558a_323e, 0x1d77b6543_326ea9_31b6, 0x1d5cac7fc_328784_312c,
+  0x1d41d41cb_32a01a_30a8, 0x1d272ca33_32b86e_3022, 0x1d0cb58ed_32d07f_2fa0, 0x1cf26e5bb_32e84f_2f20,
+  0x1cd856884_32ffdf_2ea1, 0x1cbe6d959_33172f_2e25, 0x1ca4b304b_332e41_2daa, 0x1c8b265a4_334516_2d2d,
+  0x1c71c71bc_335bad_2cb8, 0x1c5894d06_337209_2c40, 0x1c3f8f014_338829_2bcd, 0x1c26b538b_339e0f_2b5b,
+  0x1c0e07030_33b3bc_2ae8, 0x1bf583ee1_33c930_2a78, 0x1bdd2b891_33de6c_2a0a, 0x1bc4fd64e_33f371_299d,
+  0x1bacf9144_34083f_2933, 0x1b951e2a8_341cd8_28c8, 0x1b7d6c3d4_34313c_285e, 0x1b65e2e36_34456b_27f8,
+  0x1b4e81b46_345967_2792, 0x1b37484a5_346d30_272d, 0x1b20363fd_3480c7_26c9, 0x1b094b314_34942c_2668,
+  0x1af286bc2_34a760_2608, 0x1adbe87f2_34ba64_25a8, 0x1ac5701a7_34cd38_254b, 0x1aaf1d2f0_34dfdd_24f0,
+  0x1a98ef602_34f254_2493, 0x1a82e650d_35049d_2439, 0x1a6d01a66_3516b9_23df, 0x1a574106d_3528a8_2388,
+  0x1a41a419d_353a6b_2331, 0x1a2c2a876_354c03_22d9, 0x1a16d3f8f_355d70_2283, 0x1a01a0198_356eb2_2230,
+  0x19ec8e94c_357fca_21de, 0x19d79f16f_3590b9_218d, 0x19c2d14e6_35a17f_213d, 0x19ae24e9f_35b21d_20ec,
+  0x199999991_35c293_209e, 0x19852f0d1_35d2e2_204f, 0x1970e4f79_35e30a_2001, 0x195cbb0b9_35f30b_1fb7,
+  0x1948b0fc6_3602e7_1f6b, 0x1934c67f3_36129d_1f22, 0x1920fb497_36222e_1eda, 0x190d4f119_36319b_1e91,
+  0x18f9c18f6_3640e3_1e4c, 0x18e6527a8_365009_1e02, 0x18d3018cd_365f0a_1dc0, 0x18bfce805_366de9_1d7b,
+  0x18acb90ef_367ca6_1d37, 0x1899c0f59_368b41_1cf3, 0x1886e5f03_3699ba_1cb2, 0x187427bc6_36a812_1c71,
+  0x18618617f_36b64a_1c2e, 0x184f00c21_36c461_1bee, 0x183c977a6_36d258_1baf, 0x182a4a017_36e02f_1b72,
+  0x18181817c_36ede8_1b32, 0x1806017ff_36fb81_1af7, 0x17f405fcb_3708fc_1aba, 0x17e22550f_371659_1a7e,
+  0x17d05f411_372398_1a43, 0x17beb391d_3730b9_1a0b, 0x17ad22089_373dbe_19cf, 0x179baa6b5_374aa6_1995,
+  0x178a4c813_375771_195d, 0x177908115_376420_1926, 0x1767dce3e_3770b3_18f1, 0x1756cac1b_377d2b_18ba,
+  0x1745d1741_378988_1883, 0x1734f0c4f_3795ca_184d, 0x1724287ef_37a1f1_181a, 0x1713786d5_37adfe_17e6,
+  0x1702e05bc_37b9f1_17b3, 0x16f26016a_37c5ca_1782, 0x16e1f76af_37d18a_1750, 0x16d1a6262_37dd31_171e,
+  0x16c16c168_37e8bf_16ed, 0x16b1490a7_37f435_16ba, 0x16a13cd14_37ff92_168b, 0x1691473a6_380ad7_165d,
+  0x168168164_381605_162c, 0x16719f35b_38211b_15fe, 0x1661ec6a0_382c1a_15cf, 0x16524f84e_383702_15a1,
+  0x1642c858c_3841d3_1574, 0x163356b85_384c8d_154a, 0x1623fa76b_385732_151b, 0x1614b3680_3861c0_14f1,
+  0x160581600_386c39_14c5, 0x15f66433e_38769c_149a, 0x15e75bb8b_3880e9_1473, 0x15d867c3c_388b22_1448,
+  0x15c9882b6_389546_141e, 0x15babcc63_389f55_13f6, 0x15ac056ad_38a950_13cd, 0x159d61f0d_38b337_13a4,
+  0x158ed2307_38bd09_137e, 0x158056011_38c6c8_1357, 0x1571ed3c4_38d073_1331, 0x156397ba7_38da0b_130a,
+  0x155555551_38e390_12e4, 0x154725e68_38ed02_12bd, 0x15390948c_38f661_1298, 0x152aff56a_38ffad_1275,
+  0x151d07ead_3908e7_1251, 0x150f22e0d_39120f_122d, 0x15015014f_391b25_1208, 0x14f38f62d_392429_11e5,
+  0x14e5e0a6f_392d1c_11c0, 0x14d843bee_3935fc_11a1, 0x14cab886e_393ecc_117e, 0x14bd3edd7_39478b_115a,
+  0x14afd6a03_395038_113b, 0x14a27fad6_3958d5_1119, 0x149539e3c_396161_10f9, 0x14880521e_3969dd_10d8,
+  0x147ae1478_397249_10b6, 0x146dce343_397aa4_1098, 0x1460cbc7c_3982f0_1076, 0x1453d9e2a_398b2b_105a,
+  0x1446f8656_399357_103b, 0x143a27308_399b74_101b, 0x142d6625a_39a381_0ffe, 0x1420b5265_39ab7f_0fe0,
+  0x14141413d_39b36f_0fbf, 0x140782d0e_39bb4f_0fa2, 0x13fb013f7_39c320_0f87, 0x13ee8f429_39cae3_0f69,
+  0x13e22cbce_39d297_0f4e, 0x13d5d9917_39da3e_0f2e, 0x13c995a44_39e1d6_0f12, 0x13bd60d8f_39e95f_0efa,
+  0x13b13b13b_39f0db_0ede, 0x13a524384_39f84a_0ec0, 0x13991c2c1_39ffaa_0ea7, 0x138d22d34_3a06fd_0e8d,
+  0x138138136_3a0e43_0e71, 0x13755bd19_3a157c_0e55, 0x13698df3b_3a1ca7_0e3c, 0x135dce5f6_3a23c5_0e24,
+  0x13521cfaf_3a2ad7_0e08, 0x134679acf_3a31db_0df1, 0x133ae45b3_3a38d3_0dd9, 0x132f5ced4_3a3fbf_0dbe,
+  0x1323e34a1_3a469e_0da6, 0x13187758c_3a4d71_0d8d, 0x130d19010_3a5438_0d74, 0x1301c82ac_3a5af2_0d5e,
+  0x12f684bd8_3a61a1_0d45, 0x12eb4ea1d_3a6844_0d2d, 0x12e025c02_3a6edb_0d16, 0x12d50a013_3a7566_0d01,
+  0x12c9fb4d8_3a7be6_0cea, 0x12bef98e3_3a825b_0cd2, 0x12b404ad0_3a88c4_0cbc, 0x12a91c92f_3a8f22_0ca6,
+  0x129e4129d_3a9575_0c90, 0x1293725ba_3a9bbd_0c7a, 0x1288b0125_3aa1fa_0c65, 0x127dfa38a_3aa82c_0c50,
+  0x127350b86_3aae54_0c39, 0x1268b37cb_3ab471_0c24, 0x125e22705_3aba83_0c11, 0x12539d7e7_3ac08b_0bfc,
+  0x124924922_3ac689_0be6, 0x123eb7972_3acc7c_0bd3, 0x12345678c_3ad265_0bc0, 0x122a01228_3ad845_0ba9,
+  0x121fb780f_3ade1a_0b97, 0x121579802_3ae3e5_0b85, 0x120b470c3_3ae9a7_0b70, 0x12012011e_3aef5f_0b5c,
+  0x11f7047da_3af50d_0b4a, 0x11ecf43c6_3afab2_0b36, 0x11e2ef3b4_3b004d_0b24, 0x11d8f5672_3b05df_0b11,
+  0x11cf06ad8_3b0b68_0afd, 0x11c522fbf_3b10e7_0aed, 0x11bb4a402_3b165d_0adc, 0x11b17c67c_3b1bcb_0ac7,
+  0x11a7b9610_3b212f_0ab6, 0x119e0119b_3b268a_0aa6, 0x119453807_3b2bdd_0a93, 0x118ab083b_3b3126_0a84,
+  0x118118115_3b3668_0a70, 0x11778a18f_3b3ba0_0a61, 0x116e06892_3b40d0_0a50, 0x11648d50e_3b45f8_0a3d,
+  0x115b1e5f7_3b4b17_0a2d, 0x1151b9a3f_3b502e_0a1c, 0x11485f0df_3b553c_0a0f, 0x113f0e8d2_3b5a43_09fc,
+  0x1135c8112_3b5f41_09ee, 0x112c8b89c_3b6438_09db, 0x112358e74_3b6926_09cd, 0x111a3019c_3b6e0c_09bf,
+  0x111111111_3b72eb_09ae, 0x1107fbbe0_3b77c2_099e, 0x10fef010e_3b7c91_0990, 0x10f5edfa9_3b8159_097f,
+  0x10ecf56bb_3b8619_0970, 0x10e406559_3b8ad1_0962, 0x10db20a86_3b8f82_0954, 0x10d244562_3b942c_0943,
+  0x10c9714fa_3b98ce_0936, 0x10c0a7866_3b9d69_0928, 0x10b7e6ec1_3ba1fd_0918, 0x10af2f722_3ba689_090d,
+  0x10a6810a5_3bab0f_08fd, 0x109ddba6b_3baf8d_08f1, 0x10953f38f_3bb405_08e1, 0x108cabb35_3bb876_08d2,
+  0x108421085_3bbcdf_08c7, 0x107b9f29d_3bc142_08b9, 0x1073260a3_3bc59e_08ad, 0x106ab59c6_3bc9f4_089d,
+  0x10624dd2d_3bce43_088f, 0x1059eea06_3bd28b_0883, 0x105197f7b_3bd6cd_0875, 0x104949cbf_3bdb08_0869,
+  0x104104101_3bdf3d_085b, 0x1038c6b78_3be36b_084f, 0x103091b51_3be793_0843, 0x102864fc6_3bebb5_0835,
+  0x10204080f_3befd0_082b, 0x101824364_3bf3e5_0820, 0x1010100fe_3bf7f5_0810, 0x10080401e_3bfbfe_0805]
+
+bits(76), parameter :: er28_rsqrt(512) = [
+  0x16a09e665_3a57da_10e5, 0x1695568c3_3a604c_10ba, 0x168a1f809_3a68a9_108f, 0x167ef919c_3a70f1_1067,
+  0x1673e32eb_3a7925_103d, 0x1668dd972_3a8144_1018, 0x165de82ad_3a8950_0ff0, 0x165302c27_3a9148_0fcb,
+  0x16482d379_3a992d_0fa4, 0x163d67634_3aa0ff_0f7e, 0x1632b1200_3aa8be_0f59, 0x16280a483_3ab06b_0f33,
+  0x161d72b76_3ab805_0f10, 0x1612ea48e_3abf8d_0eed, 0x160870d8f_3ac703_0ecb, 0x15fe0643f_3ace68_0ea7,
+  0x15f3aa672_3ad5bb_0e86, 0x15e95d1fa_3adcfe_0e61, 0x15df1e4bb_3ae42f_0e40, 0x15d4edc9b_3aeb4f_0e21,
+  0x15cacb77d_3af25f_0e01, 0x15c0b735f_3af95f_0ddf, 0x15b6b0e32_3b004f_0dbe, 0x15acb8601_3b072e_0da1,
+  0x15a2cd8c7_3b0dfe_0d82, 0x1598f0492_3b14bf_0d62, 0x158f2077e_3b1b70_0d44, 0x15855df9a_3b2212_0d27,
+  0x157ba8b0d_3b28a5_0d0a, 0x1572007f6_3b2f2a_0cea, 0x156865485_3b359f_0cd1, 0x155ed6ee7_3b3c07_0cb2,
+  0x155555552_3b4260_0c97, 0x154be0605_3b48ab_0c7c, 0x154277f3e_3b4ee9_0c5d, 0x15391bf44_3b5518_0c45,
+  0x152fcc467_3b5b3a_0c2a, 0x152688cf2_3b614f_0c0e, 0x151d5173e_3b6756_0bf6, 0x1514261a7_3b6d51_0bd9,
+  0x150b06a8f_3b733e_0bc1, 0x1501f3054_3b791f_0ba7, 0x14f8eb168_3b7ef3_0b8e, 0x14efeec37_3b84ba_0b78,
+  0x14e6fdf30_3b8a76_0b5d, 0x14de188d3_3b9025_0b45, 0x14d53e796_3b95c8_0b2e, 0x14cc6f9ff_3b9b5f_0b17,
+  0x14c3abe93_3ba0ea_0b01, 0x14baf33d8_3ba66a_0ae9, 0x14b24585c_3babde_0ad4, 0x14a9a2ab6_3bb147_0abd,
+  0x14a10a97b_3bb6a5_0aa5, 0x14987d340_3bbbf8_0a8e, 0x148ffa6ac_3bc13f_0a7b, 0x14878225f_3bc67c_0a64,
+  0x147f144fd_3bcbae_0a4f, 0x1476b0d31_3bd0d5_0a3c, 0x146e579aa_3bd5f2_0a27, 0x14660891c_3bdb05_0a10,
+  0x145dc3a3b_3be00d_09fd, 0x145588bc1_3be50b_09e9, 0x144d57c66_3be9ff_09d6, 0x144530aef_3beeea_09bf,
+  0x143d13621_3bf3ca_09ad, 0x1434ffcc4_3bf8a0_099c, 0x142cf5d9f_3bfd6d_0989, 0x1424f5782_3c0231_0974,
+  0x141cfe93d_3c06eb_0962, 0x1415111a9_3c0b9c_094e, 0x140d2cf99_3c1043_093f, 0x1405521ea_3c14e2_092b,
+  0x13fd8077c_3c1977_091b, 0x13f5b7f30_3c1e04_0907, 0x13edf87e6_3c2288_08f5, 0x13e64208a_3c2703_08e4,
+  0x13de94808_3c2b75_08d4, 0x13d6efd45_3c2fdf_08c3, 0x13cf53f39_3c3440_08b4, 0x13c7c0cd8_3c3899_08a3,
+  0x13c03650e_3c3cea_0892, 0x13b8b46da_3c4133_0880, 0x13b13b13b_3c4573_0872, 0x13a9ca327_3c49ac_0860,
+  0x13a261ba8_3c4ddc_0852, 0x139b019b7_3c5205_0841, 0x1393a9c5e_3c5626_0832, 0x138c5a2ab_3c5a3f_0823,
+  0x138512ba0_3c5e51_0812, 0x137dd364f_3c625b_0804, 0x13769c1cb_3c665d_07f7, 0x136f6cd21_3c6a58_07e9,
+  0x136845766_3c6e4c_07da, 0x136125fb2_3c7239_07ca, 0x135a0e51f_3c761e_07be, 0x1352fe6ca_3c79fd_07ad,
+  0x134bf63d0_3c7dd4_07a0, 0x1344f5b50_3c81a4_0794, 0x133dfcc6b_3c856e_0784, 0x13370b64c_3c8930_0779,
+  0x133021813_3c8cec_076b, 0x13293f0ea_3c90a1_075f, 0x132263ffe_3c9450_0750, 0x131b9047c_3c97f8_0743,
+  0x1314c3d90_3c9b9a_0734, 0x130dfea70_3c9f35_0728, 0x130740a50_3ca2c9_071e, 0x130089c5c_3ca658_070f,
+  0x12f9d9fd5_3ca9e0_0703, 0x12f3313ed_3cad62_06f7, 0x12ec8f7e3_3cb0de_06eb, 0x12e5f4af7_3cb453_06e1,
+  0x12df60c5f_3cb7c3_06d4, 0x12d8d3b5e_3cbb2d_06c8, 0x12d24d73a_3cbe91_06bc, 0x12cbcdf37_3cc1ef_06b0,
+  0x12c555298_3cc547_06a6, 0x12bee30a4_3cc89a_0699, 0x12b8778a7_3ccbe7_068d, 0x12b2129ec_3ccf2e_0683,
+  0x12abb43c2_3cd26f_067a, 0x12a55c56d_3cd5ac_066c, 0x129f0ae4c_3cd8e2_0664, 0x1298bfda6_3cdc13_0659,
+  0x12927b2ce_3cdf3f_064e, 0x128c3cd1b_3ce266_0642, 0x128604bea_3ce587_0638, 0x127fd2e8a_3ce8a3_062e,
+  0x1279a7458_3cebba_0623, 0x127381caf_3ceecc_0618, 0x126d626ef_3cf1d8_0610, 0x12674926c_3cf4e0_0605,
+  0x126135e93_3cf7e2_05fd, 0x125b28ab8_3cfae0_05f2, 0x125521645_3cfdd9_05e7, 0x124f2009c_3d00cd_05dd,
+  0x124924923_3d03bc_05d4, 0x12432ef41_3d06a6_05cb, 0x123d3f258_3d098c_05c1, 0x1237551dd_3d0c6c_05ba,
+  0x123170d2a_3d0f49_05af, 0x122b923bc_3d1220_05a8, 0x1225b94f6_3d14f3_059e, 0x121fe6046_3d17c2_0593,
+  0x121a1851e_3d1a8c_058b, 0x1214502f6_3d1d51_0584, 0x120e8d932_3d2013_0578, 0x1208d0752_3d22cf_0573,
+  0x120318cc5_3d2588_0568, 0x11fd66903_3d283c_0560, 0x11f7b9b82_3d2aec_0557, 0x11f2123b8_3d2d98_054e,
+  0x11ec70125_3d303f_0548, 0x11e6d333f_3d32e2_0540, 0x11e13b97c_3d3582_0535, 0x11dba9363_3d381d_052e,
+  0x11d61c070_3d3ab4_0526, 0x11d094020_3d3d47_051e, 0x11cb111f0_3d3fd6_0517, 0x11c593566_3d4261_0510,
+  0x11c01aa02_3d44e9_0505, 0x11baa6f4a_3d476c_04ff, 0x11b5384c3_3d49eb_04f9, 0x11afce9e9_3d4c67_04f1,
+  0x11aa69e4f_3d4edf_04e9, 0x11a50a177_3d5153_04e2, 0x119faf2e5_3d53c4_04d9, 0x119a59229_3d5631_04d1,
+  0x119507ece_3d589a_04ca, 0x118fbb85b_3d5aff_04c5, 0x118a73e61_3d5d61_04bd, 0x11853106a_3d5fbf_04b7,
+  0x117ff2e02_3d621a_04af, 0x117ab96ba_3d6471_04aa, 0x117584a26_3d66c5_04a2, 0x1170547d3_3d6916_0498,
+  0x116b28f54_3d6b63_0491, 0x11660203c_3d6dac_048d, 0x1160dfa23_3d6ff2_0486, 0x115bc1c94_3d7235_0480,
+  0x1156a872e_3d7474_047a, 0x11519397b_3d76b1_0471, 0x114c83320_3d78ea_046a, 0x1147773b1_3d7b1f_0466,
+  0x11426fabf_3d7d52_045e, 0x113d6c7ec_3d7f81_0459, 0x11386dad2_3d81ad_0453, 0x113373306_3d83d6_044d,
+  0x112e7d02c_3d85fc_0446, 0x11298b1db_3d881f_043f, 0x11249d7b1_3d8a3f_0438, 0x111fb4151_3d8c5b_0435,
+  0x111acee57_3d8e75_042d, 0x1115ede5f_3d908c_0427, 0x111111113_3d929f_0423, 0x110c3860b_3d94b0_041c,
+  0x110763cec_3d96be_0416, 0x11029355b_3d98c9_0410, 0x10fdc6ef9_3d9ad1_040b, 0x10f8fe96f_3d9cd6_0406,
+  0x10f43a45b_3d9ed9_03fe, 0x10ef79f6b_3da0d8_03fa, 0x10eabda3c_3da2d5_03f4, 0x10e605479_3da4cf_03ef,
+  0x10e150dcf_3da6c6_03ea, 0x10dca05dd_3da8bb_03e3, 0x10d7f3c51_3daaad_03dd, 0x10d34b0d7_3dac9c_03d8,
+  0x10cea6315_3dae88_03d5, 0x10ca052b8_3db072_03cf, 0x10c567f6f_3db259_03ca, 0x10c0ce8df_3db43e_03c3,
+  0x10bc38eb8_3db620_03bf, 0x10b7a70aa_3db7ff_03bb, 0x10b318e61_3db9dc_03b5, 0x10ae8e788_3dbbb7_03ae,
+  0x10aa07bd9_3dbd8e_03ac, 0x10a584af7_3dbf64_03a5, 0x10a10549c_3dc137_03a0, 0x109c89876_3dc307_039c,
+  0x109811636_3dc4d5_0397, 0x10939cd8d_3dc6a1_0391, 0x108f2be31_3dc86a_038d, 0x108abe7d5_3dca31_0387,
+  0x108654a2c_3dcbf5_0384, 0x1081ee4ed_3dcdb7_037f, 0x107d8b7c5_3dcf77_037a, 0x10792c272_3dd134_0377,
+  0x1074d04a7_3dd2ef_0373, 0x107077e1f_3dd4a8_036d, 0x106c22e87_3dd65f_0367, 0x1067d15a0_3dd813_0364,
+  0x10638331f_3dd9c5_0360, 0x105f386bd_3ddb75_035b, 0x105af1033_3ddd23_0355, 0x1056acf3c_3ddece_0353,
+  0x10526c391_3de077_0350, 0x104e2ecef_3de21e_034c, 0x1049f4b0c_3de3c3_0348, 0x1045bddaa_3de566_0343,
+  0x10418a480_3de707_033e, 0x103d59f4f_3de8a6_0338, 0x10392cdd0_3dea42_0337, 0x103502fc4_3debdd_0331,
+  0x1030dc4ec_3ded75_032e, 0x102cb8cfd_3def0c_0328, 0x1028987be_3df0a0_0326, 0x10247b4ec_3df233_0320,
+  0x102061447_3df3c3_031d, 0x101c4a58d_3df552_0317, 0x101836886_3df6de_0315, 0x101425cee_3df868_0313,
+  0x101018286_3df9f1_030d, 0x100c0d90e_3dfb78_0309, 0x100806052_3dfcfc_0307, 0x10040180a_3dfe7f_0303,
+  0x1fffffffb_380003_17e1, 0x1ff00bf5b_380bf4_17a6, 0x1fe02fb02_3817c7_176e, 0x1fd06af46_38237e_1731,
+  0x1fc0bd885_382f17_16fa, 0x1fb12732b_383a94_16c2, 0x1fa1a7bb0_3845f5_168b, 0x1f923ee9f_38513a_1655,
+  0x1f82ec87c_385c64_1620, 0x1f73b05f1_386773_15eb, 0x1f648a39f_387268_15b4, 0x1f5579e37_387d42_1582,
+  0x1f467f27c_388803_154c, 0x1f3799d36_3892a9_151d, 0x1f28c9b32_389d37_14ea, 0x1f1a0e957_38a7ac_14b7,
+  0x1f0b68489_38b208_1487, 0x1efcd69b9_38bc4c_1457, 0x1eee595e7_38c678_1427, 0x1edff0618_38d08c_13f9,
+  0x1ed19b75a_38da89_13cb, 0x1ec35a6c8_38e46f_139d, 0x1eb52d187_38ee3e_1370, 0x1ea7134c2_38f7f6_1346,
+  0x1e990cda9_390199_1318, 0x1e8b19983_390b25_12ee, 0x1e7d3958e_39149c_12c3, 0x1e6f6bf1d_391dfd_129b,
+  0x1e61b138b_39274a_126e, 0x1e5409035_393081_1247, 0x1e4673286_3939a4_121d, 0x1e38ef7e8_3942b3_11f3,
+  0x1e2b7dddd_394bad_11cd, 0x1e1e1e1dd_395494_11a4, 0x1e10d0177_395d66_1181, 0x1e0393a38_396626_1158,
+  0x1df6689b6_396ed2_1134, 0x1de94ed8e_39776c_110c, 0x1ddc4636f_397ff2_10ea, 0x1dcf4e8f6_398867_10c3,
+  0x1dc267be5_3990c9_109f, 0x1db5919f4_399919_107b, 0x1da8cc0e3_39a157_1058, 0x1d9c16e7b_39a983_1037,
+  0x1d8f7208e_39b19e_1014, 0x1d82dd4e8_39b9a8_0ff2, 0x1d7658970_39c1a1_0fcf, 0x1d69e3c04_39c989_0fae,
+  0x1d5d7ea90_39d160_0f8e, 0x1d51292fe_39d927_0f6d, 0x1d44e3342_39e0de_0f4c, 0x1d38ac95b_39e884_0f2f,
+  0x1d2c8534c_39f01b_0f0e, 0x1d206cf16_39f7a2_0eef, 0x1d1463aca_39ff19_0ed2, 0x1d0869473_3a0682_0eb0,
+  0x1cfc7da2f_3a0ddb_0e92, 0x1cf0a0a1b_3a1524_0e78, 0x1ce4d2253_3a1c60_0e57, 0x1cd912107_3a238c_0e3b,
+  0x1ccd6045c_3a2aaa_0e1e, 0x1cc1bca8b_3a31b9_0e04, 0x1cb6271c4_3a38bb_0de5, 0x1caa9f848_3a3fae_0dcb,
+  0x1c9f25c59_3a4693_0db1, 0x1c93b9c3b_3a4d6b_0d94, 0x1c885b638_3a5435_0d79, 0x1c7d0a89d_3a5af2_0d5d,
+  0x1c71c71c6_3a61a1_0d44, 0x1c6691005_3a6843_0d2b, 0x1c5b681b9_3a6ed8_0d12, 0x1c504c542_3a7561_0cf6,
+  0x1c453d90c_3a7bdc_0cdf, 0x1c3a3bb7c_3a824b_0cc6, 0x1c2f46b05_3a88ae_0cab, 0x1c245e618_3a8f04_0c93,
+  0x1c1982b2b_3a954e_0c7b, 0x1c0eb38bc_3a9b8c_0c62, 0x1c03f0d4e_3aa1bd_0c4e, 0x1bf93a757_3aa7e4_0c33,
+  0x1bee9056c_3aadfe_0c1e, 0x1be3f2615_3ab40d_0c06, 0x1bd9607e2_3aba10_0bf0, 0x1bceda961_3ac008_0bda,
+  0x1bc46092c_3ac5f5_0bc3, 0x1bb9f25de_3acbd7_0bac, 0x1baf8fe1b_3ad1ad_0b98, 0x1ba539078_3ad779_0b82,
+  0x1b9aedba2_3add3a_0b6d, 0x1b90ade45_3ae2f0_0b59, 0x1b8679708_3ae89c_0b43, 0x1b7c5049c_3aee3d_0b30,
+  0x1b72325b7_3af3d4_0b1b, 0x1b681f909_3af961_0b06, 0x1b5e17d54_3afee4_0af0, 0x1b541b153_3b045c_0ade,
+  0x1b4a293c0_3b09cb_0ac9, 0x1b4042364_3b0f30_0ab5, 0x1b3665f07_3b148b_0aa1, 0x1b2c94570_3b19dc_0a90,
+  0x1b22cd56c_3b1f24_0a7c, 0x1b1910dcc_3b2462_0a6b, 0x1b0f5ed62_3b2997_0a58, 0x1b05b7300_3b2ec3_0a45,
+  0x1afc19d86_3b33e5_0a35, 0x1af286bc7_3b38ff_0a21, 0x1ae8fdcae_3b3e0f_0a10, 0x1adf7ef0b_3b4317_09fd,
+  0x1ad60a1ce_3b4816_09ea, 0x1acc9f3e0_3b4d0b_09dc, 0x1ac33e41c_3b51f9_09c8, 0x1ab9e717c_3b56dd_09ba,
+  0x1ab099ae6_3b5bba_09a6, 0x1aa755f52_3b608d_0998, 0x1a9e1bdad_3b6559_0985, 0x1a94eb4f2_3b6a1c_0975,
+  0x1a8bc4417_3b6ed7_0965, 0x1a82a6a1a_3b738a_0954, 0x1a79925f9_3b7834_0947, 0x1a70876ac_3b7cd7_0937,
+  0x1a6785b40_3b8172_0927, 0x1a5e8d2b5_3b8605_0918, 0x1a559dc10_3b8a91_0906, 0x1a4cb7661_3b8f14_08fa,
+  0x1a43da0ab_3b9391_08e7, 0x1a3b05a04_3b9805_08db, 0x1a323a177_3b9c72_08cd, 0x1a297761a_3ba0d8_08bd,
+  0x1a20bd702_3ba536_08b0, 0x1a180c33d_3ba98e_089e, 0x1a0f639ed_3badde_0890, 0x1a06c3a2f_3bb226_0885,
+  0x19fe2c316_3bb668_0876, 0x19f59d3c4_3bbaa3_0868, 0x19ed16b61_3bbed7_0859, 0x19e498907_3bc304_084c,
+  0x19dc22be2_3bc72a_083f, 0x19d3b5318_3bcb49_0833, 0x19cb4fdcb_3bcf62_0825, 0x19c2f2b2f_3bd374_0818,
+  0x19ba9da6a_3bd780_0809, 0x19b250aae_3bdb85_07fc, 0x19aa0bb2d_3bdf83_07f1, 0x19a1ceb14_3be37b_07e5,
+  0x199999997_3be76d_07d8, 0x19916c5f1_3beb59_07c9, 0x198946f57_3bef3e_07be, 0x198129503_3bf31d_07b2,
+  0x197913630_3bf6f6_07a5, 0x197105217_3bfac9_0799, 0x1968fe7fa_3bfe96_078d, 0x1960ff71c_3c025c_0784,
+  0x195907eb8_3c061d_0778, 0x195117e12_3c09d9_0769, 0x19492f476_3c0d8e_075e, 0x19414e124_3c113d_0755,
+  0x193974369_3c14e7_0748, 0x1931a1a8a_3c188b_073d, 0x1929d65d0_3c1c2a_0730, 0x192212491_3c1fc2_0729,
+  0x191a55614_3c2356_071b, 0x19129f9aa_3c26e4_0710, 0x190af0ea6_3c2a6c_0707, 0x19034945d_3c2def_06fc,
+  0x18fba8a1c_3c316d_06f1, 0x18f40ef3f_3c34e5_06e7, 0x18ec7c315_3c3858_06de, 0x18e4f0501_3c3bc6_06d3,
+  0x18dd6b454_3c3f2f_06c8, 0x18d5ed06f_3c4293_06bc, 0x18ce758ad_3c45f1_06b4, 0x18c704c69_3c494b_06a8,
+  0x18bf9ab05_3c4c9f_06a0, 0x18b8373e1_3c4fef_0694, 0x18b0da661_3c5339_068c, 0x18a9841df_3c567f_0682,
+  0x18a2345cb_3c59c0_0677, 0x189aeb184_3c5cfc_066e, 0x1893a8471_3c6033_0666, 0x188c6bdfe_3c6366_065a,
+  0x188535d8e_3c6694_0651, 0x187e06292_3c69bd_0649, 0x1876dcc75_3c6ce1_0642, 0x186fb9a9f_3c7001_0638,
+  0x18689cc7d_3c731d_062d, 0x186186185_3c7634_0625, 0x185a75927_3c7946_061d, 0x18536b2cc_3c7c54_0615,
+  0x184c66df1_3c7f5e_060b, 0x184568a03_3c8263_0603, 0x183e7067a_3c8564_05fa, 0x18377e2c9_3c8861_05f1,
+  0x183091e6c_3c8b59_05e9, 0x1829ab8d3_3c8e4d_05e2, 0x1822cb181_3c913d_05d9, 0x181bf07e8_3c9429_05d0,
+  0x18151bb84_3c9711_05c7, 0x180e4cbd8_3c99f4_05c1, 0x18078385b_3c9cd4_05b7, 0x1800c0092_3c9faf_05b0,
+  0x17fa023f0_3ca287_05a6, 0x17f34a201_3ca55a_05a0, 0x17ec97a3f_3ca82a_0597, 0x17e5eac32_3caaf5_0591,
+  0x17df43758_3cadbd_0588, 0x17d8a1b36_3cb081_0580, 0x17d205755_3cb341_0578, 0x17cb6eb36_3cb5fd_0572,
+  0x17c4dd662_3cb8b6_0568, 0x17be51862_3cbb6a_0564, 0x17b7cb0c1_3cbe1b_055c, 0x17b149efe_3cc0c9_0552,
+  0x17aace2ae_3cc372_054e, 0x17a457b5d_3cc618_0546, 0x179de688c_3cc8bb_053d, 0x17977a9d2_3ccb5a_0536,
+  0x179113ebc_3ccdf5_052f, 0x178ab26d5_3cd08d_0527, 0x1784561ad_3cd321_0522, 0x177dfeed9_3cd5b2_051a,
+  0x1777acde9_3cd83f_0514, 0x17715fe6a_3cdac9_050d, 0x176b17ff0_3cdd50_0505, 0x1764d5214_3cdfd3_04ff,
+  0x175e97468_3ce253_04f8, 0x17585e683_3ce4cf_04f2, 0x17522a7f3_3ce748_04ed, 0x174bfb857_3ce9be_04e6,
+  0x1745d1744_3cec31_04de, 0x173fac455_3ceea0_04d9, 0x17398bf1d_3cf10c_04d4, 0x173370739_3cf375_04ce,
+  0x172d59c46_3cf5db_04c7, 0x172747dda_3cf83e_04c0, 0x17213ab96_3cfa9e_04b8, 0x171b32516_3cfcfa_04b4,
+  0x17152e9f3_3cff54_04ac, 0x170f2f9d2_3d01aa_04a7, 0x170935448_3d03fe_049f, 0x17033f901_3d064e_049b,
+  0x16fd4e794_3d089b_0496, 0x16f761fa2_3d0ae6_048e, 0x16f17a0d3_3d0d2d_048a, 0x16eb96ac0_3d0f72_0483,
+  0x16e5b7d15_3d11b3_0480, 0x16dfdd772_3d13f2_0479, 0x16da07979_3d162e_0473, 0x16d4362d0_3d1867_046e,
+  0x16ce6931c_3d1a9e_0465, 0x16c8a0a04_3d1cd1_0462, 0x16c2dc730_3d1f02_045b, 0x16bd1ca44_3d2130_0455,
+  0x16b7612ec_3d235b_0450, 0x16b1aa0cb_3d2583_044d, 0x16abf7390_3d27a9_0446, 0x16a648ae1_3d29cc_0441]
+
+bits(68), parameter :: er28_exp2(64) = [
+  0x1ffffff8_0b172_03dc, 0x20593484_0b360_03e9, 0x20b361ae_0b554_03f4, 0x210e8a33_0b74e_03fd,
+  0x216ab0de_0b94d_0408, 0x21c7d86a_0bb51_0416, 0x222603a9_0bd5b_0422, 0x22853563_0bf6b_042d,
+  0x22e57079_0c181_0437, 0x2346b7e0_0c39c_0444, 0x23a90e67_0c5be_044d, 0x240c7717_0c7e5_045a,
+  0x2470f4e4_0ca12_0467, 0x24d68ad5_0cc45_0475, 0x253d3bea_0ce7f_047f, 0x25a50b4a_0d0bf_048a,
+  0x260dfc1f_0d304_049a, 0x26781166_0d551_04a4, 0x26e34e74_0d7a3_04b4, 0x274fb675_0d9fc_04c1,
+  0x27bd4c9e_0dc5c_04cd, 0x282c144c_0dec2_04dc, 0x289c10cb_0e12f_04e9, 0x290d456f_0e3a3_04f6,
+  0x297fb5a6_0e61e_0502, 0x29f364f3_0e89f_0512, 0x2a6856a8_0eb28_051e, 0x2ade8e75_0edb7_052e,
+  0x2b560fc3_0f04e_053b, 0x2bcede35_0f2ec_0549, 0x2c48fd62_0f591_0559, 0x2cc47110_0f83d_056a,
+  0x2d413cd9_0faf1_0579, 0x2dbf6485_0fdad_0586, 0x2e3eebd5_10070_0597, 0x2ebfd6ae_1033b_05a6,
+  0x2f4228e6_1060e_05b4, 0x2fc5e675_108e8_05c6, 0x304b132f_10bcb_05d4, 0x30d1b33f_10eb5_05e6,
+  0x3159ca8a_111a8_05f5, 0x31e35d37_114a3_0605, 0x326e6f60_117a6_0617, 0x32fb054b_11ab1_062a,
+  0x33892312_11dc5_063b, 0x3418ccfe_120e2_064b, 0x34aa0770_12407_065e, 0x353cd6b7_12735_0670,
+  0x35d13f3c_12a6c_0682, 0x3667457c_12dac_0693, 0x36feedf3_130f5_06a5, 0x37983d2e_13447_06b8,
+  0x383337b9_137a3_06c9, 0x38cfe254_13b08_06db, 0x396e41c6_13e76_06ee, 0x3a0e5aa1_141ed_0705,
+  0x3ab031c0_1456f_0716, 0x3b53cc0c_148fa_072b, 0x3bf92e70_14c8f_073f, 0x3ca05dda_1502e_0753,
+  0x3d495f52_153d7_0768, 0x3df437ea_1578b_077a, 0x3ea0ecc3_15b48_0792, 0x3f4f830f_15f11_07a3]
+
+function sse_rounding() result(mode)
+  use decode, only: rounding.control
+  integer :: mode, rc
+  rc = uint(mxcsr[14:13])
+  if (rounding.control != 0) rc = (rounding.control - 1) % 4
+  mode = ieee_nearest
+  if (rc == 1) mode = ieee_down
+  if (rc == 2) mode = ieee_up
+  if (rc == 3) mode = ieee_to_zero
+end function
+
+function sse_quiet() result(q)
+  use decode, only: evex_b, mod
+  bits(1) :: q
+  q = (evex_b == 1) & (mod == 3)
+end function
+
+function sse_daz(f) result(z)
+  integer, intent(in) :: f
+  bits(1) :: z
+  z = 0
+  if (f != binary16) z = mxcsr[6:6]
+end function
+
+function sse_input(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v(lanes(x))
+  v = merge(ieee_signed_zero(x), x, ieee_is_subnormal(f, x) & sse_daz(f))
+end function
+
+function sse_denormal(f, a, b) result(d)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b
+  bits(1) :: d(lanes(a))
+  d = (ieee_is_subnormal(f, a) | ieee_is_subnormal(f, b)) & ~(ieee_is_nan(f, a) | ieee_is_nan(f, b)) & ~sse_daz(f)
+end function
+
+function sse_default_nan(f, n) result(v)
+  integer, intent(in) :: f, n
+  bits(n) :: v
+  v = ieee_quiet_nan(f, n) | ieee_sign_mask(n)
+end function
+
+function sse_nan(f, a, b, r, e) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b, r, e
+  bits(width(r)) :: v(lanes(r))
+  v = merge((r & 0) | sse_default_nan(f, width(r)), r, ((e >> fp_invalid) & 1) != 0)
+  v = merge(ieee_quieted(f, b), v, ieee_is_nan(f, b))
+  v = merge(ieee_quieted(f, a), v, ieee_is_nan(f, a))
+end function
+
+function sse_ftz(f) result(z)
+  integer, intent(in) :: f
+  bits(1) :: z
+  z = 0
+  if (f != binary16) z = mxcsr[15:15] & mxcsr[11:11]
+end function
+
+function sse_flushed(f, r, e) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: r, e
+  bits(width(r)) :: v(lanes(r))
+  v = merge(ieee_signed_zero(r), r, (((e >> fp_tiny_after) & 1) != 0) & sse_ftz(f))
+end function
+
+function sse_flush(r, e) result(v)
+  bits(*), intent(in) :: r, e
+  bits(width(r)) :: v(lanes(r))
+  v = sse_flushed(binary32, r, e)
+end function
+
+function sse_raised(f, e, denormal) result(x)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: e, denormal
+  bits(8) :: x(lanes(e)), early(lanes(e)), tiny(lanes(e)), inexact(lanes(e)), flushed(lanes(e))
+  early = ((e >> fp_invalid) | (e >> fp_divide_by_zero)) & 1
+  tiny = (e >> fp_tiny_after) & 1
+  inexact = (e >> fp_inexact) & 1
+  flushed = tiny & zext(sse_ftz(f), 8)
+  x = ((e >> fp_invalid) & 1) | ((zext(denormal, 8) & ~early & 1) << 1) | (((e >> fp_divide_by_zero) & 1) << 2)
+  x = x | (((e >> fp_overflow) & 1) << 3) | ((tiny & (inexact | flushed | zext(~mxcsr[11:11], 8))) << 4) | ((inexact | flushed) << 5)
+end function
+
+function sse_flags(e, denormal) result(x)
+  bits(*), intent(in) :: e, denormal
+  bits(8) :: x(lanes(e))
+  x = sse_raised(binary32, e, denormal)
+end function
+
+function sse_seen(x) result(seen)
+  use decode, only: aaa
+  bits(*), intent(in) :: x
+  bits(8) :: seen
+  integer :: i
+  seen = iany(x)
+  if (aaa != 0) then
+    seen = 0
+    do i = 0, lanes(x) - 1
+      if (operand.aaa[i]) seen = seen | x(i)
+    end do
+  end if
+end function
+
+subroutine sse_fault()
+  if (cr4.OSXMMEXCPT == 1) then
+    fault (simd_floating_point)
+  else
+    fault (invalid_opcode)
+  end if
+end subroutine
+
+subroutine sse_report(seen)
+  bits(8), intent(in) :: seen
+  bits(6) :: held, masks, early
+  if (~sse_quiet()) then
+    held = mxcsr[5:0]
+    masks = mxcsr[12:7]
+    early = seen[5:0] & 0b000111
+    if ((early & ~masks) != 0) then
+      mxcsr[5:0] = held | early
+      commit
+      call sse_fault()
+    else if ((seen[5:0] & ~masks) != 0) then
+      mxcsr[5:0] = held | seen[5:0]
+      commit
+      call sse_fault()
+    else
+      mxcsr[5:0] = held | seen[5:0]
+    end if
+  end if
+end subroutine
+
+subroutine sse_record(raised)
+  bits(*), intent(in) :: raised
+  bits(8) :: masked(lanes(raised)), seen
+  masked = raised & ~(((~(raised >> 5)) & 1) << 4)
+  seen = sse_seen(masked)
+  if (~sse_quiet()) mxcsr[5:0] = mxcsr[5:0] | seen[5:0]
+end subroutine
+
+function fma_nan(f, x, y, z, r, e) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, y, z, r, e
+  bits(width(r)) :: v(lanes(r))
+  v = sse_nan(f, x, x, sse_nan(f, y, z, r, e), e & 0)
+end function
+
+function fma_denormal(f, x, y, z) result(d)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, y, z
+  bits(1) :: d(lanes(x))
+  d = (ieee_is_subnormal(f, x) | ieee_is_subnormal(f, y) | ieee_is_subnormal(f, z)) & ~(ieee_is_nan(f, x) | ieee_is_nan(f, y) | ieee_is_nan(f, z)) & ~sse_daz(f)
+end function
+
+subroutine half_product(a, b, r, raised)
+  bits(*), intent(in) :: a, b
+  bits(*), intent(out) :: r, raised
+  bits(16) :: v(lanes(a))
+  bits(8) :: e(lanes(a))
+  call fp_mul(binary16, a, b, sse_rounding(), v, e)
+  raised = sse_raised(binary16, e, sse_denormal(binary16, a, b))
+  r = sse_nan(binary16, a, b, v, e)
+end subroutine
+
+subroutine sse_deliver(f, a, b, r, e, to)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b, r, e
+  bits(*), intent(out) :: to
+  call sse_report(sse_seen(sse_raised(f, e, sse_denormal(f, a, b))))
+  to = sse_flushed(f, sse_nan(f, a, b, r, e), e)
+end subroutine
+
+subroutine sse_extreme(f, a, b, want, to)
+  integer, intent(in) :: f, want
+  bits(*), intent(in) :: a, b
+  bits(*), intent(out) :: to
+  bits(1) :: less(lanes(a)), equal(lanes(a)), greater(lanes(a)), unordered(lanes(a))
+  bits(width(a)) :: first(lanes(a)), second(lanes(a)), r(lanes(a))
+  bits(8) :: e(lanes(a))
+  first = a
+  second = b
+  call fp_compare(f, sse_input(f, first), sse_input(f, second), less, equal, greater, unordered, e)
+  call sse_report(sse_seen(zext(unordered, 8) | (zext(sse_denormal(f, first, second), 8) << 1)))
+  if (want == 1) then
+    r = merge(first, second, greater)
+  else
+    r = merge(first, second, less)
+  end if
+  to = r
+end subroutine
+
+function sse_compare_flags(f, a, b, unordered, loud) result(x)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b, unordered, loud
+  bits(8) :: x(lanes(a))
+  x = zext(ieee_is_signalling(f, a) | ieee_is_signalling(f, b) | (unordered & loud), 8) | (zext(sse_denormal(f, a, b), 8) << 1)
+end function
+
+function sse_immediate_rounding(control) result(mode)
+  bits(8), intent(in) :: control
+  integer :: mode, rc
+  rc = uint(control[1:0])
+  if (control[2]) rc = uint(mxcsr[14:13])
+  mode = ieee_nearest
+  if (rc == 1) mode = ieee_down
+  if (rc == 2) mode = ieee_up
+  if (rc == 3) mode = ieee_to_zero
+end function
+
+function sse_settled(f, a, m) result(s)
+  integer, intent(in) :: f, m
+  bits(*), intent(in) :: a
+  bits(1) :: s(lanes(a))
+  s = (a << 1) uge (ieee_power_of_two(f, ieee_digits(f) - 1 - m, width(a)) << 1)
+end function
+
+function sse_multiple(f, a, mode, m) result(v)
+  integer, intent(in) :: f, mode, m
+  bits(*), intent(in) :: a
+  bits(width(a)) :: v(lanes(a)), up(lanes(a)), whole(lanes(a)), down(lanes(a))
+  bits(8) :: e(lanes(a)), unused(lanes(a))
+  call fp_mul(f, a, ieee_power_of_two(f, m, width(a)), ieee_to_zero, up, unused)
+  call fp_rint(f, up, mode, whole, e)
+  call fp_div(f, whole, ieee_power_of_two(f, m, width(a)), ieee_to_zero, down, unused)
+  v = merge(a, down, sse_settled(f, a, m))
+end function
+
+function sse_multiple_inexact(f, a, mode, m) result(x)
+  integer, intent(in) :: f, mode, m
+  bits(*), intent(in) :: a
+  bits(1) :: x(lanes(a))
+  bits(width(a)) :: up(lanes(a)), whole(lanes(a))
+  bits(8) :: e(lanes(a)), unused(lanes(a))
+  call fp_mul(f, a, ieee_power_of_two(f, m, width(a)), ieee_to_zero, up, unused)
+  call fp_rint(f, up, mode, whole, e)
+  x = (((e >> fp_inexact) & 1) != 0) & ~sse_settled(f, a, m)
+end function
+
+subroutine sse_round(f, x, control, m, to)
+  integer, intent(in) :: f, m
+  bits(*), intent(in) :: x
+  bits(8), intent(in) :: control
+  bits(*), intent(out) :: to
+  bits(width(x)) :: a(lanes(x)), r(lanes(x))
+  bits(8) :: seen(lanes(x))
+  a = sse_input(f, x)
+  r = sse_multiple(f, a, sse_immediate_rounding(control), m)
+  seen = zext(ieee_is_signalling(f, x), 8) | (zext(sse_multiple_inexact(f, a, sse_immediate_rounding(control), m) & ~control[3:3], 8) << 5)
+  call sse_report(sse_seen(seen))
+  to = merge(ieee_quieted(f, x), r, ieee_is_nan(f, x))
+end subroutine
+
+subroutine sse_reduce(f, x, control, m, to)
+  integer, intent(in) :: f, m
+  bits(*), intent(in) :: x
+  bits(8), intent(in) :: control
+  bits(*), intent(out) :: to
+  bits(width(x)) :: a(lanes(x)), d(lanes(x)), r(lanes(x))
+  bits(8) :: e(lanes(x)), seen(lanes(x))
+  bits(1) :: inexact(lanes(x))
+  a = sse_input(f, x)
+  call fp_sub(f, a, sse_multiple(f, a, sse_immediate_rounding(control), m), sse_immediate_rounding(control), d, e)
+  r = merge(a & 0, d, ieee_is_infinite(f, a))
+  inexact = sse_multiple_inexact(f, a, sse_immediate_rounding(control), m) | ((((e >> fp_inexact) & 1) != 0) & ~ieee_is_infinite(f, a))
+  seen = zext(ieee_is_signalling(f, x), 8) | (zext(inexact & ~control[3:3], 8) << 5)
+  call sse_report(sse_seen(seen))
+  to = merge(ieee_quieted(f, x), r, ieee_is_nan(f, x))
+end subroutine
+
+subroutine scaled_by_floor(f, x, y, mode, r, e)
+  integer, intent(in) :: f, mode
+  bits(*), intent(in) :: x, y
+  bits(*), intent(out) :: r, e
+  bits(32) :: k(lanes(x))
+  bits(8) :: unused(lanes(x)), raised(lanes(x))
+  bits(width(x)) :: v(lanes(x))
+  integer :: i
+  call fp_to_int(f, y, 32, 1, ieee_down, k, unused)
+  do i = 0, lanes(x) - 1
+    call fp_scale(f, x(i), sint(k(i)), mode, v(i), raised(i))
+  end do
+  r = v
+  e = raised
+end subroutine
+
+function scale_result(f, x, y, a, b, r) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, y, a, b, r
+  bits(width(x)) :: v(lanes(x))
+  bits(1) :: up(lanes(x)), down(lanes(x))
+  up = ieee_is_infinite(f, b) & ~ieee_sign(b)
+  down = ieee_is_infinite(f, b) & ieee_sign(b)
+  v = merge(ieee_signed_zero(a) | ieee_infinity(f, width(x)), r, up & ~ieee_is_zero(f, a))
+  v = merge(ieee_signed_zero(a), v, down & ~ieee_is_infinite(f, a))
+  v = merge((v & 0) | sse_default_nan(f, width(x)), v, scale_invalid(f, a, b))
+  v = merge(ieee_quieted(f, y), v, ieee_is_nan(f, y))
+  v = merge(ieee_quieted(f, x), v, ieee_is_nan(f, x))
+  v = merge(merge((v & 0) | ieee_infinity(f, width(x)), v & 0, up), v, ieee_is_quiet(f, x) & ieee_is_infinite(f, y))
+end function
+
+function scale_invalid(f, a, b) result(x)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b
+  bits(1) :: x(lanes(a))
+  x = ieee_is_infinite(f, b) & ((ieee_is_infinite(f, a) & ieee_sign(b)) | (ieee_is_zero(f, a) & ~ieee_sign(b)))
+end function
+
+function scale_computed(f, a, b) result(x)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b
+  bits(1) :: x(lanes(a))
+  x = ieee_is_finite(f, a) & ~ieee_is_zero(f, a) & ieee_is_finite(f, b)
+end function
+
+subroutine sse_scale(f, x, y, to)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, y
+  bits(*), intent(out) :: to
+  bits(width(x)) :: a(lanes(x)), b(lanes(x)), r(lanes(x))
+  bits(8) :: e(lanes(x)), kept(lanes(x)), seen(lanes(x))
+  a = sse_input(f, x)
+  b = sse_input(f, y)
+  call scaled_by_floor(f, a, b, sse_rounding(), r, e)
+  kept = merge(e, e & 0, scale_computed(f, a, b))
+  seen = sse_raised(f, kept, sse_denormal(f, x, y) & ieee_is_subnormal(f, x))
+  seen = seen | zext(ieee_is_signalling(f, x) | ieee_is_signalling(f, y) | scale_invalid(f, a, b), 8)
+  call sse_report(sse_seen(seen))
+  to = sse_flushed(f, scale_result(f, x, y, a, b, r), kept)
+end subroutine
+
+function exponent_result(f, x, a) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, a
+  bits(width(x)) :: v(lanes(x)), n(lanes(x))
+  bits(8) :: unused(lanes(x))
+  call fp_from_int(f, ieee_exponent_of(f, a), 1, ieee_nearest, n, unused)
+  v = merge((n & 0) | ieee_infinity(f, width(x)) | ieee_sign_mask(width(x)), n, ieee_is_zero(f, a))
+  v = merge((v & 0) | ieee_infinity(f, width(x)), v, ieee_is_infinite(f, a))
+  v = merge(ieee_quieted(f, x), v, ieee_is_nan(f, x))
+end function
+
+function significand_result(f, x, a, zero, control) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, a, zero
+  bits(8), intent(in) :: control
+  bits(width(x)) :: v(lanes(x)), e(lanes(x)), fraction(lanes(x)), sign(lanes(x))
+  bits(1) :: odd(lanes(x)), high(lanes(x)), lower(lanes(x))
+  call ieee_normalized(f, a, e, fraction)
+  odd = ((e - bits(ieee_bias(f), width(x))) & 1) != 0
+  high = ((fraction >> (ieee_stored(f) - 1)) & 1) != 0
+  lower = (control[1:1] & ~control[0:0]) | (~control[1:1] & control[0:0] & odd) | (control[1:1] & control[0:0] & high)
+  sign = zext(ieee_sign(x) & ~control[2:2], width(x)) << (width(x) - 1)
+  v = sign | ((bits(ieee_bias(f), width(x)) - zext(lower, width(x))) << ieee_stored(f)) | fraction
+  v = merge(sign | ieee_one(f, width(x)), v, zero | ieee_is_infinite(f, x))
+  v = merge((v & 0) | sse_default_nan(f, width(x)), v, significand_refused(x, zero, control))
+  v = merge(ieee_quieted(f, x), v, ieee_is_nan(f, x))
+end function
+
+function significand_refused(x, zero, control) result(r)
+  bits(*), intent(in) :: x, zero
+  bits(8), intent(in) :: control
+  bits(1) :: r(lanes(x))
+  r = ieee_sign(x) & control[3:3] & ~zero
+end function
+
+function class_hits(f, x, daz, control) result(hit)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, daz
+  bits(8), intent(in) :: control
+  bits(1) :: hit(lanes(x)), zero(lanes(x)), tiny(lanes(x)), negative(lanes(x)), infinite(lanes(x))
+  tiny = ieee_is_subnormal(f, x)
+  zero = ieee_is_zero(f, x) | (tiny & daz)
+  negative = ieee_sign(x)
+  infinite = ieee_is_infinite(f, x)
+  hit = (ieee_is_quiet(f, x) & control[0:0]) | (zero & ~negative & control[1:1]) | (zero & negative & control[2:2])
+  hit = hit | (infinite & ~negative & control[3:3]) | (infinite & negative & control[4:4]) | (tiny & ~daz & control[5:5])
+  hit = hit | (negative & ieee_is_finite(f, x) & ~zero & control[6:6]) | (ieee_is_signalling(f, x) & control[7:7])
+end function
+
+function range_result(f, x, y, a, b, control) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, y, a, b
+  bits(8), intent(in) :: control
+  bits(width(x)) :: v(lanes(x)), t(lanes(x))
+  bits(1) :: less(lanes(x)), equal(lanes(x)), greater(lanes(x)), unordered(lanes(x)), pick(lanes(x))
+  bits(1) :: mless(lanes(x)), mequal(lanes(x)), mgreater(lanes(x)), munordered(lanes(x)), sa(lanes(x)), sb(lanes(x)), s(lanes(x))
+  bits(8) :: e(lanes(x)), me(lanes(x))
+  call fp_compare(f, a, b, less, equal, greater, unordered, e)
+  call fp_compare(f, ieee_magnitude(a), ieee_magnitude(b), mless, mequal, mgreater, munordered, me)
+  sa = ieee_sign(a)
+  sb = ieee_sign(b)
+  pick = (~control[1:1] & ~control[0:0] & (less | (equal & (sa | ~sb)))) | (~control[1:1] & control[0:0] & (greater | (equal & (~sa | sb))))
+  pick = pick | (control[1:1] & ~control[0:0] & (mless | (mequal & (sa | ~sb)))) | (control[1:1] & control[0:0] & (mgreater | (mequal & (~sa | sb))))
+  t = merge(a, b, pick)
+  t = merge(b, t, ieee_is_quiet(f, x))
+  t = merge(a, t, ieee_is_quiet(f, y))
+  s = (control[3:3] & control[2:2]) | (~control[3:3] & control[2:2] & ieee_sign(t)) | (~control[3:3] & ~control[2:2] & ieee_sign(x))
+  v = ieee_magnitude(t) | (zext(s, width(x)) << (width(x) - 1))
+  v = merge(ieee_quieted(f, y), v, ieee_is_signalling(f, y))
+  v = merge(ieee_quieted(f, x), v, ieee_is_signalling(f, x))
+end function
+
+subroutine sse_range(f, x, y, control, to)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, y
+  bits(8), intent(in) :: control
+  bits(*), intent(out) :: to
+  bits(1) :: snan(lanes(x)), d(lanes(x))
+  snan = ieee_is_signalling(f, x) | ieee_is_signalling(f, y)
+  d = ((ieee_is_subnormal(f, x) & ~ieee_is_quiet(f, y)) | (ieee_is_subnormal(f, y) & ~ieee_is_quiet(f, x))) & ~snan & ~sse_daz(f)
+  call sse_report(sse_seen(zext(snan, 8) | (zext(d, 8) << 1)))
+  to = range_result(f, x, y, sse_input(f, x), sse_input(f, y), control)
+end subroutine
+
+function minmax_result(f, x, y, a, b, control) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, y, a, b
+  bits(8), intent(in) :: control
+  bits(width(x)) :: v(lanes(x)), t(lanes(x)), lowest(lanes(x)), highest(lanes(x)), first(lanes(x))
+  bits(1) :: less(lanes(x)), equal(lanes(x)), greater(lanes(x)), unordered(lanes(x))
+  bits(1) :: mless(lanes(x)), mequal(lanes(x)), mgreater(lanes(x)), munordered(lanes(x)), nx(lanes(x)), ny(lanes(x)), s(lanes(x))
+  bits(8) :: e(lanes(x)), me(lanes(x))
+  call fp_compare(f, a, b, less, equal, greater, unordered, e)
+  call fp_compare(f, ieee_magnitude(a), ieee_magnitude(b), mless, mequal, mgreater, munordered, me)
+  lowest = merge(b, a, greater | (equal & ~ieee_sign(a) & ieee_sign(b)))
+  highest = merge(b, a, less | (equal & ieee_sign(a) & ~ieee_sign(b)))
+  t = merge(merge(a, merge(b, highest, mless), mgreater), merge(a, merge(b, lowest, mgreater), mless), control[0:0])
+  t = merge(t, merge(highest, lowest, control[0:0]), control[1:1])
+  nx = ieee_is_nan(f, x)
+  ny = ieee_is_nan(f, y)
+  t = merge(b, t, nx & ~ny & control[4:4])
+  t = merge(a, t, ny & ~nx & control[4:4])
+  s = (control[3:3] & control[2:2]) | (~control[3:3] & control[2:2] & ieee_sign(t))
+  s = s | (~control[3:3] & ~control[2:2] & merge(ieee_sign(t), ieee_sign(x), nx))
+  v = ieee_magnitude(t) | (zext(s, width(x)) << (width(x) - 1))
+  first = merge(ieee_quieted(f, x), merge(ieee_quieted(f, y), merge(x, y, nx), ieee_is_signalling(f, y)), ieee_is_signalling(f, x))
+  v = merge(first, v, (nx | ny) & (~control[4:4] | (nx & ny)))
+end function
+
+subroutine sse_fixup(f, old, x, t, control, to)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: old, x, t
+  bits(8), intent(in) :: control
+  bits(*), intent(out) :: to
+  bits(width(x)) :: a(lanes(x)), token(lanes(x)), response(lanes(x)), v(lanes(x)), one(lanes(x)), infinity(lanes(x))
+  bits(width(x)) :: half(lanes(x)), ninety(lanes(x)), right_angle(lanes(x)), greatest(lanes(x)), sign(lanes(x))
+  bits(8) :: unused(lanes(x)), seen(lanes(x))
+  bits(1) :: zero(lanes(x)), unit(lanes(x)), snan(lanes(x)), down(lanes(x)), up(lanes(x)), negative(lanes(x))
+  a = sse_input(f, x)
+  sign = (x & 0) | ieee_sign_mask(width(x))
+  zero = ieee_is_zero(f, a)
+  unit = a == ieee_one(f, width(x))
+  snan = ieee_is_signalling(f, a)
+  down = ieee_is_infinite(f, a) & ieee_sign(a)
+  up = ieee_is_infinite(f, a) & ~ieee_sign(a)
+  negative = ieee_sign(a) & ieee_is_finite(f, a) & ~zero
+  token = merge((a & 0) | 6, (a & 0) | 7, ieee_sign(a))
+  token = merge((a & 0) | 3, token, unit)
+  token = merge((a & 0) | 5, token, up)
+  token = merge((a & 0) | 4, token, down)
+  token = merge((a & 0) | 2, token, zero)
+  token = merge((a & 0) | 1, token, snan)
+  token = merge(a & 0, token, ieee_is_quiet(f, a))
+  response = (t >> (token << 2)) & 15
+  one = (a & 0) | ieee_one(f, width(x))
+  infinity = (a & 0) | ieee_infinity(f, width(x))
+  half = (a & 0) | ieee_power_of_two(f, -1, width(x))
+  ninety = (a & 0) | ieee_power_of_two(f, 6, width(x)) | bits(13 << (ieee_stored(f) - 5), width(x))
+  call fp_convert(binary64, f, zext(a & 0, 64) | 0x3FF921FB54442D18, ieee_nearest, right_angle, unused)
+  greatest = (a & 0) | ieee_greatest(f, width(x))
+  v = merge(a, old, response == 1)
+  v = merge(ieee_quieted(f, a), v, response == 2)
+  v = merge((a & 0) | sse_default_nan(f, width(x)), v, response == 3)
+  v = merge(infinity | sign, v, response == 4)
+  v = merge(infinity, v, response == 5)
+  v = merge(infinity | ieee_signed_zero(a), v, response == 6)
+  v = merge(sign, v, response == 7)
+  v = merge(a & 0, v, response == 8)
+  v = merge(one | sign, v, response == 9)
+  v = merge(one, v, response == 10)
+  v = merge(half, v, response == 11)
+  v = merge(ninety, v, response == 12)
+  v = merge(right_angle, v, response == 13)
+  v = merge(greatest, v, response == 14)
+  v = merge(greatest | sign, v, response == 15)
+  seen = zext((zero & control[1:1]) | (unit & control[3:3]) | (snan & control[4:4]) | (down & control[5:5]) | (negative & control[6:6]) | (up & control[7:7]), 8)
+  seen = seen | (zext((zero & control[0:0]) | (unit & control[2:2]), 8) << 2)
+  call sse_record(seen)
+  to = v
+end subroutine
+
+function rcp14_significand(fraction) result(m)
+  bits(16), intent(in) :: fraction
+  bits(16) :: m
+  bits(32) :: sum
+  integer :: i
+  i = uint(fraction[15:10])
+  sum = (zext(rcp14_base(i), 32) << 8) - zext(rcp14_slope(i), 32) * (zext(fraction[9:0], 32) - 512)
+  m = trunc((sum >> 9) - 0x10000, 16)
+end function
+
+function rsqrt14_significand(fraction, odd) result(m)
+  bits(15), intent(in) :: fraction
+  bits(1), intent(in) :: odd
+  bits(16) :: m
+  bits(32) :: base, slope, sum
+  integer :: i
+  i = uint(fraction[14:10])
+  base = merge(zext(rsqrt14_base_odd(i), 32), zext(rsqrt14_base_even(i), 32), odd)
+  slope = merge(zext(rsqrt14_slope_odd(i), 32), zext(rsqrt14_slope_even(i), 32), odd)
+  sum = (base << 7) - slope * (zext(fraction[9:0], 32) - 512)
+  m = trunc((sum >> 9) - 0x10000, 16)
+end function
+
+function rcp14_of(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v, e, fraction, re, r, small, top
+  call ieee_normalized(f, x, e, fraction)
+  top = ieee_infinity(f, width(x)) >> ieee_stored(f)
+  r = zext(rcp14_significand(trunc(fraction >> (ieee_stored(f) - 16), 16)), width(x)) << (ieee_stored(f) - 16)
+  re = bits(2 * ieee_bias(f) - 1, width(x)) - e
+  re = merge(re + 1, re, fraction == 0)
+  r = merge(r & 0, r, fraction == 0)
+  small = (r | bits(1 << ieee_stored(f), width(x))) >> (bits(1, width(x)) - re)
+  v = merge(small, (re << ieee_stored(f)) | r, re sle 0)
+  v = merge(v & 0, v, (re sle 0) & sse_ftz(f))
+  v = merge(ieee_infinity(f, width(x)), v, re sge top)
+  v = v | ieee_signed_zero(x)
+  v = merge(ieee_signed_zero(x), v, ieee_is_infinite(f, x))
+  v = merge(ieee_signed_zero(x) | ieee_infinity(f, width(x)), v, ieee_is_zero(f, sse_input(f, x)))
+  v = merge(ieee_quieted(f, x), v, ieee_is_nan(f, x))
+end function
+
+function rsqrt14_of(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v, e, fraction, re, r
+  bits(1) :: odd
+  call ieee_normalized(f, x, e, fraction)
+  odd = e[0]
+  r = zext(rsqrt14_significand(trunc(fraction >> (ieee_stored(f) - 15), 15), odd), width(x)) << (ieee_stored(f) - 16)
+  re = bits(ieee_bias(f) - 1, width(x)) - sar(e - bits(ieee_bias(f), width(x)), 1)
+  re = merge(re + 1, re, (fraction == 0) & odd)
+  r = merge(r & 0, r, (fraction == 0) & odd)
+  v = (re << ieee_stored(f)) | r
+  v = merge(v & 0, v, ieee_is_infinite(f, x))
+  v = merge(sse_default_nan(f, width(x)), v, ieee_sign(x))
+  v = merge(ieee_signed_zero(x) | ieee_infinity(f, width(x)), v, ieee_is_zero(f, sse_input(f, x)))
+  v = merge(ieee_quieted(f, x), v, ieee_is_nan(f, x))
+end function
+
+function each_rcp14(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v(lanes(x))
+  integer :: i
+  do i = 0, lanes(x) - 1
+    v(i) = rcp14_of(f, x(i))
+  end do
+end function
+
+function each_rsqrt14(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v(lanes(x))
+  integer :: i
+  do i = 0, lanes(x) - 1
+    v(i) = rsqrt14_of(f, x(i))
+  end do
+end function
+
+subroutine er28_emulate(kind, i, z, r, e, negative)
+  integer, intent(in) :: kind, i
+  bits(64), intent(in) :: z
+  bits(64), intent(out) :: r
+  bits(32), intent(out) :: e
+  bits(1), intent(out) :: negative
+  bits(64) :: a, b, c, p, n
+  bits(76) :: row
+  bits(68) :: short
+  if (kind == 2) then
+    short = er28_exp2(i)
+    a = zext(short[67:36], 64) << 24
+    b = zext(short[35:16], 64) << 9
+    c = zext(short[15:0], 64) << 9
+  else
+    if (kind == 0) then
+      row = er28_rcp(i)
+    else
+      row = er28_rsqrt(i)
+    end if
+    a =zext(row[75:40], 64) << 20
+    b = (zext(row[39:16], 64) - 0x400000) << 3
+    c = zext(row[15:0], 64) << 3
+  end if
+  p = a + b * z + c * ((z * z) >> 24)
+  negative = p slt 0
+  p = merge(-p, p, negative)
+  n = merge(p & 0, leadz(p), p == 0)
+  r = p << n
+  e = bits(1033, 32) - trunc(n, 32)
+end subroutine
+
+function er28_sticky(r, s) result(m)
+  bits(64), intent(in) :: r
+  bits(32), intent(in) :: s
+  bits(64) :: m, k, one
+  one = (r & 0) | 1
+  k = zext(bits(1, 32) - s, 64)
+  m = merge((r >> k) | zext((r & ((one << k) - 1)) != 0, 64), r, s sle 0)
+end function
+
+subroutine er28_finish_single(sign, e, r, scale, v, raised)
+  bits(1), intent(in) :: sign
+  bits(32), intent(in) :: e, scale
+  bits(64), intent(in) :: r
+  bits(32), intent(out) :: v
+  bits(8), intent(out) :: raised
+  bits(64) :: m, res
+  bits(32) :: s, signed
+  bits(1) :: carry
+  s = scale + e + 127 - 1023
+  s = merge((s & 0) - 25, s, s slt ((s & 0) - 25))
+  m = er28_sticky(r, s)
+  s = merge((s & 0) | 1, s, s sle 0)
+  m = m + merge((m & 0) | 0x8000000000, m & 0, m[39] & (m[40] | ((m & 0x7FFFFFFFFF) != 0)))
+  carry = m ult 0x8000000000
+  s = merge(s + 1, s, carry)
+  m = merge((m >> 1) | 0x8000000000000000, m, carry)
+  res = m >> 40
+  signed = zext(sign, 32) << 31
+  v = signed | (s << 23) | trunc(res & 0x7FFFFF, 32)
+  v = merge(signed | 0x7F800000, v, s sgt 254)
+  v = merge(signed, v, res ult 0x800000)
+  raised = zext((res uge 0x800000) & (s sgt 254), 8) << 3
+end subroutine
+
+subroutine er28_finish_double(sign, e, r, scale, v, raised)
+  bits(1), intent(in) :: sign
+  bits(32), intent(in) :: e, scale
+  bits(64), intent(in) :: r
+  bits(64), intent(out) :: v
+  bits(8), intent(out) :: raised
+  bits(64) :: m, res, signed
+  bits(32) :: s
+  s = scale + e
+  s = merge((s & 0) - 54, s, s slt ((s & 0) - 54))
+  m = er28_sticky(r, s)
+  s = merge((s & 0) | 1, s, s sle 0)
+  res = m >> 11
+  signed = zext(sign, 64) << 63
+  v = signed | (zext(s, 64) << 52) | (res & 0xFFFFFFFFFFFFF)
+  v = merge(signed | 0x7FF0000000000000, v, s sgt 2046)
+  v = merge(signed, v, res ult 0x10000000000000)
+  raised = zext((res uge 0x10000000000000) & (s sgt 2046), 8) << 3
+end subroutine
+
+subroutine er28_single(kind, x, v, raised)
+  integer, intent(in) :: kind
+  bits(32), intent(in) :: x
+  bits(32), intent(out) :: v
+  bits(8), intent(out) :: raised
+  bits(64) :: r, t
+  bits(32) :: e, scale, special, y
+  bits(8) :: finished, flag, cause
+  bits(1) :: negative, exact, sign, zero, infinite, nan, done
+  zero = ((x >> 23) & 0xFF) == 0
+  infinite = (x & 0x7FFFFFFF) == 0x7F800000
+  nan = (x & 0x7FFFFFFF) ugt 0x7F800000
+  scale = ((x >> 23) & 0xFF) - 127
+  if (kind == 2) then
+    y = x + (24 << 23)
+    call fp_to_int(binary32, y, 64, 1, ieee_nearest, t, flag)
+    exact = ((flag >> fp_inexact) & 1) == 0
+    scale = trunc(sar(t, 24), 32)
+    call er28_emulate(2, uint(t[23:18]), zext(t[17:0], 64) << 4, r, e, negative)
+    exact = ((t << 11) == 0) & exact
+    sign = negative & ~exact
+  else if (kind == 1) then
+    call er28_emulate(1, uint(x[23:15]), zext(x[14:0], 64) << 7, r, e, negative)
+    exact = (x & 0xFFFFFF) == 0x800000
+    sign = negative & ~exact
+    scale = (scale & 0) - sar(scale, 1)
+  else
+    call er28_emulate(0, uint(x[22:15]), zext(x[14:0], 64) << 7, r, e, negative)
+    exact = (x & 0x7FFFFF) == 0
+    sign = x[31] ^ (negative & ~exact)
+    scale = (scale & 0) - scale
+  end if
+  r = merge((r & 0) | 0x8000000000000000, r, exact)
+  e = merge((e & 0) | 1023, e, exact)
+  call er28_finish_single(sign, e, r, scale, v, finished)
+  cause = finished & 0
+  done = zero | infinite | nan
+  if (kind == 0) then
+    special = merge((x & 0x80000000) | 0x7F800000, x & 0x80000000, zero)
+    cause = zext(zero, 8) << 2
+  else if (kind == 1) then
+    special = merge(x & 0, (x & 0) | 0xFFC00000, infinite & ~x[31])
+    special = merge((x & 0x80000000) | 0x7F800000, special, zero)
+    cause = (zext(zero, 8) << 2) | zext(x[31] & ~zero, 8)
+    done = done | x[31]
+  else
+    special = merge((x & 0) | 0x3F800000, merge((x & 0) | 0x7F800000, x & 0, ~x[31]), zero)
+    special = merge((x & 0) | 0x7F800000, special, ~x[31] & ~zero & (x ugt 0x42FFFFFF))
+    cause = zext(~x[31] & ~zero & ~infinite & (x ugt 0x42FFFFFF), 8) << 3
+    done = done | (~x[31] & (x ugt 0x42FFFFFF)) | (x[31] & (x ugt 0xC2FC0000))
+    special = merge(x & 0, special, x[31] & ~infinite & (x ugt 0xC2FC0000))
+  end if
+  special = merge(x | 0x400000, special, nan)
+  cause = merge(zext(~x[22], 8), cause, nan)
+  v = merge(special, v, done)
+  raised = merge(cause, finished, done)
+end subroutine
+
+subroutine er28_double(kind, x, v, raised)
+  integer, intent(in) :: kind
+  bits(64), intent(in) :: x
+  bits(64), intent(out) :: v
+  bits(8), intent(out) :: raised
+  bits(64) :: r, t, w, y, special
+  bits(32) :: e, scale
+  bits(8) :: finished, flag, cause
+  bits(1) :: negative, exact, sign, zero, infinite, nan, done, large
+  zero = ((x >> 52) & 0x7FF) == 0
+  infinite = (x & 0x7FFFFFFFFFFFFFFF) == 0x7FF0000000000000
+  nan = (x & 0x7FFFFFFFFFFFFFFF) ugt 0x7FF0000000000000
+  scale = trunc((x >> 52) & 0x7FF, 32) - 1023
+  if (kind == 2) then
+    y = x + (24 << 52)
+    call fp_to_int(binary64, y, 64, 1, ieee_nearest, t, flag)
+    exact = ((flag >> fp_inexact) & 1) == 0
+    w = t << 29
+    scale = trunc(sar(w, 53), 32)
+    t = sar(w, 25) & 0xFFFFFFF
+    call er28_emulate(2, uint(t[27:22]), zext(t[21:0], 64), r, e, negative)
+    exact = ((w << 11) == 0) & exact
+    sign = negative & ~exact
+    r = merge((r & 0) | 0x8000000000000000, r, exact)
+    e = merge((e & 0) | 1023, e, exact)
+    w = merge(w & 0, (w & 0) | 0x8000000000, ((r & 0x7FFFFFFFFF) == 0) & (((r >> 39) & 3) != 3))
+    r = (r + w) & 0xFFFFFF0000000000
+    scale = merge(scale + 1, scale, r == 0)
+    r = merge((r & 0) | 0x8000000000000000, r, r == 0)
+  else if (kind == 1) then
+    call er28_emulate(1, uint(x[52:44]), zext(x[43:22], 64), r, e, negative)
+    exact = (x & 0x1FFFFFFFFFFFFF) == 0x10000000000000
+    sign = negative & ~exact
+    scale = (scale & 0) - sar(scale, 1)
+  else
+    call er28_emulate(0, uint(x[51:44]), zext(x[43:22], 64), r, e, negative)
+    exact = (x & 0xFFFFFFFFFFFFF) == 0
+    sign = x[63] ^ (negative & ~exact)
+    scale = (scale & 0) - scale
+  end if
+  r = merge((r & 0) | 0x8000000000000000, r, exact)
+  e = merge((e & 0) | 1023, e, exact)
+  call er28_finish_double(sign, e, r, scale, v, finished)
+  cause = finished & 0
+  done = zero | infinite | nan
+  if (kind == 0) then
+    special = merge((x & 0x8000000000000000) | 0x7FF0000000000000, x & 0x8000000000000000, zero)
+    cause = zext(zero, 8) << 2
+  else if (kind == 1) then
+    special = merge(x & 0, (x & 0) | 0xFFF8000000000000, infinite & ~x[63])
+    special = merge((x & 0x8000000000000000) | 0x7FF0000000000000, special, zero)
+    cause = (zext(zero, 8) << 2) | zext(x[63] & ~zero, 8)
+    done = done | x[63]
+  else
+    large = ~zero & ~infinite & ~nan & (((x >> 52) & 0x7FF) uge 1033)
+    special = merge((x & 0) | 0x3FF0000000000000, merge((x & 0) | 0x7FF0000000000000, x & 0, ~x[63]), zero)
+    special = merge((x & 0) | 0x7FF0000000000000, special, ~x[63] & large)
+    special = merge(x & 0, special, x[63] & large)
+    cause = zext(~x[63] & large, 8) << 3
+    done = done | large
+  end if
+  special = merge(x | 0x8000000000000, special, nan)
+  cause = merge(zext(~x[51], 8), cause, nan)
+  v = merge(special, v, done)
+  raised = merge(cause, finished, done)
+end subroutine
+
+subroutine each_er28(kind, x, r, e)
+  integer, intent(in) :: kind
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: r, e
+  bits(width(x)) :: v(lanes(x))
+  bits(8) :: raised(lanes(x))
+  integer :: i
+  do i = 0, lanes(x) - 1
+    if (width(x) == 32) then
+      call er28_single(kind, x(i), v(i), raised(i))
+    else
+      call er28_double(kind, x(i), v(i), raised(i))
+    end if
+  end do
+  r = v
+  e = raised
+end subroutine
+
+function rcp12_intel(x) result(r)
+  bits(*), intent(in) :: x
+  bits(32) :: r(lanes(x)), d(lanes(x)), m(lanes(x)), re(lanes(x))
+  d = bits(4097, 32) + (((x >> 12) & 0x7FF) << 1)
+  m = udiv(bits(1 << 26, 32) + d, d << 1) - 4096
+  re = bits(253, 32) - ((x >> 23) & 0xFF)
+  r = merge(x & 0x80000000, (x & 0x80000000) | (re << 23) | (m << 11), re sle 0)
+end function
+
+function rsqrt12_intel(x) result(r)
+  bits(*), intent(in) :: x
+  bits(32) :: r(lanes(x)), n(lanes(x))
+  bits(64) :: c(lanes(x)), root(lanes(x)), q(lanes(x))
+  bits(8) :: unused(lanes(x))
+  c = ((bits(0x400, 64) - zext((x >> 23) & 1, 64)) << 52) | (zext((((x >> 13) & 0x3FF) << 1) | 1, 64) << 41)
+  call fp_sqrt(binary64, c, ieee_nearest, root, unused)
+  call fp_div(binary64, (root & 0) | 0x40C0000000000000, root, ieee_nearest, q, unused)
+  call fp_to_int(binary64, q, 32, 0, ieee_nearest, n, unused)
+  r = ((bits(126, 32) - sar(((x >> 23) & 0xFF) - 127, 1)) << 23) | ((n - 4096) << 11)
+end function
+
+function rcp12_zen_of(x) result(r)
+  bits(*), intent(in) :: x
+  bits(32) :: r, m, re
+  integer :: i
+  i = uint((x >> 11) & 0xFFF)
+  m = zext(zen_rcp_base(i >> 4), 32) - zext(zen_rcp_offset(16 * (i >> 8) + i % 16), 32)
+  re = bits(253, 32) - ((x >> 23) & 0xFF)
+  r = merge(x & 0x80000000, (x & 0x80000000) | (re << 23) | (m << 11), re sle 0)
+end function
+
+function rsqrt12_zen_of(x) result(r)
+  bits(*), intent(in) :: x
+  bits(32) :: r, m, even, odd
+  integer :: i
+  i = uint((x >> 11) & 0xFFF)
+  even = zext(zen_rsqrt_even_base(i >> 4), 32) - zext(zen_rsqrt_even_offset(16 * (i >> 8) + i % 16), 32)
+  odd = zext(zen_rsqrt_odd_base(i >> 4), 32) - zext(zen_rsqrt_odd_offset(16 * (i >> 8) + i % 16), 32)
+  m = merge(even, odd, x[23:23])
+  r = ((bits(126, 32) - sar(((x >> 23) & 0xFF) - 127, 1)) << 23) | (m << 11)
+end function
+
+function rcp12_zen(x) result(r)
+  bits(*), intent(in) :: x
+  bits(32) :: r(lanes(x))
+  integer :: i
+  do i = 0, lanes(x) - 1
+    r(i) = rcp12_zen_of(x(i))
+  end do
+end function
+
+function rsqrt12_zen(x) result(r)
+  bits(*), intent(in) :: x
+  bits(32) :: r(lanes(x))
+  integer :: i
+  do i = 0, lanes(x) - 1
+    r(i) = rsqrt12_zen_of(x(i))
+  end do
+end function
+
+function fixed_input(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v(lanes(x))
+  v = merge(ieee_signed_zero(x), x, ieee_is_subnormal(f, x))
+end function
+
+function fixed_flushed(r, e) result(v)
+  bits(*), intent(in) :: r, e
+  bits(width(r)) :: v(lanes(r))
+  v = merge(ieee_signed_zero(r), r, ((e >> fp_tiny_after) & 1) != 0)
+end function
+
+function bf16_input(x) result(v)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v(lanes(x))
+  v = fixed_input(bfloat16, x)
+end function
+
+function bf16_flush(r) result(v)
+  bits(*), intent(in) :: r
+  bits(width(r)) :: v(lanes(r))
+  v = merge(ieee_signed_zero(r), r, ieee_is_subnormal(bfloat16, r))
+end function
+
+function bf16_output(a, b, r, e) result(v)
+  bits(*), intent(in) :: a, b, r, e
+  bits(width(r)) :: v(lanes(r))
+  v = fixed_flushed(sse_nan(bfloat16, a, b, r, e), e)
+end function
+
+function amd3d_input(x) result(v)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v(lanes(x))
+  v = merge(ieee_signed_zero(x), x, ieee_is_subnormal(binary32, x))
+end function
+
+function amd3d_unsupported(x) result(u)
+  bits(*), intent(in) :: x
+  bits(1) :: u(lanes(x))
+  u = ~ieee_is_finite(binary32, x)
+end function
+
+function amd3d_ranged(r, sign) result(v)
+  bits(*), intent(in) :: r, sign
+  bits(width(r)) :: v(lanes(r))
+  v = merge(ieee_signed_zero(r) | ieee_greatest(binary32, 32), r, ~ieee_is_finite(binary32, r))
+  v = merge(zext(sign, 32) << 31, v, ieee_is_zero(binary32, v) | ieee_is_subnormal(binary32, v))
+end function
+
+function amd3d_sum(x, y) result(v)
+  bits(*), intent(in) :: x, y
+  bits(width(x)) :: v(lanes(x)), a(lanes(x)), b(lanes(x)), nearest(lanes(x))
+  bits(8) :: unused(lanes(x))
+  bits(1) :: za(lanes(x)), zb(lanes(x))
+  a = amd3d_input(x)
+  b = amd3d_input(y)
+  za = ieee_is_zero(binary32, a)
+  zb = ieee_is_zero(binary32, b)
+  call fp_add(binary32, a, b, ieee_nearest, nearest, unused)
+  v = amd3d_ranged(amd3d_rounded(nearest), ieee_sign(merge(b, a, ieee_magnitude(b) ugt ieee_magnitude(a))))
+  v = merge(zext(ieee_sign(a) & ieee_sign(b), 32) << 31, v, za & zb)
+  v = merge(amd3d_undefined(v), v, (amd3d_unsupported(x) | amd3d_unsupported(y)) & ~za & ~zb)
+  v = merge(y, v, za & ~zb)
+  v = merge(x, v, zb & ~za)
+end function
+
+function amd3d_product(x, y) result(v)
+  bits(*), intent(in) :: x, y
+  bits(width(x)) :: v(lanes(x)), a(lanes(x)), b(lanes(x)), nearest(lanes(x))
+  bits(8) :: unused(lanes(x))
+  bits(1) :: sign(lanes(x)), zero(lanes(x))
+  a = amd3d_input(x)
+  b = amd3d_input(y)
+  sign = ieee_sign(a) ^ ieee_sign(b)
+  zero = ieee_is_zero(binary32, a) | ieee_is_zero(binary32, b)
+  call fp_mul(binary32, a, b, ieee_nearest, nearest, unused)
+  v = amd3d_ranged(amd3d_rounded(nearest), sign)
+  v = merge(amd3d_undefined(v), v, amd3d_unsupported(x) | amd3d_unsupported(y))
+  v = merge(zext(sign, 32) << 31, v, zero)
+end function
+
+function amd3d_stepped(x, y, v) result(r)
+  bits(*), intent(in) :: x, y, v
+  bits(width(x)) :: r(lanes(x)), a(lanes(x)), b(lanes(x))
+  a = amd3d_input(x)
+  b = amd3d_input(y)
+  r = merge(amd3d_undefined(v), v, amd3d_unsupported(x) | amd3d_unsupported(y))
+  r = merge(zext(ieee_sign(a) ^ ieee_sign(b), 32) << 31, r, ieee_is_zero(binary32, a) | ieee_is_zero(binary32, b))
+end function
+
+function amd3d_reciprocal_of(x) result(v)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v(lanes(x)), a(lanes(x))
+  a = amd3d_input(x)
+  v = amd3d_reciprocal(a)
+  v = merge(ieee_signed_zero(a), v, (ieee_magnitude(a) uge 0x7F000000) & ieee_is_finite(binary32, a))
+  v = merge(ieee_signed_zero(a) | ieee_greatest(binary32, 32), v, ieee_is_zero(binary32, a))
+  v = merge(amd3d_undefined(v), v, amd3d_unsupported(x))
+end function
+
+function amd3d_root_of(x) result(v)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v(lanes(x)), a(lanes(x))
+  a = amd3d_input(x)
+  v = amd3d_root(ieee_magnitude(a)) | ieee_signed_zero(a)
+  v = merge(ieee_signed_zero(a) | ieee_greatest(binary32, 32), v, ieee_is_zero(binary32, a))
+  v = merge(amd3d_undefined(v), v, amd3d_unsupported(x))
+end function

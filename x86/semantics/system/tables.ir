@@ -1,0 +1,47 @@
+instruction LGDT
+  use decode, only: operand_size
+  if (width(src(0)) == 80) then
+    gdtr = src(0)
+  else if (operand_size == 16) then
+    gdtr = cat(zext(src(0)[39:16], 64), src(0)[15:0])
+  else
+    gdtr = cat(zext(src(0)[47:16], 64), src(0)[15:0])
+  end if
+  call serialize()
+end instruction
+
+instruction LIDT
+  use decode, only: operand_size
+  if (width(src(0)) == 80) then
+    idtr = src(0)
+  else if (operand_size == 16) then
+    idtr = cat(zext(src(0)[39:16], 64), src(0)[15:0])
+  else
+    idtr = cat(zext(src(0)[47:16], 64), src(0)[15:0])
+  end if
+  call serialize()
+end instruction
+
+instruction SGDT
+  if (width(dst(0)) == 80) then
+    dst(0) = gdtr
+  else
+    dst(0) = gdtr[47:0]
+  end if
+end instruction
+
+instruction SIDT
+  if (width(dst(0)) == 80) then
+    dst(0) = idtr
+  else
+    dst(0) = idtr[47:0]
+  end if
+end instruction
+
+instruction SLDT
+  dst(0) = zext(ldtr, width(dst(0)))
+end instruction
+
+instruction STR
+  dst(0) = zext(tr, width(dst(0)))
+end instruction

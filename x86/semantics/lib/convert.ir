@@ -1,0 +1,684 @@
+function no_denormal(x) result(d)
+  bits(*), intent(in) :: x
+  bits(1) :: d(lanes(x))
+  d = ieee_sign(x) & 0
+end function
+
+subroutine convert_deliver(raised, r, to)
+  bits(*), intent(in) :: raised, r
+  bits(*), intent(out) :: to
+  call sse_report(sse_seen(raised))
+  to = r
+end subroutine
+
+function integer_indefinite(n, signed) result(v)
+  integer, intent(in) :: n, signed
+  bits(n) :: v
+  if (signed == 1) then
+    v = bits(1 << (n - 1), n)
+  else
+    v = bits((1 << n) - 1, n)
+  end if
+end function
+
+subroutine integer_of(f, x, n, signed, mode, saturate, r, raised)
+  integer, intent(in) :: f, n, signed, mode, saturate
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: r, raised
+  bits(n) :: v(lanes(x))
+  bits(8) :: e(lanes(x))
+  call fp_to_int(f, sse_input(f, x), n, bits(signed, 1), mode, v, e)
+  if (saturate == 0) then
+    v = merge((v & 0) | integer_indefinite(n, signed), v, ((e >> fp_invalid) & 1) != 0)
+  end if
+  raised = sse_flags(e, no_denormal(x))
+  r = v
+end subroutine
+
+subroutine float_of_integer(g, x, n, signed, mode, r, raised)
+  integer, intent(in) :: g, n, signed, mode
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: r, raised
+  bits(n) :: v(lanes(x))
+  bits(8) :: e(lanes(x))
+  call fp_from_int(g, x, bits(signed, 1), mode, v, e)
+  raised = sse_raised(g, e, no_denormal(x))
+  r = v
+end subroutine
+
+function exactly(g, x, n, signed) result(v)
+  integer, intent(in) :: g, n, signed
+  bits(*), intent(in) :: x
+  bits(n) :: v(lanes(x))
+  bits(8) :: unused(lanes(x))
+  call fp_from_int(g, x, bits(signed, 1), ieee_nearest, v, unused)
+end function
+
+function convert_nan(f, g, x, n) result(v)
+  integer, intent(in) :: f, g, n
+  bits(*), intent(in) :: x
+  bits(n) :: v(lanes(x))
+  bits(128) :: payload(lanes(x))
+  integer :: up, down
+  up = 0
+  down = 0
+  if (ieee_digits(g) > ieee_digits(f)) up = ieee_digits(g) - ieee_digits(f)
+  if (ieee_digits(f) > ieee_digits(g)) down = ieee_digits(f) - ieee_digits(g)
+  payload = (zext(ieee_magnitude(x) & ~ieee_infinity(f, width(x)), 128) << up) >> down
+  v = (zext(ieee_sign(x), n) << (n - 1)) | ieee_infinity(g, n) | ieee_quiet_bit(g, n) | trunc(payload, n)
+end function
+
+subroutine float_of_float(f, g, x, n, mode, denormals, r, raised)
+  integer, intent(in) :: f, g, n, mode, denormals
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: r, raised
+  bits(n) :: v(lanes(x))
+  bits(8) :: e(lanes(x))
+  bits(1) :: d(lanes(x))
+  call fp_convert(f, g, sse_input(f, x), mode, v, e)
+  d = sse_denormal(f, x, x)
+  if (denormals == 0) d = no_denormal(x)
+  raised = sse_raised(g, e, d)
+  v = merge(convert_nan(f, g, x, n), v, ieee_is_nan(f, x))
+  r = sse_flushed(g, v, e)
+end subroutine
+
+function single_of_half(x) result(v)
+  bits(*), intent(in) :: x
+  bits(32) :: v(lanes(x))
+  bits(8) :: unused(lanes(x))
+  call fp_convert(binary16, binary32, x, ieee_nearest, v, unused)
+  v = merge(convert_nan(binary16, binary32, x, 32), v, ieee_is_nan(binary16, x))
+end function
+
+function bfloat16_of(x) result(v)
+  bits(*), intent(in) :: x
+  bits(16) :: v(lanes(x))
+  v = trunc((x + 0x7FFF + ((x >> 16) & 1)) >> 16, 16)
+  v = merge(trunc(x >> 16, 16) | 0x0040, v, ieee_is_nan(binary32, x))
+  v = merge(trunc(x >> 16, 16), v, ieee_is_infinite(binary32, x))
+  v = merge(trunc(x >> 16, 16) & 0x8000, v, ieee_is_zero(binary32, x) | ieee_is_subnormal(binary32, x))
+end function
+
+function bf8_of(x, add, saturate) result(v)
+  bits(*), intent(in) :: x, add
+  integer, intent(in) :: saturate
+  bits(8) :: v(lanes(x))
+  bits(16) :: t(lanes(x))
+  t = x + add
+  v = trunc(t >> 8, 8)
+  if (saturate == 1) then
+    v = merge((trunc(t >> 8, 8) & 0x80) | 0x7B, v, (t & 0x7F00) == 0x7C00)
+    v = merge((trunc(x >> 8, 8) & 0x80) | 0x7B, v, ieee_is_infinite(binary16, x))
+  else
+    v = merge(trunc(x >> 8, 8), v, ieee_is_infinite(binary16, x))
+  end if
+  v = merge(trunc(x >> 8, 8) | 0x02, v, ieee_is_nan(binary16, x))
+end function
+
+function hf8_top(saturate) result(v)
+  integer, intent(in) :: saturate
+  bits(8) :: v
+  if (saturate == 1) then
+    v = 0x7E
+  else
+    v = 0x7F
+  end if
+end function
+
+function hf8_of(x, saturate) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: saturate
+  bits(8) :: v(lanes(x))
+  bits(16) :: e(lanes(x)), m(lanes(x)), n(lanes(x)), d(lanes(x))
+  e = (x & 0x7C00) >> 10
+  m = x & 0x03FF
+  n = x + 0x3F + ((m >> 7) & 1)
+  v = trunc(((((n & 0x7C00) >> 10) - 8) << 3) | ((n & 0x03FF) >> 7), 8)
+  d = (m | 0x0400) >> (9 - e)
+  d = d | (((m & 0x7F) + 0x7F) >> 7)
+  d = d + 0x3F + ((d >> 7) & 1)
+  v = merge(trunc(((d >> 10) << 3) | ((d >> 7) & 7), 8), v, e ule 8)
+  v = merge(v & 0, v, (x & 0x7FFF) == 0)
+  v = merge((v & 0) | hf8_top(saturate), v, (e ugt 23) | ((e == 23) & (m ugt 0x340)))
+  v = merge((v & 0) | 0x7F, v, ieee_is_nan(binary16, x))
+  v = merge((v & 0) | hf8_top(saturate), v, ieee_is_infinite(binary16, x))
+  v = v | trunc((x & 0x8000) >> 8, 8)
+end function
+
+function hf8_biased(x, b, saturate) result(v)
+  bits(*), intent(in) :: x, b
+  integer, intent(in) :: saturate
+  bits(8) :: v(lanes(x))
+  bits(16) :: e(lanes(x)), m(lanes(x)), y(lanes(x)), d(lanes(x)), bias(lanes(x))
+  bias = zext(b, 16)
+  e = (x & 0x7C00) >> 10
+  m = x & 0x03FF
+  y = x + (bias >> 1)
+  v = trunc(((((y & 0x7C00) >> 10) - 8) << 3) | ((y & 0x03FF) >> 7), 8)
+  d = ((m | 0x0400) + (bias << (8 - e))) >> (9 - e)
+  v = merge(trunc(((d >> 10) << 3) | ((d >> 7) & 7), 8), v, ((y & 0x7C00) >> 10) ule 8)
+  v = merge(trunc((m + (bias << 7)) >> 15, 8), v, e == 0)
+  v = merge((v & 0) | hf8_top(saturate), v, (((y & 0x7C00) >> 10) ugt 23) | ((((y & 0x7C00) >> 10) == 23) & ((y & 0x03FF) uge 0x380)))
+  v = merge((v & 0) | 0x7F, v, ieee_is_nan(binary16, x))
+  v = merge((v & 0) | hf8_top(saturate), v, ieee_is_infinite(binary16, x))
+  v = v | trunc((x & 0x8000) >> 8, 8)
+end function
+
+function half_of_hf8(x) result(v)
+  bits(*), intent(in) :: x
+  bits(16) :: v(lanes(x))
+  bits(16) :: e(lanes(x)), m(lanes(x)), lead(lanes(x)), exponent(lanes(x)), fraction(lanes(x))
+  e = zext((x & 0x78) >> 3, 16)
+  m = zext(x & 0x07, 16)
+  lead = 2 - zext(m ugt 1, 16) - zext(m ugt 3, 16)
+  exponent = merge(8 - lead, e + 8, (e == 0) & (m != 0))
+  fraction = merge((m << (lead + 1)) & 7, m, (e == 0) & (m != 0))
+  exponent = merge(exponent & 0, exponent, (e == 0) & (m == 0))
+  exponent = merge((exponent & 0) | 0x1F, exponent, (e == 15) & (m == 7))
+  v = (exponent << 10) | (fraction << 7) | (zext(x & 0x80, 16) << 8)
+end function
+
+function bf8_of_single(x, saturate, mode, bias) result(v)
+  bits(*), intent(in) :: x, bias
+  integer, intent(in) :: saturate, mode
+  bits(8) :: v(lanes(x))
+  bits(32) :: e(lanes(x)), m(lanes(x)), n(lanes(x)), q(lanes(x)), d(lanes(x)), full(lanes(x)), one(lanes(x))
+  integer :: top
+  top = 0x7C
+  if (saturate == 1) top = 0x7B
+  one = (x & 0) | 1
+  e = (x >> 23) & 0xFF
+  m = x & 0x7FFFFF
+  if (mode == 2) then
+    m = m + (bias & 0x1FFFFF)
+    e = e + zext((m & 0xFF800000) != 0, 32)
+    m = m & 0x7FFFFF
+  end if
+  n = e - 112
+  full = m | 0x800000
+  q = (n << 2) | (m >> 21)
+  d = full >> (22 - n)
+  if (mode == 0) then
+    q = q + (((m >> 20) & 1) & (zext((m & 0xFFFFF) != 0, 32) | (q & 1)))
+    if (saturate == 1) q = merge(q & 0 | 0x7B, q, q == 0x7C)
+    d = d + zext(((full & ((one << (22 - n)) - 1)) ugt (one << (21 - n))) | (((full & ((one << (22 - n)) - 1)) == (one << (21 - n))) & ((d & 1) != 0)), 32)
+  end if
+  v = trunc(q, 8)
+  v = merge(trunc(d, 8), v, n sle 0)
+  v = merge((v & 0) | bits(top, 8), v, n sge 31)
+  v = merge(v & 0, v, ((x >> 23) & 0xFF) == 0)
+  v = merge((v & 0) | bits(top, 8), v, ((x >> 23) & 0xFF) == 0xFF)
+  v = merge(trunc(((m >> 21) & 1) | 0x7E, 8), v, (((x >> 23) & 0xFF) == 0xFF) & ((x & 0x7FFFFF) != 0))
+  v = v | (trunc(x >> 24, 8) & 0x80)
+end function
+
+function hf8_of_single(x, saturate, mode, bias) result(v)
+  bits(*), intent(in) :: x, bias
+  integer, intent(in) :: saturate, mode
+  bits(8) :: v(lanes(x))
+  bits(32) :: e(lanes(x)), m(lanes(x)), n(lanes(x)), q(lanes(x)), d(lanes(x)), full(lanes(x)), one(lanes(x)), low(lanes(x))
+  integer :: top
+  top = 0x7F
+  if (saturate == 1) top = 0x7E
+  one = (x & 0) | 1
+  e = (x >> 23) & 0xFF
+  m = x & 0x7FFFFF
+  if (mode == 2) then
+    m = m + (bias & 0xFFFFF)
+    e = e + zext((m & 0xFF800000) != 0, 32)
+    m = m & 0x7FFFFF
+  end if
+  n = e - 120
+  full = m | 0x800000
+  low = full & ((one << (21 - n)) - 1)
+  q = (n << 3) | (m >> 20)
+  d = full >> (21 - n)
+  if (mode == 0) then
+    if (saturate == 1) q = merge(q & 0 | 0x7E, q, q == 0x7F)
+    q = q + (((m >> 19) & 1) & (zext((m & 0x7FFFF) != 0, 32) | (q & 1)) & zext(q != bits(top, 32), 32))
+    d = d + zext((low ugt (one << (20 - n))) | ((low == (one << (20 - n))) & ((d & 1) != 0)), 32)
+  else if (mode == 1) then
+    q = q | zext((m & 0xFFFFF) != 0, 32)
+    if (saturate == 1) q = merge(q & 0 | 0x7E, q, q == 0x7F)
+    d = merge((d & 0) | 1, d | zext(low != 0, 32), n slt -3)
+  else
+    d = d & 0
+  end if
+  v = trunc(q, 8)
+  v = merge(trunc(d, 8), v, n sle 0)
+  v = merge((v & 0) | bits(top, 8), v, n sge 16)
+  v = merge(v & 0, v, ((x >> 23) & 0xFF) == 0)
+  v = merge((v & 0) | bits(top, 8), v, (((x >> 23) & 0xFF) == 0xFF) & ((x & 0x7FFFFF) == 0))
+  v = merge((v & 0) | 0x7F, v, (((x >> 23) & 0xFF) == 0xFF) & ((x & 0x7FFFFF) != 0))
+  v = v | (trunc(x >> 24, 8) & 0x80)
+end function
+
+function round_shifted(mant, shift) result(q)
+  bits(*), intent(in) :: mant, shift
+  bits(8) :: q(lanes(mant)), low(lanes(mant)), half(lanes(mant)), one(lanes(mant))
+  one = (mant & 0) | 1
+  q = mant >> shift
+  low = mant & ((one << shift) - 1)
+  half = one << (shift - 1)
+  q = q + zext((low ugt half) | ((low == half) & ((q & 1) != 0)), 8)
+end function
+
+function fp6_of_bf8(x) result(v)
+  bits(*), intent(in) :: x
+  bits(6) :: v(lanes(x))
+  bits(8) :: e(lanes(x)), m(lanes(x)), r(lanes(x))
+  e = (x >> 2) & 0x1F
+  m = x & 0x03
+  r = ((e - 12) << 2) | m
+  r = merge(round_shifted(m | 4, 13 - e), r & 0, e uge 10)
+  r = merge(((e - 12) << 2) | m, r, e uge 13)
+  r = merge((r & 0) | 0x1F, r, e ugt 19)
+  r = merge(r & 0, r, e == 0)
+  v = trunc(r, 6) | trunc((x >> 2) & 0x20, 6)
+end function
+
+function fp6_of_hf8(x) result(v)
+  bits(*), intent(in) :: x
+  bits(6) :: v(lanes(x))
+  bits(8) :: e(lanes(x)), m(lanes(x)), r(lanes(x))
+  e = (x >> 3) & 0x0F
+  m = x & 0x07
+  r = merge(round_shifted(m | 8, 7 - e), m & 0, e uge 3)
+  r = merge(((e - 6) << 3) | m, r, e uge 7)
+  r = merge((r & 0) | 0x1F, r, e ugt 9)
+  r = merge(r & 0, r, (e == 0) & (m == 0))
+  v = trunc(r, 6) | trunc((x >> 2) & 0x20, 6)
+end function
+
+function fp4_of_hf8(x) result(v)
+  bits(*), intent(in) :: x
+  bits(4) :: v(lanes(x))
+  bits(8) :: e(lanes(x)), m(lanes(x)), n(lanes(x)), r(lanes(x))
+  e = (x >> 3) & 0x0F
+  m = x & 0x07
+  n = x + 1 + ((m >> 2) & 1)
+  r = merge(round_shifted(m | 8, 9 - e), m & 0, e uge 5)
+  r = merge(((((n & 0x78) >> 3) - 6) << 1) | ((n & 0x07) >> 2), r, e uge 7)
+  r = merge((r & 0) | 7, r, (e ugt 9) | ((e == 9) & (m ugt 4)))
+  r = merge(r & 0, r, e == 0)
+  v = trunc(r & 7, 4) | trunc((x >> 4) & 0x08, 4)
+end function
+
+function fp4_of_bf8(x) result(v)
+  bits(*), intent(in) :: x
+  bits(4) :: v(lanes(x))
+  bits(8) :: e(lanes(x)), m(lanes(x)), n(lanes(x)), r(lanes(x))
+  e = (x >> 2) & 0x1F
+  m = x & 0x03
+  n = x + ((m >> 1) & 1)
+  r = merge(round_shifted(m | 4, 16 - e), m & 0, e uge 13)
+  r = merge(((((n & 0x7C) >> 2) - 14) << 1) | ((n & 0x03) >> 1), r, e uge 15)
+  r = merge((r & 0) | 7, r, (e ugt 17) | ((e == 17) & (m ugt 2)))
+  r = merge(r & 0, r, e == 0)
+  v = trunc(r & 7, 4) | trunc((x >> 4) & 0x08, 4)
+end function
+
+function hf8_of_fp4(x) result(v)
+  bits(*), intent(in) :: x
+  bits(8) :: v(lanes(x))
+  bits(8) :: k(lanes(x))
+  k = zext(x & 7, 8)
+  v = (((k >> 1) + 6) << 3) | ((k & 1) << 2)
+  v = merge((v & 0) | 0x30, v, k == 1)
+  v = merge(v & 0, v, k == 0)
+  v = v | (zext(x & 8, 8) << 4)
+end function
+
+function hf8_of_e3m2(x) result(v)
+  bits(*), intent(in) :: x
+  bits(8) :: v(lanes(x))
+  bits(8) :: e(lanes(x)), m(lanes(x))
+  e = zext((x >> 2) & 7, 8)
+  m = zext(x & 3, 8)
+  v = ((e + 4) << 3) | (m << 1)
+  v = merge((v & 0) | 0x20 | ((m & 1) << 2), v, (e == 0) & (m ugt 1))
+  v = merge((v & 0) | 0x18, v, (e == 0) & (m == 1))
+  v = merge(v & 0, v, (e == 0) & (m == 0))
+  v = v | (zext(x & 0x20, 8) << 2)
+end function
+
+function hf8_of_e2m3(x) result(v)
+  bits(*), intent(in) :: x
+  bits(8) :: v(lanes(x))
+  bits(8) :: e(lanes(x)), m(lanes(x))
+  e = zext((x >> 3) & 3, 8)
+  m = zext(x & 7, 8)
+  v = ((e + 6) << 3) | m
+  v = merge((v & 0) | 0x30 | ((m & 3) << 1), v, (e == 0) & (m ugt 3))
+  v = merge((v & 0) | 0x28 | ((m & 1) << 2), v, (e == 0) & (m ugt 1) & (m ule 3))
+  v = merge((v & 0) | 0x20, v, (e == 0) & (m == 1))
+  v = merge(v & 0, v, (e == 0) & (m == 0))
+  v = v | (zext(x & 0x20, 8) << 2)
+end function
+
+function fp8_of_bfloat16(x, kept, saturate) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: kept, saturate
+  bits(8) :: v(lanes(x))
+  bits(16) :: e(lanes(x)), m(lanes(x)), q(lanes(x)), full(lanes(x)), s(lanes(x)), d(lanes(x)), one(lanes(x))
+  integer :: drop, rebias, limit, top, nan
+  drop = 7 - kept
+  rebias = 112
+  limit = 0x7C
+  nan = 0x7E
+  top = 0x7C
+  if (saturate == 1) top = 0x7B
+  if (kept == 3) then
+    rebias = 120
+    limit = 0x7F
+    nan = 0x7F
+    top = 0x7F
+    if (saturate == 1) top = 0x7E
+  end if
+  e = (x >> 7) & 0xFF
+  m = x & 0x7F
+  one = (x & 0) | 1
+  q = ((e - bits(rebias, 16)) << kept) | (m >> drop)
+  q = q + (((m >> (drop - 1)) & 1) & (zext((m & bits((1 << (drop - 1)) - 1, 16)) != 0, 16) | (q & 1)))
+  v = merge(trunc(q & 0, 8) | bits(top, 8), trunc(q, 8), q uge bits(limit, 16))
+  full = m | 0x80
+  s = bits(drop + rebias + 1, 16) - e
+  d = full >> s
+  d = d + (((full >> (s - 1)) & 1) & (zext((full & ((one << (s - 1)) - 1)) != 0, 16) | (d & 1)))
+  v = merge(trunc(d, 8), v, e ule bits(rebias, 16))
+  v = merge((v & 0) | bits(top, 8), v, (e == 0xFF) & (m == 0))
+  v = merge((v & 0) | bits(nan, 8), v, (e == 0xFF) & (m != 0))
+  v = v | trunc((x >> 8) & 0x80, 8)
+end function
+
+function fp8_of_bfloat16_biased(x, b, kept, saturate) result(v)
+  bits(*), intent(in) :: x, b
+  integer, intent(in) :: kept, saturate
+  bits(8) :: v(lanes(x))
+  bits(16) :: e(lanes(x)), m(lanes(x)), d(lanes(x)), q(lanes(x)), up(lanes(x))
+  integer :: drop, rebias, high, top, nan
+  drop = 7 - kept
+  rebias = 112
+  high = 31
+  nan = 0x7E
+  top = 0x7C
+  if (saturate == 1) top = 0x7B
+  if (kept == 3) then
+    rebias = 120
+    high = 16
+    nan = 0x7F
+    top = 0x7F
+    if (saturate == 1) top = 0x7E
+  end if
+  e = (x >> 7) & 0xFF
+  m = x & 0x7F
+  q = (m >> drop) + sar((m & bits((1 << drop) - 1, 16)) + sext(b, 16), drop)
+  up = zext(sar(q, kept) != 0, 16)
+  q = merge(q & 0, q, up == 1)
+  d = e - bits(rebias, 16) + up
+  v = trunc(((d << kept) | q) & 0x7F, 8)
+  v = merge((v & 0) | bits(top, 8), v, (d sge bits(high, 16)) | ((d == 15) & (q == 7) & (kept == 3)))
+  v = merge(v & 0, v, (e - bits(rebias, 16)) sle 0)
+  v = merge((v & 0) | bits(top, 8), v, (e == 0xFF) & (m == 0))
+  v = merge((v & 0) | bits(nan, 8), v, (e == 0xFF) & (m != 0))
+  v = v | trunc((x >> 8) & 0x80, 8)
+end function
+
+function uf8_of_bfloat16(x, saturate) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: saturate
+  bits(8) :: v(lanes(x))
+  bits(16) :: e(lanes(x)), m(lanes(x)), q(lanes(x)), full(lanes(x)), s(lanes(x)), d(lanes(x)), one(lanes(x))
+  integer :: top
+  top = 0xFF
+  if (saturate == 1) top = 0xFE
+  e = (x >> 7) & 0xFF
+  m = x & 0x7F
+  one = (x & 0) | 1
+  q = ((e - 112) << 3) | (m >> 4)
+  q = q + (((m >> 3) & 1) & (zext((m & 7) != 0, 16) | (q & 1)))
+  v = merge(trunc(q & 0, 8) | bits(top, 8), trunc(q, 8), q uge 0xFF)
+  full = m | 0x80
+  s = bits(117, 16) - e
+  d = full >> s
+  d = d + (((full >> (s - 1)) & 1) & (zext((full & ((one << (s - 1)) - 1)) != 0, 16) | (d & 1)))
+  v = merge(trunc(d, 8), v, (e uge 109) & (e ule 112))
+  v = merge(v & 0, v, e ule 108)
+  v = merge((v & 0) | bits(top, 8), v, (e == 0xFF) & (m == 0))
+  v = merge((v & 0) | 0xFF, v, (e == 0xFF) & (m != 0))
+end function
+
+function bfloat16_of_bf8(x) result(v)
+  bits(*), intent(in) :: x
+  bits(16) :: v(lanes(x))
+  bits(16) :: e(lanes(x)), m(lanes(x)), r(lanes(x))
+  e = zext((x >> 2) & 0x1F, 16)
+  m = zext(x & 0x03, 16)
+  r = ((e + 112) << 7) | (m << 5)
+  r = merge((r & 0) | 0x3780, r, (e == 0) & (m == 1))
+  r = merge(((r & 0) | 0x3800) | ((m & 1) << 6), r, (e == 0) & (m ugt 1))
+  r = merge(r & 0, r, (e == 0) & (m == 0))
+  r = merge((r & 0) | 0x7F80, r, (e == 0x1F) & (m == 0))
+  r = merge((r & 0) | 0x7FC0, r, (e == 0x1F) & (m != 0))
+  v = r | (zext(x & 0x80, 16) << 8)
+end function
+
+function bfloat16_of_hf8(x) result(v)
+  bits(*), intent(in) :: x
+  bits(16) :: v(lanes(x))
+  bits(16) :: e(lanes(x)), m(lanes(x)), p(lanes(x)), r(lanes(x)), one(lanes(x))
+  e = zext((x >> 3) & 0x0F, 16)
+  m = zext(x & 0x07, 16)
+  one = (m & 0) | 1
+  p = zext(m ugt 1, 16) + zext(m ugt 3, 16)
+  r = ((e + 120) << 7) | (m << 4)
+  r = merge(((p + 118) << 7) | ((m & ~(one << p)) << (7 - p)), r, (e == 0) & (m != 0))
+  r = merge(r & 0, r, (e == 0) & (m == 0))
+  r = merge((r & 0) | 0x7FC0, r, (e == 0x0F) & (m == 7))
+  v = r | (zext(x & 0x80, 16) << 8)
+end function
+
+function fp4_of_half(x) result(v)
+  bits(*), intent(in) :: x
+  bits(4) :: v(lanes(x))
+  bits(16) :: a(lanes(x))
+  a = ieee_magnitude(x)
+  v = zext(a ugt 0x3400, 4) + zext(a uge 0x3A00, 4) + zext(a ugt 0x3D00, 4) + zext(a uge 0x3F00, 4)
+  v = v + zext(a ugt 0x4100, 4) + zext(a uge 0x4300, 4) + zext(a ugt 0x4500, 4)
+  v = v | (zext(ieee_sign(x) & ~ieee_is_zero(binary16, x), 4) << 3)
+  v = merge((v & 0) | 0x8, v, ieee_is_nan(binary16, x))
+end function
+
+function fp4_of_half_biased(x, b) result(v)
+  bits(*), intent(in) :: x, b
+  bits(4) :: v(lanes(x))
+  bits(16) :: e(lanes(x)), i(lanes(x))
+  e = (x >> 10) & 0x1F
+  i = ((e - 14) << 1) | ((((x & 0x3FF) >> 7) + sext(b, 16)) >> 7) & 1
+  i = merge(i & 0, i, i slt 0)
+  i = merge((i & 0) | 7, i, i sgt 7)
+  v = trunc(i, 4) | trunc((x >> 12) & 0x8, 4)
+  v = merge((v & 0) | 0x8, v, (e == 0x1F) & ((x & 0x3FF) != 0))
+end function
+
+function half_of_bfloat16(x) result(v)
+  bits(*), intent(in) :: x
+  bits(16) :: v(lanes(x))
+  bits(8) :: unused(lanes(x))
+  call fp_convert(bfloat16, binary16, x, ieee_nearest, v, unused)
+end function
+
+function int4_of_half(x, signed) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: signed
+  bits(4) :: v(lanes(x))
+  bits(8) :: unused(lanes(x))
+  call fp_to_int(binary16, x, 4, bits(signed, 1), ieee_nearest, v, unused)
+end function
+
+function signed_addend(z, subtract) result(v)
+  bits(*), intent(in) :: z
+  integer, intent(in) :: subtract
+  bits(width(z)) :: v(lanes(z))
+  integer :: k
+  v = z
+  if (subtract == 1) v = ieee_negated(z)
+  if (subtract >= 2) then
+    do k = 0, lanes(z) - 1
+      if (k % 2 == subtract - 2) v(k) = ieee_negated(z(k))
+    end do
+  end if
+end function
+
+subroutine fused(f, x, y, z, negate, subtract, r, raised)
+  integer, intent(in) :: f, negate, subtract
+  bits(*), intent(in) :: x, y, z
+  bits(*), intent(out) :: r, raised
+  bits(width(x)) :: a(lanes(x)), v(lanes(x))
+  bits(8) :: e(lanes(x))
+  a = sse_input(f, x)
+  if (negate == 1) a = ieee_negated(a)
+  call fp_fma(f, a, sse_input(f, y), signed_addend(sse_input(f, z), subtract), sse_rounding(), v, e)
+  raised = sse_raised(f, e, fma_denormal(f, x, y, z))
+  r = sse_flushed(f, fma_nan(f, x, y, z, v, e), e)
+end subroutine
+
+function fused_fixed(f, x, y, z, negate, subtract) result(v)
+  integer, intent(in) :: f, negate, subtract
+  bits(*), intent(in) :: x, y, z
+  bits(width(x)) :: v(lanes(x)), a(lanes(x))
+  bits(8) :: e(lanes(x))
+  a = fixed_input(f, x)
+  if (negate == 1) a = ieee_negated(a)
+  call fp_fma(f, a, fixed_input(f, y), signed_addend(fixed_input(f, z), subtract), ieee_nearest, v, e)
+  v = fixed_flushed(fma_nan(f, x, y, z, v, e), e)
+end function
+
+subroutine multiplied(f, a, b, r, raised)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b
+  bits(*), intent(out) :: r, raised
+  bits(width(a)) :: v(lanes(a))
+  bits(8) :: e(lanes(a))
+  call fp_mul(f, sse_input(f, a), sse_input(f, b), sse_rounding(), v, e)
+  raised = sse_raised(f, e, sse_denormal(f, a, b))
+  r = sse_flushed(f, sse_nan(f, a, b, v, e), e)
+end subroutine
+
+subroutine added(f, a, b, r, raised)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b
+  bits(*), intent(out) :: r, raised
+  bits(width(a)) :: v(lanes(a))
+  bits(8) :: e(lanes(a))
+  call fp_add(f, sse_input(f, a), sse_input(f, b), sse_rounding(), v, e)
+  raised = sse_raised(f, e, sse_denormal(f, a, b))
+  r = sse_flushed(f, sse_nan(f, a, b, v, e), e)
+end subroutine
+
+function widened(x, signed) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: signed
+  bits(64) :: r(lanes(x))
+  if (signed == 1) then
+    r = sext(x, 64)
+  else
+    r = zext(x, 64)
+  end if
+end function
+
+function dot_accumulate(acc, a, b, per, a_signed, b_signed, saturate) result(r)
+  bits(*), intent(in) :: acc, a, b
+  integer, intent(in) :: per, a_signed, b_signed, saturate
+  bits(32) :: r(lanes(acc))
+  bits(64) :: p(lanes(a)), s(lanes(acc))
+  integer :: i, k
+  p = widened(a, a_signed) * widened(b, b_signed)
+  if (saturate == 2) then
+    s = zext(acc, 64)
+  else
+    s = sext(acc, 64)
+  end if
+  do i = 0, lanes(acc) - 1
+    do k = 0, per - 1
+      s(i) = s(i) + p(per * i + k)
+    end do
+  end do
+  if (saturate == 1) then
+    r = saturate_signed(s, 32)
+  else if (saturate == 2) then
+    r = saturate_unsigned(s, 32)
+  else
+    r = trunc(s, 32)
+  end if
+end function
+
+function pack_halves(a, b) result(r)
+  bits(*), intent(in) :: a, b
+  bits(width(a)) :: r(2 * lanes(a))
+  integer :: parts, half, part, k
+  select case (width(a) * lanes(a))
+  case (256)
+    parts = 4
+  case (128)
+    parts = 2
+  case default
+    parts = 1
+  end select
+  half = lanes(a) >> (parts >> 1)
+  do part = 0, parts - 1
+    do k = 0, half - 1
+      r(2 * half * part + k) = a(half * part + k)
+      r(2 * half * part + half + k) = b(half * part + k)
+    end do
+  end do
+end function
+
+function pack_whole(low, high) result(r)
+  bits(*), intent(in) :: low, high
+  bits(width(low)) :: r(2 * lanes(low))
+  integer :: k
+  do k = 0, lanes(low) - 1
+    r(k) = low(k)
+    r(lanes(low) + k) = high(k)
+  end do
+end function
+
+function low_lanes(x, n) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(width(x)) :: r(n)
+  integer :: k
+  do k = 0, n - 1
+    r(k) = x(k)
+  end do
+end function
+
+function even_lanes(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x) >> 1)
+  integer :: k
+  do k = 0, (lanes(x) >> 1) - 1
+    r(k) = x(2 * k)
+  end do
+end function
+
+function odd_lanes(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x) >> 1)
+  integer :: k
+  do k = 0, (lanes(x) >> 1) - 1
+    r(k) = x(2 * k + 1)
+  end do
+end function
+
+function interleaved(even, odd) result(r)
+  bits(*), intent(in) :: even, odd
+  bits(width(even)) :: r(2 * lanes(even))
+  integer :: k
+  do k = 0, lanes(even) - 1
+    r(2 * k) = even(k)
+    r(2 * k + 1) = odd(k)
+  end do
+end function

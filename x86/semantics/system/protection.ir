@@ -1,0 +1,324 @@
+function pconfig_target(target) result(found)
+  integer, intent(in) :: target
+  bits(1) :: found, ended
+  bits(128) :: leaf
+  integer :: n
+  found = 0
+  ended = 0
+  do n = 0, 7
+    leaf = cpuid(0x1B, n)
+    if (leaf[11:0] == 0) ended = 1
+    if (~ended) found = found | leaf[63:32] == target | leaf[95:64] == target | leaf[127:96] == target
+  end do
+end function
+
+function one_bit_set(value) result(holds)
+  bits(*), intent(in) :: value
+  bits(1) :: holds
+  holds = value != 0 & (value & (value - 1)) == 0
+end function
+
+instruction PCONFIG
+  use decode, only: bitness
+  bits(1536) :: request
+  bits(2048) :: bound
+  bits(64) :: activate, capability, control, place, output
+  bits(32) :: settings, reason
+  bits(16) :: keyid
+  integer :: k, p
+  if (reg0 ugt 2) fault (general_protection, code = 0)
+  reason = 0
+  control = zext(reg1, 64)
+  output = zext(reg2, 64)
+  if (reg0 == 0) then
+    if (~pconfig_target(1)) fault (general_protection, code = 0)
+    activate = msr(0x982)
+    if (~activate[0] | ~activate[1] | activate[35:32] == 0) fault (general_protection, code = 0)
+    place = linear_address(3, control)
+    if (place[7:0] != 0) fault (general_protection, code = 0)
+    request = mem(ds, reg1, 192)
+    keyid = request[15:0]
+    settings = request[47:16]
+    if (settings[31:24] != 0) fault (general_protection, code = 0)
+    if (settings[7:0] ugt 3) fault (general_protection, code = 0)
+    if (keyid == 0 | zext(keyid, 64) ugt zext(msr(0x981)[50:36], 64)) fault (general_protection, code = 0)
+    k = uint(activate[35:32])
+    if ((keyid >> k) != 0) fault (general_protection, code = 0)
+    if (~TDX.SEAM_ROOT & activate[39:36] != 0 & activate[39:36] ule activate[35:32]) then
+      p = uint(activate[39:36])
+      if (((keyid >> (k - p)) & ~(bits(0xFFFF, 16) << p)) != 0) fault (general_protection, code = 0)
+    end if
+    if (~one_bit_set(settings[23:8]) | (settings[23:8] & activate[63:48]) == 0) fault (general_protection, code = 0)
+    if (PCONFIG.KEY_TABLE_BUSY) then
+      reason = 5
+    else if (settings[7:0] == 1 & PCONFIG.ENTROPY_ERROR) then
+      reason = 2
+    end if
+  else if (reg0 == 1) then
+    if (~pconfig_target(2)) fault (general_protection, code = 0)
+    if (bitness != 64) fault (general_protection, code = 0)
+    if (control[7:0] != 0) fault (general_protection, code = 0)
+    request = linear(control, 192)
+    capability = msr(0x9F1)
+    keyid = request[15:0]
+    settings = request[47:16]
+    if (settings[31:24] != 0) fault (general_protection, code = 0)
+    if (settings[7:0] ugt 1) fault (general_protection, code = 0)
+    if (zext(keyid, 64) ugt zext(capability[50:36], 64)) fault (general_protection, code = 0)
+    if (~one_bit_set(settings[23:8]) | (settings[23:8] & capability[15:0]) == 0) fault (general_protection, code = 0)
+    if (PCONFIG.KEY_TABLE_BUSY) reason = 5
+  else
+    if (~pconfig_target(2)) fault (general_protection, code = 0)
+    if (bitness != 64 | control[23:16] != 0 | output[7:0] != 0) fault (general_protection, code = 0)
+    capability = msr(0x9F1)
+    if (zext(control[15:0], 64) ugt zext(capability[50:36], 64)) fault (general_protection, code = 0)
+    if (~one_bit_set(control[39:24]) | (control[39:24] & capability[15:0]) == 0) fault (general_protection, code = 0)
+    bound = linear(output, 256)
+    if (bound[191:128] != 0 | bound[511:288] != 0) fault (general_protection, code = 0)
+    if (bound[1287:1280] ugt 1) fault (general_protection, code = 0)
+    if (bound[2047:1288] != 0) fault (general_protection, code = 0)
+    if (PCONFIG.UNWRAP_FAILURE) then
+      reason = 7
+    else if (PCONFIG.KEY_TABLE_BUSY) then
+      reason = 5
+    end if
+  end if
+  ZF = reason != 0
+  reg0 = reason
+  CF = 0
+  PF = 0
+  AF = 0
+  SF = 0
+  OF = 0
+end instruction
+
+instruction PBNDKB
+  bits(2048) :: input
+  bits(1) :: failed
+  if (~canonical(reg1) | ~canonical(reg2)) fault (general_protection, code = 0)
+  if (reg1 == reg2 | reg1[7:0] != 0 | reg2[7:0] != 0) fault (general_protection, code = 0)
+  input = linear(reg1, 256)
+  if (input[191:128] != 0 | input[511:288] != 0) fault (general_protection, code = 0)
+  if (input[1287:1280] ugt 1) fault (general_protection, code = 0)
+  if (input[2047:1288] != 0) fault (general_protection, code = 0)
+  failed = PBNDKB.ENTROPY_ERROR
+  if (~failed) then
+    linear(reg2, 256) = cat(bits(0, 760), input[1287:1280], bits(0, 256), PBNDKB.ENCRYPTED_DATA, bits(0, 224), PBNDKB.IV, bits(0, 64), PBNDKB.MAC)
+  end if
+  ZF = failed
+  reg0 = zext(failed, 64)
+  CF = 0
+  PF = 0
+  AF = 0
+  SF = 0
+  OF = 0
+end instruction
+
+instruction CLAC
+  AC = 0
+end instruction
+
+instruction STAC
+  AC = 1
+end instruction
+
+instruction RDPKRU
+  if (src(0) != 0) fault (general_protection, code = 0)
+  dst(0) = 0
+  dst(1) = PKRU
+end instruction
+
+instruction WRPKRU
+  if (src(2) != 0 | src(0) != 0) fault (general_protection, code = 0)
+  PKRU = src(1)
+end instruction
+
+instruction BOUND
+  bits(width(src(0))) :: lower, upper
+  lower = src(1)(0)
+  upper = src(1)(1)
+  if (src(0) slt lower | src(0) sgt upper) then
+    if (mpx_enabled()) then
+      bndstatus = 0
+      commit
+    end if
+    fault (bound_range)
+  end if
+end instruction
+
+function mpx_enabled() result(on)
+  bits(1) :: on
+  if (CPL == 3) then
+    on = cr4.OSXSAVE & xcr0.BNDREG & xcr0.BNDCSR & bndcfgu[0]
+  else
+    on = cr4.OSXSAVE & xcr0.BNDREG & xcr0.BNDCSR & MSR.BNDCFGS.EN
+  end if
+end function
+
+subroutine bounds_violation()
+  bndstatus = 1
+  commit
+  fault (bound_range)
+end subroutine
+
+instruction BNDCL
+  bits(width(operand.rm)) :: address
+  if (mpx_enabled()) then
+    if (operand.reg%number >= 4) fault (invalid_opcode)
+    address = operand.rm
+    if (address ult trunc(operand.reg[63:0], width(operand.rm))) call bounds_violation()
+  end if
+end instruction
+
+instruction BNDCU
+  bits(width(operand.rm)) :: address
+  if (mpx_enabled()) then
+    if (operand.reg%number >= 4) fault (invalid_opcode)
+    address = operand.rm
+    if (address ugt ~trunc(operand.reg[127:64], width(operand.rm))) call bounds_violation()
+  end if
+end instruction
+
+instruction BNDCN
+  bits(width(operand.rm)) :: address
+  if (mpx_enabled()) then
+    if (operand.reg%number >= 4) fault (invalid_opcode)
+    address = operand.rm
+    if (address ugt trunc(operand.reg[127:64], width(operand.rm))) call bounds_violation()
+  end if
+end instruction
+
+instruction BNDMK
+  use decode, only: bitness, mod, rm
+  bits(64) :: lower, upper
+  if (mpx_enabled()) then
+    if (dst(0)%number >= 4) fault (invalid_opcode)
+    if (bitness == 64 & mod == 0 & rm == 5) fault (invalid_opcode)
+    lower = zext(agen0%base, 64)
+    upper = ~zext(agen0, 64)
+    if (width(agen0) == 32) then
+      lower = lower & 0xFFFF_FFFF
+      upper = upper & 0xFFFF_FFFF
+    end if
+    dst(0) = cat(upper, lower)
+  end if
+end instruction
+
+instruction BNDMOV forms BNDMOV_BND_BND_*
+  if (mpx_enabled()) then
+    if (dst(0)%number >= 4 | src(0)%number >= 4) fault (invalid_opcode)
+    dst(0) = src(0)
+  end if
+end instruction
+
+instruction BNDMOV forms BNDMOV_BND_MEMdq
+  if (mpx_enabled()) then
+    if (dst(0)%number >= 4) fault (invalid_opcode)
+    dst(0) = flat(src(0))
+  end if
+end instruction
+
+instruction BNDMOV forms BNDMOV_BND_MEMq
+  if (mpx_enabled()) then
+    if (dst(0)%number >= 4) fault (invalid_opcode)
+    dst(0) = cat(zext(src(0)(1), 64), zext(src(0)(0), 64))
+  end if
+end instruction
+
+instruction BNDMOV forms BNDMOV_MEMdq_BND
+  if (mpx_enabled()) then
+    if (src(0)%number >= 4) fault (invalid_opcode)
+    dst(0) = split(src(0), 64)
+  end if
+end instruction
+
+instruction BNDMOV forms BNDMOV_MEMq_BND
+  if (mpx_enabled()) then
+    if (src(0)%number >= 4) fault (invalid_opcode)
+    dst(0)(0) = src(0)[31:0]
+    dst(0)(1) = src(0)[95:64]
+  end if
+end instruction
+
+function mpx_pointer_base(segment, base, displacement) result(address)
+  use decode, only: mod, rm, sib.base
+  integer, intent(in) :: segment
+  bits(*), intent(in) :: base, displacement
+  bits(64) :: address
+  address = linear_address(segment, 0)
+  if (~(mod == 0 & (rm == 5 | (rm == 4 & sib.base == 5)))) then
+    address = linear_address(segment, zext(base + displacement, 64))
+  end if
+end function
+
+subroutine mpx_table_entry(pointer, entry)
+  use decode, only: bitness
+  bits(64), intent(in) :: pointer
+  bits(64), intent(out) :: entry
+  bits(64) :: configuration, directory, table, found
+  bits(5) :: adjust
+  configuration = MSR.BNDCFGS
+  if (CPL == 3) configuration = bndcfgu
+  if (bitness == 64) then
+    adjust = 0
+    if (CPL == 3) adjust = CPUID.7.0.ECX[21:17]
+    directory = (((pointer >> 20) & ((bits(1, 64) << (28 + uint(adjust))) - 1)) << 3) + (configuration & 0xFFFF_FFFF_FFFF_F000)
+    table = mem(ds, directory, 8)
+    if (~table[0]) then
+      bndstatus = directory | 2
+      commit
+      fault (bound_range)
+    end if
+    found = (zext(pointer[19:3], 64) << 5) + (table & 0xFFFF_FFFF_FFFF_FFF8)
+  else
+    directory = zext((zext(pointer[31:12], 32) << 2) + (configuration[31:0] & 0xFFFF_F000), 64)
+    table = zext(mem(ds, directory, 4), 64)
+    if (~table[0]) then
+      bndstatus = directory | 2
+      commit
+      fault (bound_range)
+    end if
+    found = zext((zext(pointer[11:2], 32) << 4) + (table[31:0] & 0xFFFF_FFFC), 64)
+  end if
+  entry = found
+end subroutine
+
+instruction BNDLDX
+  use decode, only: bitness, mod, rm
+  bits(64) :: entry, lower, upper, pointer
+  if (mpx_enabled()) then
+    if (dst(0)%number >= 4) fault (invalid_opcode)
+    if (bitness == 64 & mod == 0 & rm == 5) fault (invalid_opcode)
+    call mpx_table_entry(mpx_pointer_base(mem0%segment, mem0%base, mem0%disp), entry)
+    if (bitness == 64) then
+      lower = mem(ds, entry, 8)
+      upper = mem(ds, entry + 8, 8)
+      pointer = mem(ds, entry + 16, 8)
+      dst(0) = merge(cat(upper, lower), bits(0, 128), pointer == zext(mem0%index, 64))
+    else
+      lower = zext(mem(ds, entry, 4), 64)
+      upper = zext(mem(ds, entry + 4, 4), 64)
+      pointer = zext(mem(ds, entry + 8, 4), 64)
+      dst(0) = merge(cat(upper, lower), bits(0, 128), pointer[31:0] == trunc(zext(mem0%index, 64), 32))
+    end if
+  end if
+end instruction
+
+instruction BNDSTX
+  use decode, only: bitness, mod, rm
+  bits(64) :: entry
+  if (mpx_enabled()) then
+    if (src(0)%number >= 4) fault (invalid_opcode)
+    if (bitness == 64 & mod == 0 & rm == 5) fault (invalid_opcode)
+    call mpx_table_entry(mpx_pointer_base(mem0%segment, mem0%base, mem0%disp), entry)
+    if (bitness == 64) then
+      mem(ds, entry + 16, 8) = zext(mem0%index, 64)
+      mem(ds, entry, 8) = src(0)[63:0]
+      mem(ds, entry + 8, 8) = src(0)[127:64]
+    else
+      mem(ds, entry + 8, 4) = trunc(zext(mem0%index, 64), 32)
+      mem(ds, entry, 4) = src(0)[31:0]
+      mem(ds, entry + 4, 4) = src(0)[95:64]
+    end if
+  end if
+end instruction

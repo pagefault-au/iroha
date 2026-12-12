@@ -1,0 +1,1039 @@
+function executes(code) result(yes)
+  bits(4), intent(in) :: code
+  bits(1) :: yes
+  yes = condition(code)
+end function
+
+function it_advanced(state) result(next)
+  bits(8), intent(in) :: state
+  bits(8) :: next
+  next = 0
+  if (state[2:0] != 0) next = cat(state[7:5], state[3:0], bits(0, 1))
+end function
+
+function pc_ahead(arm, narrow) result(offset)
+  bits(1), intent(in) :: arm, narrow
+  bits(32) :: offset
+  offset = merge(bits(4, 32), merge(bits(2, 32), bits(0, 32), narrow), arm)
+end function
+
+function pc_value(counter, arm, narrow) result(value)
+  bits(64), intent(in) :: counter
+  bits(1), intent(in) :: arm, narrow
+  bits(32) :: value
+  value = counter[31:0] + pc_ahead(arm, narrow)
+end function
+
+function read_core(value, number, arm, narrow) result(seen)
+  bits(32), intent(in) :: value
+  integer, intent(in) :: number
+  bits(1), intent(in) :: arm, narrow
+  bits(32) :: seen
+  seen = value
+  if (number == 15) seen = value + pc_ahead(arm, narrow)
+end function
+
+function word_aligned(value) result(aligned)
+  bits(32), intent(in) :: value
+  bits(32) :: aligned
+  aligned = value & 0xFFFFFFFC
+end function
+
+function branch_target(address, arm) result(target)
+  bits(32), intent(in) :: address
+  bits(1), intent(in) :: arm
+  bits(64) :: target
+  target = zext(merge(address & 0xFFFFFFFC, address & 0xFFFFFFFE, arm), 64)
+end function
+
+subroutine interworking_branch(address, target)
+  bits(32), intent(in) :: address
+  bits(64), intent(out) :: target
+  bits(32) :: aligned
+  aligned = address & 0xFFFFFFFE
+  if ((address[0] == 0) & (address[1] == 1)) then
+    if (arm_target_aligned() == 1) aligned = address & 0xFFFFFFFC
+  end if
+  PSTATE.T = address[0]
+  target = zext(aligned, 64)
+end subroutine
+
+subroutine write_core(value, number, interworks, place)
+  bits(32), intent(in) :: value
+  integer, intent(in) :: number
+  bits(1), intent(in) :: interworks
+  bits(32), intent(out) :: place
+  bits(64) :: target
+  bits(32) :: kept
+  kept = value
+  if (number == 15) then
+    if (interworks == 1) then
+      call interworking_branch(value, target)
+      kept = target[31:0]
+    else
+      kept = value & 0xFFFFFFFE
+    end if
+  end if
+  place = kept
+end subroutine
+
+subroutine logic_result(r, carry, number, arm, place)
+  bits(32), intent(in) :: r
+  bits(1), intent(in) :: carry, arm
+  integer, intent(in) :: number
+  bits(32), intent(out) :: place
+  if ((number == 15) & (arm == 1)) then
+    call alu_exception_return(r, place)
+  else
+    call flags_nzc(r, carry)
+    place = r
+  end if
+end subroutine
+
+subroutine arith_result(x, y, carry_in, number, arm, place)
+  bits(32), intent(in) :: x, y
+  bits(1), intent(in) :: carry_in, arm
+  integer, intent(in) :: number
+  bits(32), intent(out) :: place
+  if ((number == 15) & (arm == 1)) then
+    call alu_exception_return(x + y + zext(carry_in, 32), place)
+  else
+    call flags_add(x, y, carry_in)
+    place = x + y + zext(carry_in, 32)
+  end if
+end subroutine
+
+subroutine shift_c(x, kind, amount, carry_in, y, carry)
+  bits(32), intent(in) :: x
+  bits(2), intent(in) :: kind
+  bits(8), intent(in) :: amount
+  bits(1), intent(in) :: carry_in
+  bits(32), intent(out) :: y
+  bits(1), intent(out) :: carry
+  bits(33) :: wide
+  bits(32) :: value
+  bits(1) :: spilled
+  value = x
+  spilled = carry_in
+  if (amount != 0) then
+    select case (kind)
+    case (0)
+      wide = zext(x, 33) << zext(amount, 33)
+      value = wide[31:0]
+      spilled = wide[32]
+    case (1)
+      wide = cat(x, bits(0, 1)) >> zext(amount, 33)
+      value = wide[32:1]
+      spilled = wide[0]
+    case (2)
+      wide = sar(cat(x, bits(0, 1)), zext(amount, 33))
+      value = wide[32:1]
+      spilled = wide[0]
+    case (3)
+      value = ror(x, zext(amount[4:0], 32))
+      spilled = value[31]
+    end select
+  end if
+  y = value
+  carry = spilled
+end subroutine
+
+subroutine shift_immediate(x, kind, count, carry_in, y, carry)
+  bits(32), intent(in) :: x
+  bits(2), intent(in) :: kind
+  bits(5), intent(in) :: count
+  bits(1), intent(in) :: carry_in
+  bits(32), intent(out) :: y
+  bits(1), intent(out) :: carry
+  bits(8) :: amount
+  bits(32) :: value
+  bits(1) :: spilled
+  amount = zext(count, 8)
+  if ((count == 0) & ((kind == 1) | (kind == 2))) amount = 32
+  call shift_c(x, kind, amount, carry_in, value, spilled)
+  if ((count == 0) & (kind == 3)) then
+    value = cat(carry_in, x[31:1])
+    spilled = x[0]
+  end if
+  y = value
+  carry = spilled
+end subroutine
+
+function shifted_immediate(x, kind, count, carry_in) result(y)
+  bits(32), intent(in) :: x
+  bits(2), intent(in) :: kind
+  bits(5), intent(in) :: count
+  bits(1), intent(in) :: carry_in
+  bits(32) :: y
+  bits(8) :: amount
+  amount = zext(count, 8)
+  if ((count == 0) & ((kind == 1) | (kind == 2))) amount = 32
+  y = shifted_register(x, kind, amount)
+  if ((count == 0) & (kind == 3)) y = cat(carry_in, x[31:1])
+end function
+
+function shifted_register(x, kind, amount) result(y)
+  bits(32), intent(in) :: x
+  bits(2), intent(in) :: kind
+  bits(8), intent(in) :: amount
+  bits(32) :: y
+  y = x
+  select case (kind)
+  case (0)
+    y = x << zext(amount, 32)
+  case (1)
+    y = x >> zext(amount, 32)
+  case (2)
+    y = sar(x, zext(amount, 32))
+  case (3)
+    y = ror(x, zext(amount[4:0], 32))
+  end select
+end function
+
+subroutine expand_a32_c(code, carry_in, value, carry)
+  bits(12), intent(in) :: code
+  bits(1), intent(in) :: carry_in
+  bits(32), intent(out) :: value
+  bits(1), intent(out) :: carry
+  bits(32) :: turned
+  turned = ror(zext(code[7:0], 32), zext(code[11:8], 32) << 1)
+  value = turned
+  carry = merge(carry_in, turned[31], code[11:8] == 0)
+end subroutine
+
+function expand_a32(code) result(value)
+  bits(12), intent(in) :: code
+  bits(32) :: value
+  value = ror(zext(code[7:0], 32), zext(code[11:8], 32) << 1)
+end function
+
+subroutine expand_t32_c(code, carry_in, value, carry)
+  bits(12), intent(in) :: code
+  bits(1), intent(in) :: carry_in
+  bits(32), intent(out) :: value
+  bits(1), intent(out) :: carry
+  bits(32) :: found
+  found = expand_t32(code)
+  value = found
+  carry = merge(carry_in, found[31], code[11:10] == 0)
+end subroutine
+
+function expand_t32(code) result(value)
+  bits(12), intent(in) :: code
+  bits(32) :: value
+  bits(8) :: byte
+  byte = code[7:0]
+  select case (code[9:8])
+  case (0)
+    value = zext(byte, 32)
+  case (1)
+    value = cat(bits(0, 8), byte, bits(0, 8), byte)
+  case (2)
+    value = cat(byte, bits(0, 8), byte, bits(0, 8))
+  case (3)
+    value = cat(byte, byte, byte, byte)
+  end select
+  if (code[11:10] != 0) value = ror(zext(cat(bits(1, 1), code[6:0]), 32), zext(code[11:7], 32))
+end function
+
+function expanded(code, arm) result(value)
+  bits(32), intent(in) :: code
+  bits(1), intent(in) :: arm
+  bits(32) :: value
+  value = merge(expand_a32(code[11:0]), expand_t32(code[11:0]), arm)
+end function
+
+subroutine expanded_c(code, arm, carry_in, value, carry)
+  bits(32), intent(in) :: code
+  bits(1), intent(in) :: arm, carry_in
+  bits(32), intent(out) :: value
+  bits(1), intent(out) :: carry
+  bits(32) :: wide, narrow
+  bits(1) :: wide_carry, narrow_carry
+  call expand_a32_c(code[11:0], carry_in, wide, wide_carry)
+  call expand_t32_c(code[11:0], carry_in, narrow, narrow_carry)
+  value = merge(wide, narrow, arm)
+  carry = merge(wide_carry, narrow_carry, arm)
+end subroutine
+
+subroutine flags_nz(r)
+  bits(*), intent(in) :: r
+  N = r[width(r) - 1]
+  Z = r == 0
+end subroutine
+
+subroutine flags_nzc(r, carry)
+  bits(*), intent(in) :: r
+  bits(1), intent(in) :: carry
+  N = r[width(r) - 1]
+  Z = r == 0
+  C = carry
+end subroutine
+
+function clamp_signed(x, n) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(width(x)) :: y, most
+  most = (bits(1, width(x)) << (n - 1)) - 1
+  y = x
+  if (x sgt most) y = most
+  if (x slt ~most) y = ~most
+end function
+
+function clamp_unsigned(x, n) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(width(x)) :: y, most
+  most = (bits(1, width(x)) << n) - 1
+  y = x
+  if (x sgt most) y = most
+  if (x slt 0) y = 0
+end function
+
+subroutine saturate_signed(x, n, y, clamped)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(*), intent(out) :: y
+  bits(1), intent(out) :: clamped
+  bits(width(x)) :: kept
+  kept = clamp_signed(x, n)
+  clamped = kept != x
+  y = trunc(kept, width(y))
+end subroutine
+
+subroutine saturate_unsigned(x, n, y, clamped)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(*), intent(out) :: y
+  bits(1), intent(out) :: clamped
+  bits(width(x)) :: kept
+  kept = clamp_unsigned(x, n)
+  clamped = kept != x
+  y = trunc(kept, width(y))
+end subroutine
+
+subroutine halfword_lanes(first, second, kind, signed, low, high)
+  bits(32), intent(in) :: first, second
+  bits(2), intent(in) :: kind
+  bits(1), intent(in) :: signed
+  bits(18), intent(out) :: low, high
+  bits(18) :: n0, n1, m0, m1
+  n0 = merge(sext(first[15:0], 18), zext(first[15:0], 18), signed)
+  n1 = merge(sext(first[31:16], 18), zext(first[31:16], 18), signed)
+  m0 = merge(sext(second[15:0], 18), zext(second[15:0], 18), signed)
+  m1 = merge(sext(second[31:16], 18), zext(second[31:16], 18), signed)
+  select case (kind)
+  case (0)
+    low = n0 + m0
+    high = n1 + m1
+  case (1)
+    low = n0 - m1
+    high = n1 + m0
+  case (2)
+    low = n0 + m1
+    high = n1 - m0
+  case (3)
+    low = n0 - m0
+    high = n1 - m1
+  end select
+end subroutine
+
+function byte_lane(first, second, k, subtract, signed) result(lane)
+  bits(32), intent(in) :: first, second
+  integer, intent(in) :: k
+  bits(1), intent(in) :: subtract, signed
+  bits(10) :: lane, one, other
+  one = merge(sext(first[8 * k + 7 : 8 * k], 10), zext(first[8 * k + 7 : 8 * k], 10), signed)
+  other = merge(sext(second[8 * k + 7 : 8 * k], 10), zext(second[8 * k + 7 : 8 * k], 10), signed)
+  lane = merge(one - other, one + other, subtract)
+end function
+
+subroutine halves_with_ge(first, second, kind, signed, place)
+  bits(32), intent(in) :: first, second
+  bits(2), intent(in) :: kind
+  bits(1), intent(in) :: signed
+  bits(32), intent(out) :: place
+  bits(18) :: low, high
+  bits(1) :: low_ge, high_ge
+  call halfword_lanes(first, second, kind, signed, low, high)
+  low_ge = merge(~low[17], merge(~low[17], low[16], kind in {1, 3}), signed)
+  high_ge = merge(~high[17], merge(~high[17], high[16], kind in {2, 3}), signed)
+  GE = cat(high_ge, high_ge, low_ge, low_ge)
+  place = cat(high[15:0], low[15:0])
+end subroutine
+
+subroutine bytes_with_ge(first, second, subtract, signed, place)
+  bits(32), intent(in) :: first, second
+  bits(1), intent(in) :: subtract, signed
+  bits(32), intent(out) :: place
+  bits(32) :: answer
+  bits(10) :: lane
+  bits(4) :: greater
+  integer :: k
+  do k = 0, 3
+    lane = byte_lane(first, second, k, subtract, signed)
+    answer[8 * k + 7 : 8 * k] = lane[7:0]
+    greater[k:k] = merge(~lane[9], merge(~lane[9], lane[8], subtract), signed)
+  end do
+  GE = greater
+  place = answer
+end subroutine
+
+function halves_saturated(first, second, kind, signed) result(value)
+  bits(32), intent(in) :: first, second
+  bits(2), intent(in) :: kind
+  bits(1), intent(in) :: signed
+  bits(32) :: value
+  bits(18) :: low, high, top, bottom
+  call halfword_lanes(first, second, kind, signed, low, high)
+  top = merge(clamp_signed(high, 16), clamp_unsigned(high, 16), signed)
+  bottom = merge(clamp_signed(low, 16), clamp_unsigned(low, 16), signed)
+  value = cat(top[15:0], bottom[15:0])
+end function
+
+function bytes_saturated(first, second, subtract, signed) result(value)
+  bits(32), intent(in) :: first, second
+  bits(1), intent(in) :: subtract, signed
+  bits(32) :: value
+  bits(10) :: lane, kept
+  integer :: k
+  do k = 0, 3
+    lane = byte_lane(first, second, k, subtract, signed)
+    kept = merge(clamp_signed(lane, 8), clamp_unsigned(lane, 8), signed)
+    value[8 * k + 7 : 8 * k] = kept[7:0]
+  end do
+end function
+
+function halves_halved(first, second, kind, signed) result(value)
+  bits(32), intent(in) :: first, second
+  bits(2), intent(in) :: kind
+  bits(1), intent(in) :: signed
+  bits(32) :: value
+  bits(18) :: low, high
+  call halfword_lanes(first, second, kind, signed, low, high)
+  value = cat(high[16:1], low[16:1])
+end function
+
+function bytes_halved(first, second, subtract, signed) result(value)
+  bits(32), intent(in) :: first, second
+  bits(1), intent(in) :: subtract, signed
+  bits(32) :: value
+  bits(10) :: lane
+  integer :: k
+  do k = 0, 3
+    lane = byte_lane(first, second, k, subtract, signed)
+    value[8 * k + 7 : 8 * k] = lane[8:1]
+  end do
+end function
+
+function dual_products(first, second, swap, subtract) result(total)
+  bits(32), intent(in) :: first, second
+  bits(1), intent(in) :: swap, subtract
+  bits(64) :: total, low, high
+  bits(32) :: other
+  other = merge(ror(second, 16), second, swap)
+  low = sext(first[15:0], 64) * sext(other[15:0], 64)
+  high = sext(first[31:16], 64) * sext(other[31:16], 64)
+  total = merge(low - high, low + high, subtract)
+end function
+
+subroutine dual_multiply(first, second, added, swap, subtract, flagged, place)
+  bits(32), intent(in) :: first, second, added
+  bits(1), intent(in) :: swap, subtract, flagged
+  bits(32), intent(out) :: place
+  bits(64) :: answer
+  answer = dual_products(first, second, swap, subtract) + sext(added, 64)
+  if ((flagged == 1) & (answer != sext(answer[31:0], 64))) Q = 1
+  place = answer[31:0]
+end subroutine
+
+function absolute_differences(first, second) result(total)
+  bits(32), intent(in) :: first, second
+  bits(32) :: total, difference
+  integer :: k
+  total = 0
+  do k = 0, 3
+    difference = zext(first[8 * k + 7 : 8 * k], 32) - zext(second[8 * k + 7 : 8 * k], 32)
+    total = total + merge(0 - difference, difference, difference slt 0)
+  end do
+end function
+
+function field_mask(low, high) result(mask)
+  bits(5), intent(in) :: low, high
+  bits(32) :: mask
+  mask = ((bits(2, 32) << zext(high, 32)) - 1) & ~((bits(1, 32) << zext(low, 32)) - 1)
+end function
+
+function signed_half(x, high) result(y)
+  bits(32), intent(in) :: x
+  bits(1), intent(in) :: high
+  bits(64) :: y
+  y = sext(merge(x[31:16], x[15:0], high), 64)
+end function
+
+subroutine halfword_accumulate(first, second, added, high_first, high_second, place)
+  bits(32), intent(in) :: first, second, added
+  bits(1), intent(in) :: high_first, high_second
+  bits(32), intent(out) :: place
+  bits(64) :: answer
+  answer = signed_half(first, high_first) * signed_half(second, high_second) + sext(added, 64)
+  if (answer != sext(answer[31:0], 64)) Q = 1
+  place = answer[31:0]
+end subroutine
+
+subroutine word_halfword_accumulate(first, second, added, high_second, place)
+  bits(32), intent(in) :: first, second, added
+  bits(1), intent(in) :: high_second
+  bits(32), intent(out) :: place
+  bits(64) :: answer
+  answer = sext(first, 64) * signed_half(second, high_second) + (sext(added, 64) << 16)
+  if (sar(answer, 16) != sext(answer[47:16], 64)) Q = 1
+  place = answer[47:16]
+end subroutine
+
+function offset_address(base, offset, add) result(address)
+  bits(32), intent(in) :: base, offset
+  bits(1), intent(in) :: add
+  bits(32) :: address
+  address = merge(base + offset, base - offset, add)
+end function
+
+subroutine check_aligned32(address, nbytes, always, writing)
+  bits(32), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: always, writing
+  if (((address & bits(nbytes - 1, 32)) != 0) & (always | aarch32.SCTLR.A)) call alignment_fault(writing)
+end subroutine
+
+function word_at(address) result(value)
+  bits(32), intent(in) :: address
+  bits(32) :: value
+  value = mem(zext(address, 64), 4)
+end function
+
+subroutine load_register(address, nbytes, signed, number, place)
+  bits(32), intent(in) :: address
+  integer, intent(in) :: nbytes, number
+  bits(1), intent(in) :: signed
+  bits(32), intent(out) :: place
+  bits(8 * nbytes) :: raw
+  call check_aligned32(address, nbytes, 0, 0)
+  raw = mem(zext(address, 64), nbytes)
+  call write_core(merge(sext(raw, 32), zext(raw, 32), signed), number, 1, place)
+end subroutine
+
+subroutine store_register(address, nbytes, value)
+  bits(32), intent(in) :: address, value
+  integer, intent(in) :: nbytes
+  call check_aligned32(address, nbytes, 0, 1)
+  mem(zext(address, 64), nbytes) = trunc(value, 8 * nbytes)
+end subroutine
+
+subroutine load_offset(base, offset, add, nbytes, signed, number, place)
+  bits(32), intent(in) :: base, offset
+  integer, intent(in) :: nbytes, number
+  bits(1), intent(in) :: add, signed
+  bits(32), intent(out) :: place
+  call load_register(offset_address(base, offset, add), nbytes, signed, number, place)
+end subroutine
+
+subroutine load_back(base, base_number, offset, add, index, nbytes, signed, number, place, base_place)
+  bits(32), intent(in) :: base, offset
+  integer, intent(in) :: base_number, nbytes, number
+  bits(1), intent(in) :: add, index, signed
+  bits(32), intent(out) :: place, base_place
+  bits(32) :: moved
+  moved = offset_address(base, offset, add)
+  call load_register(merge(moved, base, index), nbytes, signed, number, place)
+  base_place = merge(written_back_base(), moved, number == base_number)
+end subroutine
+
+subroutine store_offset(base, offset, add, nbytes, value)
+  bits(32), intent(in) :: base, offset, value
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: add
+  call store_register(offset_address(base, offset, add), nbytes, value)
+end subroutine
+
+subroutine store_back(base, offset, add, index, nbytes, value, base_place)
+  bits(32), intent(in) :: base, offset, value
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: add, index
+  bits(32), intent(out) :: base_place
+  bits(32) :: moved
+  moved = offset_address(base, offset, add)
+  call store_register(merge(moved, base, index), nbytes, value)
+  base_place = moved
+end subroutine
+
+subroutine load_dual(address, first, second)
+  bits(32), intent(in) :: address
+  bits(32), intent(out) :: first, second
+  call check_aligned32(address, 4, 1, 0)
+  first = word_at(address)
+  second = word_at(address + 4)
+end subroutine
+
+subroutine store_dual(address, first, second)
+  bits(32), intent(in) :: address, first, second
+  call check_aligned32(address, 4, 1, 1)
+  mem(zext(address, 64), 4) = first
+  mem(zext(address + 4, 64), 4) = second
+end subroutine
+
+function listed_bytes(list) result(size)
+  bits(16), intent(in) :: list
+  bits(32) :: size
+  size = zext(popcnt(list), 32) << 2
+end function
+
+subroutine load_multiple(list, start, base, wback, moved, place, counter)
+  bits(16), intent(in) :: list
+  bits(32), intent(in) :: start, moved
+  integer, intent(in) :: base
+  bits(1), intent(in) :: wback
+  bits(32), intent(out) :: place
+  bits(64), intent(out) :: counter
+  bits(32) :: address
+  integer :: k
+  call check_aligned32(start, 4, 1, 0)
+  address = start
+  do k = 0, 14
+    if (list[k] == 1) then
+      if ((k != base) | (wback == 0)) r(k) = word_at(address)
+      address = address + 4
+    end if
+  end do
+  if (list[15] == 1) call interworking_branch(word_at(address), counter)
+  if (wback == 1) place = merge(written_back_base(), moved, listed(list, base))
+end subroutine
+
+function listed(list, number) result(yes)
+  bits(16), intent(in) :: list
+  integer, intent(in) :: number
+  bits(1) :: yes
+  bits(16) :: moved
+  moved = list >> zext(bits(number, 4), 16)
+  yes = moved[0]
+end function
+
+subroutine store_multiple(list, start, base, wback, counter)
+  bits(16), intent(in) :: list
+  bits(32), intent(in) :: start
+  integer, intent(in) :: base
+  bits(1), intent(in) :: wback
+  bits(64), intent(in) :: counter
+  bits(32) :: address, value
+  integer :: k
+  call check_aligned32(start, 4, 1, 1)
+  address = start
+  do k = 0, 14
+    if (list[k] == 1) then
+      value = r(k)
+      if ((k == base) & (wback == 1) & ((list & bits((1 << k) - 1, 16)) != 0)) value = stored_base()
+      mem(zext(address, 64), 4) = value
+      address = address + 4
+    end if
+  end do
+  if (list[15] == 1) mem(zext(address, 64), 4) = pc_value(counter, 1, 0)
+end subroutine
+
+function user_start(base, list, before, up) result(address)
+  bits(32), intent(in) :: base
+  bits(16), intent(in) :: list
+  bits(1), intent(in) :: before, up
+  bits(32) :: address
+  address = merge(base, base - listed_bytes(list), up)
+  if (before == up) address = address + 4
+end function
+
+subroutine return_state(address, moved, wback, place, counter)
+  bits(32), intent(in) :: address, moved
+  bits(1), intent(in) :: wback
+  bits(32), intent(out) :: place
+  bits(64), intent(out) :: counter
+  if (PSTATE.EL == 2) fault (unknown_reason)
+  if (PSTATE.EL == 0) then
+    if (exception_return_undefined() == 1) fault (unknown_reason)
+  else
+    call check_aligned32(address, 4, 1, 0)
+    if (wback == 1) place = moved
+    call return_from_exception(word_at(address), word_at(address + 4), counter)
+  end if
+end subroutine
+
+subroutine save_state(wanted, offset, increment, wback)
+  bits(5), intent(in) :: wanted
+  bits(32), intent(in) :: offset
+  bits(1), intent(in) :: increment, wback
+  bits(32) :: base, address
+  if (PSTATE.EL == 2) fault (unknown_reason)
+  base = mode_sp(wanted)
+  address = base + offset
+  call check_aligned32(address, 4, 1, 1)
+  mem(zext(address, 64), 4) = r14
+  mem(zext(address + 4, 64), 4) = aarch32.SPSR
+  if (wback == 1) call mode_sp_write(wanted, merge(base + 8, base - 8, increment))
+end subroutine
+
+function mode_sp(wanted) result(value)
+  bits(5), intent(in) :: wanted
+  bits(32) :: value
+  value = sp_usr
+  select case (wanted)
+  case (0b10001)
+    value = sp_fiq
+  case (0b10010)
+    value = sp_irq
+  case (0b10011)
+    value = sp_svc
+  case (0b10110)
+    value = sp_mon
+  case (0b10111)
+    value = sp_abt
+  case (0b11010)
+    value = sp_hyp
+  case (0b11011)
+    value = sp_und
+  end select
+end function
+
+subroutine mode_sp_write(wanted, value)
+  bits(5), intent(in) :: wanted
+  bits(32), intent(in) :: value
+  select case (wanted)
+  case (0b10001)
+    sp_fiq = value
+  case (0b10010)
+    sp_irq = value
+  case (0b10011)
+    sp_svc = value
+  case (0b10110)
+    sp_mon = value
+  case (0b10111)
+    sp_abt = value
+  case (0b11010)
+    sp_hyp = value
+  case (0b11011)
+    sp_und = value
+  case default
+    sp_usr = value
+  end select
+end subroutine
+
+function banked_read(code) result(value)
+  bits(6), intent(in) :: code
+  bits(32) :: value
+  value = 0
+  select case (code)
+  case (0)
+    value = r8_usr
+  case (1)
+    value = r9_usr
+  case (2)
+    value = r10_usr
+  case (3)
+    value = r11_usr
+  case (4)
+    value = r12_usr
+  case (5)
+    value = sp_usr
+  case (6)
+    value = lr_usr
+  case (8)
+    value = r8_fiq
+  case (9)
+    value = r9_fiq
+  case (10)
+    value = r10_fiq
+  case (11)
+    value = r11_fiq
+  case (12)
+    value = r12_fiq
+  case (13)
+    value = sp_fiq
+  case (14)
+    value = lr_fiq
+  case (16)
+    value = lr_irq
+  case (17)
+    value = sp_irq
+  case (18)
+    value = lr_svc
+  case (19)
+    value = sp_svc
+  case (20)
+    value = lr_abt
+  case (21)
+    value = sp_abt
+  case (22)
+    value = lr_und
+  case (23)
+    value = sp_und
+  case (28)
+    value = lr_mon
+  case (29)
+    value = sp_mon
+  case (30)
+    value = aarch32.ELR_hyp
+  case (31)
+    value = sp_hyp
+  case (46)
+    value = aarch32.SPSR_fiq
+  case (48)
+    value = aarch32.SPSR_irq
+  case (50)
+    value = aarch32.SPSR_svc
+  case (52)
+    value = aarch32.SPSR_abt
+  case (54)
+    value = aarch32.SPSR_und
+  case (60)
+    value = aarch32.SPSR_mon
+  case (62)
+    value = aarch32.SPSR_hyp
+  end select
+end function
+
+subroutine banked_write(code, value)
+  bits(6), intent(in) :: code
+  bits(32), intent(in) :: value
+  select case (code)
+  case (0)
+    r8_usr = value
+  case (1)
+    r9_usr = value
+  case (2)
+    r10_usr = value
+  case (3)
+    r11_usr = value
+  case (4)
+    r12_usr = value
+  case (5)
+    sp_usr = value
+  case (6)
+    lr_usr = value
+  case (8)
+    r8_fiq = value
+  case (9)
+    r9_fiq = value
+  case (10)
+    r10_fiq = value
+  case (11)
+    r11_fiq = value
+  case (12)
+    r12_fiq = value
+  case (13)
+    sp_fiq = value
+  case (14)
+    lr_fiq = value
+  case (16)
+    lr_irq = value
+  case (17)
+    sp_irq = value
+  case (18)
+    lr_svc = value
+  case (19)
+    sp_svc = value
+  case (20)
+    lr_abt = value
+  case (21)
+    sp_abt = value
+  case (22)
+    lr_und = value
+  case (23)
+    sp_und = value
+  case (28)
+    lr_mon = value
+  case (29)
+    sp_mon = value
+  case (30)
+    aarch32.ELR_hyp = value
+  case (31)
+    sp_hyp = value
+  case (46)
+    aarch32.SPSR_fiq = value
+  case (48)
+    aarch32.SPSR_irq = value
+  case (50)
+    aarch32.SPSR_svc = value
+  case (52)
+    aarch32.SPSR_abt = value
+  case (54)
+    aarch32.SPSR_und = value
+  case (60)
+    aarch32.SPSR_mon = value
+  case (62)
+    aarch32.SPSR_hyp = value
+  end select
+end subroutine
+
+function user_register(number) result(value)
+  integer, intent(in) :: number
+  bits(32) :: value
+  value = 0
+  select case (number)
+  case (8)
+    value = r8_usr
+  case (9)
+    value = r9_usr
+  case (10)
+    value = r10_usr
+  case (11)
+    value = r11_usr
+  case (12)
+    value = r12_usr
+  case (13)
+    value = sp_usr
+  case (14)
+    value = lr_usr
+  end select
+end function
+
+subroutine user_register_write(number, value)
+  integer, intent(in) :: number
+  bits(32), intent(in) :: value
+  select case (number)
+  case (8)
+    r8_usr = value
+  case (9)
+    r9_usr = value
+  case (10)
+    r10_usr = value
+  case (11)
+    r11_usr = value
+  case (12)
+    r12_usr = value
+  case (13)
+    sp_usr = value
+  case (14)
+    lr_usr = value
+  end select
+end subroutine
+
+function current_status() result(status)
+  bits(32) :: status
+  status = cat(N, Z, C, V, Q, PSTATE.IT[1:0], bits(0, 1), PSTATE.SSBS, PSTATE.PAN, PSTATE.DIT, PSTATE.IL, GE,
+               PSTATE.IT[7:2], PSTATE.E, PSTATE.A, PSTATE.I, PSTATE.F, PSTATE.T, PSTATE.M)
+end function
+
+function merged_bytes(kept, given, mask) result(value)
+  bits(32), intent(in) :: kept, given
+  bits(4), intent(in) :: mask
+  bits(32) :: value
+  integer :: k
+  value = kept
+  do k = 0, 3
+    if (mask[k] == 1) value[8 * k + 7 : 8 * k] = given[8 * k + 7 : 8 * k]
+  end do
+end function
+
+function mode_level(wanted) result(level)
+  bits(5), intent(in) :: wanted
+  bits(2) :: level
+  level = 1
+  if (wanted == 0b10110) level = 3
+  if (wanted == 0b11010) level = 2
+  if (wanted == 0b10000) level = 0
+end function
+
+function mode_valid(wanted) result(yes)
+  bits(5), intent(in) :: wanted
+  bits(1) :: yes
+  yes = wanted in {0b10000, 0b10001, 0b10010, 0b10011, 0b10110, 0b10111, 0b11010, 0b11011, 0b11111}
+end function
+
+subroutine write_mode(wanted)
+  bits(5), intent(in) :: wanted
+  PSTATE.M = wanted
+  PSTATE.EL = mode_level(wanted)
+  PSTATE.nRW = 1
+  PSTATE.SP = ~(wanted in {0b10000, 0b11111})
+end subroutine
+
+subroutine write_mode_by_instruction(wanted)
+  bits(5), intent(in) :: wanted
+  bits(1) :: valid
+  valid = mode_valid(wanted) & (mode_level(wanted) ule PSTATE.EL)
+  if (((PSTATE.M == 0b11010) | (wanted == 0b11010)) & (PSTATE.M != wanted)) valid = 0
+  if (valid == 1) then
+    call write_mode(wanted)
+  else
+    PSTATE.IL = 1
+  end if
+end subroutine
+
+subroutine write_status_by_instruction(value, bytes)
+  bits(32), intent(in) :: value
+  bits(4), intent(in) :: bytes
+  bits(1) :: privileged
+  privileged = PSTATE.EL != 0
+  if (bytes[3] == 1) then
+    N = value[31]
+    Z = value[30]
+    C = value[29]
+    V = value[28]
+    Q = value[27]
+  end if
+  if (bytes[2] == 1) then
+    if (feature(ssbs) == 1) PSTATE.SSBS = value[23]
+    if (privileged == 1) PSTATE.PAN = value[22]
+    if (feature(dit) == 1) PSTATE.DIT = value[21]
+    GE = value[19:16]
+  end if
+  if (bytes[1] == 1) then
+    PSTATE.E = value[9]
+    if (privileged == 1) PSTATE.A = value[8]
+  end if
+  if ((bytes[0] == 1) & (privileged == 1)) then
+    PSTATE.I = value[7]
+    PSTATE.F = value[6]
+    call write_mode_by_instruction(value[4:0])
+  end if
+end subroutine
+
+subroutine return_from_exception(address, status, target)
+  bits(32), intent(in) :: address, status
+  bits(64), intent(out) :: target
+  bits(1) :: illegal
+  bits(8) :: restored
+  illegal = ~mode_valid(status[4:0]) | (mode_level(status[4:0]) ugt PSTATE.EL) | (status[4] == 0)
+  if (illegal == 1) then
+    PSTATE.IL = 1
+  else
+    PSTATE.IL = status[20]
+    call write_mode(status[4:0])
+    if (feature(ssbs) == 1) PSTATE.SSBS = status[23]
+  end if
+  restored = cat(status[15:10], status[26:25])
+  if (((restored[7:4] != 0) & (restored[3:0] == 0)) | (status[5] == 0)) restored = 0
+  N = status[31]
+  Z = status[30]
+  C = status[29]
+  V = status[28]
+  if (feature(pan) == 1) PSTATE.PAN = status[22]
+  Q = status[27]
+  PSTATE.IT = restored
+  if (feature(dit) == 1) PSTATE.DIT = status[21]
+  GE = status[19:16]
+  PSTATE.E = status[9]
+  PSTATE.A = status[8]
+  PSTATE.I = status[7]
+  PSTATE.F = status[6]
+  PSTATE.T = status[5]
+  ExclusiveMonitor = 0
+  target = zext(merge(address & 0xFFFFFFFE, address & 0xFFFFFFFC, status[5]), 64)
+end subroutine
+
+subroutine alu_exception_return(address, place)
+  bits(32), intent(in) :: address
+  bits(32), intent(out) :: place
+  bits(64) :: target
+  if (PSTATE.EL == 2) fault (unknown_reason)
+  if (PSTATE.M in {0b10000, 0b11111}) then
+    if (exception_return_undefined() == 1) fault (unknown_reason)
+  else
+    call return_from_exception(address, aarch32.SPSR, target)
+    place = target[31:0]
+  end if
+end subroutine

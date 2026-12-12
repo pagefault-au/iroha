@@ -100,3 +100,46 @@ function sm4_key_round(k0, k1, k2, k3, constant) result(r)
   bits(32) :: r
   r = k0 ^ sm4_key_mix(sm4_substitute(k1 ^ k2 ^ k3 ^ constant))
 end function
+
+bits(32), parameter :: sm4_fk(4) = [0xa3b1bac6, 0x56aa3350, 0x677d9197, 0xb27022dc]
+
+function sm4_constant(i) result(ck)
+  integer, intent(in) :: i
+  bits(32) :: ck
+  integer :: j
+  do j = 0, 3
+    ck[31 - 8 * j : 24 - 8 * j] = bits(((4 * i + j) * 7) % 256, 8)
+  end do
+end function
+
+subroutine sm4_expand(key, rk)
+  bits(32), intent(in) :: key(4)
+  bits(32), intent(out) :: rk(32)
+  bits(32) :: k(36)
+  integer :: i
+  do i = 0, 3
+    k(i) = key(i) ^ sm4_fk(i)
+  end do
+  do i = 0, 31
+    k(i + 4) = sm4_key_round(k(i), k(i + 1), k(i + 2), k(i + 3), sm4_constant(i))
+    rk(i) = k(i + 4)
+  end do
+end subroutine
+
+function sm4_crypt(x, rk, decrypt) result(r)
+  bits(32), intent(in) :: x(4), rk(32)
+  bits(1), intent(in) :: decrypt
+  bits(32) :: r(4), s(36)
+  integer :: i
+  do i = 0, 3
+    s(i) = x(i)
+  end do
+  do i = 0, 31
+    s(i + 4) = sm4_round(s(i), s(i + 1), s(i + 2), s(i + 3), merge(rk(31 - i), rk(i), decrypt))
+  end do
+  do i = 0, 3
+    r(i) = s(35 - i)
+  end do
+end function
+
+bits(32), parameter :: sm3_iv(8) = [0x7380166f, 0x4914b2b9, 0x172442d7, 0xda8a0600, 0xa96f30bc, 0x163138aa, 0xe38dee4d, 0xb0fb0e4e]

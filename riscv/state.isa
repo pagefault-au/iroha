@@ -136,27 +136,28 @@ access loop0  -
 access loop1  -
   when loop == 1 -> w
 
-effect fp_arithmetic  modified=NV,OF,UF,NX
-  on xaifet  modified=NV,OF,UF,NX,InputDenorm
+effect fp_arithmetic  modified=NV,OF,UF,NX  tested=NV,OF,UF,NX
+  on xaifet  modified=NV,OF,UF,NX,InputDenorm  tested=NV,OF,UF,NX,InputDenorm
 
-effect fp_divide  modified=NV,DZ,OF,UF,NX
-  on xaifet  modified=NV,DZ,OF,UF,NX,InputDenorm
+effect fp_divide  modified=NV,DZ,OF,UF,NX  tested=NV,DZ,OF,UF,NX
+  on xaifet  modified=NV,DZ,OF,UF,NX,InputDenorm  tested=NV,DZ,OF,UF,NX,InputDenorm
 
-effect fp_root  modified=NV,NX
-  on xaifet  modified=NV,NX,InputDenorm
+effect fp_root  modified=NV,NX  tested=NV,NX
+  on xaifet  modified=NV,NX,InputDenorm  tested=NV,NX,InputDenorm
 
-effect fp_invalid  modified=NV
-  on xaifet  modified=NV,InputDenorm
+effect fp_invalid  modified=NV  tested=NV
+  on xaifet  modified=NV,InputDenorm  tested=NV,InputDenorm
 
-effect fp_to_integer  modified=NV,NX
-  on xaifet  modified=NV,NX,InputDenorm
+effect fp_to_integer  modified=NV,NX  tested=NV,NX
+  on xaifet  modified=NV,NX,InputDenorm  tested=NV,NX,InputDenorm
 
-effect fp_inexact      modified=NX
-effect fp_overflow     modified=OF,NX
-effect fp_estimate     modified=NV,DZ,OF,NX
-effect fp_approximate  modified=NV,UF,NX,InputDenorm
-effect saturation      modified=vxsat
-effect th.saturation   modified=th.vxsat
+effect fp_inexact        modified=NX                    tested=NX
+effect fp_overflow       modified=OF,NX                 tested=OF,NX
+effect fp_estimate       modified=NV,DZ,OF,NX           tested=NV,DZ,OF,NX
+effect fp_root_estimate  modified=NV,DZ                 tested=NV,DZ
+effect fp_approximate    modified=NV,UF,NX,InputDenorm  tested=NV,UF,NX,InputDenorm
+effect saturation        modified=vxsat                 tested=vxsat
+effect th.saturation     modified=th.vxsat
 
 bitness 32  requires=rv32
 bitness 64  requires=rv64
@@ -206,6 +207,8 @@ group load  causes=load_address_misaligned,load_access_fault,load_page_fault,loa
 group store  causes=store_address_misaligned,store_access_fault,store_page_fault,store_guest_page_fault  includes=translation
 
 group fp
+  context r privilege V
+  state w? mstatus.FS vsstatus.FS
   raise illegal_instruction                  when feature.zfinx == 0 & mstatus.FS == 0
   raise illegal_instruction  mode=VS,VU      when feature.zfinx == 0 & vsstatus.FS == 0
   raise illegal_instruction  mode=S,U,VS,VU  when feature.zfinx == 1 & mstateen0.FCSR == 0
@@ -214,6 +217,8 @@ group fp
   raise virtual_instruction  mode=VU         when feature.zfinx == 1 & sstateen0.FCSR == 0
 
 group vector_enabled
+  context r privilege V
+  state w? mstatus.VS vsstatus.VS
   raise illegal_instruction              when mstatus.VS == 0
   raise illegal_instruction  mode=VS,VU  when vsstatus.VS == 0
 

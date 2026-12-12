@@ -1,4 +1,13 @@
 instruction SINVAL.VMA  category=system  requires=svinval  group=sfence
+  context   r?  hgatp.VMID
+  event  translation  op=invalidate  address asid  vmid  when rs1 != 0 & rs2 != 0 & V == 1
+  event  translation  op=invalidate  address  vmid  when rs1 != 0 & rs2 == 0 & V == 1
+  event  translation  op=invalidate  asid  vmid  when rs1 == 0 & rs2 != 0 & V == 1
+  event  translation  op=invalidate  vmid  when rs1 == 0 & rs2 == 0 & V == 1
+  event  translation  op=invalidate  address asid  when rs1 != 0 & rs2 != 0 & V == 0
+  event  translation  op=invalidate  address  when rs1 != 0 & rs2 == 0 & V == 0
+  event  translation  op=invalidate  asid  when rs1 == 0 & rs2 != 0 & V == 0
+  event  translation  op=invalidate  when rs1 == 0 & rs2 == 0 & V == 0
 
   form
     operand   r  gpr:xlen  rs1
@@ -7,18 +16,25 @@ instruction SINVAL.VMA  category=system  requires=svinval  group=sfence
 
 
 instruction SFENCE.W.INVAL  category=system  requires=svinval
+  event  fence  before=w  after=t
 
   form
     encoding  0001100 00000 00000 000 00000 1110011
 
 
 instruction SFENCE.INVAL.IR  category=system  requires=svinval
+  event  fence  before=t  after=p
 
   form
     encoding  0001100 00001 00000 000 00000 1110011
 
 
 instruction HINVAL.VVMA  category=system  requires=svinval_h
+  context   r  hgatp.VMID
+  event  translation  op=invalidate  address asid  vmid  when rs1 != 0 & rs2 != 0
+  event  translation  op=invalidate  address  vmid  when rs1 != 0 & rs2 == 0
+  event  translation  op=invalidate  asid  vmid  when rs1 == 0 & rs2 != 0
+  event  translation  op=invalidate  vmid  when rs1 == 0 & rs2 == 0
 
   form
     operand   r  gpr:xlen  rs1
@@ -27,6 +43,10 @@ instruction HINVAL.VVMA  category=system  requires=svinval_h
 
 
 instruction HINVAL.GVMA  category=system  requires=svinval_h  group=hfence_g
+  event  translation  op=invalidate  address vmid  when rs1 != 0 & rs2 != 0
+  event  translation  op=invalidate  address  when rs1 != 0 & rs2 == 0
+  event  translation  op=invalidate  vmid  when rs1 == 0 & rs2 != 0
+  event  translation  op=invalidate  when rs1 == 0 & rs2 == 0
 
   form
     operand   r  gpr:xlen  rs1

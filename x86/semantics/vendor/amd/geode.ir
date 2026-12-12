@@ -1,0 +1,48 @@
+instruction DMINT
+  bits(96) :: t
+  bits(32) :: limit
+  if ((CPL != 0) | ((GEODE.DMI_CTL[0] == 0) & (SMM == 0) & (GEODE.DMM == 0))) fault (invalid_opcode)
+  t = geode_dmm_temporaries()
+  limit = GEODE.DMM_BASE[63:32]
+  GEODE.DMM_HEADER = cat(trunc(dr6, 32), trunc(dr7, 32), GEODE.XDR6, GEODE.XDR7,
+                         SS.ATTR[15:0] & 0xF0FF, ss, CS.ATTR[15:0] & 0xF0FF, cs, CS.BASE[31:0], CS.LIMIT,
+                         src(0) - zext(CPU.INSTRUCTION_LENGTH, 32), src(0), trunc(cr0, 32), eflags_image(),
+                         (t[95:64] & 0xFFFF_FF00) | 0x08, t[63:32], t[31:0])
+  if (GEODE.DMI_CTL[5]) then
+    call widened_to(bits(0x6000_0010, 32), cr0)
+  else
+    call widened_to((trunc(cr0, 32) & 0x6000_0000) | 0x10, cr0)
+  end if
+  call widened_to(bits(0x400, 32), dr7)
+  GEODE.XDR7 = 0
+  SS.ATTR = SS.ATTR & ~bits(0x60, 32)
+  CS.ATTR = merge(bits(0x809A, 32), bits(0x9A, 32), limit uge 0x10_0000)
+  cs = GEODE.DMM_BASE[19:4]
+  CS.BASE = zext(GEODE.DMM_BASE[31:0], 64)
+  CS.LIMIT = merge(limit | 0xFFF, limit, limit uge 0x10_0000)
+  call eflags_load(bits(2, 32))
+  GEODE.DMM = 1
+  dst(0) = 0
+end instruction
+
+instruction RDM
+  bits(480) :: h
+  if ((CPL != 0) | ((GEODE.DMI_CTL[0] == 0) & (SMM == 0) & (GEODE.DMM == 0))) fault (invalid_opcode)
+  h = GEODE.DMM_HEADER
+  call widened_to(h[479:448], dr6)
+  call widened_to(h[447:416], dr7)
+  GEODE.XDR6 = h[415:384]
+  GEODE.XDR7 = h[383:352]
+  SS.ATTR = zext(h[351:336] & 0xF0FF, 32)
+  ss = h[335:320]
+  CPL = h[342:341]
+  CS.ATTR = zext(h[319:304] & 0xF0FF, 32)
+  cs = h[303:288]
+  CS.BASE = zext(h[287:256], 64)
+  CS.LIMIT = h[255:224]
+  call widened_to(h[159:128], cr0)
+  call eflags_load(h[127:96])
+  GEODE.DMM = 0
+  if (h[68]) CPU.HALTED = 1
+  dst(0) = h[191:160]
+end instruction

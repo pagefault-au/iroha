@@ -14,9 +14,9 @@ instruction CVTDQ2PD  category=fp_convert  requires=sse2  group=sse_type_5
 instruction CVTDQ2PS  category=fp_convert  requires=sse2  group=sse_type_2  when standard_map
   state     fp  mxcsr
 
-  form XMMps_MEMdq  tags=requires_alignment
+  form XMMps_MEMdq
     operand   w  xmm:[4]f32  reg
-    operand   r  mem:[4]i32  rm
+    operand   r  mem:[4]i32  rm  align=16  misalignable
     encoding  NP 0F 5B /r
 
   form XMMps_XMMdq
@@ -28,9 +28,9 @@ instruction CVTDQ2PS  category=fp_convert  requires=sse2  group=sse_type_2  when
 instruction CVTPD2DQ  category=fp_convert  requires=sse2  group=sse_type_2
   state     fp  mxcsr
 
-  form XMMdq_MEMpd  tags=requires_alignment
+  form XMMdq_MEMpd
     operand   w  xmm:[2]i32  reg  upper=zero
-    operand   r  mem:[2]f64  rm
+    operand   r  mem:[2]f64  rm  align=16  misalignable
     encoding  F2 0F E6 /r
 
   form XMMdq_XMMpd
@@ -45,9 +45,9 @@ instruction CVTPD2PI  category=fp_convert  requires=sse2  group=mmx_fp_16align  
   state     r?   cr4
   state     fp   mxcsr
 
-  form MMXq_MEMpd  tags=mmx_except,notsx,requires_alignment
+  form MMXq_MEMpd  tags=mmx_except,notsx
     operand   w  mmx:[2]i32  reg
-    operand   r  mem:[2]f64  rm
+    operand   r  mem:[2]f64  rm  align=16  misalignable
     encoding  66 0F 2D /r
 
   form MMXq_XMMpd
@@ -59,9 +59,9 @@ instruction CVTPD2PI  category=fp_convert  requires=sse2  group=mmx_fp_16align  
 instruction CVTPD2PS  category=fp_convert  requires=sse2  group=sse_type_2  when standard_map
   state     fp  mxcsr
 
-  form XMMps_MEMpd  tags=requires_alignment
+  form XMMps_MEMpd
     operand   w  xmm:[2]f32  reg  upper=zero
-    operand   r  mem:[2]f64  rm
+    operand   r  mem:[2]f64  rm  align=16  misalignable
     encoding  66 0F 5A /r
 
   form XMMps_XMMpd
@@ -106,9 +106,9 @@ instruction CVTPI2PS  category=fp_convert  requires=sse  group=mmx_fp  tags=mmx_
 instruction CVTPS2DQ  category=fp_convert  requires=sse2  group=sse_type_2  when standard_map
   state     fp  mxcsr
 
-  form XMMdq_MEMps  tags=requires_alignment
+  form XMMdq_MEMps
     operand   w  xmm:[4]i32  reg
-    operand   r  mem:[4]f32  rm
+    operand   r  mem:[4]f32  rm  align=16  misalignable
     encoding  66 0F 5B /r
 
   form XMMdq_XMMps
@@ -282,9 +282,9 @@ instruction CVTSS2SI  category=fp_convert  requires=sse  tags=simd_scalar
 instruction CVTTPD2DQ  category=fp_convert  requires=sse2  group=sse_type_2
   state     fp  mxcsr
 
-  form XMMdq_MEMpd  tags=requires_alignment
+  form XMMdq_MEMpd
     operand   w  xmm:[2]i32  reg  upper=zero
-    operand   r  mem:[2]f64  rm
+    operand   r  mem:[2]f64  rm  align=16  misalignable
     encoding  66 0F E6 /r
 
   form XMMdq_XMMpd
@@ -299,9 +299,9 @@ instruction CVTTPD2PI  category=fp_convert  requires=sse2  group=mmx_fp_16align 
   state     r?   cr4
   state     fp   mxcsr
 
-  form MMXq_MEMpd  tags=mmx_except,notsx,requires_alignment
+  form MMXq_MEMpd  tags=mmx_except,notsx
     operand   w  mmx:[2]i32  reg
-    operand   r  mem:[2]f64  rm
+    operand   r  mem:[2]f64  rm  align=16  misalignable
     encoding  66 0F 2C /r
 
   form MMXq_XMMpd
@@ -313,9 +313,9 @@ instruction CVTTPD2PI  category=fp_convert  requires=sse2  group=mmx_fp_16align 
 instruction CVTTPS2DQ  category=fp_convert  requires=sse2  group=sse_type_2  when standard_map
   state     fp  mxcsr
 
-  form XMMdq_MEMps  tags=requires_alignment
+  form XMMdq_MEMps
     operand   w  xmm:[4]i32  reg
-    operand   r  mem:[4]f32  rm
+    operand   r  mem:[4]f32  rm  align=16  misalignable
     encoding  F3 0F 5B /r
 
   form XMMdq_XMMps
@@ -403,9 +403,9 @@ instruction PACKSSDW  category=fixed_point  requires=pentiummmx
     state     w  FSW FTW
     encoding  NP 0F 6B /r
 
-  form XMMdq_MEMdq  requires=sse2  tags=half_wide_output,requires_alignment
+  form XMMdq_MEMdq  requires=sse2  tags=half_wide_output
     operand   rw  xmm:[4]i32  reg
-    operand   r   mem:[4]i32  rm
+    operand   r   mem:[4]i32  rm  align=16  misalignable
     encoding  66 0F 6B /r
 
   form XMMdq_XMMdq  requires=sse2  tags=half_wide_output
@@ -428,9 +428,9 @@ instruction PACKSSWB  category=fixed_point  requires=pentiummmx
     state     w  FSW FTW
     encoding  NP 0F 63 /r
 
-  form XMMdq_MEMdq  requires=sse2  tags=half_wide_output,requires_alignment
+  form XMMdq_MEMdq  requires=sse2  tags=half_wide_output
     operand   rw  xmm:[8]i16  reg
-    operand   r   mem:[8]i16  rm
+    operand   r   mem:[8]i16  rm  align=16  misalignable
     encoding  66 0F 63 /r
 
   form XMMdq_XMMdq  requires=sse2  tags=half_wide_output
@@ -441,9 +441,9 @@ instruction PACKSSWB  category=fixed_point  requires=pentiummmx
 
 instruction PACKUSDW  category=fixed_point  requires=sse4  tags=half_wide_output
 
-  form XMMdq_MEMdq  tags=half_wide_output,requires_alignment
+  form XMMdq_MEMdq  tags=half_wide_output
     operand   rw  xmm:[4]i32  reg
-    operand   r   mem:[4]i32  rm
+    operand   r   mem:[4]i32  rm  align=16  misalignable
     encoding  66 0F38 2B /r
 
   form XMMdq_XMMdq
@@ -466,9 +466,9 @@ instruction PACKUSWB  category=fixed_point  requires=pentiummmx
     state     w  FSW FTW
     encoding  NP 0F 67 /r
 
-  form XMMdq_MEMdq  requires=sse2  tags=half_wide_output,requires_alignment
+  form XMMdq_MEMdq  requires=sse2  tags=half_wide_output
     operand   rw  xmm:[8]i16  reg
-    operand   r   mem:[8]i16  rm
+    operand   r   mem:[8]i16  rm  align=16  misalignable
     encoding  66 0F 67 /r
 
   form XMMdq_XMMdq  requires=sse2  tags=half_wide_output
@@ -1460,7 +1460,7 @@ instruction VCVTBF162SNS  category=fp_convert  requires=avx10_3_128  tags=fixed_
 instruction VCVTBF162UF8  category=fp_convert  requires=avx10_3_128  tags=fixed_rounding_rne
 
   form XMMuf8_MASKmskw_MEMbf16_AVX512_VL128  tags=fixed_rounding_rne,memory_fault_suppression
-    operand   w.masked  xmm:[8]uf8    reg
+    operand   w.masked  xmm:[8]uf8    reg  upper=zero
     operand   r         mem:[vl]bf16  rm
     encoding  EVEX.128.F3.MAP5.W1 16 /r  tuple=full  element=16
     syntax att=vcvtbf162uf8{vectors}  when evex_b == 0
@@ -1472,7 +1472,7 @@ instruction VCVTBF162UF8  category=fp_convert  requires=avx10_3_128  tags=fixed_
     syntax att=vcvtbf162uf8{vectors}  when evex_b == 0
 
   form XMMuf8_MASKmskw_XMMbf16_AVX512
-    operand   w.masked  xmm:[8]uf8   reg
+    operand   w.masked  xmm:[8]uf8   reg  upper=zero
     operand   r         xmm:[8]bf16  rm
     encoding  EVEX.128.F3.MAP5.W1 16 /r
 
@@ -1495,7 +1495,7 @@ instruction VCVTBF162UF8  category=fp_convert  requires=avx10_3_128  tags=fixed_
 instruction VCVTBF162UF8S  category=fp_convert  requires=avx10_3_128  tags=fixed_rounding_rne
 
   form XMMuf8_MASKmskw_MEMbf16_AVX512_VL128  tags=fixed_rounding_rne,memory_fault_suppression
-    operand   w.masked  xmm:[8]uf8    reg
+    operand   w.masked  xmm:[8]uf8    reg  upper=zero
     operand   r         mem:[vl]bf16  rm
     encoding  EVEX.128.F3.MAP5.W1 17 /r  tuple=full  element=16
     syntax att=vcvtbf162uf8s{vectors}  when evex_b == 0
@@ -1507,7 +1507,7 @@ instruction VCVTBF162UF8S  category=fp_convert  requires=avx10_3_128  tags=fixed
     syntax att=vcvtbf162uf8s{vectors}  when evex_b == 0
 
   form XMMuf8_MASKmskw_XMMbf16_AVX512
-    operand   w.masked  xmm:[8]uf8   reg
+    operand   w.masked  xmm:[8]uf8   reg  upper=zero
     operand   r         xmm:[8]bf16  rm
     encoding  EVEX.128.F3.MAP5.W1 17 /r
 
@@ -1709,42 +1709,52 @@ instruction VCVTBF82PS  category=fp_convert  requires=avx10_v2_aux_128
 instruction VCVTBIASBF162BF4S  category=fp_convert  requires=avx10_3_128  tags=fixed_rounding_rne
 
   form XMMbf4_XMM2i8_MEMbf16_AVX512
-    operand   w  xmm:[8]bf4    reg
+    operand   w  xmm:[8]bf4    reg  upper=zero
     operand   r  xmm:[16]i8    vvvv
     operand   r  mem:[vl]bf16  rm
     encoding  EVEX.128.NP.MAP5.W1 76 /r  tuple=full  element=16
 
   form XMMbf4_XMM2i8_XMMbf16_AVX512
-    operand   w  xmm:[8]bf4   reg
+    operand   w  xmm:[8]bf4   reg  upper=zero
     operand   r  xmm:[16]i8   vvvv
     operand   r  xmm:[8]bf16  rm
     encoding  EVEX.128.NP.MAP5.W1 76 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMbf4_{VEC}2i8_MEMbf16_AVX512  requires=avx10_3_{vl}
-      operand   w  xmm:[{vl >> 4}]bf4   reg
-      operand   r  {vec}:[{vl >> 3}]i8  vvvv
-      operand   r  mem:[vl]bf16         rm
-      encoding  EVEX.{vl}.NP.MAP5.W1 76 /r  tuple=full  element=16
+  form XMMbf4_YMM2i8_MEMbf16_AVX512  requires=avx10_3_256
+    operand   w  xmm:[16]bf4   reg  upper=zero
+    operand   r  ymm:[32]i8    vvvv
+    operand   r  mem:[vl]bf16  rm
+    encoding  EVEX.256.NP.MAP5.W1 76 /r  tuple=full  element=16
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMbf4_{VEC}2i8_{VEC}bf16_AVX512  requires=avx10_3_{vl}
-      operand   w  xmm:[{vl >> 4}]bf4     reg
-      operand   r  {vec}:[{vl >> 3}]i8    vvvv
-      operand   r  {vec}:[{vl >> 4}]bf16  rm
-      encoding  EVEX.{vl}.NP.MAP5.W1 76 /r
+  form XMMbf4_ZMM2i8_MEMbf16_AVX512  requires=avx10_3_512
+    operand   w  xmm:[32]bf4   reg
+    operand   r  zmm:[64]i8    vvvv
+    operand   r  mem:[vl]bf16  rm
+    encoding  EVEX.512.NP.MAP5.W1 76 /r  tuple=full  element=16
+
+  form XMMbf4_YMM2i8_YMMbf16_AVX512  requires=avx10_3_256
+    operand   w  xmm:[16]bf4   reg  upper=zero
+    operand   r  ymm:[32]i8    vvvv
+    operand   r  ymm:[16]bf16  rm
+    encoding  EVEX.256.NP.MAP5.W1 76 /r
+
+  form XMMbf4_ZMM2i8_ZMMbf16_AVX512  requires=avx10_3_512
+    operand   w  xmm:[32]bf4   reg
+    operand   r  zmm:[64]i8    vvvv
+    operand   r  zmm:[32]bf16  rm
+    encoding  EVEX.512.NP.MAP5.W1 76 /r
 
 
 instruction VCVTBIASBF162BF8  category=fp_convert  requires=avx10_3_128  tags=fixed_rounding_rne
 
   form XMMbf8_MASKmskw_XMM2i8_MEMbf16_AVX512_VL128  tags=fixed_rounding_rne,memory_fault_suppression
-    operand   w.masked  xmm:[8]bf8    reg
+    operand   w.masked  xmm:[8]bf8    reg  upper=zero
     operand   r         xmm:[16]i8    vvvv
     operand   r         mem:[vl]bf16  rm
     encoding  EVEX.128.NP.0F38.W1 74 /r  tuple=full  element=16
 
   form XMMbf8_MASKmskw_XMM2i8_XMMbf16_AVX512
-    operand   w.masked  xmm:[8]bf8   reg
+    operand   w.masked  xmm:[8]bf8   reg  upper=zero
     operand   r         xmm:[16]i8   vvvv
     operand   r         xmm:[8]bf16  rm
     encoding  EVEX.128.NP.0F38.W1 74 /r
@@ -1777,13 +1787,13 @@ instruction VCVTBIASBF162BF8  category=fp_convert  requires=avx10_3_128  tags=fi
 instruction VCVTBIASBF162BF8S  category=fp_convert  requires=avx10_3_128  tags=fixed_rounding_rne
 
   form XMMbf8_MASKmskw_XMM2i8_MEMbf16_AVX512_VL128  tags=fixed_rounding_rne,memory_fault_suppression
-    operand   w.masked  xmm:[8]bf8    reg
+    operand   w.masked  xmm:[8]bf8    reg  upper=zero
     operand   r         xmm:[16]i8    vvvv
     operand   r         mem:[vl]bf16  rm
     encoding  EVEX.128.NP.MAP5.W1 74 /r  tuple=full  element=16
 
   form XMMbf8_MASKmskw_XMM2i8_XMMbf16_AVX512
-    operand   w.masked  xmm:[8]bf8   reg
+    operand   w.masked  xmm:[8]bf8   reg  upper=zero
     operand   r         xmm:[16]i8   vvvv
     operand   r         xmm:[8]bf16  rm
     encoding  EVEX.128.NP.MAP5.W1 74 /r
@@ -1816,13 +1826,13 @@ instruction VCVTBIASBF162BF8S  category=fp_convert  requires=avx10_3_128  tags=f
 instruction VCVTBIASBF162HF8  category=fp_convert  requires=avx10_3_128  tags=fixed_rounding_rne
 
   form XMMhf8_MASKmskw_XMM2i8_MEMbf16_AVX512_VL128  tags=fixed_rounding_rne,memory_fault_suppression
-    operand   w.masked  xmm:[8]hf8    reg
+    operand   w.masked  xmm:[8]hf8    reg  upper=zero
     operand   r         xmm:[16]i8    vvvv
     operand   r         mem:[vl]bf16  rm
     encoding  EVEX.128.NP.MAP5.W1 18 /r  tuple=full  element=16
 
   form XMMhf8_MASKmskw_XMM2i8_XMMbf16_AVX512
-    operand   w.masked  xmm:[8]hf8   reg
+    operand   w.masked  xmm:[8]hf8   reg  upper=zero
     operand   r         xmm:[16]i8   vvvv
     operand   r         xmm:[8]bf16  rm
     encoding  EVEX.128.NP.MAP5.W1 18 /r
@@ -1855,13 +1865,13 @@ instruction VCVTBIASBF162HF8  category=fp_convert  requires=avx10_3_128  tags=fi
 instruction VCVTBIASBF162HF8S  category=fp_convert  requires=avx10_3_128  tags=fixed_rounding_rne
 
   form XMMhf8_MASKmskw_XMM2i8_MEMbf16_AVX512_VL128  tags=fixed_rounding_rne,memory_fault_suppression
-    operand   w.masked  xmm:[8]hf8    reg
+    operand   w.masked  xmm:[8]hf8    reg  upper=zero
     operand   r         xmm:[16]i8    vvvv
     operand   r         mem:[vl]bf16  rm
     encoding  EVEX.128.NP.MAP5.W1 1B /r  tuple=full  element=16
 
   form XMMhf8_MASKmskw_XMM2i8_XMMbf16_AVX512
-    operand   w.masked  xmm:[8]hf8   reg
+    operand   w.masked  xmm:[8]hf8   reg  upper=zero
     operand   r         xmm:[16]i8   vvvv
     operand   r         xmm:[8]bf16  rm
     encoding  EVEX.128.NP.MAP5.W1 1B /r
@@ -1894,30 +1904,40 @@ instruction VCVTBIASBF162HF8S  category=fp_convert  requires=avx10_3_128  tags=f
 instruction VCVTBIASPH2BF4S  category=fp_convert  requires=avx10_3_128  tags=fixed_rounding_rne
 
   form XMMbf4_XMM2i8_MEMf16_AVX512
-    operand   w  xmm:[8]bf4   reg
+    operand   w  xmm:[8]bf4   reg  upper=zero
     operand   r  xmm:[16]i8   vvvv
     operand   r  mem:[vl]f16  rm
     encoding  EVEX.128.NP.MAP5.W0 76 /r  tuple=full  element=16
 
   form XMMbf4_XMM2i8_XMMf16_AVX512
-    operand   w  xmm:[8]bf4  reg
+    operand   w  xmm:[8]bf4  reg  upper=zero
     operand   r  xmm:[16]i8  vvvv
     operand   r  xmm:[8]f16  rm
     encoding  EVEX.128.NP.MAP5.W0 76 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMbf4_{VEC}2i8_MEMf16_AVX512  requires=avx10_3_{vl}
-      operand   w  xmm:[{vl >> 4}]bf4   reg
-      operand   r  {vec}:[{vl >> 3}]i8  vvvv
-      operand   r  mem:[vl]f16          rm
-      encoding  EVEX.{vl}.NP.MAP5.W0 76 /r  tuple=full  element=16
+  form XMMbf4_YMM2i8_MEMf16_AVX512  requires=avx10_3_256
+    operand   w  xmm:[16]bf4  reg  upper=zero
+    operand   r  ymm:[32]i8   vvvv
+    operand   r  mem:[vl]f16  rm
+    encoding  EVEX.256.NP.MAP5.W0 76 /r  tuple=full  element=16
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMbf4_{VEC}2i8_{VEC}f16_AVX512  requires=avx10_3_{vl}
-      operand   w  xmm:[{vl >> 4}]bf4    reg
-      operand   r  {vec}:[{vl >> 3}]i8   vvvv
-      operand   r  {vec}:[{vl >> 4}]f16  rm
-      encoding  EVEX.{vl}.NP.MAP5.W0 76 /r
+  form XMMbf4_ZMM2i8_MEMf16_AVX512  requires=avx10_3_512
+    operand   w  xmm:[32]bf4  reg
+    operand   r  zmm:[64]i8   vvvv
+    operand   r  mem:[vl]f16  rm
+    encoding  EVEX.512.NP.MAP5.W0 76 /r  tuple=full  element=16
+
+  form XMMbf4_YMM2i8_YMMf16_AVX512  requires=avx10_3_256
+    operand   w  xmm:[16]bf4  reg  upper=zero
+    operand   r  ymm:[32]i8   vvvv
+    operand   r  ymm:[16]f16  rm
+    encoding  EVEX.256.NP.MAP5.W0 76 /r
+
+  form XMMbf4_ZMM2i8_ZMMf16_AVX512  requires=avx10_3_512
+    operand   w  xmm:[32]bf4  reg
+    operand   r  zmm:[64]i8   vvvv
+    operand   r  zmm:[32]f16  rm
+    encoding  EVEX.512.NP.MAP5.W0 76 /r
 
 
 instruction VCVTBIASPH2BF8  category=fp_convert  requires=avx512_fp8_convert_128  tags=fixed_rounding_rne
@@ -4208,13 +4228,13 @@ instruction VCVTQQ2PH  category=fp_convert  requires=avx512_fp16_128
     syntax att=vcvtqq2ph{vectors}  when evex_b == 0
 
   form XMMf16_MASKmskw_XMMu64_AVX512
-    operand   w.masked  xmm:[8]f16  reg
+    operand   w.masked  xmm:[2]f16  reg  upper=zero
     operand   r.masked  xmm:[2]u64  rm
     state     fp  mxcsr
     encoding  EVEX.128.NP.MAP5.W1 5B /r
 
   form XMMf16_MASKmskw_YMMu64_AVX512  requires=avx512_fp16_256
-    operand   w.masked  xmm:[8]f16  reg
+    operand   w.masked  xmm:[4]f16  reg  upper=zero
     operand   r.masked  ymm:[4]u64  rm
     state     fp  mxcsr
     encoding  EVEX.256.NP.MAP5.W1 5B /r
@@ -6801,15 +6821,19 @@ instruction VPMOVDB  category=convert  requires=avx512f_128  group=avx512_e6
       encoding  EVEX.{vl}.F3.0F38.W0 31 /r  tuple=quartermem  element=8
 
   form XMMu8_MASKmskw_XMMu32_AVX512
-    operand   w.masked  xmm:[16]u8  rm
+    operand   w.masked  xmm:[4]u8   rm  upper=zero
     operand   r.masked  xmm:[4]u32  reg
     encoding  EVEX.128.F3.0F38.W0 31 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMu8_MASKmskw_{VEC}u32_AVX512  requires=avx512f_{vl}
-      operand   w.masked  xmm:[16]u8            rm
-      operand   r.masked  {vec}:[{vl >> 5}]u32  reg
-      encoding  EVEX.{vl}.F3.0F38.W0 31 /r
+  form XMMu8_MASKmskw_YMMu32_AVX512  requires=avx512f_256
+    operand   w.masked  xmm:[8]u8   rm  upper=zero
+    operand   r.masked  ymm:[8]u32  reg
+    encoding  EVEX.256.F3.0F38.W0 31 /r
+
+  form XMMu8_MASKmskw_ZMMu32_AVX512  requires=avx512f_512
+    operand   w.masked  xmm:[16]u8   rm
+    operand   r.masked  zmm:[16]u32  reg
+    encoding  EVEX.512.F3.0F38.W0 31 /r
 
 
 instruction VPMOVDW  category=convert  requires=avx512f_128  group=avx512_e6
@@ -6828,7 +6852,7 @@ instruction VPMOVDW  category=convert  requires=avx512f_128  group=avx512_e6
       encoding  EVEX.{vl}.F3.0F38.W0 33 /r  tuple=halfmem  element=16
 
   form XMMu16_MASKmskw_XMMu32_AVX512
-    operand   w.masked  xmm:[8]u16  rm
+    operand   w.masked  xmm:[4]u16  rm  upper=zero
     operand   r.masked  xmm:[4]u32  reg
     encoding  EVEX.128.F3.0F38.W0 33 /r
 
@@ -6859,15 +6883,19 @@ instruction VPMOVQB  category=convert  requires=avx512f_128  group=avx512_e6
       encoding  EVEX.{vl}.F3.0F38.W0 32 /r  tuple=eighthmem  element=8
 
   form XMMu8_MASKmskw_XMMu64_AVX512
-    operand   w.masked  xmm:[16]u8  rm
+    operand   w.masked  xmm:[2]u8   rm  upper=zero
     operand   r.masked  xmm:[2]u64  reg
     encoding  EVEX.128.F3.0F38.W0 32 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMu8_MASKmskw_{VEC}u64_AVX512  requires=avx512f_{vl}
-      operand   w.masked  xmm:[16]u8            rm
-      operand   r.masked  {vec}:[{vl >> 6}]u64  reg
-      encoding  EVEX.{vl}.F3.0F38.W0 32 /r
+  form XMMu8_MASKmskw_YMMu64_AVX512  requires=avx512f_256
+    operand   w.masked  xmm:[4]u8   rm  upper=zero
+    operand   r.masked  ymm:[4]u64  reg
+    encoding  EVEX.256.F3.0F38.W0 32 /r
+
+  form XMMu8_MASKmskw_ZMMu64_AVX512  requires=avx512f_512
+    operand   w.masked  xmm:[8]u8   rm  upper=zero
+    operand   r.masked  zmm:[8]u64  reg
+    encoding  EVEX.512.F3.0F38.W0 32 /r
 
 
 instruction VPMOVQD  category=convert  requires=avx512f_128  group=avx512_e6
@@ -6886,7 +6914,7 @@ instruction VPMOVQD  category=convert  requires=avx512f_128  group=avx512_e6
       encoding  EVEX.{vl}.F3.0F38.W0 35 /r  tuple=halfmem  element=32
 
   form XMMu32_MASKmskw_XMMu64_AVX512
-    operand   w.masked  xmm:[4]u32  rm
+    operand   w.masked  xmm:[2]u32  rm  upper=zero
     operand   r.masked  xmm:[2]u64  reg
     encoding  EVEX.128.F3.0F38.W0 35 /r
 
@@ -6917,15 +6945,19 @@ instruction VPMOVQW  category=convert  requires=avx512f_128  group=avx512_e6
       encoding  EVEX.{vl}.F3.0F38.W0 34 /r  tuple=quartermem  element=16
 
   form XMMu16_MASKmskw_XMMu64_AVX512
-    operand   w.masked  xmm:[8]u16  rm
+    operand   w.masked  xmm:[2]u16  rm  upper=zero
     operand   r.masked  xmm:[2]u64  reg
     encoding  EVEX.128.F3.0F38.W0 34 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMu16_MASKmskw_{VEC}u64_AVX512  requires=avx512f_{vl}
-      operand   w.masked  xmm:[8]u16            rm
-      operand   r.masked  {vec}:[{vl >> 6}]u64  reg
-      encoding  EVEX.{vl}.F3.0F38.W0 34 /r
+  form XMMu16_MASKmskw_YMMu64_AVX512  requires=avx512f_256
+    operand   w.masked  xmm:[4]u16  rm  upper=zero
+    operand   r.masked  ymm:[4]u64  reg
+    encoding  EVEX.256.F3.0F38.W0 34 /r
+
+  form XMMu16_MASKmskw_ZMMu64_AVX512  requires=avx512f_512
+    operand   w.masked  xmm:[8]u16  rm
+    operand   r.masked  zmm:[8]u64  reg
+    encoding  EVEX.512.F3.0F38.W0 34 /r
 
 
 instruction VPMOVSDB  category=fixed_point  requires=avx512f_128  group=avx512_e6
@@ -6944,15 +6976,19 @@ instruction VPMOVSDB  category=fixed_point  requires=avx512f_128  group=avx512_e
       encoding  EVEX.{vl}.F3.0F38.W0 21 /r  tuple=quartermem  element=8
 
   form XMMi8_MASKmskw_XMMi32_AVX512
-    operand   w.masked  xmm:[16]i8  rm
+    operand   w.masked  xmm:[4]i8   rm  upper=zero
     operand   r.masked  xmm:[4]i32  reg
     encoding  EVEX.128.F3.0F38.W0 21 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMi8_MASKmskw_{VEC}i32_AVX512  requires=avx512f_{vl}
-      operand   w.masked  xmm:[16]i8            rm
-      operand   r.masked  {vec}:[{vl >> 5}]i32  reg
-      encoding  EVEX.{vl}.F3.0F38.W0 21 /r
+  form XMMi8_MASKmskw_YMMi32_AVX512  requires=avx512f_256
+    operand   w.masked  xmm:[8]i8   rm  upper=zero
+    operand   r.masked  ymm:[8]i32  reg
+    encoding  EVEX.256.F3.0F38.W0 21 /r
+
+  form XMMi8_MASKmskw_ZMMi32_AVX512  requires=avx512f_512
+    operand   w.masked  xmm:[16]i8   rm
+    operand   r.masked  zmm:[16]i32  reg
+    encoding  EVEX.512.F3.0F38.W0 21 /r
 
 
 instruction VPMOVSDW  category=fixed_point  requires=avx512f_128  group=avx512_e6
@@ -6971,7 +7007,7 @@ instruction VPMOVSDW  category=fixed_point  requires=avx512f_128  group=avx512_e
       encoding  EVEX.{vl}.F3.0F38.W0 23 /r  tuple=halfmem  element=16
 
   form XMMi16_MASKmskw_XMMi32_AVX512
-    operand   w.masked  xmm:[8]i16  rm
+    operand   w.masked  xmm:[4]i16  rm  upper=zero
     operand   r.masked  xmm:[4]i32  reg
     encoding  EVEX.128.F3.0F38.W0 23 /r
 
@@ -7002,15 +7038,19 @@ instruction VPMOVSQB  category=fixed_point  requires=avx512f_128  group=avx512_e
       encoding  EVEX.{vl}.F3.0F38.W0 22 /r  tuple=eighthmem  element=8
 
   form XMMi8_MASKmskw_XMMi64_AVX512
-    operand   w.masked  xmm:[16]i8  rm
+    operand   w.masked  xmm:[2]i8   rm  upper=zero
     operand   r.masked  xmm:[2]i64  reg
     encoding  EVEX.128.F3.0F38.W0 22 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMi8_MASKmskw_{VEC}i64_AVX512  requires=avx512f_{vl}
-      operand   w.masked  xmm:[16]i8            rm
-      operand   r.masked  {vec}:[{vl >> 6}]i64  reg
-      encoding  EVEX.{vl}.F3.0F38.W0 22 /r
+  form XMMi8_MASKmskw_YMMi64_AVX512  requires=avx512f_256
+    operand   w.masked  xmm:[4]i8   rm  upper=zero
+    operand   r.masked  ymm:[4]i64  reg
+    encoding  EVEX.256.F3.0F38.W0 22 /r
+
+  form XMMi8_MASKmskw_ZMMi64_AVX512  requires=avx512f_512
+    operand   w.masked  xmm:[8]i8   rm  upper=zero
+    operand   r.masked  zmm:[8]i64  reg
+    encoding  EVEX.512.F3.0F38.W0 22 /r
 
 
 instruction VPMOVSQD  category=fixed_point  requires=avx512f_128  group=avx512_e6
@@ -7029,7 +7069,7 @@ instruction VPMOVSQD  category=fixed_point  requires=avx512f_128  group=avx512_e
       encoding  EVEX.{vl}.F3.0F38.W0 25 /r  tuple=halfmem  element=32
 
   form XMMi32_MASKmskw_XMMi64_AVX512
-    operand   w.masked  xmm:[4]i32  rm
+    operand   w.masked  xmm:[2]i32  rm  upper=zero
     operand   r.masked  xmm:[2]i64  reg
     encoding  EVEX.128.F3.0F38.W0 25 /r
 
@@ -7060,15 +7100,19 @@ instruction VPMOVSQW  category=fixed_point  requires=avx512f_128  group=avx512_e
       encoding  EVEX.{vl}.F3.0F38.W0 24 /r  tuple=quartermem  element=16
 
   form XMMi16_MASKmskw_XMMi64_AVX512
-    operand   w.masked  xmm:[8]i16  rm
+    operand   w.masked  xmm:[2]i16  rm  upper=zero
     operand   r.masked  xmm:[2]i64  reg
     encoding  EVEX.128.F3.0F38.W0 24 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMi16_MASKmskw_{VEC}i64_AVX512  requires=avx512f_{vl}
-      operand   w.masked  xmm:[8]i16            rm
-      operand   r.masked  {vec}:[{vl >> 6}]i64  reg
-      encoding  EVEX.{vl}.F3.0F38.W0 24 /r
+  form XMMi16_MASKmskw_YMMi64_AVX512  requires=avx512f_256
+    operand   w.masked  xmm:[4]i16  rm  upper=zero
+    operand   r.masked  ymm:[4]i64  reg
+    encoding  EVEX.256.F3.0F38.W0 24 /r
+
+  form XMMi16_MASKmskw_ZMMi64_AVX512  requires=avx512f_512
+    operand   w.masked  xmm:[8]i16  rm
+    operand   r.masked  zmm:[8]i64  reg
+    encoding  EVEX.512.F3.0F38.W0 24 /r
 
 
 instruction VPMOVSSDB  category=fixed_point  requires=avx10_v2_aux_128
@@ -7087,15 +7131,19 @@ instruction VPMOVSSDB  category=fixed_point  requires=avx10_v2_aux_128
       encoding  EVEX.{vl}.F3.0F38.W0 41 /r  tuple=quartermem  element=8
 
   form XMMu8_MASKmskw_XMMu32_AVX512  group=avx512_e6nf
-    operand   w.masked  xmm:[16]u8  rm
+    operand   w.masked  xmm:[4]u8   rm  upper=zero
     operand   r.masked  xmm:[4]u32  reg
     encoding  EVEX.128.F3.0F38.W0 41 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMu8_MASKmskw_{VEC}u32_AVX512  requires=avx10_v2_aux_{vl}  group=avx512_e6nf
-      operand   w.masked  xmm:[16]u8            rm
-      operand   r.masked  {vec}:[{vl >> 5}]u32  reg
-      encoding  EVEX.{vl}.F3.0F38.W0 41 /r
+  form XMMu8_MASKmskw_YMMu32_AVX512  requires=avx10_v2_aux_256  group=avx512_e6nf
+    operand   w.masked  xmm:[8]u8   rm  upper=zero
+    operand   r.masked  ymm:[8]u32  reg
+    encoding  EVEX.256.F3.0F38.W0 41 /r
+
+  form XMMu8_MASKmskw_ZMMu32_AVX512  requires=avx10_v2_aux_512  group=avx512_e6nf
+    operand   w.masked  xmm:[16]u8   rm
+    operand   r.masked  zmm:[16]u32  reg
+    encoding  EVEX.512.F3.0F38.W0 41 /r
 
 
 instruction VPMOVSWB  category=fixed_point  requires=avx512bw_128  group=avx512_e6
@@ -7114,7 +7162,7 @@ instruction VPMOVSWB  category=fixed_point  requires=avx512bw_128  group=avx512_
       encoding  EVEX.{vl}.F3.0F38.W0 20 /r  tuple=halfmem  element=8
 
   form XMMi8_MASKmskw_XMMi16_AVX512
-    operand   w.masked  xmm:[16]i8  rm
+    operand   w.masked  xmm:[8]i8   rm  upper=zero
     operand   r.masked  xmm:[8]i16  reg
     encoding  EVEX.128.F3.0F38.W0 20 /r
 
@@ -7397,15 +7445,19 @@ instruction VPMOVUSDB  category=fixed_point  requires=avx512f_128  group=avx512_
       encoding  EVEX.{vl}.F3.0F38.W0 11 /r  tuple=quartermem  element=8
 
   form XMMu8_MASKmskw_XMMu32_AVX512
-    operand   w.masked  xmm:[16]u8  rm
+    operand   w.masked  xmm:[4]u8   rm  upper=zero
     operand   r.masked  xmm:[4]u32  reg
     encoding  EVEX.128.F3.0F38.W0 11 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMu8_MASKmskw_{VEC}u32_AVX512  requires=avx512f_{vl}
-      operand   w.masked  xmm:[16]u8            rm
-      operand   r.masked  {vec}:[{vl >> 5}]u32  reg
-      encoding  EVEX.{vl}.F3.0F38.W0 11 /r
+  form XMMu8_MASKmskw_YMMu32_AVX512  requires=avx512f_256
+    operand   w.masked  xmm:[8]u8   rm  upper=zero
+    operand   r.masked  ymm:[8]u32  reg
+    encoding  EVEX.256.F3.0F38.W0 11 /r
+
+  form XMMu8_MASKmskw_ZMMu32_AVX512  requires=avx512f_512
+    operand   w.masked  xmm:[16]u8   rm
+    operand   r.masked  zmm:[16]u32  reg
+    encoding  EVEX.512.F3.0F38.W0 11 /r
 
 
 instruction VPMOVUSDW  category=fixed_point  requires=avx512f_128  group=avx512_e6
@@ -7424,7 +7476,7 @@ instruction VPMOVUSDW  category=fixed_point  requires=avx512f_128  group=avx512_
       encoding  EVEX.{vl}.F3.0F38.W0 13 /r  tuple=halfmem  element=16
 
   form XMMu16_MASKmskw_XMMu32_AVX512
-    operand   w.masked  xmm:[8]u16  rm
+    operand   w.masked  xmm:[4]u16  rm  upper=zero
     operand   r.masked  xmm:[4]u32  reg
     encoding  EVEX.128.F3.0F38.W0 13 /r
 
@@ -7455,15 +7507,19 @@ instruction VPMOVUSQB  category=fixed_point  requires=avx512f_128  group=avx512_
       encoding  EVEX.{vl}.F3.0F38.W0 12 /r  tuple=eighthmem  element=8
 
   form XMMu8_MASKmskw_XMMu64_AVX512
-    operand   w.masked  xmm:[16]u8  rm
+    operand   w.masked  xmm:[2]u8   rm  upper=zero
     operand   r.masked  xmm:[2]u64  reg
     encoding  EVEX.128.F3.0F38.W0 12 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMu8_MASKmskw_{VEC}u64_AVX512  requires=avx512f_{vl}
-      operand   w.masked  xmm:[16]u8            rm
-      operand   r.masked  {vec}:[{vl >> 6}]u64  reg
-      encoding  EVEX.{vl}.F3.0F38.W0 12 /r
+  form XMMu8_MASKmskw_YMMu64_AVX512  requires=avx512f_256
+    operand   w.masked  xmm:[4]u8   rm  upper=zero
+    operand   r.masked  ymm:[4]u64  reg
+    encoding  EVEX.256.F3.0F38.W0 12 /r
+
+  form XMMu8_MASKmskw_ZMMu64_AVX512  requires=avx512f_512
+    operand   w.masked  xmm:[8]u8   rm  upper=zero
+    operand   r.masked  zmm:[8]u64  reg
+    encoding  EVEX.512.F3.0F38.W0 12 /r
 
 
 instruction VPMOVUSQD  category=fixed_point  requires=avx512f_128  group=avx512_e6
@@ -7482,7 +7538,7 @@ instruction VPMOVUSQD  category=fixed_point  requires=avx512f_128  group=avx512_
       encoding  EVEX.{vl}.F3.0F38.W0 15 /r  tuple=halfmem  element=32
 
   form XMMu32_MASKmskw_XMMu64_AVX512
-    operand   w.masked  xmm:[4]u32  rm
+    operand   w.masked  xmm:[2]u32  rm  upper=zero
     operand   r.masked  xmm:[2]u64  reg
     encoding  EVEX.128.F3.0F38.W0 15 /r
 
@@ -7513,15 +7569,19 @@ instruction VPMOVUSQW  category=fixed_point  requires=avx512f_128  group=avx512_
       encoding  EVEX.{vl}.F3.0F38.W0 14 /r  tuple=quartermem  element=16
 
   form XMMu16_MASKmskw_XMMu64_AVX512
-    operand   w.masked  xmm:[8]u16  rm
+    operand   w.masked  xmm:[2]u16  rm  upper=zero
     operand   r.masked  xmm:[2]u64  reg
     encoding  EVEX.128.F3.0F38.W0 14 /r
 
-  each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
-    form XMMu16_MASKmskw_{VEC}u64_AVX512  requires=avx512f_{vl}
-      operand   w.masked  xmm:[8]u16            rm
-      operand   r.masked  {vec}:[{vl >> 6}]u64  reg
-      encoding  EVEX.{vl}.F3.0F38.W0 14 /r
+  form XMMu16_MASKmskw_YMMu64_AVX512  requires=avx512f_256
+    operand   w.masked  xmm:[4]u16  rm  upper=zero
+    operand   r.masked  ymm:[4]u64  reg
+    encoding  EVEX.256.F3.0F38.W0 14 /r
+
+  form XMMu16_MASKmskw_ZMMu64_AVX512  requires=avx512f_512
+    operand   w.masked  xmm:[8]u16  rm
+    operand   r.masked  zmm:[8]u64  reg
+    encoding  EVEX.512.F3.0F38.W0 14 /r
 
 
 instruction VPMOVUSWB  category=fixed_point  requires=avx512bw_128  group=avx512_e6
@@ -7540,7 +7600,7 @@ instruction VPMOVUSWB  category=fixed_point  requires=avx512bw_128  group=avx512
       encoding  EVEX.{vl}.F3.0F38.W0 10 /r  tuple=halfmem  element=8
 
   form XMMu8_MASKmskw_XMMu16_AVX512
-    operand   w.masked  xmm:[16]u8  rm
+    operand   w.masked  xmm:[8]u8   rm  upper=zero
     operand   r.masked  xmm:[8]u16  reg
     encoding  EVEX.128.F3.0F38.W0 10 /r
 
@@ -7571,7 +7631,7 @@ instruction VPMOVWB  category=convert  requires=avx512bw_128  group=avx512_e6
       encoding  EVEX.{vl}.F3.0F38.W0 30 /r  tuple=halfmem  element=8
 
   form XMMu8_MASKmskw_XMMu16_AVX512
-    operand   w.masked  xmm:[16]u8  rm
+    operand   w.masked  xmm:[8]u8   rm  upper=zero
     operand   r.masked  xmm:[8]u16  reg
     encoding  EVEX.128.F3.0F38.W0 30 /r
 

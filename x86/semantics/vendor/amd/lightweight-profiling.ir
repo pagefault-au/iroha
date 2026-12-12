@@ -1,0 +1,48 @@
+instruction LLWPCB
+  if (src(0) == 0) then
+    LWP.ENABLED = 0
+    LWP.LWPCB = 0
+  else
+    if (LWP.LWPCB_INVALID) fault (general_protection, code = 0)
+    LWP.LWPCB = DS.BASE + zext(src(0), 64)
+    LWP.ENABLED = 1
+  end if
+end instruction
+
+instruction SLWPCB
+  if (LWP.ENABLED) then
+    dst(0) = (LWP.LWPCB - DS.BASE)[width(dst(0)) - 1 : 0]
+  else
+    dst(0) = 0
+  end if
+end instruction
+
+subroutine profiling_record(event, word, data1, data2)
+  bits(8), intent(in) :: event
+  bits(16), intent(in) :: word
+  bits(32), intent(in) :: data1
+  bits(64), intent(in) :: data2
+  linear(LWP.RING_HEAD_ADDR, 32) = cat(bits(0, 64), data2, ip, data1, word, LWP.CORE_ID, event)
+end subroutine
+
+instruction LWPINS
+  if (LWP.ENABLED) then
+    if (~LWP.RING_FULL) call profiling_record(255, imm0[15:0], src(1), zext(src(0), 64))
+    CF = LWP.RING_FULL
+  else
+    CF = 0
+  end if
+end instruction
+
+instruction LWPVAL
+  bits(32) :: left
+  if (LWP.ENABLED & LWP.VAL_EVENT_ENABLED) then
+    left = LWP.VAL_COUNTER - 1
+    if (left[31]) then
+      if (~LWP.RING_FULL) call profiling_record(1, imm0[15:0], src(1), zext(src(0), 64))
+      LWP.VAL_COUNTER = LWP.VAL_INTERVAL
+    else
+      LWP.VAL_COUNTER = left
+    end if
+  end if
+end instruction

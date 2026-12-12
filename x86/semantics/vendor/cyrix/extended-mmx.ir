@@ -1,0 +1,66 @@
+instruction PAVEB
+  dst(0) = trunc((zext(src(0), 9) + zext(src(1), 9)) >> 1, 8)
+end instruction
+
+instruction PMAGW
+  bits(17) :: a(4), b(4)
+  a = merge(-sext(src(0), 17), sext(src(0), 17), src(0) slt 0)
+  b = merge(-sext(src(1), 17), sext(src(1), 17), src(1) slt 0)
+  dst(0) = merge(src(1), src(0), b ugt a)
+end instruction
+
+instruction PMULHRWC, PMULHRIW
+  dst(0) = trunc((sext(src(0), 32) * sext(src(1), 32) + 0x4000) >> 15, 16)
+end instruction
+
+instruction PADDSIW
+  dst(0) = saturate_signed(sext(src(0), 17) + sext(src(1), 17), 16)
+end instruction
+
+instruction PSUBSIW
+  dst(0) = saturate_signed(sext(src(0), 17) - sext(src(1), 17), 16)
+end instruction
+
+instruction PDISTIB
+  dst(0) = saturate_unsigned(zext(src(0), 10) + zext(absolute_difference(src(1), src(2)), 10), 8)
+end instruction
+
+instruction PMACHRIW
+  dst(0) = src(0) + trunc((sext(src(1), 32) * sext(src(2), 32) + 0x4000) >> 15, 16)
+end instruction
+
+instruction PMVZB
+  bits(8) :: test(8)
+  integer :: i
+  test = reg1
+  do i = 0, 7
+    if (test(i) == 0) reg0(i) = mem0(i)
+  end do
+end instruction
+
+instruction PMVNZB
+  bits(8) :: test(8)
+  integer :: i
+  test = reg1
+  do i = 0, 7
+    if (test(i) != 0) reg0(i) = mem0(i)
+  end do
+end instruction
+
+instruction PMVLZB
+  bits(8) :: test(8)
+  integer :: i
+  test = reg1
+  do i = 0, 7
+    if (test(i) slt 0) reg0(i) = mem0(i)
+  end do
+end instruction
+
+instruction PMVGEZB
+  bits(8) :: test(8)
+  integer :: i
+  test = reg1
+  do i = 0, 7
+    if (test(i) sge 0) reg0(i) = mem0(i)
+  end do
+end instruction

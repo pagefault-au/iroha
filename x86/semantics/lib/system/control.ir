@@ -1,0 +1,164 @@
+function cr0_refused(value) result(refused)
+  bits(64), intent(in) :: value
+  bits(1) :: refused
+  refused = (value[63:32] != 0
+    | (value[31] & ~value[0])
+    | (value[29] & ~value[30])
+    | (~value[31] & cr0.PG & cr4.PCIDE)
+    | (~value[31] & cr0.PG & EFER.LMA & CS.ATTR[13])
+    | (value[31] & ~cr0.PG & EFER.LME & (~cr4.PAE | CS.ATTR[13] | (TR.TYPE in {1, 3})))
+    | (~value[16] & cr4.CET))
+end function
+
+function cr4_refused(value) result(refused)
+  bits(64), intent(in) :: value
+  bits(1) :: refused
+  refused = ((value & ~CR4.SUPPORTED) != 0
+    | (~value[5] & EFER.LMA)
+    | (value[17] & ~cr4.PCIDE & (~EFER.LMA | cr3[11:0] != 0))
+    | ((value[12] ^ cr4.LA57) & EFER.LMA)
+    | (value[23] & ~cr0.WP))
+end function
+
+function cr3_refused(value) result(refused)
+  bits(64), intent(in) :: value
+  bits(1) :: refused
+  refused = EFER.LMA & (((value & 0x7FFF_FFFF_FFFF_FFFF) >> CPUID.MAXPHYADDR) != 0 | (value[63] & ~cr4.PCIDE))
+end function
+
+function pdpte_refused(entry) result(refused)
+  bits(64), intent(in) :: entry
+  bits(1) :: refused
+  refused = entry[0] & ((entry & 0x1E6) != 0 | (entry >> CPUID.MAXPHYADDR) != 0)
+end function
+
+subroutine load_pdptes(table)
+  bits(64), intent(in) :: table
+  bits(64) :: base, first, second, third, fourth
+  base = table & 0xFFFF_FFE0
+  first = physical(base, 8)
+  second = physical(base + 8, 8)
+  third = physical(base + 16, 8)
+  fourth = physical(base + 24, 8)
+  if (pdpte_refused(first) | pdpte_refused(second) | pdpte_refused(third) | pdpte_refused(fourth)) then
+    fault (general_protection, code = 0)
+  end if
+  PDPTE0 = first
+  PDPTE1 = second
+  PDPTE2 = third
+  PDPTE3 = fourth
+end subroutine
+
+subroutine flush_translations(global)
+  bits(1), intent(in) :: global
+  TLB.NONGLOBAL_AT = TLB.CLOCK + 1
+  if (global) TLB.ALL_AT = TLB.CLOCK + 1
+  TLB.CLOCK = TLB.CLOCK + 1
+end subroutine
+
+function doitm_level() result(level)
+  bits(2) :: level
+  if (CPL == 3) then
+    level = 1
+  else if (CPL == 0) then
+    level = 2
+  else
+    level = doitm_middle_level()
+  end if
+end function
+
+function user_msr_allowed(address, writing) result(allowed)
+  bits(64), intent(in) :: address
+  bits(1), intent(in) :: writing
+  bits(1) :: allowed
+  bits(64) :: place
+  bits(8) :: byte
+  place = (MSR.USER_MSR_CTL & 0xFFFF_FFFF_FFFF_F000) + merge(bits(2048, 64), bits(0, 64), writing) + (address >> 3)
+  byte = linear(place, 1)
+  allowed = (byte >> zext(address[2:0], 8))[0]
+end function
+
+subroutine flags_control_move()
+  CF = control_move_flag(CF)
+  PF = control_move_flag(PF)
+  AF = control_move_flag(AF)
+  ZF = control_move_flag(ZF)
+  SF = control_move_flag(SF)
+  OF = control_move_flag(OF)
+end subroutine
+
+function cr0_vmx_refused(value) result(refused)
+  bits(64), intent(in) :: value
+  bits(1) :: refused
+  bits(64) :: checked
+  checked = 0xFFFF_FFFF_FFFF_FFFF
+  if (VMX.NONROOT & vmx_control(2, 7)) checked = 0xFFFF_FFFF_7FFF_FFFE
+  refused = VMX.OPERATION & ((((~value & MSR.VMX_CR0_FIXED0) | (value & ~MSR.VMX_CR0_FIXED1)) & checked) != 0)
+end function
+
+function cr4_vmx_refused(value) result(refused)
+  bits(64), intent(in) :: value
+  bits(1) :: refused
+  refused = VMX.OPERATION & (((~value & MSR.VMX_CR4_FIXED0) | (value & ~MSR.VMX_CR4_FIXED1)) != 0)
+end function
+
+function cr3_targeted(value) result(found)
+  bits(64), intent(in) :: value
+  bits(1) :: found
+  bits(32) :: count
+  count = VMCS.CR3_TARGET_COUNT
+  found = (((count ugt 0) & (value == VMCS.CR3_TARGET_VALUE_0)) | ((count ugt 1) & (value == VMCS.CR3_TARGET_VALUE_1))
+    | ((count ugt 2) & (value == VMCS.CR3_TARGET_VALUE_2)) | ((count ugt 3) & (value == VMCS.CR3_TARGET_VALUE_3)))
+end function
+
+subroutine cr_write_exits(number, value, register)
+  integer, intent(in) :: number, register
+  bits(64), intent(in) :: value
+  bits(64) :: qualification
+  qualification = bits(number + (register << 8), 64)
+  select case (number)
+  case (0)
+    if (((value ^ VMCS.CR0_READ_SHADOW) & VMCS.CR0_GUEST_HOST_MASK) != 0) call vm_exit(28, qualification)
+  case (3)
+    if (vmx_control(1, 15) & ~cr3_targeted(value)) call vm_exit(28, qualification)
+  case (4)
+    if (((value ^ VMCS.CR4_READ_SHADOW) & VMCS.CR4_GUEST_HOST_MASK) != 0) call vm_exit(28, qualification)
+  case (8)
+    if (vmx_control(1, 19)) call vm_exit(28, qualification)
+  end select
+end subroutine
+
+subroutine svm_cr_intercept(number, register, writing, changed)
+  integer, intent(in) :: number, register, writing
+  bits(64), intent(in) :: changed
+  bits(64) :: info
+  if (SVM.GUEST_MODE) then
+    info = 0
+    if (feature(decode_assists)) info = 0x8000_0000_0000_0000 | bits(register, 64)
+    if (VMCB.INTERCEPT_VECTOR_0[uint(bits(number + (writing << 4), 5))]) call svm_exit(bits(number + (writing << 4), 64), info, 0)
+    if ((writing == 1) & (number == 0) & VMCB.INTERCEPT_VECTOR_3[5] & ((changed & 0xFFFF_FFFF_FFFF_FFF5) != 0)) then
+      call svm_exit(0x65, info, 0)
+    end if
+  end if
+end subroutine
+
+subroutine tpr_shadow_write(value)
+  bits(4), intent(in) :: value
+  bits(64) :: page
+  bits(32) :: vtpr
+  bits(16) :: status
+  page = VMCS.VIRTUAL_APIC_ADDRESS
+  vtpr = zext(value, 32) << 4
+  physical(page + 0x80, 4) = vtpr
+  if (vmx_control(2, 9)) then
+    status = VMCS.GUEST_INTERRUPT_STATUS
+    if (vtpr[7:4] uge status[15:12]) then
+      physical(page + 0xA0, 4) = vtpr
+    else
+      physical(page + 0xA0, 4) = zext(status[15:12], 32) << 4
+    end if
+  else if (vtpr[7:4] ult VMCS.TPR_THRESHOLD[3:0]) then
+    commit
+    call vm_exit(43, 0)
+  end if
+end subroutine

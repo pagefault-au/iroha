@@ -1,7 +1,9 @@
 instruction INSB  category=io  requires=port_string_io  flags=test_direction  tags=byteop,fixed_base0,notsx
+  event  fence  before=r,w,i,o  after=i  complete
+  event  fence  before=i  after=r,w,i,o
   syntax operands=mem0,reg1
 
-  form
+  form  group=io_port,ins_intercepts
     operand   w   mem:u8      hidden  base=reg0  fixed_segment=es
     operand   rw  gpr.di:asz  hidden
     operand   r   dx          hidden  value_kind=address
@@ -9,10 +11,12 @@ instruction INSB  category=io  requires=port_string_io  flags=test_direction  ta
 
 
 instruction INSD  category=io  requires=port_string_io32  flags=test_direction  tags=fixed_base0,notsx
+  event  fence  before=r,w,i,o  after=i  complete
+  event  fence  before=i  after=r,w,i,o
   syntax att=insl
   syntax operands=mem0,reg1
 
-  form
+  form  group=io_port,ins_intercepts
     operand   w   mem:i32     hidden  base=reg0  fixed_segment=es
     operand   rw  gpr.di:asz  hidden
     operand   r   dx          hidden  value_kind=address
@@ -20,9 +24,11 @@ instruction INSD  category=io  requires=port_string_io32  flags=test_direction  
 
 
 instruction INSW  category=io  requires=port_string_io  flags=test_direction  tags=fixed_base0,notsx
+  event  fence  before=r,w,i,o  after=i  complete
+  event  fence  before=i  after=r,w,i,o
   syntax operands=mem0,reg1
 
-  form
+  form  group=io_port,ins_intercepts
     operand   w   mem:i16     hidden  base=reg0  fixed_segment=es
     operand   rw  gpr.di:asz  hidden
     operand   r   dx          hidden  value_kind=address
@@ -30,9 +36,11 @@ instruction INSW  category=io  requires=port_string_io  flags=test_direction  ta
 
 
 instruction OUTSB  category=io  requires=port_string_io  flags=test_direction  tags=byteop,fixed_base0,notsx
+  event  fence  before=r,w,i,o  after=o  complete
+  event  fence  before=o  after=r,w,x,i,o  complete
   syntax operands=reg0,mem0
 
-  form
+  form  group=io_port,outs_intercepts
     operand   r   dx          hidden  value_kind=address
     operand   r   mem:u8      hidden  base=reg1  fixed_segment=ds  overridable=true
     operand   rw  gpr.si:asz  hidden
@@ -40,10 +48,12 @@ instruction OUTSB  category=io  requires=port_string_io  flags=test_direction  t
 
 
 instruction OUTSD  category=io  requires=port_string_io32  flags=test_direction  tags=fixed_base0,notsx
+  event  fence  before=r,w,i,o  after=o  complete
+  event  fence  before=o  after=r,w,x,i,o  complete
   syntax att=outsl
   syntax operands=reg0,mem0
 
-  form
+  form  group=io_port,outs_intercepts
     operand   r   dx          hidden  value_kind=address
     operand   r   mem:i32     hidden  base=reg1  fixed_segment=ds  overridable=true
     operand   rw  gpr.si:asz  hidden
@@ -51,9 +61,11 @@ instruction OUTSD  category=io  requires=port_string_io32  flags=test_direction 
 
 
 instruction OUTSW  category=io  requires=port_string_io  flags=test_direction  tags=fixed_base0,notsx
+  event  fence  before=r,w,i,o  after=o  complete
+  event  fence  before=o  after=r,w,x,i,o  complete
   syntax operands=reg0,mem0
 
-  form
+  form  group=io_port,outs_intercepts
     operand   r   dx          hidden  value_kind=address
     operand   r   mem:i16     hidden  base=reg1  fixed_segment=ds  overridable=true
     operand   rw  gpr.si:asz  hidden
@@ -61,10 +73,12 @@ instruction OUTSW  category=io  requires=port_string_io  flags=test_direction  t
 
 
 instruction REP_INSB  category=io  requires=port_string_io  flags=repeat_test_direction  tags=byteop,fixed_base0,notsx,rep
+  event  fence  before=r,w,i,o  after=i  complete
+  event  fence  before=i  after=r,w,i,o
   syntax operands=mem0,reg1 prefix=repeats
   syntax intel=insb
 
-  form
+  form  group=io_port,rep_ins_intercepts
     operand   w?    mem:u8      hidden  base=reg0  fixed_segment=es
     operand   r?w?  gpr.di:asz  hidden
     operand   r?    dx          hidden  value_kind=address
@@ -76,11 +90,13 @@ instruction REP_INSB  category=io  requires=port_string_io  flags=repeat_test_di
 
 
 instruction REP_INSD  category=io  requires=port_string_io32  flags=repeat_test_direction  tags=fixed_base0,notsx,rep
+  event  fence  before=r,w,i,o  after=i  complete
+  event  fence  before=i  after=r,w,i,o
   syntax att=insl
   syntax operands=mem0,reg1 prefix=repeats
   syntax intel=insd
 
-  form
+  form  group=io_port,rep_ins_intercepts
     operand   w?    mem:i32     hidden  base=reg0  fixed_segment=es
     operand   r?w?  gpr.di:asz  hidden
     operand   r?    dx          hidden  value_kind=address
@@ -90,10 +106,12 @@ instruction REP_INSD  category=io  requires=port_string_io32  flags=repeat_test_
 
 
 instruction REP_INSW  category=io  requires=port_string_io  flags=repeat_test_direction  tags=fixed_base0,notsx,rep
+  event  fence  before=r,w,i,o  after=i  complete
+  event  fence  before=i  after=r,w,i,o
   syntax operands=mem0,reg1 prefix=repeats
   syntax intel=insw
 
-  form
+  form  group=io_port,rep_ins_intercepts
     operand   w?    mem:i16     hidden  base=reg0  fixed_segment=es
     operand   r?w?  gpr.di:asz  hidden
     operand   r?    dx          hidden  value_kind=address
@@ -105,10 +123,12 @@ instruction REP_INSW  category=io  requires=port_string_io  flags=repeat_test_di
 
 
 instruction REP_OUTSB  category=io  requires=port_string_io  flags=repeat_test_direction  tags=byteop,fixed_base0,notsx,rep
+  event  fence  before=r,w,i,o  after=o  complete
+  event  fence  before=o  after=r,w,x,i,o  complete
   syntax operands=reg0,mem0 prefix=repeats
   syntax intel=outsb
 
-  form
+  form  group=io_port,rep_outs_intercepts
     operand   r?    dx          hidden  value_kind=address
     operand   r?    mem:u8      hidden  base=reg1  fixed_segment=ds  overridable=true
     operand   r?w?  gpr.si:asz  hidden
@@ -120,11 +140,13 @@ instruction REP_OUTSB  category=io  requires=port_string_io  flags=repeat_test_d
 
 
 instruction REP_OUTSD  category=io  requires=port_string_io32  flags=repeat_test_direction  tags=fixed_base0,notsx,rep
+  event  fence  before=r,w,i,o  after=o  complete
+  event  fence  before=o  after=r,w,x,i,o  complete
   syntax att=outsl
   syntax operands=reg0,mem0 prefix=repeats
   syntax intel=outsd
 
-  form
+  form  group=io_port,rep_outs_intercepts
     operand   r?    dx          hidden  value_kind=address
     operand   r?    mem:i32     hidden  base=reg1  fixed_segment=ds  overridable=true
     operand   r?w?  gpr.si:asz  hidden
@@ -134,10 +156,12 @@ instruction REP_OUTSD  category=io  requires=port_string_io32  flags=repeat_test
 
 
 instruction REP_OUTSW  category=io  requires=port_string_io  flags=repeat_test_direction  tags=fixed_base0,notsx,rep
+  event  fence  before=r,w,i,o  after=o  complete
+  event  fence  before=o  after=r,w,x,i,o  complete
   syntax operands=reg0,mem0 prefix=repeats
   syntax intel=outsw
 
-  form
+  form  group=io_port,rep_outs_intercepts
     operand   r?    dx          hidden  value_kind=address
     operand   r?    mem:i16     hidden  base=reg1  fixed_segment=ds  overridable=true
     operand   r?w?  gpr.si:asz  hidden

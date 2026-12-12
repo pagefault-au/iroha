@@ -1,4 +1,15 @@
 instruction SFENCE.VMA  category=system  requires=supervisor  group=sfence
+  context   r?  hgatp.VMID
+  event  fence  before=w  after=t
+  event  translation  op=invalidate  address asid  vmid  when rs1 != 0 & rs2 != 0 & V == 1
+  event  translation  op=invalidate  address  vmid  when rs1 != 0 & rs2 == 0 & V == 1
+  event  translation  op=invalidate  asid  vmid  when rs1 == 0 & rs2 != 0 & V == 1
+  event  translation  op=invalidate  vmid  when rs1 == 0 & rs2 == 0 & V == 1
+  event  translation  op=invalidate  address asid  when rs1 != 0 & rs2 != 0 & V == 0
+  event  translation  op=invalidate  address  when rs1 != 0 & rs2 == 0 & V == 0
+  event  translation  op=invalidate  asid  when rs1 == 0 & rs2 != 0 & V == 0
+  event  translation  op=invalidate  when rs1 == 0 & rs2 == 0 & V == 0
+  event  fence  before=t  after=p
 
   form
     operand   r  gpr:xlen  rs1

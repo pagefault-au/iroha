@@ -259,48 +259,48 @@ instruction MOVBE  category=move  requires=movbe  flags=unchanged  tags=scalable
 instruction MOVDIR64B  category=store  requires=movdir64b
   syntax mem=-
 
-  form GPRa_MEM  tags=requires_alignment
+  form GPRa_MEM
     operand   r  gpr:asz      reg
     operand   r  mem:[16]u32  rm
-    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es  atomic  nontemporal  align=64
     encoding  66 0F38 F8 /r
 
-  form GPRav_MEMu32_APX  requires=apx_f_movdir64b  tags=requires_alignment
+  form GPRav_MEMu32_APX  requires=apx_f_movdir64b
     operand   r  gpr:asz      reg
     operand   r  mem:[16]u32  rm
-    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es  atomic  nontemporal  align=64
     encoding  EVEX.L0.66.MAP4.WIG.ND0.NF0 F8 /r
 
 
 instruction MOVDIRI  category=store  requires=movdiri
 
   form MEMu32_GPR32u32
-    operand   w  mem:u32  rm
+    operand   w  mem:u32  rm  nontemporal
     operand   r  gpr:u32  reg
     encoding  NP W0 0F38 F9 /r
 
   form MEMu64_GPR64u64
-    operand   w  mem:u64  rm
+    operand   w  mem:u64  rm  nontemporal
     operand   r  gpr:u64  reg
     encoding  NP REX.W 0F38 F9 /r
 
   form MEMyu_GPRyu_APX  requires=apx_f_movdiri  tags=scalable
-    operand   w  mem:y_unsigned  rm
+    operand   w  mem:y_unsigned  rm  nontemporal
     operand   r  gpr:y_unsigned  reg
     encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F9 /r  default_size=o32
 
 
-instruction MOVNTI  category=store  requires=sse2  tags=ignores_osfxsr,nontemporal,notsx
+instruction MOVNTI  category=store  requires=sse2  tags=ignores_osfxsr,notsx
   syntax att=movnti{size}
 
   form MEMd_GPR32  group=-
-    operand   w  mem:i32  rm
+    operand   w  mem:i32  rm  nontemporal
     operand   r  gpr:i32  reg
     encoding  NP 0F C3 /r     when not64
     encoding  NP W0 0F C3 /r  when mode64
 
   form MEMq_GPR64  group=-
-    operand   w  mem:i64  rm
+    operand   w  mem:i64  rm  nontemporal
     operand   r  gpr:i64  reg
     encoding  NP REX.W 0F C3 /r
 
@@ -458,14 +458,14 @@ instruction XCHG  category=move  requires=i86
     syntax operands=reg1,reg0
 
   form MEMb_GPR8  tags=byteop,hle_acq_able,hle_rel_able,locked
-    operand   rw  mem:u8  rm
+    operand   rw  mem:u8  rm  atomic  order=seq_cst
     operand   rw  gpr:i8  reg
     encoding  86 /r  when lock == 0
     encoding  86 /r  when lock == 1
     syntax att=xchgb
 
   form MEMv_GPRv  tags=hle_acq_able,hle_rel_able,locked,scalable
-    operand   rw  mem:v  rm
+    operand   rw  mem:v  rm  atomic  order=seq_cst
     operand   rw  gpr:v  reg
     encoding  87 /r  when lock == 0
     encoding  87 /r  when lock == 1

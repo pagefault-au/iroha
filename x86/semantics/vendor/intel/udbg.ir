@@ -1,0 +1,15 @@
+instruction RDUDBG
+  bits(128) :: r
+  if (~UDBG.ENABLED | ~UDBG.RED_UNLOCK) fault (invalid_opcode)
+  r = udbg_read(zext(reg0, 64), zext(reg1, 64))
+  reg2 = trunc(r[63:0], width(reg2))
+  reg3 = trunc(r[127:64], width(reg3))
+end instruction
+
+instruction WRUDBG
+  bits(128) :: r
+  if (~UDBG.ENABLED | ~UDBG.RED_UNLOCK) fault (invalid_opcode)
+  r = udbg_write(zext(reg0, 64), zext(reg1, 64), zext(reg2, 64), zext(reg3, 64))
+  reg2 = trunc(r[63:0], width(reg2))
+  reg3 = trunc(r[127:64], width(reg3))
+end instruction

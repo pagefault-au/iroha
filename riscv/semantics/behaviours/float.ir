@@ -1,0 +1,38 @@
+behaviour properly_boxed(whole, n) result(ok)
+  bits(256), intent(in) :: whole
+  integer, intent(in) :: n
+  bits(1) :: ok
+  select chip
+  case (zfinx | xaifet)
+    ok = 1
+  case (q)
+    ok = 1
+    if (n < 128) ok = whole[127:n] == ~bits(0, 128 - n)
+  case (d & !q)
+    ok = 1
+    if (n < 64) ok = whole[63:n] == ~bits(0, 64 - n)
+  case default
+    ok = 1
+    if (n < 32) ok = whole[31:n] == ~bits(0, 32 - n)
+  end select
+end behaviour
+
+behaviour tracks_float_state() result(tracked)
+  bits(1) :: tracked
+  select chip
+  case (zfinx)
+    tracked = 0
+  case default
+    tracked = 1
+  end select
+end behaviour
+
+behaviour flushes_subnormals() result(flushed)
+  bits(1) :: flushed
+  select chip
+  case (xaifet)
+    flushed = 1
+  case default
+    flushed = 0
+  end select
+end behaviour

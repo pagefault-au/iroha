@@ -1,0 +1,559 @@
+function gate_selector(g) result(selector)
+  bits(64), intent(in) :: g
+  bits(16) :: selector
+  selector = g[31:16]
+end function
+
+function gate_offset(g, high) result(offset)
+  bits(64), intent(in) :: g, high
+  bits(64) :: offset
+  if (g[43] == 0) then
+    offset = zext(g[15:0], 64)
+  else if (long_mode()) then
+    offset = cat(high[31:0], g[63:48], g[15:0])
+  else
+    offset = zext(cat(g[63:48], g[15:0]), 64)
+  end if
+end function
+
+function error_code(selector, ext) result(code)
+  bits(16), intent(in) :: selector
+  bits(1), intent(in)  :: ext
+  bits(32) :: code
+  code = selector_error_code(selector) | zext(ext, 32)
+end function
+
+function pointer_offset(p) result(offset)
+  bits(*), intent(in) :: p
+  bits(64) :: offset
+  offset = 0
+  if (width(p) >= 32) offset = zext(p[width(p) - 17 : 0], 64)
+end function
+
+function pointer_selector(p) result(selector)
+  bits(*), intent(in) :: p
+  bits(16) :: selector
+  selector = 0
+  if (width(p) >= 32) selector = p[width(p) - 1 : width(p) - 16]
+end function
+
+function pair_offset(p) result(offset)
+  bits(*), intent(in) :: p
+  bits(64) :: offset
+  offset = zext(p[(width(p) >> 1) - 1 : 0], 64)
+end function
+
+function pair_selector(p) result(selector)
+  bits(*), intent(in) :: p
+  bits(16) :: selector
+  selector = 0
+  if (width(p) >= 32) selector = p[(width(p) >> 1) + 15 : width(p) >> 1]
+end function
+
+subroutine transfer_descriptor(selector, address, d)
+  bits(16), intent(in)  :: selector
+  bits(64), intent(out) :: address, d
+  bits(1)  :: found
+  bits(64) :: place, low
+  if (selector_null(selector)) fault (general_protection, code = 0)
+  call descriptor_fetch(selector, found, place, low)
+  if (~found) fault (general_protection, code = selector_error_code(selector))
+  address = place
+  d = low
+end subroutine
+
+subroutine code_segment_values(selector, d)
+  bits(16), intent(in) :: selector
+  bits(64), intent(in) :: d
+  if (long_mode() & d[53] & d[54]) fault (general_protection, code = selector_error_code(selector))
+  if (descriptor_conforming(d)) then
+    if (d[46:45] ugt CPL) fault (general_protection, code = selector_error_code(selector))
+  else
+    if ((selector[1:0] ugt CPL) | (d[46:45] != CPL)) fault (general_protection, code = selector_error_code(selector))
+  end if
+  if (cr4.FRED & (CPL == 0) & ~d[53]) fault (general_protection, code = selector_error_code(selector))
+  if (d[47] == 0) fault (segment_not_present, code = selector_error_code(selector))
+end subroutine
+
+subroutine gate_code_segment_values(selector, ext, same, address, d)
+  bits(16), intent(in)  :: selector
+  bits(1), intent(in)   :: ext, same
+  bits(64), intent(out) :: address, d
+  bits(1)  :: found
+  bits(64) :: place, low
+  if (selector_null(selector)) fault (general_protection, code = zext(ext, 32))
+  call descriptor_fetch(selector, found, place, low)
+  if (~found | ~descriptor_code(low) | (low[46:45] ugt CPL)) fault (general_protection, code = error_code(selector, ext))
+  if (same & ~descriptor_conforming(low) & (low[46:45] != CPL)) fault (general_protection, code = error_code(selector, ext))
+  if (long_mode() & (~low[53] | low[54])) fault (general_protection, code = error_code(selector, ext))
+  if (low[47] == 0) fault (segment_not_present, code = error_code(selector, ext))
+  address = place
+  d = low
+end subroutine
+
+subroutine gate_fetch(selector, high)
+  bits(16), intent(in)  :: selector
+  bits(64), intent(out) :: high
+  bits(1)  :: found
+  bits(64) :: place, upper
+  upper = 0
+  if (long_mode()) then
+    call descriptor_place(selector, 16, found, place)
+    if (~found) fault (general_protection, code = selector_error_code(selector))
+    upper = linear(place + 8, 8)
+    if (upper[44:40] != 0) fault (general_protection, code = selector_error_code(selector))
+  end if
+  high = upper
+end subroutine
+
+subroutine call_gate_target(selector, g, high, same, entered, address, d, offset)
+  bits(16), intent(in)  :: selector
+  bits(64), intent(in)  :: g, high
+  bits(1), intent(in)   :: same
+  bits(16), intent(out) :: entered
+  bits(64), intent(out) :: address, d, offset
+  if ((g[46:45] ult CPL) | (selector[1:0] ugt g[46:45]) | cr4.FRED) then
+    fault (general_protection, code = selector_error_code(selector))
+  end if
+  if (g[47] == 0) fault (segment_not_present, code = selector_error_code(selector))
+  call gate_code_segment_values(gate_selector(g), 0, same, address, d)
+  entered = gate_selector(g)
+  offset = gate_offset(g, high)
+end subroutine
+
+subroutine code_entry(d, offset, ext, landing)
+  bits(64), intent(in)  :: d, offset
+  bits(1), intent(in)   :: ext
+  bits(64), intent(out) :: landing
+  if (long_mode() & d[53]) then
+    if (~canonical(offset)) fault (general_protection, code = zext(ext, 32))
+    landing = offset
+  else
+    if (offset[31:0] ugt descriptor_limit(d)) fault (general_protection, code = zext(ext, 32))
+    landing = zext(offset[31:0], 64)
+  end if
+end subroutine
+
+subroutine load_code_segment(selector, address, d, level)
+  bits(16), intent(in) :: selector
+  bits(64), intent(in) :: address, d
+  bits(2), intent(in)  :: level
+  call descriptor_accessed(address, d)
+  CS.BASE = descriptor_base(d)
+  CS.LIMIT = descriptor_limit(d)
+  CS.ATTR = descriptor_attributes(d) | 1
+  cs = cat(selector[15:2], level)
+end subroutine
+
+subroutine load_code_segment_real(selector)
+  bits(16), intent(in) :: selector
+  CS.BASE = zext(selector, 64) << 4
+  if (virtual_8086()) then
+    CS.LIMIT = 0xFFFF
+    CS.ATTR = 0xFB
+  end if
+  cs = selector
+end subroutine
+
+subroutine stack_switch(level, ext, selector, pointer)
+  bits(2), intent(in)   :: level
+  bits(1), intent(in)   :: ext
+  bits(16), intent(out) :: selector
+  bits(64), intent(out) :: pointer
+  bits(64) :: slot
+  if (long_mode()) then
+    slot = (zext(level, 64) << 3) + 4
+    if ((slot + 7) ugt zext(TR.LIMIT, 64)) fault (invalid_tss, code = error_code(tr, ext))
+    selector = zext(level, 16)
+    pointer = linear(TR.BASE + slot, 8)
+  else if (TR.ATTR[3]) then
+    slot = (zext(level, 64) << 3) + 4
+    if ((slot + 5) ugt zext(TR.LIMIT, 64)) fault (invalid_tss, code = error_code(tr, ext))
+    selector = linear(TR.BASE + slot + 4, 2)
+    pointer = zext(linear(TR.BASE + slot, 4), 64)
+  else
+    slot = (zext(level, 64) << 2) + 2
+    if ((slot + 3) ugt zext(TR.LIMIT, 64)) fault (invalid_tss, code = error_code(tr, ext))
+    selector = linear(TR.BASE + slot + 2, 2)
+    pointer = zext(linear(TR.BASE + slot, 2), 64)
+  end if
+end subroutine
+
+subroutine stack_table_pointer(entry, ext, pointer)
+  bits(3), intent(in)   :: entry
+  bits(1), intent(in)   :: ext
+  bits(64), intent(out) :: pointer
+  bits(64) :: slot
+  slot = (zext(entry, 64) << 3) + 28
+  if ((slot + 7) ugt zext(TR.LIMIT, 64)) fault (invalid_tss, code = error_code(tr, ext))
+  pointer = linear(TR.BASE + slot, 8)
+end subroutine
+
+subroutine inner_stack_values(selector, level, ext, address, d, null)
+  bits(16), intent(in)  :: selector
+  bits(2), intent(in)   :: level
+  bits(1), intent(in)   :: ext
+  bits(64), intent(out) :: address, d
+  bits(1), intent(out)  :: null
+  bits(1)  :: found
+  bits(64) :: place, low
+  place = 0
+  low = 0
+  if (long_mode()) then
+    null = 1
+  else
+    null = 0
+    if (selector_null(selector)) fault (invalid_tss, code = error_code(selector, ext))
+    call descriptor_fetch(selector, found, place, low)
+    if (~found | (selector[1:0] != level) | (low[46:45] != level) | ~descriptor_writable(low)) then
+      fault (invalid_tss, code = error_code(selector, ext))
+    end if
+    if (low[47] == 0) fault (stack_fault, code = error_code(selector, ext))
+  end if
+  address = place
+  d = low
+end subroutine
+
+function segment_room(limit, attributes, pointer, count) result(holds)
+  bits(32), intent(in) :: limit, attributes
+  bits(64), intent(in) :: pointer
+  bits(32), intent(in) :: count
+  bits(1)  :: holds
+  bits(32) :: mask, first, last
+  mask = 0xFFFF
+  if (attributes[14]) mask = 0xFFFF_FFFF
+  first = (pointer[31:0] - count) & mask
+  last = (pointer[31:0] - 1) & mask
+  if (attributes[2]) then
+    holds = (first ule last) & (first ugt limit)
+  else
+    holds = (first ule last) & (last ule limit)
+  end if
+end function
+
+function stack_room(d, pointer, count) result(holds)
+  bits(64), intent(in) :: d, pointer
+  bits(32), intent(in) :: count
+  bits(1)  :: holds
+  holds = segment_room(descriptor_limit(d), descriptor_attributes(d), pointer, count)
+end function
+
+function inner_stack_address(d, pointer) result(address)
+  bits(64), intent(in) :: d, pointer
+  bits(64) :: address
+  if (long_mode()) then
+    address = pointer
+  else if (d[54]) then
+    address = descriptor_base(d) + zext(pointer[31:0], 64)
+  else
+    address = descriptor_base(d) + zext(pointer[15:0], 64)
+  end if
+end function
+
+subroutine load_stack_segment(selector, address, d, null)
+  bits(16), intent(in) :: selector
+  bits(64), intent(in) :: address, d
+  bits(1), intent(in)  :: null
+  if (null) then
+    call write_segment(2, 0, 0, 0, 0, 1)
+  else
+    call descriptor_accessed(address, d)
+    call write_segment(2, descriptor_base(d), descriptor_limit(d), descriptor_attributes(d) | 1, 1, 0)
+  end if
+  ss = selector
+end subroutine
+
+subroutine store_stack_pointer(wide, large, pointer)
+  bits(1), intent(in)  :: wide, large
+  bits(64), intent(in) :: pointer
+  if (wide) then
+    rsp = pointer
+  else if (large) then
+    rsp = zext(pointer[31:0], 64)
+  else
+    rsp[15:0] = pointer[15:0]
+  end if
+end subroutine
+
+subroutine far_return_values(selector, address, d)
+  bits(16), intent(in)  :: selector
+  bits(64), intent(out) :: address, d
+  bits(1)  :: found
+  bits(64) :: place, low
+  if (selector_null(selector)) fault (general_protection, code = 0)
+  call descriptor_fetch(selector, found, place, low)
+  if (~found | ~descriptor_code(low)) fault (general_protection, code = selector_error_code(selector))
+  if (long_mode() & low[53] & low[54]) fault (general_protection, code = selector_error_code(selector))
+  if ((selector[1:0] ult CPL) | (cr4.FRED & long_mode() & (selector[1:0] ugt CPL))) then
+    fault (general_protection, code = selector_error_code(selector))
+  end if
+  if (descriptor_conforming(low)) then
+    if (low[46:45] ugt selector[1:0]) fault (general_protection, code = selector_error_code(selector))
+  else
+    if (low[46:45] != selector[1:0]) fault (general_protection, code = selector_error_code(selector))
+  end if
+  if (cr4.FRED & long_mode() & (CPL == 0) & ~low[53]) fault (general_protection, code = selector_error_code(selector))
+  if (low[47] == 0) fault (segment_not_present, code = selector_error_code(selector))
+  address = place
+  d = low
+end subroutine
+
+subroutine return_stack_values(selector, level, wide, address, d, null)
+  bits(16), intent(in)  :: selector
+  bits(2), intent(in)   :: level
+  bits(1), intent(in)   :: wide
+  bits(64), intent(out) :: address, d
+  bits(1), intent(out)  :: null
+  bits(1)  :: found
+  bits(64) :: place, low
+  place = 0
+  low = 0
+  if (selector_null(selector)) then
+    if (~(long_mode() & wide & (level != 3))) fault (general_protection, code = 0)
+    null = 1
+  else
+    null = 0
+    call descriptor_fetch(selector, found, place, low)
+    if (~found | (selector[1:0] != level) | ~descriptor_writable(low) | (low[46:45] != level)) then
+      fault (general_protection, code = selector_error_code(selector))
+    end if
+    if (low[47] == 0) fault (stack_fault, code = selector_error_code(selector))
+  end if
+  address = place
+  d = low
+end subroutine
+
+function segment_kept(selector, attributes, level) result(kept)
+  bits(16), intent(in) :: selector
+  bits(32), intent(in) :: attributes
+  bits(2), intent(in)  :: level
+  bits(1) :: kept
+  kept = ~(selector_null(selector) | ((attributes[6:5] ult level) & (~attributes[3] | ~attributes[2])))
+end function
+
+subroutine outer_data_segments(level)
+  bits(2), intent(in) :: level
+  if (~segment_kept(es, ES.ATTR, level)) then
+    es = 0
+    ES.ATTR = 0x10000
+  end if
+  if (~segment_kept(ds, DS.ATTR, level)) then
+    ds = 0
+    DS.ATTR = 0x10000
+  end if
+  if (~segment_kept(fs, FS.ATTR, level)) then
+    fs = 0
+    FS.ATTR = 0x10000
+  end if
+  if (~segment_kept(gs, GS.ATTR, level)) then
+    gs = 0
+    GS.ATTR = 0x10000
+  end if
+end subroutine
+
+subroutine far_jump(selector, offset, kind, address, d, landing)
+  bits(16), intent(in)  :: selector
+  bits(64), intent(in)  :: offset
+  integer, intent(out)  :: kind
+  bits(64), intent(out) :: address, d, landing
+  bits(16) :: entered
+  bits(64) :: place, low, high, inside, inner_d, entry, at
+  call transfer_descriptor(selector, place, low)
+  at = 0
+  if (low[44]) then
+    if (~descriptor_code(low)) fault (general_protection, code = selector_error_code(selector))
+    call code_segment_values(selector, low)
+    call code_entry(low, offset, 0, at)
+    if (shadow_stack_enabled() & ~(long_mode() & low[53]) & (ssp[63:32] != 0)) then
+      fault (general_protection, code = 0)
+    end if
+    call load_code_segment(selector, place, low, CPL)
+    call wait_for_endbranch(CPL)
+    kind = 0
+  else if ((low[43:40] == 12) | (~long_mode() & (low[43:40] == 4))) then
+    call gate_fetch(selector, high)
+    call call_gate_target(selector, low, high, 1, entered, inside, inner_d, entry)
+    call code_entry(inner_d, entry, 0, at)
+    call load_code_segment(entered, inside, inner_d, CPL)
+    call wait_for_endbranch(CPL)
+    kind = 0
+  else if (~long_mode() & (low[43:40] == 5)) then
+    kind = 1
+  else if (~long_mode() & (low[43:40] in {1, 3, 9, 11})) then
+    kind = 2
+  else
+    fault (general_protection, code = selector_error_code(selector))
+  end if
+  address = place
+  d = low
+  landing = at
+end subroutine
+
+subroutine call_through_gate(selector, g, next)
+  bits(16), intent(in) :: selector
+  bits(64), intent(in) :: g, next
+  bits(16) :: entered, inner
+  bits(64) :: high, address, d, offset, landing, loaded, top, place, stack, from, mask
+  bits(32) :: room, extra
+  bits(2)  :: level
+  bits(1)  :: null, wide, large
+  integer  :: i
+  wide = code64()
+  large = SS.ATTR[14]
+  mask = 0xFFFF
+  if (large) mask = 0xFFFF_FFFF
+  if (wide) mask = 0xFFFF_FFFF_FFFF_FFFF
+  from = rsp & mask
+  call gate_fetch(selector, high)
+  call call_gate_target(selector, g, high, 0, entered, address, d, offset)
+  if (~descriptor_conforming(d) & (d[46:45] ult CPL)) then
+    level = d[46:45]
+    call stack_switch(level, 0, inner, loaded)
+    call inner_stack_values(inner, level, 0, place, stack, null)
+    extra = zext(g[36:32], 32)
+    if (long_mode()) then
+      top = loaded - 32
+      if (~canonical(top) | ~canonical(loaded - 1)) fault (stack_fault, code = selector_error_code(inner))
+      call code_entry(d, offset, 0, landing)
+      linear(top, 8) = next
+      linear(top + 8, 8) = zext(cs, 64)
+      linear(top + 16, 8) = rsp
+      linear(top + 24, 8) = zext(ss, 64)
+    else if (g[43]) then
+      room = 16 + (extra << 2)
+      if (~stack_room(stack, loaded, room)) fault (stack_fault, code = selector_error_code(inner))
+      call code_entry(d, offset, 0, landing)
+      top = loaded - zext(room, 64)
+      do i = 1, uint(g[36:32])
+        linear(inner_stack_address(stack, top + 4 + bits(4 * i, 64)), 4) = mem(ss, (from + bits(4 * i - 4, 64)) & mask, 4)
+      end do
+      linear(inner_stack_address(stack, top), 4) = next[31:0]
+      linear(inner_stack_address(stack, top + 4), 4) = zext(cs, 32)
+      linear(inner_stack_address(stack, top + 8 + zext(extra << 2, 64)), 4) = rsp[31:0]
+      linear(inner_stack_address(stack, top + 12 + zext(extra << 2, 64)), 4) = zext(ss, 32)
+    else
+      room = 8 + (extra << 1)
+      if (~stack_room(stack, loaded, room)) fault (stack_fault, code = selector_error_code(inner))
+      call code_entry(d, offset, 0, landing)
+      top = loaded - zext(room, 64)
+      do i = 1, uint(g[36:32])
+        linear(inner_stack_address(stack, top + 2 + bits(2 * i, 64)), 2) = mem(ss, (from + bits(2 * i - 2, 64)) & mask, 2)
+      end do
+      linear(inner_stack_address(stack, top), 2) = next[15:0]
+      linear(inner_stack_address(stack, top + 2), 2) = cs
+      linear(inner_stack_address(stack, top + 4 + zext(extra << 1, 64)), 2) = rsp[15:0]
+      linear(inner_stack_address(stack, top + 6 + zext(extra << 1, 64)), 2) = ss
+    end if
+    if (shadow_stack_enabled() & (CPL == 3)) then
+      if (long_mode()) then
+        MSR.PL3_SSP = linear_adjusted(ssp)
+      else
+        MSR.PL3_SSP = ssp
+      end if
+    end if
+    if (shadow_stack_at(level)) call shadow_stack_entry(level_shadow_stack(level), 1, 0, SS.ATTR[6:5] != 3, long_mode() & d[53])
+    call store_stack_pointer(long_mode(), stack[54], top)
+    call load_stack_segment(inner, place, stack, null)
+    call load_code_segment(entered, address, d, level)
+    call wait_for_endbranch(level)
+    CPL = level
+  else
+    if (long_mode()) then
+      top = rsp - 16
+      touch write mem(ss, top, 16)
+      call code_entry(d, offset, 0, landing)
+      mem(ss, top, 16) = cat(zext(cs, 64), next)
+      rsp = top
+    else if (g[43]) then
+      top = (from - 8) & mask
+      touch write mem(ss, top, 8)
+      call code_entry(d, offset, 0, landing)
+      mem(ss, top, 8) = cat(zext(cs, 32), next[31:0])
+      call store_stack_pointer(0, large, top)
+    else
+      top = (from - 4) & mask
+      touch write mem(ss, top, 4)
+      call code_entry(d, offset, 0, landing)
+      mem(ss, top, 4) = cat(cs, next[15:0])
+      call store_stack_pointer(0, large, top)
+    end if
+    if (shadow_stack_enabled()) call shadow_stack_entry(ssp, 0, 1, 1, 1)
+    call load_code_segment(entered, address, d, CPL)
+    call wait_for_endbranch(CPL)
+  end if
+  ip = landing
+end subroutine
+
+subroutine far_return(frame, pointer, release, moved)
+  bits(*), intent(in)  :: frame, pointer
+  bits(16), intent(in) :: release
+  bits(*), intent(out) :: moved
+  bits(16) :: selector, outer
+  bits(64) :: offset, landing, address, d, place, stack, popped, lip, previous, top, entered
+  bits(width(frame)) :: second
+  bits(width(pointer)) :: kept
+  bits(1)  :: null, wide, checked
+  selector = pair_selector(frame)
+  offset = pair_offset(frame)
+  kept = trunc(zext(pointer, 64) + (width(frame) >> 3) + zext(release, 64), width(pointer))
+  if (real_address() | virtual_8086()) then
+    if (offset ugt zext(CS.LIMIT, 64)) fault (general_protection, code = 0)
+    moved = kept
+    call load_code_segment_real(selector)
+    ip = offset
+  else
+    call far_return_values(selector, address, d)
+    if (selector[1:0] ugt CPL) then
+      wide = long_mode() & d[53]
+      second = mem(ss, zext(kept, 64), width(frame) >> 3)
+      outer = pair_selector(second)
+      popped = pair_offset(second)
+      call return_stack_values(outer, selector[1:0], wide, place, stack, null)
+      call code_entry(d, offset, 0, landing)
+      lip = descriptor_base(d) + landing
+      if (~wide) lip = zext(lip[31:0], 64)
+      checked = shadow_stack_enabled()
+      top = ssp
+      previous = ssp
+      if (checked) then
+        if (ssp[2:0] != 0) fault (control_protection, code = 2)
+        if (selector[1:0] != 3) then
+          call shadow_stack_frame(selector, lip, previous)
+          top = ssp + 24
+        end if
+      end if
+      if (shadow_stack_at(selector[1:0])) then
+        entered = previous
+        if (selector[1:0] == 3) entered = MSR.PL3_SSP
+        if (~wide & (entered[63:32] != 0)) fault (general_protection, code = 0)
+        ssp = entered
+      end if
+      if (checked) then
+        if (linear(top, 8) == (top | 1)) linear(top, 8) = top
+      end if
+      if (wide) then
+        call store_stack_pointer(1, 0, popped + zext(release, 64))
+      else
+        call store_stack_pointer(0, stack[54], zext(popped[31:0] + zext(release, 32), 64))
+      end if
+      call outer_data_segments(selector[1:0])
+      call load_stack_segment(outer, place, stack, null)
+      call load_code_segment(selector, address, d, selector[1:0])
+      CPL = selector[1:0]
+    else
+      call code_entry(d, offset, 0, landing)
+      if (shadow_stack_enabled()) then
+        wide = long_mode() & d[53]
+        lip = descriptor_base(d) + landing
+        if (~wide) lip = zext(lip[31:0], 64)
+        if (ssp[2:0] != 0) fault (control_protection, code = 2)
+        call shadow_stack_frame(selector, lip, previous)
+        if (~wide & (previous[63:32] != 0)) fault (general_protection, code = 0)
+        ssp = previous
+      end if
+      moved = kept
+      call load_code_segment(selector, address, d, selector[1:0])
+    end if
+    ip = landing
+  end if
+end subroutine

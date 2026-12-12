@@ -1,0 +1,78 @@
+instruction FLI.S, FLI.D, FLI.Q, FLI.H
+  call write_float(dst(0), fli_constant(format(dst(0)), src(0), width(dst(0))))
+end instruction
+
+instruction FMINM.S, FMINM.D, FMINM.Q, FMINM.H
+  bits(width(dst(0))) :: a, b
+  bits(1) :: da, db
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call extreme(format(dst(0)), a, b, 0, 1, da | db, dst(0))
+end instruction
+
+instruction FMAXM.S, FMAXM.D, FMAXM.Q, FMAXM.H
+  bits(width(dst(0))) :: a, b
+  bits(1) :: da, db
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
+  call extreme(format(dst(0)), a, b, 1, 1, da | db, dst(0))
+end instruction
+
+instruction FROUND.S, FROUND.D, FROUND.Q, FROUND.H
+  bits(width(dst(0))) :: a, r
+  bits(1) :: da
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(1))
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call fp_rint(format(dst(0)), a, mode, r, e)
+  call deliver_invalid(format(dst(0)), r, e, da, dst(0))
+end instruction
+
+instruction FROUNDNX.S, FROUNDNX.D, FROUNDNX.Q, FROUNDNX.H
+  bits(width(dst(0))) :: a, r
+  bits(1) :: da
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(1))
+  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
+  call fp_rint(format(dst(0)), a, mode, r, e)
+  call deliver_to_integer(format(dst(0)), r, e, da, dst(0))
+end instruction
+
+instruction FCVTMOD.W.D
+  bits(64) :: a
+  bits(32) :: bounded
+  bits(1) :: da
+  bits(8) :: e
+  call float_operand(format(src(0)), src(0), src(0)%register, a, da)
+  call fp_to_int(format(src(0)), a, 32, 1, ieee_to_zero, bounded, e)
+  call report_to_integer(raised_flags(e), da)
+  dst(0) = modular_integer(a)
+end instruction
+
+instruction FLEQ.S, FLEQ.D, FLEQ.Q, FLEQ.H
+  bits(width(src(0))) :: a, b
+  bits(1) :: da, db, less, equal
+  bits(5) :: raised
+  call float_operand(format(src(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(src(0)), src(1), src(1)%register, b, db)
+  call compare(format(src(0)), a, b, 0, less, equal, raised)
+  call report_invalid(raised, da | db)
+  dst(0) = zext(less | equal, width(dst(0)))
+end instruction
+
+instruction FLTQ.S, FLTQ.D, FLTQ.Q, FLTQ.H
+  bits(width(src(0))) :: a, b
+  bits(1) :: da, db, less, equal
+  bits(5) :: raised
+  call float_operand(format(src(0)), src(0), src(0)%register, a, da)
+  call float_operand(format(src(0)), src(1), src(1)%register, b, db)
+  call compare(format(src(0)), a, b, 0, less, equal, raised)
+  call report_invalid(raised, da | db)
+  dst(0) = zext(less, width(dst(0)))
+end instruction
+
+instruction FMVP.D.X, FMVP.Q.X
+  call write_float(dst(0), cat(src(1), src(0)))
+end instruction

@@ -1,0 +1,342 @@
+instruction REP_XSHA1
+  bits(32) :: h(5)
+  bits(width(reg1)) :: left
+  integer :: remaining
+  if (cr4.OSFXSR == 0) fault (invalid_opcode)
+  PADLOCK.LOADED = 0
+  h = mem1
+  if ((~reg0 == 0) & padlock_hash_blocks()) then
+    if (reg1 != 0) then
+      left = reg1 - 1
+      mem1 = padlock_sha1_block(h, mem(mem0%segment, reg2, 64))
+      reg2 = reg2 + 64
+      reg1 = left
+      if (left != 0) repeat
+      reg0 = 0
+    end if
+  else if (~((reg0 == 0) & (reg1 == 0) & padlock_hash_empty_nop())) then
+    if ((reg0 ult reg1) & (reg1 - reg0 ugt 64)) then
+      mem1 = padlock_sha1_block(h, mem(mem0%segment, reg2, 64))
+      reg2 = reg2 + 64
+      reg0 = reg0 + 64
+      repeat
+    end if
+    remaining = 0
+    if (reg0 ult reg1) remaining = uint(reg1 - reg0)
+    h = padlock_sha1_block(h, padlock_tail(reg2, mem0%segment, remaining, reg1, 0))
+    if (remaining >= 56) h = padlock_sha1_block(h, padlock_tail(reg2, mem0%segment, remaining, reg1, 1))
+    mem1 = h
+    reg2 = reg2 + bits(remaining, width(reg2))
+    reg0 = reg1
+  end if
+end instruction
+
+instruction REP_XSHA256
+  bits(32) :: h(8)
+  bits(width(reg1)) :: left
+  integer :: remaining
+  if (cr4.OSFXSR == 0) fault (invalid_opcode)
+  PADLOCK.LOADED = 0
+  h = mem1
+  if ((~reg0 == 0) & padlock_hash_blocks()) then
+    if (reg1 != 0) then
+      left = reg1 - 1
+      mem1 = padlock_sha256_block(h, mem(mem0%segment, reg2, 64))
+      reg2 = reg2 + 64
+      reg1 = left
+      if (left != 0) repeat
+      reg0 = 0
+    end if
+  else if (~((reg0 == 0) & (reg1 == 0) & padlock_hash_empty_nop())) then
+    if ((reg0 ult reg1) & (reg1 - reg0 ugt 64)) then
+      mem1 = padlock_sha256_block(h, mem(mem0%segment, reg2, 64))
+      reg2 = reg2 + 64
+      reg0 = reg0 + 64
+      repeat
+    end if
+    remaining = 0
+    if (reg0 ult reg1) remaining = uint(reg1 - reg0)
+    h = padlock_sha256_block(h, padlock_tail(reg2, mem0%segment, remaining, reg1, 0))
+    if (remaining >= 56) h = padlock_sha256_block(h, padlock_tail(reg2, mem0%segment, remaining, reg1, 1))
+    mem1 = h
+    reg2 = reg2 + bits(remaining, width(reg2))
+    reg0 = reg1
+  end if
+end instruction
+
+instruction REP_XCRYPTECB
+  bits(128) :: control, keys(17)
+  bits(5) :: n
+  bits(width(reg0)) :: left
+  bits(128) :: first, second
+  if (cr4.OSFXSR == 0) fault (invalid_opcode)
+  if (padlock_misaligned(reg1)) fault (general_protection, code = 0)
+  if (PADLOCK.LOADED == 0) then
+    if (padlock_misaligned(reg2)) fault (general_protection, code = 0)
+    control = flat(mem1)
+    if (padlock_loaded_schedule(control) == 1) then
+      keys = padlock_loaded_keys(flat(mem2), mem(mem2%segment, reg2 + 16, 240))
+    else
+      keys = padlock_expanded_keys(flat(mem2), padlock_decrypting(control), padlock_rounds(padlock_round_field(control)))
+    end if
+    PADLOCK.CONTROL = control
+    PADLOCK.KEYS = flat(keys)
+  else
+    control = PADLOCK.CONTROL
+    keys = split(PADLOCK.KEYS, 128)
+  end if
+  PADLOCK.LOADED = 1
+  n = padlock_rounds(padlock_round_field(control))
+  if ((reg0 != 0) & (n != 0)) then
+    if (padlock_misaligned(reg3) | padlock_misaligned(reg4)) fault (general_protection, code = 0)
+    first = padlock_aes(flat(mem3), keys, n, padlock_decrypting(control))
+    second = padlock_aes(mem(mem3%segment, reg4 + 16, 16), keys, n, padlock_decrypting(control))
+    mem0 = split(first, 8)
+    if (reg0 == 1) then
+      reg4 = reg4 + 16
+      reg3 = reg3 + 16
+      reg0 = 0
+    else
+      mem(mem0%segment, reg3 + 16, 16) = second
+      reg4 = reg4 + 32
+      reg3 = reg3 + 32
+      left = reg0 - 2
+      reg0 = left
+      if (left != 0) repeat
+    end if
+  end if
+end instruction
+
+instruction REP_XCRYPTCBC
+  bits(128) :: control, keys(17)
+  bits(5) :: n
+  bits(width(reg0)) :: left
+  bits(128) :: iv, input, output
+  if (cr4.OSFXSR == 0) fault (invalid_opcode)
+  if (padlock_misaligned(reg1)) fault (general_protection, code = 0)
+  if (PADLOCK.LOADED == 0) then
+    if (padlock_misaligned(reg2)) fault (general_protection, code = 0)
+    control = flat(mem1)
+    if (padlock_loaded_schedule(control) == 1) then
+      keys = padlock_loaded_keys(flat(mem2), mem(mem2%segment, reg2 + 16, 240))
+    else
+      keys = padlock_expanded_keys(flat(mem2), padlock_decrypting(control), padlock_rounds(padlock_round_field(control)))
+    end if
+    PADLOCK.CONTROL = control
+    PADLOCK.KEYS = flat(keys)
+  else
+    control = PADLOCK.CONTROL
+    keys = split(PADLOCK.KEYS, 128)
+  end if
+  PADLOCK.LOADED = 1
+  n = padlock_rounds(padlock_round_field(control))
+  if ((reg0 != 0) & (n != 0)) then
+    if (padlock_misaligned(reg3) | ((padlock_unaligned(control) == 0) & (padlock_misaligned(reg4) | padlock_misaligned(reg5)))) fault (general_protection, code = 0)
+    iv = flat(mem3)
+    input = flat(mem4)
+    if (padlock_decrypting(control) == 1) then
+      output = padlock_aes(input, keys, n, 1) ^ iv
+      mem3 = split(input, 8)
+    else
+      output = padlock_aes(input ^ iv, keys, n, 0)
+      if (padlock_chain_pointer() == 1) then
+        reg3 = reg4
+      else
+        mem3 = split(output, 8)
+      end if
+    end if
+    mem0 = split(output, 8)
+    reg5 = reg5 + 16
+    if (padlock_digest(control) == 0) reg4 = reg4 + 16
+    left = reg0 - 1
+    reg0 = left
+    if (left != 0) repeat
+  end if
+end instruction
+
+instruction REP_XCRYPTCFB
+  bits(128) :: control, keys(17)
+  bits(5) :: n
+  bits(width(reg0)) :: left
+  bits(128) :: input, output
+  if (cr4.OSFXSR == 0) fault (invalid_opcode)
+  if (padlock_misaligned(reg1)) fault (general_protection, code = 0)
+  if (PADLOCK.LOADED == 0) then
+    if (padlock_misaligned(reg2)) fault (general_protection, code = 0)
+    control = flat(mem1)
+    if (padlock_loaded_schedule(control) == 1) then
+      keys = padlock_loaded_keys(flat(mem2), mem(mem2%segment, reg2 + 16, 240))
+    else
+      keys = padlock_expanded_keys(flat(mem2), bits(0, 1), padlock_rounds(padlock_round_field(control)))
+    end if
+    PADLOCK.CONTROL = control
+    PADLOCK.KEYS = flat(keys)
+  else
+    control = PADLOCK.CONTROL
+    keys = split(PADLOCK.KEYS, 128)
+  end if
+  PADLOCK.LOADED = 1
+  n = padlock_rounds(padlock_round_field(control))
+  if ((reg0 != 0) & (n != 0)) then
+    if (padlock_misaligned(reg3) | ((padlock_unaligned(control) == 0) & (padlock_misaligned(reg4) | padlock_misaligned(reg5)))) fault (general_protection, code = 0)
+    input = flat(mem4)
+    output = input ^ padlock_aes(flat(mem3), keys, n, 0)
+    if (padlock_decrypting(control) == 1) then
+      mem3 = split(input, 8)
+    else if (padlock_chain_pointer() == 1) then
+      reg3 = reg4
+    else
+      mem3 = split(output, 8)
+    end if
+    mem0 = split(output, 8)
+    reg5 = reg5 + 16
+    if (padlock_digest(control) == 0) reg4 = reg4 + 16
+    left = reg0 - 1
+    reg0 = left
+    if (left != 0) repeat
+  end if
+end instruction
+
+instruction REP_XCRYPTOFB
+  bits(128) :: control, keys(17)
+  bits(5) :: n
+  bits(width(reg0)) :: left
+  bits(128) :: stream, output
+  if (cr4.OSFXSR == 0) fault (invalid_opcode)
+  if (padlock_misaligned(reg1)) fault (general_protection, code = 0)
+  if (PADLOCK.LOADED == 0) then
+    if (padlock_misaligned(reg2)) fault (general_protection, code = 0)
+    control = flat(mem1)
+    if (padlock_loaded_schedule(control) == 1) then
+      keys = padlock_loaded_keys(flat(mem2), mem(mem2%segment, reg2 + 16, 240))
+    else
+      keys = padlock_expanded_keys(flat(mem2), bits(0, 1), padlock_rounds(padlock_round_field(control)))
+    end if
+    PADLOCK.CONTROL = control
+    PADLOCK.KEYS = flat(keys)
+  else
+    control = PADLOCK.CONTROL
+    keys = split(PADLOCK.KEYS, 128)
+  end if
+  PADLOCK.LOADED = 1
+  n = padlock_rounds(padlock_round_field(control))
+  if ((reg0 != 0) & (n != 0)) then
+    if (padlock_misaligned(reg3) | ((padlock_unaligned(control) == 0) & (padlock_misaligned(reg4) | padlock_misaligned(reg5)))) fault (general_protection, code = 0)
+    stream = padlock_aes(flat(mem3), keys, n, 0)
+    output = flat(mem4) ^ stream
+    mem3 = split(stream, 8)
+    mem0 = split(output, 8)
+    reg5 = reg5 + 16
+    reg4 = reg4 + 16
+    left = reg0 - 1
+    reg0 = left
+    if (left != 0) repeat
+  end if
+end instruction
+
+instruction REP_XCRYPTCTR
+  bits(128) :: control, keys(17)
+  bits(5) :: n
+  bits(width(reg0)) :: left
+  bits(128) :: counter, output
+  if (cr4.OSFXSR == 0) fault (invalid_opcode)
+  if (padlock_misaligned(reg1)) fault (general_protection, code = 0)
+  if (PADLOCK.LOADED == 0) then
+    if (padlock_misaligned(reg2)) fault (general_protection, code = 0)
+    control = flat(mem1)
+    if (padlock_loaded_schedule(control) == 1) then
+      keys = padlock_loaded_keys(flat(mem2), mem(mem2%segment, reg2 + 16, 240))
+    else
+      keys = padlock_expanded_keys(flat(mem2), bits(0, 1), padlock_rounds(padlock_round_field(control)))
+    end if
+    PADLOCK.CONTROL = control
+    PADLOCK.KEYS = flat(keys)
+  else
+    control = PADLOCK.CONTROL
+    keys = split(PADLOCK.KEYS, 128)
+  end if
+  PADLOCK.LOADED = 1
+  n = padlock_rounds(padlock_round_field(control))
+  if ((reg0 != 0) & (n != 0)) then
+    if (padlock_misaligned(reg3) | ((padlock_unaligned(control) == 0) & (padlock_misaligned(reg4) | padlock_misaligned(reg5)))) fault (general_protection, code = 0)
+    counter = flat(mem3)
+    output = flat(mem4) ^ padlock_aes(counter, keys, n, 0)
+    mem3 = split(padlock_counter_next(counter), 8)
+    mem0 = split(output, 8)
+    reg5 = reg5 + 16
+    reg4 = reg4 + 16
+    left = reg0 - 1
+    reg0 = left
+    if (left != 0) repeat
+  end if
+end instruction
+
+instruction XSTORE
+  bits(64) :: bytes
+  bits(5) :: count
+  if (cr4.OSFXSR == 0) fault (invalid_opcode)
+  count = 0
+  if (RNG.READY == 1) then
+    count = padlock_random_count(padlock_quality(reg0))
+    bytes = padlock_random_bytes(RNG.BYTES, count)
+    mem0 = bytes[31:0]
+    if (count == 8) mem(mem0%segment, reg2 + 4, 4) = bytes[63:32]
+    reg2 = reg2 + zext(count, width(reg2))
+  end if
+  reg1 = cat(VIA_RNG[31:5], count)
+  reg0 = zext(padlock_quality(reg0), 32)
+end instruction
+
+instruction REP_XSTORE
+  bits(64) :: bytes
+  bits(5) :: count
+  bits(width(reg0)) :: left
+  if (cr4.OSFXSR == 0) fault (invalid_opcode)
+  if (reg0 != 0) then
+    count = 0
+    left = reg0
+    if (RNG.READY == 1) then
+      count = padlock_random_count(padlock_quality(reg1))
+      bytes = padlock_random_bytes(RNG.BYTES, count)
+      mem0 = bytes[31:0]
+      if (count == 8) mem(mem0%segment, reg3 + 4, 4) = bytes[63:32]
+      reg3 = reg3 + zext(count, width(reg3))
+      left = merge(reg0 - zext(count, width(reg0)), bits(0, width(reg0)), reg0 ugt zext(count, width(reg0)))
+      reg0 = left
+    end if
+    reg2 = cat(VIA_RNG[31:5], count)
+    reg1 = zext(padlock_quality(reg1), 32)
+    if (left != 0) repeat
+  end if
+end instruction
+
+instruction REP_MONTMUL
+  bits(32896) :: a, b, m, t
+  bits(32) :: zero_prime, a_at, b_at, t_at, m_at, digit, q
+  integer :: s, i
+  if (cr4.OSFXSR == 0) fault (invalid_opcode)
+  if (padlock_size_refused(reg1)) fault (general_protection, code = 0)
+  zero_prime = mem(mem0%segment, reg3, 4)
+  a_at = mem(mem0%segment, reg3 + 4, 4)
+  b_at = mem(mem0%segment, reg3 + 8, 4)
+  t_at = mem(mem0%segment, reg3 + 12, 4)
+  m_at = mem(mem0%segment, reg3 + 16, 4)
+  s = uint(reg1[15:5])
+  do i = 0, s - 1
+    a = a | (zext(mem(mem0%segment, padlock_offset(a_at, 4 * i, reg3), 4), 32896) << (32 * i))
+    b = b | (zext(mem(mem0%segment, padlock_offset(b_at, 4 * i, reg3), 4), 32896) << (32 * i))
+    m = m | (zext(mem(mem0%segment, padlock_offset(m_at, 4 * i, reg3), 4), 32896) << (32 * i))
+  end do
+  do i = 0, s - 1
+    digit = trunc(b >> (32 * i), 32)
+    t = t + a * zext(digit, 32896)
+    q = trunc(t, 32) * zero_prime
+    t = (t + m * zext(q, 32896)) >> 32
+  end do
+  do i = 0, s + 1
+    mem(mem0%segment, padlock_offset(t_at, 4 * i, reg3), 4) = trunc(t >> (32 * i), 32)
+  end do
+  reg1 = 0
+  reg2 = 0
+  reg0 = padlock_montmul_state()
+end instruction

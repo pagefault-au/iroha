@@ -1,0 +1,53 @@
+bits(32), parameter :: scall_failed = 0xFFFFFFFF
+
+instruction SCALL
+  use decode, only: mod, reg, rm
+  bits(32) :: v
+  v = src(0)
+  if (v[31] | (v == 3)) then
+    if (CT.SUPERSTATE_V) then
+      call superstate_v_call(v, bits(mod * 64 + reg * 8 + rm, 8))
+    else
+      CF = 1
+      dst(0) = scall_failed
+    end if
+  else
+    select case (v)
+    case (0)
+      CF = 0
+      dst(0) = ct_version()
+    case (1, 2)
+      if (CPL == 0) then
+        CF = 0
+        CT.SUPERSTATE_V = 1
+      else
+        CF = 1
+        dst(0) = scall_failed
+      end if
+    case (4, 5)
+      if (CPL == 0) then
+        CF = 0
+        CT.INSTRUCTION_CACHE = v[0]
+      else
+        CF = 1
+        dst(0) = scall_failed
+      end if
+    case (6)
+      CF = 0
+      dst(0) = zext(CT.INSTRUCTION_CACHE, 32)
+    case (7)
+      CF = 0
+    case default
+      CF = 1
+      dst(0) = scall_failed
+    end select
+  end if
+end instruction
+
+instruction LFEAT
+  CT.CREG(uint(src(0)[15:8])) = src(0)[7:0]
+end instruction
+
+instruction STFEAT
+  dst(0) = CT.SDATA(uint(imm0))
+end instruction

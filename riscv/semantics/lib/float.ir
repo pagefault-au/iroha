@@ -1,0 +1,365 @@
+integer, parameter :: class_arithmetic = 0b110111
+integer, parameter :: class_divide     = 0b111111
+integer, parameter :: class_root       = 0b110001
+integer, parameter :: class_invalid    = 0b110000
+integer, parameter :: class_to_integer = 0b110001
+integer, parameter :: class_inexact    = 0b000001
+integer, parameter :: class_overflow   = 0b000101
+integer, parameter :: class_none       = 0b000000
+
+bits(32), parameter :: fli_single(32) = [
+  0xbf800000, 0x00800000, 0x37800000, 0x38000000, 0x3b800000, 0x3c000000, 0x3d800000, 0x3e000000,
+  0x3e800000, 0x3ea00000, 0x3ec00000, 0x3ee00000, 0x3f000000, 0x3f200000, 0x3f400000, 0x3f600000,
+  0x3f800000, 0x3fa00000, 0x3fc00000, 0x3fe00000, 0x40000000, 0x40200000, 0x40400000, 0x40800000,
+  0x41000000, 0x41800000, 0x43000000, 0x43800000, 0x47000000, 0x47800000, 0x7f800000, 0x7fc00000]
+
+function is_nan(fmt, x) result(r)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x
+  bits(1) :: r
+  r = ieee_is_nan(fmt, x)
+end function
+
+function is_quiet(fmt, x) result(r)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x
+  bits(1) :: r
+  r = ieee_is_quiet(fmt, x)
+end function
+
+function is_signalling(fmt, x) result(r)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x
+  bits(1) :: r
+  r = ieee_is_signalling(fmt, x)
+end function
+
+function is_infinite(fmt, x) result(r)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x
+  bits(1) :: r
+  r = ieee_is_infinite(fmt, x)
+end function
+
+function is_normal(fmt, x) result(r)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x
+  bits(1) :: r
+  r = ieee_is_normal(fmt, x)
+end function
+
+function is_subnormal(fmt, x) result(r)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x
+  bits(1) :: r
+  r = ieee_is_subnormal(fmt, x)
+end function
+
+function is_zero(x) result(r)
+  bits(*), intent(in) :: x
+  bits(1) :: r
+  r = (x << 1) == 0
+end function
+
+function sign_of(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r
+  r = x & ieee_sign_mask(width(x))
+end function
+
+function magnitude(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r
+  r = x & ~ieee_sign_mask(width(x))
+end function
+
+function negated(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r
+  r = x ^ ieee_sign_mask(width(x))
+end function
+
+function rounding_mode(field) result(mode)
+  use decode, only: rm
+  bits(3), intent(in) :: field
+  integer :: mode
+  bits(3) :: selected
+  selected = field
+  if (rm == 7) selected = frm
+  if (selected ugt 4) fault (illegal_instruction)
+  mode = ieee_nearest
+  if (selected == 1) mode = ieee_to_zero
+  if (selected == 2) mode = ieee_down
+  if (selected == 3) mode = ieee_up
+  if (selected == 4) mode = ieee_away
+end function
+
+function canonical_nan(fmt, n) result(v)
+  integer, intent(in) :: fmt, n
+  bits(n) :: v
+  v = ieee_quiet_nan(fmt, n)
+end function
+
+function unboxed(fmt, x, whole) result(v)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x, whole
+  bits(width(x)) :: v
+  v = x
+  if (properly_boxed(whole, width(x)) == 0) v = canonical_nan(fmt, width(x))
+end function
+
+subroutine float_operand(fmt, x, whole, value, subnormal)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x, whole
+  bits(*), intent(out) :: value
+  bits(1), intent(out) :: subnormal
+  bits(width(x)) :: held
+  held = unboxed(fmt, x, whole)
+  subnormal = is_subnormal(fmt, held)
+  value = merge(sign_of(held), held, is_subnormal(fmt, held) & flushes_subnormals())
+end subroutine
+
+function raised_flags(e) result(x)
+  bits(8), intent(in) :: e
+  bits(5) :: x
+  x = cat(e[fp_invalid], e[fp_divide_by_zero], e[fp_overflow], e[fp_tiny_after] & e[fp_inexact], e[fp_inexact])
+end function
+
+subroutine accrue(raised, subnormal, class)
+  bits(5), intent(in) :: raised
+  bits(1), intent(in) :: subnormal
+  integer, intent(in) :: class
+  if ((class >> 4) % 2 == 1) NV = NV | raised[4]
+  if ((class >> 3) % 2 == 1) DZ = DZ | raised[3]
+  if ((class >> 2) % 2 == 1) OF = OF | raised[2]
+  if ((class >> 1) % 2 == 1) UF = UF | raised[1]
+  if (class % 2 == 1) NX = NX | raised[0]
+  if ((class >> 5) % 2 == 1) then
+    if (flushes_subnormals() == 1) InputDenorm = InputDenorm | subnormal
+  end if
+end subroutine
+
+subroutine dirty()
+  if (tracks_float_state() == 1) then
+    mstatus.FS = 3
+    if (V == 1) vsstatus.FS = 3
+  end if
+end subroutine
+
+subroutine write_float(to, value)
+  bits(*), intent(out) :: to
+  bits(*), intent(in) :: value
+  call dirty()
+  to = value
+end subroutine
+
+subroutine report(raised, subnormal, class)
+  bits(5), intent(in) :: raised
+  bits(1), intent(in) :: subnormal
+  integer, intent(in) :: class
+  call accrue(raised, subnormal, class)
+  if ((raised & bits(class % 32, 5)) != 0) call dirty()
+end subroutine
+
+subroutine report_invalid(raised, subnormal)
+  bits(5), intent(in) :: raised
+  bits(1), intent(in) :: subnormal
+  call report(raised, subnormal, class_invalid)
+end subroutine
+
+subroutine report_to_integer(raised, subnormal)
+  bits(5), intent(in) :: raised
+  bits(1), intent(in) :: subnormal
+  call report(raised, subnormal, class_to_integer)
+end subroutine
+
+subroutine deliver(to, value, raised, subnormal, class)
+  bits(*), intent(out) :: to
+  bits(*), intent(in) :: value
+  bits(5), intent(in) :: raised
+  bits(1), intent(in) :: subnormal
+  integer, intent(in) :: class
+  call accrue(raised, subnormal, class)
+  call write_float(to, value)
+end subroutine
+
+subroutine deliver_number(fmt, r, e, subnormal, class, to)
+  integer, intent(in) :: fmt, class
+  bits(*), intent(in) :: r
+  bits(8), intent(in) :: e
+  bits(1), intent(in) :: subnormal
+  bits(*), intent(out) :: to
+  bits(width(r)) :: value
+  bits(5) :: raised
+  bits(1) :: flushed
+  flushed = e[fp_tiny_before] & flushes_subnormals()
+  value = merge(canonical_nan(fmt, width(r)), r, is_nan(fmt, r))
+  value = merge(sign_of(r), value, flushed)
+  raised = merge(raised_flags(e) | 0b00011, raised_flags(e), flushed)
+  call deliver(to, value, raised, subnormal, class)
+end subroutine
+
+subroutine deliver_arithmetic(fmt, r, e, subnormal, to)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: r
+  bits(8), intent(in) :: e
+  bits(1), intent(in) :: subnormal
+  bits(*), intent(out) :: to
+  call deliver_number(fmt, r, e, subnormal, class_arithmetic, to)
+end subroutine
+
+subroutine deliver_divide(fmt, r, e, subnormal, to)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: r
+  bits(8), intent(in) :: e
+  bits(1), intent(in) :: subnormal
+  bits(*), intent(out) :: to
+  call deliver_number(fmt, r, e, subnormal, class_divide, to)
+end subroutine
+
+subroutine deliver_root(fmt, r, e, subnormal, to)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: r
+  bits(8), intent(in) :: e
+  bits(1), intent(in) :: subnormal
+  bits(*), intent(out) :: to
+  call deliver_number(fmt, r, e, subnormal, class_root, to)
+end subroutine
+
+subroutine deliver_invalid(fmt, r, e, subnormal, to)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: r
+  bits(8), intent(in) :: e
+  bits(1), intent(in) :: subnormal
+  bits(*), intent(out) :: to
+  call deliver_number(fmt, r, e, subnormal, class_invalid, to)
+end subroutine
+
+subroutine deliver_to_integer(fmt, r, e, subnormal, to)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: r
+  bits(8), intent(in) :: e
+  bits(1), intent(in) :: subnormal
+  bits(*), intent(out) :: to
+  call deliver_number(fmt, r, e, subnormal, class_to_integer, to)
+end subroutine
+
+subroutine deliver_from_integer(fmt, r, e, n, to)
+  integer, intent(in) :: fmt, n
+  bits(*), intent(in) :: r
+  bits(8), intent(in) :: e
+  bits(*), intent(out) :: to
+  if (fmt == binary16) then
+    call deliver(to, r, raised_flags(e), 0, class_overflow)
+  else if (fmt == binary32) then
+    call deliver(to, r, raised_flags(e), 0, class_inexact)
+  else if (fmt == binary64 & n == 64) then
+    call deliver(to, r, raised_flags(e), 0, class_inexact)
+  else
+    call deliver(to, r, raised_flags(e), 0, class_none)
+  end if
+end subroutine
+
+subroutine fused(fmt, a, b, c, mode, subnormal, to)
+  integer, intent(in) :: fmt, mode
+  bits(*), intent(in) :: a, b, c
+  bits(1), intent(in) :: subnormal
+  bits(*), intent(out) :: to
+  bits(width(a)) :: r
+  bits(8) :: e
+  bits(1) :: lost
+  call fp_fma(fmt, a, b, c, mode, r, e)
+  lost = (is_infinite(fmt, a) & is_zero(b)) | (is_zero(a) & is_infinite(fmt, b))
+  call deliver_number(fmt, r, e | (zext(lost, 8) << fp_invalid), subnormal, class_arithmetic, to)
+end subroutine
+
+subroutine extreme(fmt, a, b, want, strict, subnormal, to)
+  integer, intent(in) :: fmt, want, strict
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: subnormal
+  bits(*), intent(out) :: to
+  bits(1) :: less, equal, greater, unordered, first
+  bits(8) :: e
+  bits(width(a)) :: zeros, value
+  call fp_compare(fmt, a, b, less, equal, greater, unordered, e)
+  first = less
+  zeros = a | b
+  if (want == 1) then
+    first = greater
+    zeros = a & b
+  end if
+  value = merge(a, b, first)
+  value = merge(zeros, value, equal)
+  if (strict == 1) then
+    value = merge(canonical_nan(fmt, width(a)), value, unordered)
+  else
+    value = merge(b, value, is_nan(fmt, a))
+    value = merge(a, value, is_nan(fmt, b))
+    value = merge(canonical_nan(fmt, width(a)), value, is_nan(fmt, a) & is_nan(fmt, b))
+  end if
+  call deliver(to, value, raised_flags(e), subnormal, class_invalid)
+end subroutine
+
+subroutine compare(fmt, a, b, loud, less, equal, raised)
+  integer, intent(in) :: fmt, loud
+  bits(*), intent(in) :: a, b
+  bits(1), intent(out) :: less, equal
+  bits(5), intent(out) :: raised
+  bits(1) :: greater, unordered
+  bits(8) :: e
+  call fp_compare(fmt, a, b, less, equal, greater, unordered, e)
+  if (loud == 1) then
+    raised = cat(e[fp_invalid] | unordered, bits(0, 4))
+  else
+    raised = cat(e[fp_invalid], bits(0, 4))
+  end if
+end subroutine
+
+function class_mask(fmt, x) result(m)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x
+  bits(10) :: m
+  bits(1) :: minus
+  minus = x[width(x) - 1]
+  m = cat(is_quiet(fmt, x), is_signalling(fmt, x),
+          is_infinite(fmt, x) & ~minus, is_normal(fmt, x) & ~minus,
+          is_subnormal(fmt, x) & ~minus, is_zero(x) & ~minus,
+          is_zero(x) & minus, is_subnormal(fmt, x) & minus,
+          is_normal(fmt, x) & minus, is_infinite(fmt, x) & minus)
+end function
+
+function largest_integer(n, signed) result(v)
+  integer, intent(in) :: n, signed
+  bits(n) :: v
+  v = ~bits(0, n)
+  if (signed == 1) v = ~ieee_sign_mask(n)
+end function
+
+function fli_constant(fmt, index, n) result(v)
+  integer, intent(in) :: fmt, n
+  bits(5), intent(in) :: index
+  bits(n) :: v
+  bits(32) :: single
+  bits(8) :: e
+  single = fli_single(uint(index))
+  if (n == 32) then
+    v = single
+  else
+    call fp_convert(binary32, fmt, single, ieee_nearest, v, e)
+    if (index == 1) v = ieee_quiet_bit(fmt, n) << 1
+  end if
+end function
+
+function modular_integer(x) result(v)
+  bits(64), intent(in) :: x
+  bits(32) :: v
+  bits(64) :: significand, whole
+  integer :: exponent
+  exponent = uint(x[62:52])
+  significand = zext(x[51:0], 64) | bits(1 << 52, 64)
+  whole = 0
+  if (exponent >= 1023 & exponent < 1075) whole = significand >> (1075 - exponent)
+  if (exponent >= 1075 & exponent < 2047) whole = significand << (exponent - 1075)
+  v = trunc(whole, 32)
+  if (x[63]) v = -trunc(whole, 32)
+end function

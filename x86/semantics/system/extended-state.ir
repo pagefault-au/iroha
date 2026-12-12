@@ -1,0 +1,283 @@
+instruction EMMS
+  FTW = 0xFFFF
+  FSW[13:11] = 0
+end instruction
+
+instruction LDMXCSR, VLDMXCSR
+  if ((src(0) & ~MXCSR_MASK) != 0) fault (general_protection, code = 0)
+  dst(0) = src(0)
+end instruction
+
+instruction STMXCSR, VSTMXCSR
+  dst(0) = src(0)
+end instruction
+
+instruction VZEROALL
+  use decode, only: bitness
+  integer :: i
+  do i = 0, 15
+    if (i < 8 | bitness == 64) ZMM(i) = 0
+  end do
+end instruction
+
+instruction VZEROUPPER
+  use decode, only: bitness
+  integer :: i
+  do i = 0, 15
+    if (i < 8 | bitness == 64) ZMM(i)[511:128] = 0
+  end do
+end instruction
+
+instruction XGETBV
+  bits(64) :: value
+  value = 0
+  if (src(0) == 0) then
+    value = src(1)
+  else if (src(0) == 1 & xgetbv_in_use()) then
+    value = src(1) & XINUSE
+  else
+    fault (general_protection, code = 0)
+  end if
+  dst(0) = value[63:32]
+  dst(1) = value[31:0]
+end instruction
+
+instruction XSETBV
+  bits(64) :: value
+  value = cat(src(1), src(2))
+  if (src(0) != 0) fault (general_protection, code = 0)
+  if (xcr0_refused(value)) fault (general_protection, code = 0)
+  dst(0) = value
+end instruction
+
+instruction FXSAVE, FXSAVE64
+  use decode, only: w, bitness
+  integer :: i
+  dst(0)[15:0] = FCW
+  dst(0)[31:16] = FSW
+  dst(0)[39:32] = x87_abridged_tags()
+  dst(0)[63:48] = zext(FOP, 16)
+  if (w == 1) then
+    dst(0)[127:64] = FIP
+    dst(0)[191:128] = FDP
+  else
+    dst(0)[95:64] = FIP[31:0]
+    dst(0)[111:96] = merge(bits(0, 16), FPU.CS, CPU.X87.DEPRECATED_SELECTORS)
+    dst(0)[159:128] = FDP[31:0]
+    dst(0)[175:160] = merge(bits(0, 16), FPU.DS, CPU.X87.DEPRECATED_SELECTORS)
+  end if
+  dst(0)[223:192] = mxcsr
+  dst(0)[255:224] = MXCSR_MASK
+  dst(0)[335:256] = st0
+  dst(0)[463:384] = st1
+  dst(0)[591:512] = st2
+  dst(0)[719:640] = st3
+  dst(0)[847:768] = st4
+  dst(0)[975:896] = st5
+  dst(0)[1103:1024] = st6
+  dst(0)[1231:1152] = st7
+  if (~fast_fxsave()) then
+    do i = 0, 15
+      if (i < 8 | bitness == 64) dst(0)[1280 + 128 * i + 127 : 1280 + 128 * i] = ZMM(i)[127:0]
+    end do
+  end if
+end instruction
+
+instruction FXRSTOR, FXRSTOR64
+  use decode, only: w, bitness
+  integer :: i, j
+  bits(80) :: slot(8)
+  bits(3) :: top
+  bits(16) :: tags
+  if ((src(0)[223:192] & ~MXCSR_MASK) != 0) fault (general_protection, code = 0)
+  top = src(0)[29:27]
+  do i = 0, 7
+    slot(i) = src(0)[256 + 128 * i + 79 : 256 + 128 * i]
+  end do
+  tags = 0
+  do j = 0, 7
+    tags[2 * j + 1 : 2 * j] = merge(x87_tag(slot(uint(bits(j, 3) - top))), bits(3, 2), src(0)[32 + j])
+  end do
+  FCW = src(0)[15:0]
+  FSW = src(0)[31:16]
+  FTW = tags
+  FOP = src(0)[58:48]
+  if (w == 1) then
+    FIP = src(0)[127:64]
+    FDP = src(0)[191:128]
+  else
+    FIP = zext(src(0)[95:64], 64)
+    FPU.CS = src(0)[111:96]
+    FDP = zext(src(0)[159:128], 64)
+    FPU.DS = src(0)[175:160]
+  end if
+  mxcsr = src(0)[223:192]
+  do j = 0, 7
+    FPU.R(j) = slot(uint(bits(j, 3) - top))
+  end do
+  if (~fast_fxsave()) then
+    do i = 0, 15
+      if (i < 8 | bitness == 64) ZMM(i)[127:0] = src(0)[1280 + 128 * i + 127 : 1280 + 128 * i]
+    end do
+  end if
+end instruction
+
+instruction XSAVE, XSAVE64, XSAVEOPT, XSAVEOPT64, XSAVEC, XSAVEC64, XSAVES, XSAVES64
+  use decode, only: opcode, reg, w, bitness
+  bits(64) :: requested, armed, inuse, saved, header
+  bits(1) :: compacted, supervisor
+  integer :: i
+  compacted = opcode == 0xC7
+  supervisor = compacted & reg == 5
+  if (supervisor) then
+    requested = cat(reg0, reg1) & (reg2 | MSR.XSS)
+  else
+    requested = cat(reg0, reg1) & reg2 & ~xsave_supervisor_components
+  end if
+  armed = requested & reg2 & MSR.XFD
+  inuse = XINUSE & ~armed
+  if (compacted & requested[1] & mxcsr != 0x1F80) inuse[1:1] = 1
+  saved = requested
+  if (~(opcode == 0xAE & reg == 4)) saved = requested & inuse
+  if (opcode == 0xAE & reg == 6) then
+    if (XSAVEOPT.TRACKED) saved = saved & XMODIFIED
+  end if
+  if (supervisor) then
+    if (XSAVES.TRACKED) saved = saved & XMODIFIED
+  end if
+  header = 0
+  if (~compacted) header = mem0[4159:4096]
+  if (saved[0]) then
+    mem0[15:0] = FCW
+    mem0[31:16] = FSW
+    mem0[39:32] = x87_abridged_tags()
+    mem0[63:48] = zext(FOP, 16)
+    if (w == 1) then
+      mem0[127:64] = FIP
+      mem0[191:128] = FDP
+    else
+      mem0[95:64] = FIP[31:0]
+      mem0[111:96] = merge(bits(0, 16), FPU.CS, CPU.X87.DEPRECATED_SELECTORS)
+      mem0[159:128] = FDP[31:0]
+      mem0[175:160] = merge(bits(0, 16), FPU.DS, CPU.X87.DEPRECATED_SELECTORS)
+    end if
+    mem0[335:256] = st0
+    mem0[463:384] = st1
+    mem0[591:512] = st2
+    mem0[719:640] = st3
+    mem0[847:768] = st4
+    mem0[975:896] = st5
+    mem0[1103:1024] = st6
+    mem0[1231:1152] = st7
+  end if
+  if ((compacted & saved[1]) | (~compacted & (requested[1] | requested[2]))) then
+    mem0[223:192] = mxcsr
+    mem0[255:224] = MXCSR_MASK
+  end if
+  if (saved[1]) then
+    do i = 0, 15
+      if (i < 8 | bitness == 64) mem0[1280 + 128 * i + 127 : 1280 + 128 * i] = zmm(i)[127:0]
+    end do
+  end if
+  call xsave_user(mem0%segment, mem0%address, compacted, requested, saved, armed)
+  if (supervisor) call xsave_supervisor(mem0%segment, mem0%address, requested, saved)
+  if (compacted) then
+    mem0[4159:4096] = requested & inuse
+    mem0[4223:4160] = requested | 0x8000_0000_0000_0000
+  else
+    mem0[4159:4096] = (header & ~requested) | (requested & inuse)
+  end if
+end instruction
+
+instruction XRSTOR, XRSTOR64, XRSTORS, XRSTORS64
+  use decode, only: opcode, w, bitness
+  bits(64) :: enabled, requested, present, layout, armed
+  bits(32) :: control
+  bits(1) :: supervisor, compacted, loading
+  bits(80) :: slot(8)
+  bits(3) :: top
+  bits(16) :: tags
+  integer :: i, j
+  supervisor = opcode == 0xC7
+  enabled = reg2
+  if (supervisor) enabled = reg2 | MSR.XSS
+  requested = cat(reg0, reg1) & enabled
+  if (~supervisor) requested = requested & ~xsave_supervisor_components
+  present = mem0[4159:4096]
+  layout = mem0[4223:4160]
+  compacted = layout[63] & (supervisor | feature(xsavec))
+  if (supervisor & ~layout[63]) fault (general_protection, code = 0)
+  if (compacted) then
+    if ((layout & ~enabled & 0x7FFF_FFFF_FFFF_FFFF) != 0) fault (general_protection, code = 0)
+    if ((present & ~layout) != 0) fault (general_protection, code = 0)
+    if (mem0[4607:4224] != 0) fault (general_protection, code = 0)
+  else
+    if ((present & ~reg2) != 0) fault (general_protection, code = 0)
+    if (mem0[4287:4160] != 0) fault (general_protection, code = 0)
+  end if
+  armed = requested & present & reg2 & MSR.XFD
+  if (armed != 0) then
+    msr(0x1C5) = armed
+    commit
+    fault (device_not_available)
+  end if
+  control = mem0[223:192]
+  loading = requested[1] | requested[2]
+  if (compacted) loading = requested[1] & present[1]
+  if (loading & (control & ~MXCSR_MASK) != 0) fault (general_protection, code = 0)
+  if (requested[0]) then
+    if (present[0]) then
+      top = mem0[29:27]
+      do i = 0, 7
+        slot(i) = mem0[256 + 128 * i + 79 : 256 + 128 * i]
+      end do
+      tags = 0
+      do j = 0, 7
+        tags[2 * j + 1 : 2 * j] = merge(x87_tag(slot(uint(bits(j, 3) - top))), bits(3, 2), mem0[32 + j])
+      end do
+      FCW = mem0[15:0]
+      FSW = mem0[31:16]
+      FTW = tags
+      FOP = mem0[58:48]
+      if (w == 1) then
+        FIP = mem0[127:64]
+        FDP = mem0[191:128]
+      else
+        FIP = zext(mem0[95:64], 64)
+        FDP = zext(mem0[159:128], 64)
+        if (~CPU.X87.DEPRECATED_SELECTORS) then
+          FPU.CS = mem0[111:96]
+          FPU.DS = mem0[175:160]
+        end if
+      end if
+      do j = 0, 7
+        FPU.R(j) = slot(uint(bits(j, 3) - top))
+      end do
+    else
+      FCW = 0x037F
+      FSW = 0
+      FTW = 0xFFFF
+      FIP = 0
+      FDP = 0
+      FPU.CS = 0
+      FPU.DS = 0
+      do j = 0, 7
+        FPU.R(j) = 0
+      end do
+    end if
+  end if
+  if (loading) then
+    mxcsr = control
+  else if (compacted & requested[1]) then
+    mxcsr = 0x1F80
+  end if
+  if (requested[1]) then
+    do i = 0, 15
+      if (i < 8 | bitness == 64) zmm(i)[127:0] = merge(mem0[1280 + 128 * i + 127 : 1280 + 128 * i], bits(0, 128), present[1])
+    end do
+  end if
+  call xrstor_user(mem0%segment, mem0%address, compacted, layout, requested, present)
+  if (supervisor) call xrstor_supervisor(mem0%segment, mem0%address, layout, requested, present)
+  XINUSE = (XINUSE & ~requested) | (requested & present) | (requested & ~present & xsave_tracking())
+  XMODIFIED = ~requested | xsave_tracking()
+end instruction

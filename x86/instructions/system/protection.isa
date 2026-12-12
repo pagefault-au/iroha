@@ -171,12 +171,11 @@ instruction PBNDKB  category=crypto  requires=pbndkb  flags=zero_only  group=rin
     encoding  NP 0F 01 C7  when mode64
 
 
-instruction PCONFIG  category=system  requires=pconfig  flags=zero_only
+instruction PCONFIG  category=system  requires=pconfig  flags=zero_only  group=ring0_ud,pconfig_intercepts
   state     r   msrs PCONFIG.KEY_TABLE_BUSY PCONFIG.UNWRAP_FAILURE
   state     r?  PCONFIG.ENTROPY_ERROR PCONFIG.RANDOM_DATA_KEY PCONFIG.RANDOM_TWEAK_KEY PCONFIG.UNWRAPPED_KEYS
   context   r?  TDX.SEAM_ROOT TDX.TD_GUEST
-  context   r   VMCS.PCONFIG_EXITING_BITMAP VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
-  context   r   VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+  context   r?  VMCS.PCONFIG_EXITING_BITMAP
 
   form
     operand   rw  eax:u32  hidden

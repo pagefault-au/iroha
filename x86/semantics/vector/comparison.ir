@@ -1,0 +1,380 @@
+function mask_result(hit) result(k)
+  use decode, only: aaa
+  bits(*), intent(in) :: hit
+  bits(64) :: k
+  integer :: i
+  k = 0
+  do i = 0, lanes(hit) - 1
+    k[i:i] = hit(i)
+  end do
+  if (aaa != 0) k = k & operand.aaa
+end function
+
+bits(5), parameter :: compare_predicates(32) = [
+  0b00010, 0b10001, 0b10011, 0b01000, 0b01101, 0b11110, 0b11100, 0b00111,
+  0b01010, 0b11001, 0b11011, 0b00000, 0b00101, 0b10110, 0b10100, 0b01111,
+  0b10010, 0b00001, 0b00011, 0b11000, 0b11101, 0b01110, 0b01100, 0b10111,
+  0b11010, 0b01001, 0b01011, 0b10000, 0b10101, 0b00110, 0b00100, 0b11111]
+
+instruction CMPPS, CMPPD, CMPSS, CMPSD_XMM, VCMPPS, VCMPPD, VCMPSS, VCMPSD, VCMPPH, VCMPSH forms *[!C]
+  use decode, only: space
+  bits(1) :: less(lanes(src(0))), equal(lanes(src(0))), greater(lanes(src(0))), unordered(lanes(src(0))), hit(lanes(src(0)))
+  bits(8) :: e(lanes(src(0)))
+  bits(5) :: predicate
+  predicate = compare_predicates(uint(src(2)[4:0]))
+  if (space == legacy) predicate = compare_predicates(uint(src(2)[2:0]))
+  call fp_compare(format(src(0)), sse_input(format(src(0)), src(0)), sse_input(format(src(0)), src(1)), less, equal, greater, unordered, e)
+  hit = (less & predicate[0:0]) | (equal & predicate[1:1]) | (greater & predicate[2:2]) | (unordered & predicate[3:3])
+  call sse_report(sse_seen(sse_compare_flags(format(src(0)), src(0), src(1), unordered, predicate[4:4])))
+  if (space == evex) then
+    dst(0) = mask_result(hit)
+  else
+    dst(0) = sext(hit, width(dst(0)))
+  end if
+end instruction
+
+subroutine compare_to_flags(f, a, b, loud)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: loud
+  bits(1) :: less, equal, greater, unordered
+  bits(8) :: e
+  call fp_compare(f, sse_input(f, a), sse_input(f, b), less, equal, greater, unordered, e)
+  call sse_report(sse_seen(sse_compare_flags(f, a, b, unordered, loud)))
+  ZF = unordered | equal
+  PF = unordered
+  CF = unordered | less
+  OF = 0
+  SF = 0
+  AF = 0
+end subroutine
+
+instruction COMISS, COMISD, VCOMISS, VCOMISD, VCOMISH
+  call compare_to_flags(format(src(0)), src(0), src(1), 1)
+end instruction
+
+instruction UCOMISS, UCOMISD, VUCOMISS, VUCOMISD, VUCOMISH
+  call compare_to_flags(format(src(0)), src(0), src(1), 0)
+end instruction
+
+instruction PCMPEQB, PCMPEQW, PCMPEQD, PCMPEQQ, VPCMPEQB, VPCMPEQW, VPCMPEQD, VPCMPEQQ forms *[!C]
+  use decode, only: space
+  if (space == evex) then
+    dst(0) = mask_result(src(0) == src(1))
+  else
+    dst(0) = sext(src(0) == src(1), width(dst(0)))
+  end if
+end instruction
+
+instruction PCMPGTB, PCMPGTW, PCMPGTD, PCMPGTQ, VPCMPGTB, VPCMPGTW, VPCMPGTD, VPCMPGTQ forms *[!C]
+  use decode, only: space
+  if (space == evex) then
+    dst(0) = mask_result(src(0) sgt src(1))
+  else
+    dst(0) = sext(src(0) sgt src(1), width(dst(0)))
+  end if
+end instruction
+
+instruction VPCMPB, VPCMPW, VPCMPD, VPCMPQ forms *[!C]
+  bits(1) :: hit(lanes(src(0)))
+  touch read src(0)
+  touch read src(1)
+  select case (uint(src(2)[2:0]))
+  case (0)
+    hit = src(0) == src(1)
+  case (1)
+    hit = src(0) slt src(1)
+  case (2)
+    hit = src(0) sle src(1)
+  case (3)
+    hit = 0
+  case (4)
+    hit = src(0) != src(1)
+  case (5)
+    hit = src(0) sge src(1)
+  case (6)
+    hit = src(0) sgt src(1)
+  case default
+    hit = 1
+  end select
+  dst(0) = mask_result(hit)
+end instruction
+
+instruction VPCMPUB, VPCMPUW, VPCMPUD, VPCMPUQ forms *[!C]
+  bits(1) :: hit(lanes(src(0)))
+  touch read src(0)
+  touch read src(1)
+  select case (uint(src(2)[2:0]))
+  case (0)
+    hit = src(0) == src(1)
+  case (1)
+    hit = src(0) ult src(1)
+  case (2)
+    hit = src(0) ule src(1)
+  case (3)
+    hit = 0
+  case (4)
+    hit = src(0) != src(1)
+  case (5)
+    hit = src(0) uge src(1)
+  case (6)
+    hit = src(0) ugt src(1)
+  case default
+    hit = 1
+  end select
+  dst(0) = mask_result(hit)
+end instruction
+
+instruction VPTESTMB, VPTESTMW, VPTESTMD, VPTESTMQ forms *[!C]
+  dst(0) = mask_result((src(0) & src(1)) != 0)
+end instruction
+
+instruction VPTESTNMB, VPTESTNMW, VPTESTNMD, VPTESTNMQ forms *[!C]
+  dst(0) = mask_result((src(0) & src(1)) == 0)
+end instruction
+
+instruction PTEST, VPTEST
+  ZF = flat(src(0) & src(1)) == 0
+  CF = flat(~src(0) & src(1)) == 0
+  OF = 0
+  SF = 0
+  AF = 0
+  PF = 0
+end instruction
+
+instruction VTESTPS, VTESTPD
+  ZF = ~iany(ieee_sign(src(0) & src(1)))
+  CF = ~iany(ieee_sign(~src(0) & src(1)))
+  OF = 0
+  SF = 0
+  AF = 0
+  PF = 0
+end instruction
+
+instruction VFPCLASSPS, VFPCLASSPD, VFPCLASSSS, VFPCLASSSD, VFPCLASSPH, VFPCLASSSH forms *[!C]
+  dst(0) = mask_result(class_hits(format(operand.rm), operand.rm, sse_daz(format(operand.rm)), imm0))
+end instruction
+
+instruction VFPCLASSBF16
+  dst(0) = mask_result(class_hits(bfloat16, operand.rm, bits(1, 1), imm0))
+end instruction
+
+instruction VCMPBF16
+  bits(1) :: less(lanes(src(0))), equal(lanes(src(0))), greater(lanes(src(0))), unordered(lanes(src(0)))
+  bits(8) :: e(lanes(src(0)))
+  bits(5) :: predicate
+  predicate = compare_predicates(uint(imm0[4:0]))
+  call fp_compare(bfloat16, bf16_input(src(0)), bf16_input(src(1)), less, equal, greater, unordered, e)
+  dst(0) = mask_result((less & predicate[0:0]) | (equal & predicate[1:1]) | (greater & predicate[2:2]) | (unordered & predicate[3:3]))
+end instruction
+
+instruction VCOMISBF16
+  bits(1) :: less, equal, greater, unordered
+  bits(8) :: e
+  call fp_compare(bfloat16, bf16_input(src(0)), bf16_input(src(1)), less, equal, greater, unordered, e)
+  ZF = unordered | equal
+  PF = unordered
+  CF = unordered | less
+  OF = 0
+  SF = 0
+  AF = 0
+end instruction
+
+subroutine compare_to_enhanced_flags(f, a, b, loud)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: loud
+  bits(1) :: less, equal, greater, unordered
+  bits(8) :: e
+  call fp_compare(f, sse_input(f, a), sse_input(f, b), less, equal, greater, unordered, e)
+  call sse_report(sse_seen(sse_compare_flags(f, a, b, unordered, loud)))
+  OF = ~greater
+  SF = unordered | equal
+  ZF = equal
+  PF = unordered
+  CF = unordered | less
+  AF = 0
+end subroutine
+
+instruction VCOMXSS, VCOMXSD, VCOMXSH
+  call compare_to_enhanced_flags(format(src(0)), src(0), src(1), 1)
+end instruction
+
+instruction VUCOMXSS, VUCOMXSD, VUCOMXSH
+  call compare_to_enhanced_flags(format(src(0)), src(0), src(1), 0)
+end instruction
+
+instruction VPCONFLICTD, VPCONFLICTQ forms *[!C]
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i, j
+  do j = 0, lanes(dst(0)) - 1
+    r(j) = 0
+    do i = 0, j - 1
+      if (operand.rm(i) == operand.rm(j)) r(j) = r(j) | bits(1 << i, width(dst(0)))
+    end do
+  end do
+  dst(0) = r
+end instruction
+
+instruction VP2INTERSECTD, VP2INTERSECTQ
+  bits(64) :: first, second
+  integer :: i, n
+  first = 0
+  second = 0
+  do i = 0, lanes(operand.vvvv) - 1
+    first[i:i] = iany(operand.rm == operand.vvvv(i))
+    second[i:i] = iany(operand.vvvv == operand.rm(i))
+  end do
+  n = operand.reg%number
+  dst(0) = first
+  mask(n - n % 2 + 1) = second
+end instruction
+
+function string_matches(a, b, la, lb, control, n, w) result(r)
+  bits(*), intent(in) :: a, b, la, lb
+  bits(8), intent(in) :: control
+  integer, intent(in) :: n, w
+  bits(16) :: r, any, ranges, each, ordered
+  bits(w) :: x(n), y(n)
+  bits(1) :: va(n), vb(n), hit, pair, all
+  integer :: i, j, k
+  x = split(a, w)
+  y = split(b, w)
+  do i = 0, n - 1
+    va(i) = bits(i, 5) ult la
+    vb(i) = bits(i, 5) ult lb
+  end do
+  any = 0
+  ranges = 0
+  each = 0
+  ordered = 0
+  do j = 0, n - 1
+    hit = 0
+    pair = 0
+    all = 1
+    do i = 0, n - 1
+      hit = hit | (va(i) & vb(j) & (y(j) == x(i)))
+    end do
+    do k = 0, (n >> 1) - 1
+      pair = pair | (va(2 * k) & va(2 * k + 1) & vb(j) & merge(y(j) sge x(2 * k), y(j) uge x(2 * k), control[1:1]) & merge(y(j) sle x(2 * k + 1), y(j) ule x(2 * k + 1), control[1:1]))
+    end do
+    do i = 0, n - 1 - j
+      all = all & (~va(i) | (vb(i + j) & (y(i + j) == x(i))))
+    end do
+    any[j:j] = hit
+    ranges[j:j] = pair
+    each[j:j] = (va(j) & vb(j) & (y(j) == x(j))) | (~va(j) & ~vb(j))
+    ordered[j:j] = all
+  end do
+  r = merge(merge(ordered, each, control[2:2]), merge(ranges, any, control[2:2]), control[3:3])
+end function
+
+function string_polarity(r, lb, control, n) result(p)
+  bits(16), intent(in) :: r
+  bits(*), intent(in) :: lb
+  bits(8), intent(in) :: control
+  integer, intent(in) :: n
+  bits(16) :: p
+  p = merge(merge(r ^ ~(bits(0xFFFF, 16) << zext(lb, 16)), ~r & bits((1 << n) - 1, 16), control[5:5]), r, control[4:4])
+end function
+
+function string_length(x, n) result(l)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(5) :: l
+  bits(width(x)) :: m
+  m = merge(0 - x, x, x slt 0)
+  l = trunc(merge(bits(n, width(x)), m, m ugt bits(n, width(x))), 5)
+end function
+
+function string_terminated(x, w, n) result(l)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: w, n
+  bits(5) :: l
+  bits(w) :: e(n)
+  bits(17) :: zero
+  integer :: i
+  e = split(x, w)
+  zero = bits(1 << n, 17)
+  do i = 0, n - 1
+    zero[i:i] = e(i) == 0
+  end do
+  l = trunc(trailz(zero), 5)
+end function
+
+subroutine string_compare(a, b, la16, lb16, la8, lb8, control, p, la, lb, n)
+  bits(*), intent(in) :: a, b, la16, lb16, la8, lb8
+  bits(8), intent(in) :: control
+  bits(*), intent(out) :: p, la, lb, n
+  p = merge(string_polarity(string_matches(a, b, la8, lb8, control, 8, 16), lb8, control, 8), string_polarity(string_matches(a, b, la16, lb16, control, 16, 8), lb16, control, 16), control[0:0])
+  la = merge(la8, la16, control[0:0])
+  lb = merge(lb8, lb16, control[0:0])
+  n = merge(bits(8, 5), bits(16, 5), control[0:0])
+end subroutine
+
+subroutine string_flags(p, la, lb, n)
+  bits(16), intent(in) :: p
+  bits(5), intent(in) :: la, lb, n
+  CF = p != 0
+  ZF = lb ult n
+  SF = la ult n
+  OF = p[0:0]
+  AF = 0
+  PF = 0
+end subroutine
+
+function string_index(p, n, control) result(c)
+  bits(16), intent(in) :: p
+  bits(5), intent(in) :: n
+  bits(8), intent(in) :: control
+  bits(32) :: c
+  c = zext(merge(zext(n, 16), merge(bits(15, 16) - leadz(p), trailz(p), control[6:6]), p == 0), 32)
+end function
+
+function string_mask(p, control) result(m)
+  bits(16), intent(in) :: p
+  bits(8), intent(in) :: control
+  bits(128) :: m
+  bits(8) :: byte(16)
+  bits(16) :: word(8)
+  integer :: i
+  do i = 0, 15
+    byte(i) = sext(p[i:i], 8)
+  end do
+  do i = 0, 7
+    word(i) = sext(p[i:i], 16)
+  end do
+  m = merge(merge(flat(word), flat(byte), control[0:0]), zext(p, 128), control[6:6])
+end function
+
+instruction PCMPESTRI, PCMPESTRI64, VPCMPESTRI, VPCMPESTRI64
+  bits(16) :: p
+  bits(5) :: la, lb, n
+  call string_compare(flat(operand.reg), flat(operand.rm), string_length(src(3), 16), string_length(src(4), 16), string_length(src(3), 8), string_length(src(4), 8), imm0, p, la, lb, n)
+  call string_flags(p, la, lb, n)
+  dst(0) = string_index(p, n, imm0)
+end instruction
+
+instruction PCMPESTRM, PCMPESTRM64, VPCMPESTRM, VPCMPESTRM64
+  bits(16) :: p
+  bits(5) :: la, lb, n
+  call string_compare(flat(operand.reg), flat(operand.rm), string_length(src(3), 16), string_length(src(4), 16), string_length(src(3), 8), string_length(src(4), 8), imm0, p, la, lb, n)
+  call string_flags(p, la, lb, n)
+  dst(0) = split(string_mask(p, imm0), 32)
+end instruction
+
+instruction PCMPISTRI, VPCMPISTRI
+  bits(16) :: p
+  bits(5) :: la, lb, n
+  call string_compare(flat(operand.reg), flat(operand.rm), string_terminated(flat(operand.reg), 8, 16), string_terminated(flat(operand.rm), 8, 16), string_terminated(flat(operand.reg), 16, 8), string_terminated(flat(operand.rm), 16, 8), imm0, p, la, lb, n)
+  call string_flags(p, la, lb, n)
+  dst(0) = string_index(p, n, imm0)
+end instruction
+
+instruction PCMPISTRM, VPCMPISTRM
+  bits(16) :: p
+  bits(5) :: la, lb, n
+  call string_compare(flat(operand.reg), flat(operand.rm), string_terminated(flat(operand.reg), 8, 16), string_terminated(flat(operand.rm), 8, 16), string_terminated(flat(operand.reg), 16, 8), string_terminated(flat(operand.rm), 16, 8), imm0, p, la, lb, n)
+  call string_flags(p, la, lb, n)
+  dst(0) = split(string_mask(p, imm0), 32)
+end instruction

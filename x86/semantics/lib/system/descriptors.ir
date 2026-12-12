@@ -1,0 +1,119 @@
+subroutine descriptor_place(selector, size, found, address)
+  bits(16), intent(in)  :: selector
+  integer, intent(in)   :: size
+  bits(1), intent(out)  :: found
+  bits(64), intent(out) :: address
+  bits(64) :: offset, last
+  offset = zext(selector & 0xFFF8, 64)
+  last = offset + bits(size - 1, 64)
+  if (selector[2] == 0) then
+    found = last ule zext(gdtr[15:0], 64)
+    address = gdtr[79:16] + offset
+  else
+    found = (LDTR.ATTR[16] == 0) & (last ule zext(LDTR.LIMIT, 64))
+    address = LDTR.BASE + offset
+  end if
+end subroutine
+
+subroutine descriptor_fetch(selector, found, address, d)
+  bits(16), intent(in)  :: selector
+  bits(1), intent(out)  :: found
+  bits(64), intent(out) :: address, d
+  bits(1)  :: inside
+  bits(64) :: place
+  call descriptor_place(selector, 8, inside, place)
+  d = 0
+  if (inside) d = linear(place, 8)
+  found = inside
+  address = place
+end subroutine
+
+subroutine descriptor_fetch_wide(selector, found, address, d, high)
+  bits(16), intent(in)  :: selector
+  bits(1), intent(out)  :: found
+  bits(64), intent(out) :: address, d, high
+  bits(1)  :: inside
+  bits(64) :: place
+  call descriptor_place(selector, 16, inside, place)
+  d = 0
+  high = 0
+  if (inside) then
+    d = linear(place, 8)
+    high = linear(place + 8, 8)
+  end if
+  found = inside
+  address = place
+end subroutine
+
+function descriptor_base(d) result(base)
+  bits(64), intent(in) :: d
+  bits(64) :: base
+  base = zext(cat(d[63:56], d[39:16]), 64)
+end function
+
+function descriptor_limit(d) result(limit)
+  bits(64), intent(in) :: d
+  bits(32) :: limit
+  limit = zext(cat(d[51:48], d[15:0]), 32)
+  if (d[55]) limit = cat(d[51:48], d[15:0], bits(0xFFF, 12))
+end function
+
+function descriptor_attributes(d) result(attributes)
+  bits(64), intent(in) :: d
+  bits(32) :: attributes
+  attributes = cat(bits(0, 16), d[55:52], bits(0, 4), d[47:40])
+end function
+
+function descriptor_data(d) result(holds)
+  bits(64), intent(in) :: d
+  bits(1) :: holds
+  holds = d[44] & ~d[43]
+end function
+
+function descriptor_code(d) result(holds)
+  bits(64), intent(in) :: d
+  bits(1) :: holds
+  holds = d[44] & d[43]
+end function
+
+function descriptor_conforming(d) result(holds)
+  bits(64), intent(in) :: d
+  bits(1) :: holds
+  holds = d[44] & d[43] & d[42]
+end function
+
+function descriptor_readable(d) result(holds)
+  bits(64), intent(in) :: d
+  bits(1) :: holds
+  holds = d[44] & (~d[43] | d[41])
+end function
+
+function descriptor_writable(d) result(holds)
+  bits(64), intent(in) :: d
+  bits(1) :: holds
+  holds = d[44] & ~d[43] & d[41]
+end function
+
+function descriptor_visible(d, selector) result(holds)
+  bits(64), intent(in) :: d
+  bits(16), intent(in) :: selector
+  bits(1) :: holds
+  holds = (CPL ule d[46:45]) & (selector[1:0] ule d[46:45])
+end function
+
+subroutine descriptor_accessed(address, d)
+  bits(64), intent(in) :: address, d
+  if (d[40] == 0) linear(address + 5, 1) = d[47:40] | 1
+end subroutine
+
+function vmcb_attributes(packed) result(attributes)
+  bits(16), intent(in) :: packed
+  bits(32) :: attributes
+  attributes = (zext(cat(~packed[7], packed[11:8]), 32) << 12) | zext(packed[7:0], 32)
+end function
+
+function vmcb_packed(attributes) result(packed)
+  bits(32), intent(in) :: attributes
+  bits(16) :: packed
+  packed = zext(cat(attributes[15:12], attributes[7:0]), 16)
+end function

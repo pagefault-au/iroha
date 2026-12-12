@@ -1,0 +1,20 @@
+function here(counter) result(address)
+  bits(64), intent(in) :: counter
+  bits(64) :: address
+  address = counter - 4
+end function
+
+function reached(counter, offset) result(address)
+  bits(64), intent(in) :: counter
+  bits(*), intent(in) :: offset
+  bits(64) :: address
+  address = here(counter) + sext(offset, 64)
+end function
+
+function branch(taken, counter, offset) result(address)
+  bits(1), intent(in) :: taken
+  bits(64), intent(in) :: counter
+  bits(*), intent(in) :: offset
+  bits(64) :: address
+  address = merge(reached(counter, offset), counter, taken)
+end function

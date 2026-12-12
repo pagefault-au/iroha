@@ -1,0 +1,191 @@
+instruction SVDC
+  use decode, only: reg
+  bits(64) :: base
+  bits(32) :: limit, attributes
+  if (~cyrix_smm_allowed()) fault (invalid_opcode)
+  select case (reg)
+  case (0)
+    base = ES.BASE; limit = ES.LIMIT; attributes = ES.ATTR
+  case (2)
+    base = SS.BASE; limit = SS.LIMIT; attributes = SS.ATTR
+  case (3)
+    base = DS.BASE; limit = DS.LIMIT; attributes = DS.ATTR
+  case (4)
+    base = FS.BASE; limit = FS.LIMIT; attributes = FS.ATTR
+  case default
+    base = GS.BASE; limit = GS.LIMIT; attributes = GS.ATTR
+  end select
+  dst(0) = cat(src(0), cyrix_descriptor(base, limit, attributes))
+end instruction
+
+instruction RSDC
+  use decode, only: reg
+  bits(80) :: image
+  if (~cyrix_smm_allowed()) fault (invalid_opcode)
+  image = src(0)
+  select case (reg)
+  case (0)
+    ES.BASE = descriptor_base(image[63:0]); ES.LIMIT = descriptor_limit(image[63:0]); ES.ATTR = descriptor_attributes(image[63:0])
+  case (2)
+    SS.BASE = descriptor_base(image[63:0]); SS.LIMIT = descriptor_limit(image[63:0]); SS.ATTR = descriptor_attributes(image[63:0])
+  case (3)
+    DS.BASE = descriptor_base(image[63:0]); DS.LIMIT = descriptor_limit(image[63:0]); DS.ATTR = descriptor_attributes(image[63:0])
+  case (4)
+    FS.BASE = descriptor_base(image[63:0]); FS.LIMIT = descriptor_limit(image[63:0]); FS.ATTR = descriptor_attributes(image[63:0])
+  case default
+    GS.BASE = descriptor_base(image[63:0]); GS.LIMIT = descriptor_limit(image[63:0]); GS.ATTR = descriptor_attributes(image[63:0])
+  end select
+  dst(0) = image[79:64]
+end instruction
+
+instruction SVLDT
+  if (~cyrix_smm_allowed()) fault (invalid_opcode)
+  dst(0) = cat(src(0), cyrix_descriptor(LDTR.BASE, LDTR.LIMIT, LDTR.ATTR))
+end instruction
+
+instruction RSLDT
+  bits(80) :: image
+  if (~cyrix_smm_allowed()) fault (invalid_opcode)
+  image = src(0)
+  LDTR.BASE = descriptor_base(image[63:0])
+  LDTR.LIMIT = descriptor_limit(image[63:0])
+  LDTR.ATTR = descriptor_attributes(image[63:0])
+  dst(0) = image[79:64]
+end instruction
+
+instruction SVTS
+  if (~cyrix_smm_allowed()) fault (invalid_opcode)
+  dst(0) = cat(src(0), cyrix_descriptor(TR.BASE, TR.LIMIT, TR.ATTR))
+end instruction
+
+instruction RSTS
+  bits(80) :: image
+  if (~cyrix_smm_allowed()) fault (invalid_opcode)
+  image = src(0)
+  TR.BASE = descriptor_base(image[63:0])
+  TR.LIMIT = descriptor_limit(image[63:0])
+  TR.ATTR = descriptor_attributes(image[63:0])
+  dst(0) = image[79:64]
+end instruction
+
+instruction RDSHR
+  if (~cyrix_smm_allowed()) fault (invalid_opcode)
+  dst(0) = CYRIX.SMHR
+end instruction
+
+instruction WRSHR
+  if (~cyrix_smm_allowed()) fault (invalid_opcode)
+  CYRIX.SMHR = src(0)
+end instruction
+
+function cyrix_smm_top() result(top)
+  bits(32) :: top, base
+  bits(4) :: size
+  base = cat(CYRIX.ARR3[23:4], bits(0, 12))
+  size = CYRIX.ARR3[3:0]
+  top = merge(base, base + (bits(1, 32) << (zext(size, 32) + 11)), size == 15)
+end function
+
+subroutine cyrix_smint_enter(next)
+  bits(32), intent(in) :: next
+  bits(32) :: base
+  bits(1) :: writable
+  base = cat(CYRIX.ARR3[23:4], bits(0, 12))
+  if (SMM | (CPL != 0) | ~CYRIX.CCR1[1:1] | ~CYRIX.CCR1[2:2] | (CYRIX.ARR3[3:0] == 0) | ~cyrix_smint_sm3(CYRIX.CCR1[7:7])) fault (invalid_opcode)
+  writable = (CS.ATTR[3] == 0) & CS.ATTR[1]
+  CYRIX.SMM_HEADER = cat(dr7[31:0], eflags_image(), cr0[31:0], next - zext(CPU.INSTRUCTION_LENGTH, 32), next, zext(cs, 32),
+                         cyrix_descriptor(CS.BASE, CS.LIMIT, CS.ATTR), cyrix_smint_flags(writable), cyrix_smint_io_fields())
+  cr0 = cyrix_smm_entry_cr0(cr0)
+  dr7 = 0x400
+  call eflags_load(2)
+  cs = base[19:4]
+  CS.BASE = zext(base, 64)
+  CS.LIMIT = cyrix_smm_entry_limit()
+  CS.ATTR = 0x93
+  NMI.BLOCKED = 1
+  SMM = 1
+end subroutine
+
+instruction SMINT forms SMINT
+  call cyrix_smint_enter(src(0))
+  if (feature(cyrix_smhr)) then
+    if (CYRIX.SMHR[0] == 0) CYRIX.SMHR = cyrix_smm_top() | 1
+    if (CYRIX.CCR6[0]) CYRIX.CCR6[6] = 0
+  end if
+  if (feature(mediagx)) then
+    CYRIX.CCR4[6] = 0
+    CYRIX.NESTED_SMI = 1
+  end if
+  dst(0) = 0
+end instruction
+
+instruction SMINT forms SMINT_0F7E
+  call cyrix_smint_enter(src(0))
+  dst(0) = 0
+end instruction
+
+bits(32), parameter :: gx_l1_bb0_base = 0xFFFFFF0C
+bits(32), parameter :: gx_l1_bb1_base = 0xFFFFFF1C
+bits(32), parameter :: gx_l1_bb0_pointer = 0xFFFFFF2C
+bits(32), parameter :: gx_l1_bb1_pointer = 0xFFFFFF3C
+bits(32), parameter :: gx_pm_base = 0xFFFFFF6C
+bits(32), parameter :: gx_pm_mask = 0xFFFFFF7C
+bits(16), parameter :: gx_base_field = 0x0FFF
+bits(16), parameter :: gx_index_field = 0x0FF0
+bits(32), parameter :: gx_pm_base_field = 0x0FFFFFFC
+bits(32), parameter :: gx_pm_mask_field = 0x0FFFFFFF
+
+subroutine mediagx_scratchpad_enabled()
+  if (GX.GCR[3:2] == 0) fault (invalid_opcode)
+end subroutine
+
+instruction BB0_RESET
+  call mediagx_scratchpad_enabled()
+  GX.BB0_POINTER = GX.BB0_BASE & gx_index_field
+end instruction
+
+instruction BB1_RESET
+  call mediagx_scratchpad_enabled()
+  GX.BB1_POINTER = GX.BB1_BASE & gx_index_field
+end instruction
+
+instruction CPU_WRITE
+  bits(32) :: data
+  call mediagx_scratchpad_enabled()
+  data = eax
+  select case (ebx)
+  case (gx_l1_bb0_base)
+    GX.BB0_BASE = data[15:0] & gx_base_field
+  case (gx_l1_bb1_base)
+    GX.BB1_BASE = data[15:0] & gx_base_field
+  case (gx_l1_bb0_pointer)
+    GX.BB0_POINTER = data[15:0] & gx_index_field
+  case (gx_l1_bb1_pointer)
+    GX.BB1_POINTER = data[15:0] & gx_index_field
+  case (gx_pm_base)
+    GX.PM_BASE = data & gx_pm_base_field
+  case (gx_pm_mask)
+    GX.PM_MASK = data & gx_pm_mask_field
+  case default
+  end select
+end instruction
+
+instruction CPU_READ
+  call mediagx_scratchpad_enabled()
+  select case (ebx)
+  case (gx_l1_bb0_base)
+    eax = zext(GX.BB0_BASE, 32)
+  case (gx_l1_bb1_base)
+    eax = zext(GX.BB1_BASE, 32)
+  case (gx_l1_bb0_pointer)
+    eax = zext(GX.BB0_POINTER, 32)
+  case (gx_l1_bb1_pointer)
+    eax = zext(GX.BB1_POINTER, 32)
+  case (gx_pm_base)
+    eax = GX.PM_BASE
+  case (gx_pm_mask)
+    eax = GX.PM_MASK
+  case default
+    eax = 0
+  end select
+end instruction

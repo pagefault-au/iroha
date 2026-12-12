@@ -1,0 +1,455 @@
+integer, parameter :: knc_swizzle_lane(32) = [0, 1, 2, 3, 1, 0, 3, 2, 2, 3, 0, 1, 1, 2, 0, 3, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]
+integer, parameter :: knc_exponent_adjust(8) = [0, 4, 5, 8, 16, 24, 31, 32]
+
+function knc_swizzle(x) result(r)
+  use decode, only: mvex_sss, mvex_eh
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x))
+  integer :: i, s
+  r = x
+  if (mvex_eh == 0) then
+    do s = 1, 7
+      if (mvex_sss == s) then
+        do i = 0, lanes(x) - 1
+          r(i) = x(i - i % 4 + knc_swizzle_lane(4 * s + i % 4))
+        end do
+      end if
+    end do
+  end if
+end function
+
+function knc_repeat(x, n) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(width(x)) :: r(n)
+  integer :: i
+  do i = 0, n - 1
+    r(i) = x(i % lanes(x))
+  end do
+end function
+
+function knc_widened(x) result(r)
+  use decode, only: mvex_sss
+  bits(*), intent(in) :: x
+  bits(32) :: r(lanes(x))
+  if ((mvex_sss == 5) | (mvex_sss == 7)) then
+    r = sext(x, 32)
+  else
+    r = zext(x, 32)
+  end if
+end function
+
+function knc_i32(x, n) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(32) :: r(n)
+  if ((width(x) == 32) & (lanes(x) == n)) then
+    r = knc_swizzle(x)
+  else if (width(x) == 32) then
+    r = knc_repeat(x, n)
+  else
+    r = knc_repeat(knc_widened(x), n)
+  end if
+end function
+
+function knc_q64(x) result(r)
+  bits(*), intent(in) :: x
+  bits(64) :: r(8)
+  if (lanes(x) == 8) then
+    r = knc_swizzle(x)
+  else
+    r = knc_repeat(x, 8)
+  end if
+end function
+
+subroutine knc_f32(x, n, v, invalid)
+  use decode, only: mvex_sss
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(*), intent(out) :: v, invalid
+  bits(32) :: wide(lanes(x))
+  bits(1) :: snan(lanes(x))
+  bits(8) :: unused(lanes(x))
+  if ((width(x) == 32) & (lanes(x) == n)) then
+    v = knc_swizzle(x)
+    invalid = 0
+  else if (width(x) == 32) then
+    v = knc_repeat(x, n)
+    invalid = 0
+  else
+    if (mvex_sss == 3) then
+      wide = single_of_half(x)
+      snan = ieee_is_signalling(binary16, x)
+    else
+      call fp_from_int(binary32, knc_widened(x), 1, ieee_nearest, wide, unused)
+      snan = 0
+    end if
+    v = knc_repeat(wide, n)
+    invalid = knc_repeat(snan, n)
+  end if
+end subroutine
+
+subroutine knc_float_source(f, x, v, invalid)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: v, invalid
+  if (f == binary64) then
+    v = knc_q64(x)
+    invalid = 0
+  else
+    call knc_f32(x, 16, v, invalid)
+  end if
+end subroutine
+
+function knc_low_half(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x) / 2)
+  integer :: i
+  do i = 0, lanes(x) / 2 - 1
+    r(i) = x(i)
+  end do
+end function
+
+function knc_mode(rc) result(mode)
+  integer, intent(in) :: rc
+  integer :: mode
+  mode = ieee_nearest
+  if (rc == 1) mode = ieee_down
+  if (rc == 2) mode = ieee_up
+  if (rc == 3) mode = ieee_to_zero
+end function
+
+function knc_rounding() result(mode)
+  use decode, only: mvex_eh, mvex_sss, mod
+  integer :: mode, rc
+  rc = uint(mxcsr[14:13])
+  if ((mvex_eh == 1) & (mod == 3)) rc = mvex_sss % 4
+  mode = knc_mode(rc)
+end function
+
+function knc_immediate_rounding(control) result(mode)
+  bits(8), intent(in) :: control
+  integer :: mode
+  mode = knc_mode(uint(control[1:0]))
+end function
+
+function knc_quiet() result(q)
+  use decode, only: mvex_eh, mvex_sss, mod
+  bits(1) :: q
+  q = (mvex_eh == 1) & (mod == 3) & (mvex_sss >= 4)
+end function
+
+function knc_ftz() result(z)
+  bits(1) :: z
+  z = mxcsr[15:15]
+end function
+
+function knc_raised(e, denormal) result(x)
+  bits(*), intent(in) :: e, denormal
+  bits(8) :: x(lanes(e)), tiny(lanes(e)), inexact(lanes(e))
+  tiny = (e >> fp_tiny_after) & 1
+  inexact = ((e >> fp_inexact) | (tiny & zext(knc_ftz(), 8))) & 1
+  x = ((e >> fp_invalid) & 1) | (zext(denormal, 8) << 1) | (((e >> fp_divide_by_zero) & 1) << 2)
+  x = x | (((e >> fp_overflow) & 1) << 3) | ((tiny & inexact) << 4) | (inexact << 5)
+end function
+
+function knc_flushed(r, e) result(v)
+  bits(*), intent(in) :: r, e
+  bits(width(r)) :: v(lanes(r))
+  v = merge(ieee_signed_zero(r), r, (((e >> fp_tiny_after) & 1) != 0) & knc_ftz())
+end function
+
+subroutine knc_report(seen)
+  bits(8), intent(in) :: seen
+  if (~knc_quiet()) mxcsr[5:0] = mxcsr[5:0] | seen[5:0]
+end subroutine
+
+subroutine knc_report_half(x, seen)
+  use decode, only: mvex_sss
+  bits(*), intent(in) :: x
+  bits(8), intent(in) :: seen
+  if (width(x) == 16) then
+    if (mvex_sss == 3) call knc_report(seen)
+  end if
+end subroutine
+
+subroutine knc_deliver(f, a, b, r, e, invalid, to)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b, r, e, invalid
+  bits(*), intent(out) :: to
+  call knc_report(sse_seen(knc_raised(e, sse_denormal(f, a, b)) | zext(invalid, 8)))
+  to = knc_flushed(sse_nan(f, a, b, r, e), e)
+end subroutine
+
+function knc_fma_nan(f, x, y, z, r, e) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, y, z, r, e
+  bits(width(r)) :: v(lanes(r))
+  v = merge((r & 0) | sse_default_nan(f, width(r)), r, ((e >> fp_invalid) & 1) != 0)
+  v = merge(ieee_quieted(f, z), v, ieee_is_nan(f, z))
+  v = merge(ieee_quieted(f, y), v, ieee_is_nan(f, y))
+  v = merge(ieee_quieted(f, x), v, ieee_is_nan(f, x))
+end function
+
+subroutine knc_fused(f, x, y, z, negate, subtract, invalid, to)
+  integer, intent(in) :: f, negate, subtract
+  bits(*), intent(in) :: x, y, z, invalid
+  bits(*), intent(out) :: to
+  bits(width(x)) :: a(lanes(x)), c(lanes(x)), r(lanes(x))
+  bits(8) :: e(lanes(x))
+  a = sse_input(f, x)
+  c = sse_input(f, z)
+  if (negate == 1) a = ieee_negated(a)
+  if (subtract == 1) c = ieee_negated(c)
+  call fp_fma(f, a, sse_input(f, y), c, knc_rounding(), r, e)
+  call knc_report(sse_seen(knc_raised(e, fma_denormal(f, x, y, z)) | zext(invalid, 8)))
+  to = knc_flushed(knc_fma_nan(f, x, y, z, r, e), e)
+end subroutine
+
+subroutine knc_extreme(f, x, y, want, invalid, to)
+  integer, intent(in) :: f, want
+  bits(*), intent(in) :: x, y, invalid
+  bits(*), intent(out) :: to
+  bits(width(x)) :: a(lanes(x)), b(lanes(x)), v(lanes(x))
+  bits(1) :: less(lanes(x)), equal(lanes(x)), greater(lanes(x)), unordered(lanes(x)), na(lanes(x)), nb(lanes(x))
+  bits(8) :: e(lanes(x))
+  a = sse_input(f, x)
+  b = sse_input(f, y)
+  na = ieee_is_nan(f, x)
+  nb = ieee_is_nan(f, y)
+  if (want == 2) then
+    a = ieee_magnitude(a)
+    b = ieee_magnitude(b)
+  end if
+  call fp_compare(f, a, b, less, equal, greater, unordered, e)
+  if (want == 0) then
+    v = merge(a, b, less)
+    v = merge(a | b, v, equal & ieee_is_zero(f, a))
+  else
+    v = merge(a, b, greater | equal)
+    v = merge(a & b, v, equal & ieee_is_zero(f, a))
+  end if
+  v = merge(a, v, nb)
+  v = merge(b, v, na)
+  v = merge(a, v, na & nb)
+  call knc_report(sse_seen(zext(ieee_is_signalling(f, x) | ieee_is_signalling(f, y) | invalid, 8) | (zext(sse_denormal(f, x, y), 8) << 1)))
+  to = v
+end subroutine
+
+function knc_mantissa(f, x, control) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(8), intent(in) :: control
+  bits(width(x)) :: v(lanes(x)), a(lanes(x)), e(lanes(x)), fraction(lanes(x)), sign(lanes(x))
+  bits(1) :: odd(lanes(x)), high(lanes(x)), lower(lanes(x))
+  a = sse_input(f, x)
+  call ieee_normalized(f, a, e, fraction)
+  odd = ((e - bits(ieee_bias(f), width(x))) & 1) != 0
+  high = ((fraction >> (ieee_stored(f) - 1)) & 1) != 0
+  lower = (control[1:1] & ~control[0:0]) | (~control[1:1] & control[0:0] & odd) | (control[1:1] & control[0:0] & high)
+  sign = zext(ieee_sign(x) & ~control[2:2], width(x)) << (width(x) - 1)
+  v = sign | ((bits(ieee_bias(f), width(x)) - zext(lower, width(x))) << ieee_stored(f)) | fraction
+  v = merge(sign | ieee_magnitude(a), v, ieee_is_zero(f, a) | ieee_is_infinite(f, a))
+  v = merge((v & 0) | sse_default_nan(f, width(x)), v, ieee_sign(x) & control[3:3])
+  v = merge(ieee_quieted(f, x), v, ieee_is_nan(f, x))
+end function
+
+function knc_mantissa_flags(f, x, control) result(raised)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(8), intent(in) :: control
+  bits(8) :: raised(lanes(x))
+  bits(1) :: refused(lanes(x))
+  refused = ieee_sign(x) & control[3:3] & ~ieee_is_nan(f, x)
+  raised = zext(ieee_is_signalling(f, x) | refused, 8) | (zext(sse_denormal(f, x, x) & ~refused, 8) << 1)
+end function
+
+function knc_fixup(f, old, x, t) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: old, x, t
+  bits(width(x)) :: v(lanes(x)), a(lanes(x)), token(lanes(x)), kind(lanes(x))
+  a = sse_input(f, x)
+  kind = merge((a & 0) | 4, (a & 0) | 1, ~ieee_sign(a))
+  kind = merge((a & 0) | 5, kind, ieee_is_infinite(f, a) & ~ieee_sign(a))
+  kind = merge((a & 0) | 3, kind, ieee_is_zero(f, a) & ~ieee_sign(a))
+  kind = merge((a & 0) | 2, kind, ieee_is_zero(f, a) & ieee_sign(a))
+  kind = merge(a & 0, kind, ieee_is_infinite(f, a) & ieee_sign(a))
+  token = (t >> (kind * 3)) & 7
+  v = old
+  v = merge((a & 0) | ieee_infinity(f, width(x)) | ieee_sign_mask(width(x)), v, token == 1)
+  v = merge((a & 0) | ieee_sign_mask(width(x)), v, token == 2)
+  v = merge(a & 0, v, token == 3)
+  v = merge((a & 0) | ieee_infinity(f, width(x)), v, token == 4)
+  v = merge((a & 0) | sse_default_nan(f, width(x)), v, token == 5)
+  v = merge((a & 0) | ieee_greatest(f, width(x)), v, token == 6)
+  v = merge((a & 0) | ieee_greatest(f, width(x)) | ieee_sign_mask(width(x)), v, token == 7)
+  v = merge(ieee_quieted(f, x), v, ieee_is_nan(f, x))
+end function
+
+function knc_power_of_two(x) result(p)
+  bits(*), intent(in) :: x
+  bits(1) :: p(lanes(x))
+  p = ((x & 0x007FFFFF) == 0) & ((x & 0x7F800000) != 0) & ((x & 0x7F800000) != 0x7F800000)
+end function
+
+function knc_approximated(x, kind) result(v)
+  integer, intent(in) :: kind
+  bits(*), intent(in) :: x
+  bits(32) :: v(lanes(x)), a(lanes(x)), estimate(lanes(x)), exact(lanes(x)), biased(lanes(x))
+  bits(1) :: zero(lanes(x)), negative(lanes(x)), even(lanes(x))
+  bits(8) :: unused(lanes(x))
+  a = merge(ieee_signed_zero(x), x, ieee_is_subnormal(binary32, x))
+  zero = ieee_is_zero(binary32, a)
+  negative = ieee_sign(a) & ~zero & ~ieee_is_nan(binary32, a)
+  biased = (a >> 23) & 0xFF
+  even = (biased & 1) != 0
+  if (kind == 0) then
+    estimate = knc_reciprocal_estimate(a)
+    exact = (bits(254, 32) - biased) << 23
+    exact = merge(exact, exact & 0, biased ult 254)
+    v = merge(exact | ieee_signed_zero(a), estimate, knc_power_of_two(a))
+    v = merge(ieee_signed_zero(a), v, ieee_is_infinite(binary32, a))
+    v = merge(ieee_signed_zero(a) | ieee_infinity(binary32, 32), v, zero)
+  else if (kind == 1) then
+    estimate = knc_root_estimate(a)
+    exact = (bits(190, 32) - (biased >> 1)) << 23
+    v = merge(exact, estimate, knc_power_of_two(a) & even)
+    v = merge(a & 0, v, ieee_is_infinite(binary32, a))
+    v = merge(sse_default_nan(binary32, 32), v, negative)
+    v = merge(ieee_signed_zero(a) | ieee_infinity(binary32, 32), v, zero)
+  else
+    estimate = knc_log2_estimate(a)
+    call fp_from_int(binary32, biased - 127, 1, ieee_nearest, exact, unused)
+    v = merge(exact, estimate, knc_power_of_two(a) & ~ieee_sign(a))
+    v = merge(a, v, ieee_is_infinite(binary32, a) & ~ieee_sign(a))
+    v = merge(sse_default_nan(binary32, 32), v, negative)
+    v = merge(ieee_infinity(binary32, 32) | ieee_sign_mask(32), v, zero)
+  end if
+  v = merge(ieee_signed_zero(v), v, ieee_is_subnormal(binary32, v))
+  v = merge(ieee_quieted(binary32, x), v, ieee_is_nan(binary32, x))
+end function
+
+function knc_approximated_flags(x, kind) result(raised)
+  integer, intent(in) :: kind
+  bits(*), intent(in) :: x
+  bits(8) :: raised(lanes(x))
+  bits(32) :: a(lanes(x))
+  bits(1) :: zero(lanes(x)), negative(lanes(x))
+  a = merge(ieee_signed_zero(x), x, ieee_is_subnormal(binary32, x))
+  zero = ieee_is_zero(binary32, a)
+  negative = ieee_sign(a) & ~zero & ~ieee_is_nan(binary32, a)
+  raised = zext(ieee_is_signalling(binary32, x), 8) | (zext(zero, 8) << 2)
+  if (kind != 0) raised = raised | zext(negative, 8)
+end function
+
+function knc_half_of(x, mode) result(v)
+  integer, intent(in) :: mode
+  bits(*), intent(in) :: x
+  bits(16) :: v(lanes(x))
+  bits(8) :: e(lanes(x))
+  call fp_convert(binary32, binary16, sse_input(binary32, x), mode, v, e)
+  v = merge(convert_nan(binary32, binary16, x, 16), v, ieee_is_nan(binary32, x))
+end function
+
+function knc_half_flags(x, mode) result(raised)
+  integer, intent(in) :: mode
+  bits(*), intent(in) :: x
+  bits(8) :: raised(lanes(x)), e(lanes(x)), tiny(lanes(x)), inexact(lanes(x))
+  bits(16) :: v(lanes(x))
+  call fp_convert(binary32, binary16, sse_input(binary32, x), mode, v, e)
+  tiny = (e >> fp_tiny_after) & 1
+  inexact = (e >> fp_inexact) & 1
+  raised = ((e >> fp_invalid) & 1) | (zext(sse_denormal(binary32, x, x), 8) << 1) | (((e >> fp_overflow) & 1) << 3)
+  raised = raised | ((tiny & inexact) << 4) | (inexact << 5)
+end function
+
+function knc_integer_of(x, n, signed, mode) result(v)
+  integer, intent(in) :: n, signed, mode
+  bits(*), intent(in) :: x
+  bits(n) :: v(lanes(x)), r(lanes(x))
+  bits(8) :: e(lanes(x))
+  call fp_to_int(binary32, sse_input(binary32, x), n, bits(signed, 1), mode, r, e)
+  v = merge(knc_narrow_overflow(r), r, ((e >> fp_invalid) & 1) != 0)
+end function
+
+function knc_integer_flags(x, n, signed, mode) result(raised)
+  integer, intent(in) :: n, signed, mode
+  bits(*), intent(in) :: x
+  bits(8) :: raised(lanes(x)), e(lanes(x)), invalid(lanes(x))
+  bits(n) :: r(lanes(x))
+  call fp_to_int(binary32, sse_input(binary32, x), n, bits(signed, 1), mode, r, e)
+  invalid = (e >> fp_invalid) & 1
+  raised = invalid | ((((e >> fp_inexact) & 1) & ~invalid) << 5)
+end function
+
+function knc_narrowed(x, n, signed) result(v)
+  integer, intent(in) :: n, signed
+  bits(*), intent(in) :: x
+  bits(n) :: v(lanes(x)), r(lanes(x))
+  bits(1) :: fits(lanes(x))
+  r = trunc(x, n)
+  if (signed == 1) then
+    fits = sext(r, width(x)) == x
+  else
+    fits = zext(r, width(x)) == x
+  end if
+  v = merge(r, knc_narrow_overflow(r), fits)
+end function
+
+subroutine knc_store_f32(x, to, raised)
+  use decode, only: mvex_sss
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: to, raised
+  if (width(to) == 32) then
+    to = x
+    raised = 0
+  else if (mvex_sss == 3) then
+    raised = knc_half_flags(x, knc_mode(uint(mxcsr[14:13])))
+    to = knc_half_of(x, knc_mode(uint(mxcsr[14:13])))
+  else
+    raised = knc_integer_flags(x, width(to), mvex_sss % 2, knc_mode(uint(mxcsr[14:13])))
+    to = knc_integer_of(x, width(to), mvex_sss % 2, knc_mode(uint(mxcsr[14:13])))
+  end if
+end subroutine
+
+subroutine knc_store_i32(x, to)
+  use decode, only: mvex_sss
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: to
+  if (width(to) == 32) then
+    to = x
+  else
+    to = knc_narrowed(x, width(to), mvex_sss % 2)
+  end if
+end subroutine
+
+function knc_mask_result(hit) result(k)
+  use decode, only: aaa
+  bits(*), intent(in) :: hit
+  bits(16) :: k
+  integer :: i
+  k = 0
+  do i = 0, lanes(hit) - 1
+    k[i:i] = hit(i)
+  end do
+  if (aaa != 0) k = k & operand.aaa
+end function
+
+function knc_write_mask() result(k)
+  use decode, only: aaa
+  bits(16) :: k
+  k = 0xFFFF
+  if (aaa != 0) k = operand.aaa
+end function
+
+function knc_lowest(m) result(r)
+  bits(*), intent(in) :: m
+  bits(width(m)) :: r
+  r = m & (~m + 1)
+end function
+
+function knc_chosen(m) result(r)
+  bits(*), intent(in) :: m
+  bits(width(m)) :: r
+  r = (knc_gather_subset(m) & m) | knc_lowest(m)
+end function

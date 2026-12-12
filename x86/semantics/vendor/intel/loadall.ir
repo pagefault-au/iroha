@@ -127,3 +127,44 @@ instruction LOADALL
   reg0 = image[127:96]
   reg1 = zext(image[95:64], width(reg1))
 end instruction
+
+function storeall_cache(base, attributes, limit) result(cache)
+  bits(64), intent(in) :: base
+  bits(32), intent(in) :: attributes, limit
+  bits(48) :: cache
+  cache = cat(limit[15:0], attributes[7:0], base[23:0])
+end function
+
+instruction STOREALL
+  bits(816) :: image
+  image = storeall_unstated()
+  image[63:48] = cr0[15:0]
+  image[191:176] = tr
+  image[207:192] = cat(bits(0, 1), NT, IOPL, OF, DF, IF, TF, SF, ZF, bits(0, 1), AF, bits(0, 1), PF, bits(1, 1), CF)
+  image[223:208] = ip[15:0]
+  image[239:224] = ldtr
+  image[255:240] = ds
+  image[271:256] = ss
+  image[287:272] = cs
+  image[303:288] = es
+  image[319:304] = di
+  image[335:320] = si
+  image[351:336] = bp
+  image[367:352] = sp
+  image[383:368] = bx
+  image[399:384] = dx
+  image[415:400] = cx
+  image[431:416] = ax
+  image[479:432] = storeall_cache(ES.BASE, ES.ATTR, ES.LIMIT)
+  image[527:480] = storeall_cache(CS.BASE, CS.ATTR, CS.LIMIT)
+  image[575:528] = storeall_cache(SS.BASE, SS.ATTR, SS.LIMIT)
+  image[623:576] = storeall_cache(DS.BASE, DS.ATTR, DS.LIMIT)
+  image[647:624] = gdtr[39:16]
+  image[671:656] = gdtr[15:0]
+  image[719:672] = storeall_cache(LDTR.BASE, LDTR.ATTR, LDTR.LIMIT)
+  image[743:720] = idtr[39:16]
+  image[767:752] = idtr[15:0]
+  image[815:768] = storeall_cache(TR.BASE, TR.ATTR, TR.LIMIT)
+  LOADALL.IMAGE_286 = image
+  CPU.HALTED = 1
+end instruction

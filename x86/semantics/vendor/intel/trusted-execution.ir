@@ -1,0 +1,200 @@
+instruction ENCLS
+  bits(32) :: leaf
+  bits(64) :: first, second, third
+  bits(320) :: outcome
+  leaf = reg0
+  first = zext(reg1, 64)
+  second = zext(reg2, 64)
+  third = zext(reg3, 64)
+  if (SMM | ~CPUID.12.0.EAX[0]) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT & VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[15] & sgx_exiting(VMCS.ENCLS_EXITING_BITMAP, leaf)) then
+    call vm_exit(60, 0)
+  else if (~MSR.FEATURE_CONTROL[0] | ~MSR.FEATURE_CONTROL[18] | ~encls_supported(leaf) | ~cr0.PG | (~code64() & DS.EXPAND_DOWN)) then
+    fault (general_protection, code = 0)
+  else if (encls_misaligned(leaf, first, second, third)) then
+    fault (general_protection, code = 0)
+  else
+    outcome = encls_leaf(leaf, first, second, third)
+    call enclave_outcome(outcome)
+  end if
+end instruction
+
+instruction ENCLU
+  bits(32) :: leaf
+  bits(64) :: first, second, third
+  bits(320) :: outcome
+  leaf = reg0
+  first = zext(reg1, 64)
+  second = zext(reg2, 64)
+  third = zext(reg3, 64)
+  if (tracking_at(3) & MSR.U_CET.TRACKER & ~MSR.U_CET.SUPPRESS & ((leaf != 3) | cr0.TS | SMM | ~CPUID.12.0.EAX[0])) then
+    fault (control_protection, code = 3)
+  else if (SMM | ~CPUID.12.0.EAX[0]) then
+    fault (invalid_opcode)
+  else if (cr0.TS) then
+    fault (device_not_available)
+  else if (~MSR.FEATURE_CONTROL[0] | ~MSR.FEATURE_CONTROL[18] | ~enclu_supported(leaf) | ~cr0.PG | ~cr0.NE) then
+    fault (general_protection, code = 0)
+  else if ((SGX.ENCLAVE & ((leaf == 2) | (leaf == 3))) | (~SGX.ENCLAVE & (leaf != 2) & (leaf != 3))) then
+    fault (general_protection, code = 0)
+  else if (enclu_misaligned(leaf, first, second, third)) then
+    fault (general_protection, code = 0)
+  else
+    outcome = enclu_leaf(leaf, first, second, third)
+    call enclave_outcome(outcome)
+  end if
+end instruction
+
+instruction ENCLV
+  bits(32) :: leaf
+  bits(64) :: first, second, third
+  bits(320) :: outcome
+  leaf = reg0
+  first = zext(reg1, 64)
+  second = zext(reg2, 64)
+  third = zext(reg3, 64)
+  if (SMM | ~CPUID.12.0.EAX[5]) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT & ~(VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[28])) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT & sgx_exiting(VMCS.ENCLV_EXITING_BITMAP, leaf)) then
+    call vm_exit(70, 0)
+  else if (~MSR.FEATURE_CONTROL[0] | ~MSR.FEATURE_CONTROL[18] | (leaf ugt 2) | ~cr0.PG | (~code64() & DS.EXPAND_DOWN)) then
+    fault (general_protection, code = 0)
+  else if (enclv_misaligned(leaf, first, second, third)) then
+    fault (general_protection, code = 0)
+  else
+    outcome = enclv_leaf(leaf, first, second, third)
+    call enclave_outcome(outcome)
+  end if
+end instruction
+
+instruction GETSEC
+  bits(32) :: leaf
+  leaf = reg0
+  if (~cr4.SMXE) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT) then
+    call vm_exit(13, 0)
+  else if ((leaf ugt 8) | (leaf == 1) | ((leaf != 0) & ~SMX.CAPABILITIES[uint(leaf[3:0])])) then
+    fault (invalid_opcode)
+  else
+    select case (uint(leaf))
+    case (0)
+      if (reg1 == 0) then
+        reg0 = SMX.CAPABILITIES
+      else
+        reg0 = 0
+      end if
+    case (6)
+      reg0 = SMX.PARAMETER_EAX
+      reg1 = SMX.PARAMETER_EBX
+      reg2 = SMX.PARAMETER_ECX
+    case (7)
+      if (~cr0.PE | (CPL != 0) | VM) then
+        fault (general_protection, code = 0)
+      else if ((reg1 == 0) & SMX.SENTERFLAG & ~SMX.ACMODEFLAG & ~SMM & (~VMX.OPERATION | ~msr(0x9B)[0])) then
+        SMX.SMI_MASKED = 0
+      else
+        fault (general_protection, code = 0)
+      end if
+    case (2)
+      if (VMX.OPERATION | ~cr0.PE | cr0.CD | cr0.NW | ~cr0.NE | (CPL != 0) | VM | ~MSR.APIC_BASE[8] | ~SMX.CAPABILITIES[0] | SMX.ACMODEFLAG | SMM | msr(0x17A)[2] | SMX.IERR) then
+        fault (general_protection, code = 0)
+      else if (smx_leaf(leaf)) then
+        fault (general_protection, code = 0)
+      end if
+    case (3)
+      if (VMX.OPERATION | (code64() & ~canonical(reg8)) | ~cr0.PE | (CPL != 0) | VM | ~SMX.ACMODEFLAG | SMM | (reg3 != 0)) then
+        fault (general_protection, code = 0)
+      else if (smx_leaf(leaf)) then
+        fault (general_protection, code = 0)
+      end if
+    case (4)
+      if (VMX.OPERATION | ~cr0.PE | cr0.CD | cr0.NW | ~cr0.NE | (CPL != 0) | VM | ~MSR.APIC_BASE[8] | ~SMX.CAPABILITIES[0] | SMX.SENTERFLAG | SMX.ACMODEFLAG | SMM | ~SMX.TPM_PRESENT | (reg3 != (SMX.SENTER_EDX_MASK & reg3)) | ~MSR.FEATURE_CONTROL[0] | ~MSR.FEATURE_CONTROL[15] | ((MSR.FEATURE_CONTROL[14:8] & reg3[6:0]) != reg3[6:0])) then
+        fault (general_protection, code = 0)
+      else if (smx_leaf(leaf)) then
+        fault (general_protection, code = 0)
+      end if
+    case (5)
+      if (VMX.OPERATION | ~cr0.PE | (CPL != 0) | VM | ~MSR.APIC_BASE[8] | ~SMX.TPM_PRESENT | ~SMX.SENTERFLAG | SMX.ACMODEFLAG | SMM) then
+        fault (general_protection, code = 0)
+      else
+        call smx_signal(leaf)
+        MONITOR.ARMED = 0
+        SMX.PRIVATE_OPEN = 0
+        SMX.SENTERFLAG = 0
+        SMX.SMI_MASKED = 0
+        SMX.INIT_MASKED = 0
+        SMX.A20M_MASKED = 0
+        SMX.NMI_MASKED = 0
+      end if
+    case default
+      if (~cr0.PE | (CPL != 0) | VM | ~SMX.SENTERFLAG | SMX.ACMODEFLAG | SMM | VMX.OPERATION | ~MSR.APIC_BASE[8] | ~SMX.TPM_PRESENT) then
+        fault (general_protection, code = 0)
+      else
+        call smx_signal(leaf)
+      end if
+    end select
+  end if
+end instruction
+
+instruction SEAMCALL
+  if (~VMX.OPERATION | SMM | TDX.SEAM_ROOT | TDX.TD_GUEST) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT) then
+    call vm_exit(76, 0)
+  else if (~msr(0x1401)[11] | VMX.BLOCKED_BY_MOV_SS) then
+    fault (general_protection, code = 0)
+  else if (TDX.GLOBAL_TEE_DISABLE) then
+    call vm_fail_invalid()
+  else if (~seam_enter(src(0)[63])) then
+    call vm_fail_invalid()
+  end if
+end instruction
+
+instruction TDCALL
+  if (~TDX.TD_GUEST & ~VMX.NONROOT) then
+    fault (invalid_opcode)
+  else
+    call vm_exit(77, 0)
+  end if
+end instruction
+
+instruction SEAMOPS
+  bits(64) :: leaf
+  leaf = reg0
+  if (~TDX.SEAM_ROOT) then
+    fault (invalid_opcode)
+  else if ((leaf ugt 63) | ~TDX.SEAMOPS_LEAVES[uint(leaf[5:0])]) then
+    fault (general_protection, code = 0)
+  else if (leaf == 0) then
+    reg0 = TDX.SEAMOPS_LEAVES
+  else if (seamops_refused(leaf)) then
+    fault (general_protection, code = 0)
+  else if (seamops_leaf(leaf)) then
+    fault (general_protection, code = 0)
+  end if
+end instruction
+
+instruction SEAMRET
+  bits(64) :: link
+  if (~TDX.SEAM_ROOT) then
+    fault (invalid_opcode)
+  else
+    link = seam_return()
+    if (~TDX.SEAMRET_FAILED) then
+      if (TDX.LOADER_MODE) then
+        TLB.ALL_AT = TLB.CLOCK + 1
+        TLB.CLOCK = TLB.CLOCK + 1
+        VMX.CURRENT_VMCS = 0xFFFF_FFFF_FFFF_FFFF
+        TDX.LOADER_MODE = 0
+        TDX.SEAMLDR_MUTEX = 0
+      else
+        VMX.CURRENT_VMCS = link
+      end if
+      TDX.SEAM_ROOT = 0
+    end if
+  end if
+end instruction

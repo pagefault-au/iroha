@@ -1,0 +1,207 @@
+instruction INT
+  call deliver_event(imm0, 4, 0, 0, 0, 0)
+end instruction
+
+instruction INT3
+  call deliver_event(3, 6, 0, 0, 0, 0)
+end instruction
+
+instruction INTO
+  if (OF) call deliver_event(4, 6, 0, 0, 0, 0)
+end instruction
+
+instruction INT1
+  call deliver_event(1, 5, 0, 0, 0, 0)
+end instruction
+
+instruction IRET
+  call interrupt_return(16)
+  UMONITOR.ARMED = 0
+  call serialize()
+end instruction
+
+instruction IRETD
+  call interrupt_return(32)
+  UMONITOR.ARMED = 0
+  call serialize()
+end instruction
+
+instruction IRETQ
+  call interrupt_return(64)
+  UMONITOR.ARMED = 0
+  call serialize()
+end instruction
+
+instruction ERETS
+  bits(64) :: landing, code, image, pointer, stack, restored
+  bits(2)  :: current, level
+  landing = mem0(1)
+  code = mem0(2)
+  image = mem0(3)
+  pointer = mem0(4)
+  stack = mem0(5)
+  current = MSR.FRED_CONFIG.CSL
+  if (~canonical(landing) | ((code & 0xFFFF_FFFF_FFF8_FFFF) != zext(cs, 64))) fault (general_protection, code = 0)
+  if (((image & 0xFFFF_FFFF_FFC2_802A) != 2) | ((stack[31:0] & 0xFFF8_FFFF) != zext(ss, 32))) fault (general_protection, code = 0)
+  level = current
+  if (code[17:16] ult current) level = code[17:16]
+  if (cr4.CET & MSR.S_CET.SH_STK_EN) then
+    if (ssp[2:0] != 0) fault (control_protection, code = 2)
+    restored = linear(ssp, 8)
+    if ((linear(ssp + 16, 8) != code) | (linear(ssp + 8, 8) != landing) | (restored[1:0] != 0)) fault (control_protection, code = 2)
+    if (linear_adjusted(restored) != restored) fault (general_protection, code = 0)
+    if ((level ult current) & (MSR.FRED_SSP(uint(current)) != ssp)) fault (control_protection, code = 2)
+    ssp = restored
+  end if
+  reg3 = reg3 + 48
+  reg1 = landing
+  reg4 = image
+  reg2 = pointer
+  MSR.FRED_CONFIG.CSL = level
+  if (cr4.CET & MSR.S_CET.ENDBR_EN & ~MSR.S_CET.SUPPRESS & code[18]) MSR.S_CET.TRACKER = 1
+  SHADOW.STI = stack[16] & image[9] & ~SHADOW.STI
+  if (stack[17] & image[8]) PENDING_DB.SINGLE_STEP = 1
+  call unblock_nmis(stack[18])
+end instruction
+
+instruction ERETU
+  bits(64) :: landing, code, image, pointer, stack, address, d, place, stack_d, kernel, user
+  bits(16) :: selector, outer
+  bits(1)  :: null, wide, standard, compatible
+  landing = mem0(1)
+  code = mem0(2)
+  image = mem0(3)
+  pointer = mem0(4)
+  stack = mem0(5)
+  kernel = reg6
+  user = reg5
+  if (CS.ATTR[13] == 0) fault (invalid_opcode)
+  if (((code & 0xFFFF_FFFF_FFFF_0003) != 3) | ((image & 0xFFFF_FFFF_FFC2_B02A) != 2)) fault (general_protection, code = 0)
+  if ((stack[31:0] & 0xFFF8_0003) != 3) fault (general_protection, code = 0)
+  selector = code[15:0]
+  outer = stack[15:0]
+  standard = (selector == (MSR.STAR[63:48] + 16)) & (outer == (MSR.STAR[63:48] + 8))
+  compatible = (selector == MSR.STAR[63:48]) & (outer == (MSR.STAR[63:48] + 8))
+  wide = standard
+  address = 0
+  d = 0
+  place = 0
+  stack_d = 0
+  null = 0
+  if (~standard & ~compatible) then
+    call far_return_values(selector, address, d)
+    wide = d[53]
+    call return_stack_values(outer, 3, wide, place, stack_d, null)
+  end if
+  if (wide) then
+    if (~canonical(landing)) fault (general_protection, code = 0)
+  else
+    landing = zext(landing[31:0], 64)
+    pointer = zext(pointer[31:0], 64)
+    if (~standard & ~compatible & (landing ugt zext(descriptor_limit(d), 64))) fault (general_protection, code = 0)
+  end if
+  if (cr4.CET & MSR.U_CET.SH_STK_EN & ~wide & (MSR.PL3_SSP[63:32] != 0)) fault (general_protection, code = 0)
+  if (cr4.CET & MSR.S_CET.SH_STK_EN) then
+    if (MSR.PL0_SSP != ssp) fault (control_protection, code = 2)
+  end if
+  reg7 = reg7 + 48
+  reg3 = landing
+  reg8 = image
+  reg4 = pointer
+  reg1 = selector
+  reg2 = outer
+  if (standard | compatible) then
+    call flat_code_segment(3, standard)
+    call flat_stack_segment(3)
+  else
+    call descriptor_accessed(address, d)
+    CS.BASE = descriptor_base(d)
+    CS.LIMIT = descriptor_limit(d)
+    CS.ATTR = descriptor_attributes(d) | 1
+    if (~null) then
+      call descriptor_accessed(place, stack_d)
+      call write_segment(2, descriptor_base(stack_d), descriptor_limit(stack_d), descriptor_attributes(stack_d) | 1, 1, 0)
+    end if
+    CPL = 3
+  end if
+  reg5 = kernel
+  reg6 = user
+  if (cr4.CET & MSR.U_CET.SH_STK_EN) ssp = MSR.PL3_SSP
+  if (stack[17] & image[8]) PENDING_DB.SINGLE_STEP = 1
+  call unblock_nmis(stack[18])
+  MONITOR.ARMED = 0
+end instruction
+
+instruction UIRET
+  bits(64) :: landing, image, pointer
+  landing = mem0(0)
+  image = mem0(1)
+  pointer = mem0(2)
+  if (~canonical(landing)) fault (general_protection, code = 0)
+  if (shadow_stack_enabled()) then
+    if (linear(ssp, 8) != landing) fault (control_protection, code = 2)
+    ssp = ssp + 8
+  end if
+  reg0 = trunc(landing, width(reg0))
+  reg2 = trunc(pointer, width(reg2))
+  CF = image[0]
+  PF = image[2]
+  AF = image[4]
+  ZF = image[6]
+  SF = image[7]
+  TF = image[8]
+  DF = image[10]
+  OF = image[11]
+  NT = image[14]
+  RF = image[16]
+  AC = image[18]
+  ID = image[21]
+  if (feature(uiret_uif)) then
+    uif = image[1]
+  else
+    uif = 1
+  end if
+  MONITOR.ARMED = 0
+end instruction
+
+instruction UD0, UD1, UD2, UDB
+  fault (invalid_opcode)
+end instruction
+
+instruction CLUI
+  dst(0) = 0
+end instruction
+
+instruction STUI
+  dst(0) = 1
+end instruction
+
+instruction TESTUI
+  CF = src(0)
+  PF = 0
+  AF = 0
+  ZF = 0
+  SF = 0
+  OF = 0
+end instruction
+
+instruction SENDUIPI
+  bits(128) :: entry, upid
+  bits(64) :: table, place
+  bits(1) :: notify, x2apic
+  if (src(0) ugt zext(MSR.UINTR_MISC[31:0], 64)) fault (general_protection, code = 0)
+  table = (MSR.UINTR_TT & ~bits(0xF, 64)) + (src(0) << 4)
+  if (~canonical(table)) fault (general_protection, code = 0)
+  entry = linear(table, 16)
+  if (~entry[0] | entry[7:1] != 0 | entry[15:14] != 0 | entry[63:16] != 0 | entry[69:64] != 0) fault (general_protection, code = 0)
+  place = entry[127:64]
+  if (~canonical(place)) fault (general_protection, code = 0)
+  upid = linear(place, 16)
+  if (upid[15:2] != 0 | upid[31:24] != 0) fault (general_protection, code = 0)
+  upid = upid | (bits(1, 128) << (64 + uint(entry[13:8])))
+  notify = ~upid[1] & ~upid[0]
+  upid[0] = upid[0] | notify
+  x2apic = MSR.APIC_BASE[10]
+  linear(place, 16) = upid
+  if (notify) call send_ipi(upid[23:16], merge(upid[63:32], zext(upid[47:40], 32), x2apic), x2apic)
+end instruction

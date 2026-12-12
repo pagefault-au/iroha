@@ -1,0 +1,747 @@
+instruction LDR_I forms LDR_i_A1_off
+  use decode, only: imm12
+  call load_offset(read_core(operand.Rn, operand.Rn%number, 1, 0), bits(imm12, 32), imm0, 4, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDR_I forms LDR_i_A1_pre
+  use decode, only: imm12
+  call load_back(operand.Rn, operand.Rn%number, bits(imm12, 32), imm0, 1, 4, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDR_I forms LDR_i_A1_post, LDR_i_T4_post
+  call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 4, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDR_I forms LDR_i_T1
+  use decode, only: imm5
+  call load_offset(operand.Rn, bits(imm5 * 4, 32), 1, 4, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDR_I forms LDR_i_T2
+  use decode, only: imm8
+  call load_offset(reg1, bits(imm8 * 4, 32), 1, 4, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDR_I forms LDR_i_T3
+  use decode, only: imm12
+  call load_offset(operand.Rn, bits(imm12, 32), 1, 4, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDR_I forms LDR_i_T4_off
+  use decode, only: imm8
+  call load_offset(operand.Rn, bits(imm8, 32), 0, 4, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDR_I forms LDR_i_T4_pre
+  use decode, only: imm8
+  call load_back(operand.Rn, operand.Rn%number, bits(imm8, 32), imm0, 1, 4, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction STR_I forms STR_i_A1_off
+  use decode, only: imm12
+  call store_offset(read_core(operand.Rn, operand.Rn%number, 1, 0), bits(imm12, 32), imm0, 4, read_core(operand.Rt, operand.Rt%number, 1, 0))
+end instruction
+
+instruction STR_I forms STR_i_A1_pre
+  use decode, only: imm12
+  call store_back(operand.Rn, bits(imm12, 32), imm0, 1, 4, read_core(operand.Rt, operand.Rt%number, 1, 0), operand.Rn)
+end instruction
+
+instruction STR_I forms STR_i_A1_post
+  call store_back(operand.Rn, zext(imm1, 32), imm0, 0, 4, read_core(operand.Rt, operand.Rt%number, 1, 0), operand.Rn)
+end instruction
+
+instruction STR_I forms STR_i_T4_post
+  call store_back(operand.Rn, zext(imm1, 32), imm0, 0, 4, operand.Rt, operand.Rn)
+end instruction
+
+instruction STR_I forms STR_i_T1
+  use decode, only: imm5
+  call store_offset(operand.Rn, bits(imm5 * 4, 32), 1, 4, operand.Rt)
+end instruction
+
+instruction STR_I forms STR_i_T2
+  use decode, only: imm8
+  call store_offset(reg1, bits(imm8 * 4, 32), 1, 4, operand.Rt)
+end instruction
+
+instruction STR_I forms STR_i_T3
+  use decode, only: imm12
+  call store_offset(operand.Rn, bits(imm12, 32), 1, 4, operand.Rt)
+end instruction
+
+instruction STR_I forms STR_i_T4_off
+  use decode, only: imm8
+  call store_offset(operand.Rn, bits(imm8, 32), 0, 4, operand.Rt)
+end instruction
+
+instruction STR_I forms STR_i_T4_pre
+  use decode, only: imm8
+  call store_back(operand.Rn, bits(imm8, 32), imm0, 1, 4, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRB_I forms LDRB_i_A1_off
+  use decode, only: imm12
+  call load_offset(operand.Rn, bits(imm12, 32), imm0, 1, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRB_I forms LDRB_i_A1_pre
+  use decode, only: imm12
+  call load_back(operand.Rn, operand.Rn%number, bits(imm12, 32), imm0, 1, 1, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRB_I forms LDRB_i_A1_post, LDRB_i_T3_post
+  call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 1, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRB_I forms LDRB_i_T1
+  use decode, only: imm5
+  call load_offset(operand.Rn, bits(imm5, 32), 1, 1, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRB_I forms LDRB_i_T2
+  use decode, only: imm12
+  call load_offset(operand.Rn, bits(imm12, 32), 1, 1, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRB_I forms LDRB_i_T3_off
+  use decode, only: imm8
+  call load_offset(operand.Rn, bits(imm8, 32), 0, 1, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRB_I forms LDRB_i_T3_pre
+  use decode, only: imm8
+  call load_back(operand.Rn, operand.Rn%number, bits(imm8, 32), imm0, 1, 1, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRB_I forms STRB_i_A1_off
+  use decode, only: imm12
+  call store_offset(read_core(operand.Rn, operand.Rn%number, 1, 0), bits(imm12, 32), imm0, 1, operand.Rt)
+end instruction
+
+instruction STRB_I forms STRB_i_A1_pre
+  use decode, only: imm12
+  call store_back(operand.Rn, bits(imm12, 32), imm0, 1, 1, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRB_I forms STRB_i_A1_post, STRB_i_T3_post
+  call store_back(operand.Rn, zext(imm1, 32), imm0, 0, 1, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRB_I forms STRB_i_T1
+  use decode, only: imm5
+  call store_offset(operand.Rn, bits(imm5, 32), 1, 1, operand.Rt)
+end instruction
+
+instruction STRB_I forms STRB_i_T2
+  use decode, only: imm12
+  call store_offset(operand.Rn, bits(imm12, 32), 1, 1, operand.Rt)
+end instruction
+
+instruction STRB_I forms STRB_i_T3_offn
+  use decode, only: imm8
+  call store_offset(operand.Rn, bits(imm8, 32), 0, 1, operand.Rt)
+end instruction
+
+instruction STRB_I forms STRB_i_T3_pre
+  use decode, only: imm8
+  call store_back(operand.Rn, bits(imm8, 32), imm0, 1, 1, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRH_I forms LDRH_i_A1_off
+  use decode, only: imm4H, imm4L
+  call load_offset(operand.Rn, bits(imm4H * 16 + imm4L, 32), imm0, 2, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRH_I forms LDRH_i_A1_pre
+  use decode, only: imm4H, imm4L
+  call load_back(operand.Rn, operand.Rn%number, bits(imm4H * 16 + imm4L, 32), imm0, 1, 2, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRH_I forms LDRH_i_A1_post, LDRH_i_T3_post
+  call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 2, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRH_I forms LDRH_i_T1
+  use decode, only: imm5
+  call load_offset(operand.Rn, bits(imm5 * 2, 32), 1, 2, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRH_I forms LDRH_i_T2
+  use decode, only: imm12
+  call load_offset(operand.Rn, bits(imm12, 32), 1, 2, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRH_I forms LDRH_i_T3_off
+  use decode, only: imm8
+  call load_offset(operand.Rn, bits(imm8, 32), 0, 2, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRH_I forms LDRH_i_T3_pre
+  use decode, only: imm8
+  call load_back(operand.Rn, operand.Rn%number, bits(imm8, 32), imm0, 1, 2, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRH_I forms STRH_i_A1_off
+  use decode, only: imm4H, imm4L
+  call store_offset(read_core(operand.Rn, operand.Rn%number, 1, 0), bits(imm4H * 16 + imm4L, 32), imm0, 2, operand.Rt)
+end instruction
+
+instruction STRH_I forms STRH_i_A1_pre
+  use decode, only: imm4H, imm4L
+  call store_back(operand.Rn, bits(imm4H * 16 + imm4L, 32), imm0, 1, 2, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRH_I forms STRH_i_A1_post, STRH_i_T3_post
+  call store_back(operand.Rn, zext(imm1, 32), imm0, 0, 2, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRH_I forms STRH_i_T1
+  use decode, only: imm5
+  call store_offset(operand.Rn, bits(imm5 * 2, 32), 1, 2, operand.Rt)
+end instruction
+
+instruction STRH_I forms STRH_i_T2
+  use decode, only: imm12
+  call store_offset(operand.Rn, bits(imm12, 32), 1, 2, operand.Rt)
+end instruction
+
+instruction STRH_I forms STRH_i_T3_offn
+  use decode, only: imm8
+  call store_offset(operand.Rn, bits(imm8, 32), 0, 2, operand.Rt)
+end instruction
+
+instruction STRH_I forms STRH_i_T3_pre
+  use decode, only: imm8
+  call store_back(operand.Rn, bits(imm8, 32), imm0, 1, 2, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSB_I forms LDRSB_i_A1_off
+  use decode, only: imm4H, imm4L
+  call load_offset(operand.Rn, bits(imm4H * 16 + imm4L, 32), imm0, 1, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSB_I forms LDRSB_i_A1_pre
+  use decode, only: imm4H, imm4L
+  call load_back(operand.Rn, operand.Rn%number, bits(imm4H * 16 + imm4L, 32), imm0, 1, 1, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSB_I forms LDRSB_i_A1_post, LDRSB_i_T2_post
+  call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 1, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSB_I forms LDRSB_i_T1
+  use decode, only: imm12
+  call load_offset(operand.Rn, bits(imm12, 32), 1, 1, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSB_I forms LDRSB_i_T2_off
+  use decode, only: imm8
+  call load_offset(operand.Rn, bits(imm8, 32), 0, 1, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSB_I forms LDRSB_i_T2_pre
+  use decode, only: imm8
+  call load_back(operand.Rn, operand.Rn%number, bits(imm8, 32), imm0, 1, 1, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSH_I forms LDRSH_i_A1_off
+  use decode, only: imm4H, imm4L
+  call load_offset(operand.Rn, bits(imm4H * 16 + imm4L, 32), imm0, 2, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSH_I forms LDRSH_i_A1_pre
+  use decode, only: imm4H, imm4L
+  call load_back(operand.Rn, operand.Rn%number, bits(imm4H * 16 + imm4L, 32), imm0, 1, 2, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSH_I forms LDRSH_i_A1_post, LDRSH_i_T2_post
+  call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 2, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSH_I forms LDRSH_i_T1
+  use decode, only: imm12
+  call load_offset(operand.Rn, bits(imm12, 32), 1, 2, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSH_I forms LDRSH_i_T2_off
+  use decode, only: imm8
+  call load_offset(operand.Rn, bits(imm8, 32), 0, 2, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSH_I forms LDRSH_i_T2_pre
+  use decode, only: imm8
+  call load_back(operand.Rn, operand.Rn%number, bits(imm8, 32), imm0, 1, 2, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDR_L forms LDR_l_A1
+  use decode, only: imm12
+  call load_offset(word_aligned(pc_value(reg1, 1, 0)), bits(imm12, 32), imm0, 4, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDR_L forms LDR_l_T1
+  use decode, only: imm8
+  call load_offset(word_aligned(pc_value(reg1, 0, 1)), bits(imm8 * 4, 32), 1, 4, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDR_L forms LDR_l_T2
+  use decode, only: imm12
+  call load_offset(word_aligned(pc_value(reg1, 0, 0)), bits(imm12, 32), imm0, 4, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRB_L
+  use decode, only: space, imm12
+  call load_offset(word_aligned(pc_value(reg1, space == a32, 0)), bits(imm12, 32), imm0, 1, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRH_L forms LDRH_l_A1
+  use decode, only: imm4H, imm4L
+  call load_offset(word_aligned(pc_value(reg1, 1, 0)), bits(imm4H * 16 + imm4L, 32), imm0, 2, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRH_L forms LDRH_l_T1
+  use decode, only: imm12
+  call load_offset(word_aligned(pc_value(reg1, 0, 0)), bits(imm12, 32), imm0, 2, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSB_L forms LDRSB_l_A1
+  use decode, only: imm4H, imm4L
+  call load_offset(word_aligned(pc_value(reg1, 1, 0)), bits(imm4H * 16 + imm4L, 32), imm0, 1, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSB_L forms LDRSB_l_T1
+  use decode, only: imm12
+  call load_offset(word_aligned(pc_value(reg1, 0, 0)), bits(imm12, 32), imm0, 1, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSH_L forms LDRSH_l_A1
+  use decode, only: imm4H, imm4L
+  call load_offset(word_aligned(pc_value(reg1, 1, 0)), bits(imm4H * 16 + imm4L, 32), imm0, 2, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSH_L forms LDRSH_l_T1
+  use decode, only: imm12
+  call load_offset(word_aligned(pc_value(reg1, 0, 0)), bits(imm12, 32), imm0, 2, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDR_R forms LDR_r_A1_off
+  use decode, only: imm5
+  call load_offset(read_core(operand.Rn, operand.Rn%number, 1, 0), shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 4, 0,
+                   operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDR_R forms LDR_r_A1_pre
+  use decode, only: imm5
+  call load_back(operand.Rn, operand.Rn%number, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 1, 4, 0,
+                 operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDR_R forms LDR_r_A1_post
+  use decode, only: imm5
+  call load_back(operand.Rn, operand.Rn%number, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 4, 0,
+                 operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDR_R forms LDR_r_T1
+  call load_offset(operand.Rn, operand.Rm, 1, 4, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDR_R forms LDR_r_T2
+  call load_offset(operand.Rn, operand.Rm << zext(imm0, 32), 1, 4, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction STR_R forms STR_r_A1_off
+  use decode, only: imm5
+  call store_offset(read_core(operand.Rn, operand.Rn%number, 1, 0), shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 4,
+                    read_core(operand.Rt, operand.Rt%number, 1, 0))
+end instruction
+
+instruction STR_R forms STR_r_A1_pre
+  use decode, only: imm5
+  call store_back(operand.Rn, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 1, 4,
+                  read_core(operand.Rt, operand.Rt%number, 1, 0), operand.Rn)
+end instruction
+
+instruction STR_R forms STR_r_A1_post
+  use decode, only: imm5
+  call store_back(operand.Rn, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 4,
+                  read_core(operand.Rt, operand.Rt%number, 1, 0), operand.Rn)
+end instruction
+
+instruction STR_R forms STR_r_T1
+  call store_offset(operand.Rn, operand.Rm, 1, 4, operand.Rt)
+end instruction
+
+instruction STR_R forms STR_r_T2
+  call store_offset(operand.Rn, operand.Rm << zext(imm0, 32), 1, 4, operand.Rt)
+end instruction
+
+instruction LDRB_R forms LDRB_r_A1_off
+  use decode, only: imm5
+  call load_offset(read_core(operand.Rn, operand.Rn%number, 1, 0), shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 1, 0,
+                   operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRB_R forms LDRB_r_A1_pre
+  use decode, only: imm5
+  call load_back(operand.Rn, operand.Rn%number, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 1, 1, 0,
+                 operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRB_R forms LDRB_r_A1_post
+  use decode, only: imm5
+  call load_back(operand.Rn, operand.Rn%number, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 1, 0,
+                 operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRB_R forms LDRB_r_T1
+  call load_offset(operand.Rn, operand.Rm, 1, 1, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRB_R forms LDRB_r_T2
+  call load_offset(operand.Rn, operand.Rm << zext(imm0, 32), 1, 1, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction STRB_R forms STRB_r_A1_off
+  use decode, only: imm5
+  call store_offset(read_core(operand.Rn, operand.Rn%number, 1, 0), shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 1,
+                    operand.Rt)
+end instruction
+
+instruction STRB_R forms STRB_r_A1_pre
+  use decode, only: imm5
+  call store_back(operand.Rn, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 1, 1, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRB_R forms STRB_r_A1_post
+  use decode, only: imm5
+  call store_back(operand.Rn, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 1, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRB_R forms STRB_r_T1
+  call store_offset(operand.Rn, operand.Rm, 1, 1, operand.Rt)
+end instruction
+
+instruction STRB_R forms STRB_r_T2
+  call store_offset(operand.Rn, operand.Rm << zext(imm0, 32), 1, 1, operand.Rt)
+end instruction
+
+instruction LDRH_R forms LDRH_r_A1_off
+  call load_offset(operand.Rn, operand.Rm, imm0, 2, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRH_R forms LDRH_r_A1_pre
+  call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 1, 2, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRH_R forms LDRH_r_A1_post
+  call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 0, 2, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRH_R forms LDRH_r_T1
+  call load_offset(operand.Rn, operand.Rm, 1, 2, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRH_R forms LDRH_r_T2
+  call load_offset(operand.Rn, operand.Rm << zext(imm0, 32), 1, 2, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSB_R forms LDRSB_r_A1_off
+  call load_offset(operand.Rn, operand.Rm, imm0, 1, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSB_R forms LDRSB_r_A1_pre
+  call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 1, 1, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSB_R forms LDRSB_r_A1_post
+  call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 0, 1, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSB_R forms LDRSB_r_T1
+  call load_offset(operand.Rn, operand.Rm, 1, 1, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSB_R forms LDRSB_r_T2
+  call load_offset(operand.Rn, operand.Rm << zext(imm0, 32), 1, 1, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSH_R forms LDRSH_r_A1_off
+  call load_offset(operand.Rn, operand.Rm, imm0, 2, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSH_R forms LDRSH_r_A1_pre
+  call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 1, 2, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSH_R forms LDRSH_r_A1_post
+  call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 0, 2, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSH_R forms LDRSH_r_T1
+  call load_offset(operand.Rn, operand.Rm, 1, 2, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSH_R forms LDRSH_r_T2
+  call load_offset(operand.Rn, operand.Rm << zext(imm0, 32), 1, 2, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction STRH_R forms STRH_r_A1_off
+  call store_offset(read_core(operand.Rn, operand.Rn%number, 1, 0), operand.Rm, imm0, 2, operand.Rt)
+end instruction
+
+instruction STRH_R forms STRH_r_A1_pre
+  call store_back(operand.Rn, operand.Rm, imm0, 1, 2, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRH_R forms STRH_r_A1_post
+  call store_back(operand.Rn, operand.Rm, imm0, 0, 2, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRH_R forms STRH_r_T1
+  call store_offset(operand.Rn, operand.Rm, 1, 2, operand.Rt)
+end instruction
+
+instruction STRH_R forms STRH_r_T2
+  call store_offset(operand.Rn, operand.Rm << zext(imm0, 32), 1, 2, operand.Rt)
+end instruction
+
+instruction LDRT forms LDRT_A1
+  call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 4, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRT forms LDRT_A2
+  use decode, only: imm5
+  call load_back(operand.Rn, operand.Rn%number, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 4, 0,
+                 operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRT forms LDRT_T1
+  use decode, only: imm8
+  call load_offset(operand.Rn, bits(imm8, 32), 1, 4, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRBT forms LDRBT_A1
+  call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 1, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRBT forms LDRBT_A2
+  use decode, only: imm5
+  call load_back(operand.Rn, operand.Rn%number, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 1, 0,
+                 operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRBT forms LDRBT_T1
+  use decode, only: imm8
+  call load_offset(operand.Rn, bits(imm8, 32), 1, 1, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction STRT forms STRT_A1
+  call store_back(operand.Rn, zext(imm1, 32), imm0, 0, 4, read_core(operand.Rt, operand.Rt%number, 1, 0), operand.Rn)
+end instruction
+
+instruction STRT forms STRT_A2
+  use decode, only: imm5
+  call store_back(operand.Rn, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 4,
+                  read_core(operand.Rt, operand.Rt%number, 1, 0), operand.Rn)
+end instruction
+
+instruction STRT forms STRT_T1
+  use decode, only: imm8
+  call store_offset(operand.Rn, bits(imm8, 32), 1, 4, operand.Rt)
+end instruction
+
+instruction STRBT forms STRBT_A1
+  call store_back(operand.Rn, zext(imm1, 32), imm0, 0, 1, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRBT forms STRBT_A2
+  use decode, only: imm5
+  call store_back(operand.Rn, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 1, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRBT forms STRBT_T1
+  use decode, only: imm8
+  call store_offset(operand.Rn, bits(imm8, 32), 1, 1, operand.Rt)
+end instruction
+
+instruction LDRHT forms LDRHT_A1
+  call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 2, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRHT forms LDRHT_A2
+  call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 0, 2, 0, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRHT forms LDRHT_T1
+  use decode, only: imm8
+  call load_offset(operand.Rn, bits(imm8, 32), 1, 2, 0, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSBT forms LDRSBT_A1
+  call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 1, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSBT forms LDRSBT_A2
+  call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 0, 1, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSBT forms LDRSBT_T1
+  use decode, only: imm8
+  call load_offset(operand.Rn, bits(imm8, 32), 1, 1, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction LDRSHT forms LDRSHT_A1
+  call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 2, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSHT forms LDRSHT_A2
+  call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 0, 2, 1, operand.Rt%number, operand.Rt, operand.Rn)
+end instruction
+
+instruction LDRSHT forms LDRSHT_T1
+  use decode, only: imm8
+  call load_offset(operand.Rn, bits(imm8, 32), 1, 2, 1, operand.Rt%number, operand.Rt)
+end instruction
+
+instruction STRHT forms STRHT_A1
+  call store_back(operand.Rn, zext(imm1, 32), imm0, 0, 2, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRHT forms STRHT_A2
+  call store_back(operand.Rn, operand.Rm, imm0, 0, 2, operand.Rt, operand.Rn)
+end instruction
+
+instruction STRHT forms STRHT_T1
+  use decode, only: imm8
+  call store_offset(operand.Rn, bits(imm8, 32), 1, 2, operand.Rt)
+end instruction
+
+instruction LDRD_I forms LDRD_i_A1_off
+  use decode, only: imm4H, imm4L
+  call load_dual(offset_address(operand.Rn, bits(imm4H * 16 + imm4L, 32), imm0), operand.Rt, r(operand.Rt%number + 1))
+end instruction
+
+instruction LDRD_I forms LDRD_i_A1_pre
+  use decode, only: imm4H, imm4L
+  bits(32) :: moved
+  moved = offset_address(operand.Rn, bits(imm4H * 16 + imm4L, 32), imm0)
+  call load_dual(moved, operand.Rt, r(operand.Rt%number + 1))
+  operand.Rn = moved
+end instruction
+
+instruction LDRD_I forms LDRD_i_A1_post
+  bits(32) :: base
+  base = operand.Rn
+  call load_dual(base, operand.Rt, r(operand.Rt%number + 1))
+  operand.Rn = offset_address(base, zext(imm1, 32), imm0)
+end instruction
+
+instruction LDRD_I forms LDRD_i_T1_off
+  use decode, only: imm8
+  call load_dual(offset_address(operand.Rn, bits(imm8 * 4, 32), imm0), operand.Rt, reg1)
+end instruction
+
+instruction LDRD_I forms LDRD_i_T1_pre
+  use decode, only: imm8
+  bits(32) :: moved
+  moved = offset_address(operand.Rn, bits(imm8 * 4, 32), imm0)
+  call load_dual(moved, operand.Rt, reg1)
+  operand.Rn = moved
+end instruction
+
+instruction LDRD_I forms LDRD_i_T1_post
+  bits(32) :: base
+  base = operand.Rn
+  call load_dual(base, operand.Rt, reg1)
+  operand.Rn = offset_address(base, zext(imm1, 32), imm0)
+end instruction
+
+instruction LDRD_R forms LDRD_r_A1_off
+  call load_dual(offset_address(operand.Rn, operand.Rm, imm0), operand.Rt, r(operand.Rt%number + 1))
+end instruction
+
+instruction LDRD_R forms LDRD_r_A1_pre
+  bits(32) :: moved
+  moved = offset_address(operand.Rn, operand.Rm, imm0)
+  call load_dual(moved, operand.Rt, r(operand.Rt%number + 1))
+  operand.Rn = moved
+end instruction
+
+instruction LDRD_R forms LDRD_r_A1_post
+  bits(32) :: base, moved
+  base = operand.Rn
+  moved = offset_address(base, operand.Rm, imm0)
+  call load_dual(base, operand.Rt, r(operand.Rt%number + 1))
+  operand.Rn = moved
+end instruction
+
+instruction LDRD_L forms LDRD_l_A1
+  use decode, only: imm4H, imm4L
+  call load_dual(offset_address(word_aligned(pc_value(reg1, 1, 0)), bits(imm4H * 16 + imm4L, 32), imm0), operand.Rt,
+                 r(operand.Rt%number + 1))
+end instruction
+
+instruction LDRD_L forms LDRD_l_T1
+  use decode, only: imm8
+  call load_dual(offset_address(word_aligned(pc_value(reg2, 0, 0)), bits(imm8 * 4, 32), imm0), operand.Rt, reg1)
+end instruction
+
+instruction STRD_I forms STRD_i_A1_off
+  use decode, only: imm4H, imm4L
+  call store_dual(offset_address(read_core(operand.Rn, operand.Rn%number, 1, 0), bits(imm4H * 16 + imm4L, 32), imm0), operand.Rt,
+                  r(operand.Rt%number + 1))
+end instruction
+
+instruction STRD_I forms STRD_i_A1_pre
+  use decode, only: imm4H, imm4L
+  bits(32) :: moved
+  moved = offset_address(operand.Rn, bits(imm4H * 16 + imm4L, 32), imm0)
+  call store_dual(moved, operand.Rt, r(operand.Rt%number + 1))
+  operand.Rn = moved
+end instruction
+
+instruction STRD_I forms STRD_i_A1_post
+  bits(32) :: base
+  base = operand.Rn
+  call store_dual(base, operand.Rt, r(operand.Rt%number + 1))
+  operand.Rn = offset_address(base, zext(imm1, 32), imm0)
+end instruction
+
+instruction STRD_I forms STRD_i_T1_off
+  use decode, only: imm8
+  call store_dual(offset_address(operand.Rn, bits(imm8 * 4, 32), imm0), operand.Rt, reg1)
+end instruction
+
+instruction STRD_I forms STRD_i_T1_pre
+  use decode, only: imm8
+  bits(32) :: moved
+  moved = offset_address(operand.Rn, bits(imm8 * 4, 32), imm0)
+  call store_dual(moved, operand.Rt, reg1)
+  operand.Rn = moved
+end instruction
+
+instruction STRD_I forms STRD_i_T1_post
+  bits(32) :: base
+  base = operand.Rn
+  call store_dual(base, operand.Rt, reg1)
+  operand.Rn = offset_address(base, zext(imm1, 32), imm0)
+end instruction
+
+instruction STRD_R forms STRD_r_A1_off
+  call store_dual(offset_address(operand.Rn, operand.Rm, imm0), operand.Rt, r(operand.Rt%number + 1))
+end instruction
+
+instruction STRD_R forms STRD_r_A1_pre
+  bits(32) :: moved
+  moved = offset_address(operand.Rn, operand.Rm, imm0)
+  call store_dual(moved, operand.Rt, r(operand.Rt%number + 1))
+  operand.Rn = moved
+end instruction
+
+instruction STRD_R forms STRD_r_A1_post
+  bits(32) :: base
+  base = operand.Rn
+  call store_dual(base, operand.Rt, r(operand.Rt%number + 1))
+  operand.Rn = offset_address(base, operand.Rm, imm0)
+end instruction

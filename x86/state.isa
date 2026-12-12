@@ -158,12 +158,13 @@ type eflags  bits=32  kind=record
   member reserved_22_31  low=22  bits=10  fixed=0  write=ignore
 
 type efer  bits=64  kind=record
-  member SCE    low=0   bits=1
-  member LME    low=8   bits=1
-  member LMA    low=10  bits=1
-  member NXE    low=11  bits=1
-  member SVME   low=12  bits=1  => svm
-  member FFXSR  low=14  bits=1  => fxsr_opt
+  member SCE      low=0   bits=1
+  member LME      low=8   bits=1
+  member LMA      low=10  bits=1
+  member NXE      low=11  bits=1
+  member SVME     low=12  bits=1  => svm
+  member FFXSR    low=14  bits=1  => fxsr_opt
+  member MCOMMIT  low=17  bits=1  => mcommit
 
 type f16  bits=16  kind=float  encoding=ieee754_binary16
 type f32  bits=32  kind=float  encoding=ieee754_binary32
@@ -705,7 +706,16 @@ access fp.knc  rw?
 access fp.knc.estimate  rw?
   when mvex_eh == 1 & mvex_sss >= 4 -> -
 
+access fp.sae.estimate  rw?
+  when evex_b == 1 -> -
+
 access fp.sae.rows  r?w?
+  when evex_b == 1 -> r?
+
+access fp16.sae  rw?
+  when evex_b == 1 -> -
+
+access fp16.sae.rc  rw?
   when evex_b == 1 -> r?
 
 effect unchanged
@@ -759,6 +769,7 @@ effect loadall_286          modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT
 effect loadall_386          modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM
 effect fp_compare           modified=CF,PF,ZF        zero=AF,SF,OF
 effect fp_compare_enhanced  modified=CF,PF,ZF,SF,OF  zero=AF
+effect fp_compare_x87       modified=CF,PF,ZF        zero=AF,SF,OF  unless=x87_floating_point
 effect string_compare       modified=CF,ZF,SF,OF     zero=PF,AF
 effect nec_bit_test         modified=ZF              zero=CF,OF  undefined=PF,AF,SF
 effect nec_carry_zero       modified=CF,ZF           undefined=PF,AF,SF,OF
@@ -780,6 +791,8 @@ effect i8080_logic          modified=PF,ZF,SF        zero=CF,AF
 effect i8080_decimal        modified=CF,PF,AF,ZF,SF  tested=CF,AF
 effect i8080_enable         one=IF
 effect i8080_disable        zero=IF
+effect padlock_keys         tested=PADLOCK.LOADED  one=PADLOCK.LOADED
+effect padlock_hash         zero=PADLOCK.LOADED
 
 effect set_all_ones_counted  masked=255
   count 0
@@ -885,13 +898,24 @@ mode compat         bitness=16,32  requires=longmode
 mode 64bit          bitness=64     requires=longmode
 mode emulation8080  bitness=16     requires=nec_emulation
 
-cause divide_error          number=0
-cause invalid_opcode        number=6   key=ud
-cause device_not_available  number=7
-cause general_protection    number=13  key=gp
-cause x87_floating_point    number=16
-cause alignment_check       number=17
-cause simd_floating_point   number=19
+cause divide_error          number=0                   class=contributory  restartable=yes
+cause debug                 number=1                   class=benign
+cause breakpoint            number=3                   class=benign
+cause overflow              number=4                   class=benign
+cause bound_range           number=5                   class=benign        restartable=yes
+cause invalid_opcode        number=6                   class=benign        restartable=yes  key=ud
+cause device_not_available  number=7                   class=benign        restartable=yes
+cause double_fault          number=8   error_code=yes                                       shutdown=yes
+cause invalid_tss           number=10  error_code=yes  class=contributory  restartable=yes
+cause segment_not_present   number=11  error_code=yes  class=contributory  restartable=yes
+cause stack_fault           number=12  error_code=yes  class=contributory  restartable=yes
+cause general_protection    number=13  error_code=yes  class=contributory  restartable=yes  key=gp
+cause page_fault            number=14  error_code=yes  class=page_fault    restartable=yes
+cause x87_floating_point    number=16                  class=benign        restartable=yes
+cause alignment_check       number=17  error_code=yes  class=benign        restartable=yes
+cause simd_floating_point   number=19                  class=benign        restartable=yes
+cause control_protection    number=21  error_code=yes  class=contributory  restartable=yes
+cause vmm_communication     number=29  error_code=yes  class=contributory  restartable=yes
 
 group osxsave
   raise invalid_opcode  when cr4.OSXSAVE == 0
@@ -1058,6 +1082,33 @@ group ring0_ud
 group ring3_ud
   raise invalid_opcode  when CPL != 3
 
+group vmx_ring0
+  raise general_protection  when CPL != 0 & VMX.OPERATION == 1 & VMX.NONROOT == 0
+
+group vmxon_ring0
+  raise general_protection  when CPL != 0 & cr4.VMXE == 1 & VMX.NONROOT == 0
+
+group seamcall_ring0
+  raise general_protection  when CPL != 0 & VMX.OPERATION == 1 & SMM == 0 & TDX.SEAM_ROOT == 0 & TDX.TD_GUEST == 0
+
+group tdcall_ring0
+  raise general_protection  when CPL != 0 & (TDX.TD_GUEST == 1 | VMX.NONROOT == 1)
+
+group seam_ring0
+  raise general_protection  when CPL != 0 & TDX.SEAM_ROOT == 1
+
+group svm_ring0
+  raise general_protection  when CPL != 0 & EFER.SVME == 1
+
+group skinit_ring0
+  raise general_protection  when CPL != 0 & (EFER.SVME == 1 | CPUID.8000000A.0.EDX[2] == 1 | CPUID.80000001.0.ECX[12] == 1)
+
+group snp_ring0
+  raise general_protection  when CPL != 0 & MSR.SYSCFG.SECURE_NESTED_PAGING_EN == 1
+
+group snp_guest_ring0
+  raise general_protection  when CPL != 0 & MSR.SEV_STATUS.SNP_ACTIVE == 1
+
 group umip
   raise general_protection  when cr4.UMIP == 1 & CPL != 0
 
@@ -1091,6 +1142,12 @@ group monitor_mwait
 
 group alignment_check  every=mem
   raise alignment_check  when cr0.AM == 1 & AC == 1 & CPL == 3 & unaligned == 1
+
+group operand_alignment  every=align
+  raise general_protection  when misaligned == 1
+
+group sse_alignment  every=misalignable
+  raise general_protection  when misaligned_sse == 1 & mxcsr[17] == 0
 
 group code_limit  every=branch_ip,ip32_or_64
   context r CS.BASE CS.LIMIT
@@ -1126,8 +1183,8 @@ group x87_wait  includes=x87_pending
   raise device_not_available  when cr0.MP == 1 & cr0.TS == 1
 
 group x87_pointers  includes=x87_emulation,x87_pending
-  state r   CPU.X87.DEPRECATED_SELECTORS ip
-  state r?  CS.BASE cs
+  state r   CPU.INSTRUCTION_LENGTH CPU.X87.DEPRECATED_SELECTORS ip
+  state r?  CS.BASE VM cs
   state w   FIP FPU.CS
   state w?  FOP
 
@@ -1137,6 +1194,7 @@ group x87  includes=x87_pointers
 
 group x87_memory  includes=x87
   state r   CPU.X87.FDP_EXCEPTION_ONLY
+  state r?  DS.BASE ES.BASE FS.BASE GS.BASE SS.BASE ds es fs gs ss
   state w?  FDP FPU.DS
 
 group enclave_illegal
@@ -1144,6 +1202,19 @@ group enclave_illegal
 
 group mwait_ecx_break
   raise general_protection  when ecx[0] == 1
+
+group mwait_extensions
+  raise general_protection                             when ecx[31:3] != 0 | ecx[1] == 1
+  raise general_protection  => monitorless_mwait == 0  when ecx[2] == 1
+
+group mwaitx_extensions
+  raise general_protection  when ecx[31:2] != 0
+
+group monitor_extensions
+  raise general_protection  when ecx != 0
+
+group rdpmc_counter
+  raise general_protection  when PMC.VALID == 0
 
 group xgetbv_ecx1
   raise general_protection  when ecx == 1
@@ -1178,12 +1249,169 @@ group mpx_enabled
   state r?  MSR.BNDCFGS bndcfgu
 
 group descriptor_table_exiting
+  context r   VMX.NONROOT
+  context r?  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+
+group enable_rdtscp
+  raise invalid_opcode
+        when VMX.NONROOT == 1 &
+             (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] == 0 | VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[3] == 0)
+
+group enable_user_wait_and_pause
+  raise invalid_opcode
+        when VMX.NONROOT == 1 &
+             (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] == 0 | VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[26] == 0)
+
+group enable_invpcid
+  raise invalid_opcode
+        when VMX.NONROOT == 1 &
+             (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] == 0 | VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[12] == 0)
+
+group enable_xsaves
+  raise invalid_opcode
+        when VMX.NONROOT == 1 &
+             (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] == 0 | VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[20] == 0)
+
+group enable_pconfig
+  raise invalid_opcode
+        when VMX.NONROOT == 1 &
+             (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] == 0 | VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[27] == 0)
+
+group enable_msr_list
+  raise invalid_opcode
+        when VMX.NONROOT == 1 &
+             (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[17] == 0 | VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[6] == 0)
+
+group vmx_unconditional_exits
+  context r VMX.NONROOT
+
+group vmx_exits  vmx_qualification=0
+  context r  VMX.NONROOT
+  context r?
+             VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+             VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+
+group svm_intercepts
+  context r   SVM.GUEST_MODE
+  context r?  VMCB.INTERCEPT_VECTOR_3 VMCB.INTERCEPT_VECTOR_4 VMCB.INTERCEPT_VECTOR_5
+
+group svm_early_intercepts
+  context r   SVM.GUEST_MODE
+  context r?  VMCB.INTERCEPT_VECTOR_4
+
+group idle_hlt_intercepts
+  context r? VMCB.VIRTUAL_INTERRUPT_CONTROL
+
+group armed_mwait_intercepts
+
+group mwait_exits  vmx_exit=36  vmx_control_word=1  vmx_control_bit=10
+  context r   VMX.NONROOT
+  context r?  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+
+group pause_loop_intercepts
+  context r   SVM.GUEST_MODE
+  context r?  VMCB.INTERCEPT_VECTOR_3
+
+group io_intercepts
+
+group cpuid_intercepts          includes=vmx_unconditional_exits,svm_intercepts        svm_exit=0x72  svm_intercept_word=0x0c  svm_intercept_bit=18
+                                                                                       vmx_exit=10
+group invd_intercepts           includes=vmx_unconditional_exits,svm_intercepts        svm_exit=0x76  svm_intercept_word=0x0c  svm_intercept_bit=22
+                                                                                       vmx_exit=13
+group hlt_intercepts            includes=vmx_exits,svm_intercepts,idle_hlt_intercepts  svm_exit=0x78  svm_intercept_word=0x0c  svm_intercept_bit=24
+                                                                                       vmx_exit=12  vmx_control_word=1  vmx_control_bit=7
+group rdpmc_intercepts          includes=vmx_exits,svm_intercepts                      svm_exit=0x6f  svm_intercept_word=0x0c  svm_intercept_bit=15
+                                                                                       vmx_exit=15  vmx_control_word=1  vmx_control_bit=11
+group rdtsc_intercepts          includes=vmx_exits,svm_intercepts                      svm_exit=0x6e  svm_intercept_word=0x0c  svm_intercept_bit=14
+                                                                                       vmx_exit=16  vmx_control_word=1  vmx_control_bit=12
+group rdtscp_intercepts         includes=vmx_exits,svm_intercepts                      svm_exit=0x87  svm_intercept_word=0x10  svm_intercept_bit=7
+                                                                                       vmx_exit=51  vmx_control_word=1  vmx_control_bit=12
+group rdrand_intercepts         includes=vmx_exits                                     vmx_exit=57  vmx_control_word=2  vmx_control_bit=11
+group rdseed_intercepts         includes=vmx_exits                                     vmx_exit=61  vmx_control_word=2  vmx_control_bit=16
+group wbinvd_intercepts         includes=vmx_exits,svm_intercepts                      svm_exit=0x89  svm_intercept_word=0x10  svm_intercept_bit=9
+                                                                                       vmx_exit=54  vmx_control_word=2  vmx_control_bit=6
+group wbnoinvd_intercepts       includes=wbinvd_intercepts                             vmx_qualification=1
+group pcommit_intercepts        includes=vmx_exits                                     vmx_exit=65  vmx_control_word=2  vmx_control_bit=21
+group mcommit_intercepts        includes=svm_intercepts                                svm_exit=0xa3  svm_intercept_word=0x14  svm_intercept_bit=3
+group rdpru_intercepts          includes=svm_intercepts                                svm_exit=0x8e  svm_intercept_word=0x10  svm_intercept_bit=14
+group monitorx_intercepts       includes=svm_intercepts                                svm_exit=0x8a  svm_intercept_word=0x10  svm_intercept_bit=10
+group monitor_intercepts        includes=vmx_exits,monitorx_intercepts                 vmx_exit=39  vmx_control_word=1  vmx_control_bit=29
+group mwaitx_intercepts         includes=svm_intercepts,armed_mwait_intercepts         svm_exit=0x8b  svm_intercept_word=0x10  svm_intercept_bit=11
+group mwait_intercepts          includes=mwait_exits,mwaitx_intercepts
+group tpause_intercepts         includes=vmx_exits                                     vmx_exit=68  vmx_control_word=1  vmx_control_bit=12
+group umwait_intercepts         includes=vmx_exits                                     vmx_exit=67  vmx_control_word=1  vmx_control_bit=12
+group pause_intercepts          includes=vmx_exits,pause_loop_intercepts               vmx_exit=40  vmx_control_word=1  vmx_control_bit=30
+group in_dx_intercepts          includes=io_intercepts                                 io_direction=1  io_operand_encoding=0
+group in_immediate_intercepts   includes=io_intercepts                                 io_direction=1  io_operand_encoding=1
+group out_dx_intercepts         includes=io_intercepts                                 io_direction=0  io_operand_encoding=0
+group out_immediate_intercepts  includes=io_intercepts                                 io_direction=0  io_operand_encoding=1
+group ins_intercepts            io_repeat=0
+group rep_ins_intercepts        includes=ins_intercepts                                io_repeat=1
+group outs_intercepts           io_repeat=0
+group rep_outs_intercepts       includes=outs_intercepts                               io_repeat=1
+group pushf_intercepts          includes=svm_intercepts                                svm_exit=0x70  svm_intercept_word=0x0c  svm_intercept_bit=16
+group popf_intercepts           includes=svm_intercepts                                svm_exit=0x71  svm_intercept_word=0x0c  svm_intercept_bit=17
+group rsm_intercepts            includes=svm_intercepts                                svm_exit=0x73  svm_intercept_word=0x0c  svm_intercept_bit=19
+group iret_intercepts           includes=svm_intercepts                                svm_exit=0x74  svm_intercept_word=0x0c  svm_intercept_bit=20
+group int_intercepts            includes=svm_intercepts                                svm_exit=0x75  svm_intercept_word=0x0c  svm_intercept_bit=21
+group icebp_intercepts          includes=svm_intercepts                                svm_exit=0x88  svm_intercept_word=0x10  svm_intercept_bit=8
+group invpcid_intercepts        includes=vmx_exits,svm_intercepts                      svm_exit=0xa2  svm_intercept_word=0x14  svm_intercept_bit=2
+                                                                                       vmx_exit=58  vmx_control_word=1  vmx_control_bit=9
+group xsetbv_intercepts         includes=vmx_unconditional_exits,svm_early_intercepts  svm_exit=0x8d  svm_intercept_word=0x10  svm_intercept_bit=13
+                                                                                       vmx_exit=55
+
+group mov_dr_intercepts
+  context r   VMX.NONROOT
+  context r?  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+
+group mov_dr_write_intercepts  includes=mov_dr_intercepts  dr_direction=0
+group mov_dr_read_intercepts   includes=mov_dr_intercepts  dr_direction=1
+
+group invlpg_intercepts  svm_exit=0x79  vmx_exit=14
   context r   SVM.GUEST_MODE VMX.NONROOT
-  context r?  VMCB.INTERCEPT_VECTOR_3 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+  context r?  VMCB.INTERCEPT_VECTOR_3 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+
+group xsaves_intercepts     includes=enable_xsaves                            vmx_exit=63
+group xrstors_intercepts    includes=enable_xsaves                            vmx_exit=64
+group pconfig_intercepts    includes=enable_pconfig                           vmx_exit=65
+group rdmsr_exits                                                             vmx_exit=31
+                                                                                          svm_exit=0x7c
+group rdmsr_imm_exits                                                         vmx_exit=84
+group wrmsr_exits                                                             vmx_exit=32
+                                                                                          svm_exit=0x7c
+group wrmsrns_exits                                                           vmx_exit=32
+group wrmsrns_imm_exits                                                       vmx_exit=85
+group rdmsrlist_exits       includes=enable_msr_list                          vmx_exit=78
+group wrmsrlist_exits       includes=enable_msr_list                          vmx_exit=79
+group urdmsr_exits                                                            vmx_exit=80
+group uwrmsr_exits                                                            vmx_exit=81
+group loadiwkey_intercepts  includes=vmx_exits                                vmx_exit=69
+                                                                                          vmx_control_word=3  vmx_control_bit=0
+group sidt_intercepts       includes=descriptor_table_exiting,svm_intercepts  vmx_exit=46
+                                                                                          svm_exit=0x66  svm_intercept_word=0x0c  svm_intercept_bit=6
+group sgdt_intercepts       includes=descriptor_table_exiting,svm_intercepts  vmx_exit=46
+                                                                                          svm_exit=0x67  svm_intercept_word=0x0c  svm_intercept_bit=7
+group sldt_intercepts       includes=descriptor_table_exiting,svm_intercepts  vmx_exit=47
+                                                                                          svm_exit=0x68  svm_intercept_word=0x0c  svm_intercept_bit=8
+group str_intercepts        includes=descriptor_table_exiting,svm_intercepts  vmx_exit=47
+                                                                                          svm_exit=0x69  svm_intercept_word=0x0c  svm_intercept_bit=9
+group lidt_intercepts       includes=descriptor_table_exiting,svm_intercepts  vmx_exit=46
+                                                                                          svm_exit=0x6a  svm_intercept_word=0x0c  svm_intercept_bit=10
+group lgdt_intercepts       includes=descriptor_table_exiting,svm_intercepts  vmx_exit=46
+                                                                                          svm_exit=0x6b  svm_intercept_word=0x0c  svm_intercept_bit=11
+group lldt_intercepts       includes=descriptor_table_exiting,svm_intercepts  vmx_exit=47
+                                                                                          svm_exit=0x6c  svm_intercept_word=0x0c  svm_intercept_bit=12
+group ltr_intercepts        includes=descriptor_table_exiting,svm_intercepts  vmx_exit=47
+                                                                                          svm_exit=0x6d  svm_intercept_word=0x0c  svm_intercept_bit=13
+
+group pasid_translation
+  context r   VMX.NONROOT
+  context r?  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+  context r?  VMCS.LOW_PASID_DIRECTORY_ADDRESS VMCS.HIGH_PASID_DIRECTORY_ADDRESS CPUID.MAXPHYADDR
 
 group control_register_write
-  state rw?   EFER
-  state w?    PDPTE0 PDPTE1 PDPTE2 PDPTE3 TLB.ALL_AT
+  state r?w?  EFER
+  state w?    PDPTE0 PDPTE1 PDPTE2 PDPTE3 TLB.ALL_AT TLB.NONGLOBAL_AT
   state r?w?  TLB.CLOCK
   context r?  CPUID.MAXPHYADDR CR4.SUPPORTED CS.ATTR MSR.VMX_CR0_FIXED0 MSR.VMX_CR0_FIXED1 MSR.VMX_CR4_FIXED0 MSR.VMX_CR4_FIXED1 TR.TYPE
   context r?  VMCB.INTERCEPT_VECTOR_3 VMCS.CR3_TARGET_COUNT VMCS.CR3_TARGET_VALUE_0 VMCS.CR3_TARGET_VALUE_1 VMCS.CR3_TARGET_VALUE_2
@@ -1228,6 +1456,9 @@ group uintr  includes=enclave_illegal
 group lwp
   raise invalid_opcode  when xcr0.LWP == 0
 
+group mcommit
+  raise invalid_opcode  when EFER.MCOMMIT == 0
+
 group keylocker  includes=sse_enabled,ts
   raise invalid_opcode  when cr4.KL == 0
   raise invalid_opcode  when CPUID.19.0.EBX.AESKLE == 0
@@ -1240,45 +1471,47 @@ group supervisor_shadow_stack  includes=cet_enabled
 
 group far_transfer
   state rw?   cr0 flags
-  state r?    CPUID.80000008.0.EAX CPUID.MAXPHYADDR VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+  state r?    CPUID.80000008.0.EAX CPUID.MAXPHYADDR EFER SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
               VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
   state w?    DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT FS.ATTR FS.LIMIT GS.ATTR GS.LIMIT PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH
-              FS.BASE GS.BASE ldtr
+              FS.BASE GS.BASE TLB.NONGLOBAL_AT ldtr
   state r?w?  PDPTE0 PDPTE1 PDPTE2 PDPTE3 TLB.CLOCK cr3 dr7 ds es fs gs rax rbp rbx rcx rdi rdx rsi tr
 
-group interrupt
+group padlock_flags
+  state w? PADLOCK.LOADED
+
+group interrupt  includes=padlock_flags
   state r?
-        CPUID.80000008.0.EAX CPUID.MAXLINADDR CPUID.MAXPHYADDR MSR.FRED_SSP1 MSR.FRED_SSP2 MSR.FRED_SSP3 MSR.PL0_SSP MSR.STAR
+        CPU.INSTRUCTION_LENGTH CPUID.80000008.0.EAX CPUID.MAXLINADDR CPUID.MAXPHYADDR EFER MSR.FRED_RSP0 MSR.FRED_SSP MSR.FRED_SSP1 MSR.FRED_SSP2
+        MSR.FRED_SSP3 MSR.INTERRUPT_SSP_TABLE_ADDR MSR.PL0_SSP MSR.PL1_SSP MSR.PL2_SSP MSR.STAR SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
         VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT gdtr msrs
   state w?
-        CS.ATTR DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT FS.ATTR FS.LIMIT GS.ATTR GS.LIMIT MSR.PL3_SSP PENDING_DB.SINGLE_STEP
-        PENDING_DB.TASK_SWITCH FS.BASE ldtr
+        DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT FS.ATTR FS.LIMIT GS.ATTR GS.LIMIT MSR.PL3_SSP PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH
+        FS.BASE TLB.NONGLOBAL_AT ldtr
   state r?w?
-        CS.BASE CS.LIMIT LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.KERNEL_GS_BASE MSR.U_CET PDPTE0 PDPTE1 PDPTE2 PDPTE3 SS.ATTR SS.BASE SS.LIMIT TLB.CLOCK
-        TR.ATTR cr3 cs dr7 ds es fs gs GS.BASE rax rbp rbx rcx rdi rdx rsi rsp ss ssp tr
+        CS.ATTR CS.BASE CS.LIMIT LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.KERNEL_GS_BASE MSR.U_CET PDPTE0 PDPTE1 PDPTE2 PDPTE3 SS.ATTR SS.BASE SS.LIMIT
+        TLB.CLOCK TR.ATTR cr3 cs dr7 ds es fs gs GS.BASE rax rbp rbx rcx rdi rdx rsi rsp ss ssp tr
 
-group interrupt_return
-  state rw?   CPL CS.LIMIT
-  state r?    MSR.PL3_SSP MSR.S_CET MSR.U_CET gdtr
-  state w?    CS.ATTR CS.BASE VMX.NMI_UNBLOCKED_BY_IRET
-  state r?w?  DS.ATTR ES.ATTR FS.ATTR GS.ATTR ssp
-  state r     VMX.NMI_EXITING VMX.NONROOT VMX.VIRTUAL_NMIS cr4
-  state rw    NMI.BLOCKED NMI.VIRTUAL_BLOCKED
+group interrupt_return  includes=padlock_flags
+  state rw?   CPL CS.ATTR
+  state r?    EFER MSR.PL3_SSP MSR.S_CET MSR.U_CET gdtr
+  state w?    CS.BASE VMCB.V_NMI_MASK VMX.NMI_UNBLOCKED_BY_IRET
+  state r?w?  DS.ATTR ES.ATTR FS.ATTR GS.ATTR NMI.BLOCKED NMI.VIRTUAL_BLOCKED ssp
+  state r     VMCB.V_NMI_ENABLE VMX.NMI_EXITING VMX.NONROOT VMX.VIRTUAL_NMIS
   state w     UMONITOR.ARMED
-  context r SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
 
 group far_return
   state rw?   CPL CS.LIMIT
-  state w?    CS.ATTR CS.BASE SS.ATTR SS.BASE SS.LIMIT UMONITOR.ARMED cs ds es fs gs ss
-  state r?w?  DS.ATTR ES.ATTR FS.ATTR GS.ATTR ssp
-  state r     cr4 flags
-  state r?    gdtr LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.PL3_SSP MSR.S_CET MSR.U_CET
+  state w?    CS.ATTR CS.BASE SS.ATTR SS.BASE SS.LIMIT UMONITOR.ARMED cs ss
+  state r?w?  DS.ATTR ES.ATTR FS.ATTR GS.ATTR ds es fs gs ssp
+  state r     flags
+  state r?    EFER gdtr LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.PL3_SSP MSR.S_CET MSR.U_CET
 
-group fast_system_call
-  state r?w?  CPL MSR.FRED_CONFIG MSR.KERNEL_GS_BASE MSR.S_CET GS.BASE ssp
-  state r?    CPUID.MAXLINADDR MSR.FRED_SSP1 MSR.FRED_SSP2 MSR.FRED_SSP3 MSR.PL0_SSP MSR.STAR MSR.U_CET msrs
-  state w?    CS.ATTR CS.BASE CS.LIMIT MSR.PL3_SSP PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH SS.ATTR SS.BASE SS.LIMIT
-  state r     cr4
+group fast_system_call  includes=padlock_flags
+  state r?w?  CPL CS.ATTR CS.BASE MSR.FRED_CONFIG MSR.KERNEL_GS_BASE MSR.S_CET GS.BASE ssp
+  state r?    CPU.INSTRUCTION_LENGTH CPUID.MAXLINADDR MSR.FRED_RSP0 MSR.FRED_SSP MSR.FRED_SSP1 MSR.FRED_SSP2 MSR.FRED_SSP3 MSR.PL0_SSP MSR.STAR
+              MSR.U_CET msrs
+  state w?    CS.LIMIT MSR.PL3_SSP PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH SS.ATTR SS.BASE SS.LIMIT
 
 group enclave
   state r    CPL CPUID.12.0.EAX MSR.FEATURE_CONTROL RTM.ACTIVE SMM cr0

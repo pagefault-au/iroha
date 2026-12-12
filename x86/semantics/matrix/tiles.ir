@@ -1,0 +1,307 @@
+instruction LDTILECFG
+  bits(512) :: config
+  config = mem0
+  if (~amx_config_valid(config)) fault (general_protection, code = 0)
+  if (config[7:0] == 0) then
+    TILECFG = 0
+  else if (feature(ace)) then
+    TILECFG = config & ~bits(0xFF00, 512)
+  else
+    TILECFG = config
+  end if
+  if (feature(ace)) bsr0 = amx_scale_init()
+  tmm0 = 0
+  tmm1 = 0
+  tmm2 = 0
+  tmm3 = 0
+  tmm4 = 0
+  tmm5 = 0
+  tmm6 = 0
+  tmm7 = 0
+end instruction
+
+instruction STTILECFG
+  dst(0) = TILECFG
+end instruction
+
+instruction TILERELEASE
+  TILECFG = 0
+  if (feature(ace)) bsr0 = amx_scale_init()
+  tmm0 = 0
+  tmm1 = 0
+  tmm2 = 0
+  tmm3 = 0
+  tmm4 = 0
+  tmm5 = 0
+  tmm6 = 0
+  tmm7 = 0
+end instruction
+
+instruction TILEZERO
+  dst(0) = 0
+  TILECFG[15:8] = 0
+end instruction
+
+instruction TILELOADD, TILELOADDT1, TILELOADDRS, TILELOADDRST1
+  bits(width(mem0%base)) :: base, stride
+  bits(512) :: row
+  integer :: start, rows, words, r, j
+  start = amx_start()
+  rows = amx_rows(operand.reg%number)
+  words = amx_colsb(operand.reg%number) >> 2
+  base = mem0%base + mem0%disp
+  stride = mem0%index * bits(mem0%scale, width(base))
+  do r = 0, 15
+    if (r >= start) operand.reg(r) = 0
+  end do
+  commit
+  do r = 0, 15
+    if ((r >= start) & (r < rows)) then
+      row = 0
+      do j = 0, 15
+        if (j < words) row[32 * j + 31:32 * j] = mem(mem0%segment, base + bits(r, width(base)) * stride + 4 * j, 4)
+      end do
+      operand.reg(r) = row
+      TILECFG[15:8] = bits(r + 1, 8)
+      commit
+    end if
+  end do
+  TILECFG[15:8] = 0
+end instruction
+
+instruction TILESTORED
+  bits(width(mem0%base)) :: base, stride
+  integer :: start, rows, words, r, j
+  start = amx_start()
+  rows = amx_rows(operand.reg%number)
+  words = amx_colsb(operand.reg%number) >> 2
+  base = mem0%base + mem0%disp
+  stride = mem0%index * bits(mem0%scale, width(base))
+  do r = 0, 15
+    if ((r >= start) & (r < rows)) then
+      do j = 0, 15
+        if (j < words) mem(mem0%segment, base + bits(r, width(base)) * stride + 4 * j, 4) = operand.reg(r)[32 * j + 31:32 * j]
+      end do
+      TILECFG[15:8] = bits(r + 1, 8)
+      commit
+    end if
+  end do
+  TILECFG[15:8] = 0
+end instruction
+
+instruction TDPBSSD, TDPBSUD, TDPBUSD, TDPBUUD
+  use decode, only: pp
+  bits(32) :: acc(16)
+  bits(512) :: fresh(16)
+  integer :: m, k, rows, columns, depth
+  rows = amx_rows(operand.reg%number)
+  columns = amx_colsb(operand.reg%number)
+  depth = amx_colsb(operand.rm%number) >> 2
+  do m = 0, 15
+    acc = split(operand.reg(m), 32)
+    do k = 0, 15
+      if (k < depth) acc = amx_dpbd(acc, operand.rm(m)[32 * k + 31:32 * k], split(operand.vvvv(k), 32), pp / 2, pp % 2)
+    end do
+    fresh(m) = amx_written(acc, m, rows, columns)
+  end do
+  operand.reg = fresh
+  TILECFG[15:8] = 0
+end instruction
+
+instruction TDPBF16PS, TDPFP16PS
+  use decode, only: pp
+  bits(32) :: even(16), odd(16), pair(16), a0(16), a1(16), total(16)
+  bits(512) :: fresh(16)
+  integer :: m, k, rows, columns, depth
+  rows = amx_rows(operand.reg%number)
+  columns = amx_colsb(operand.reg%number)
+  depth = amx_colsb(operand.rm%number) >> 2
+  do m = 0, 15
+    even = 0
+    odd = 0
+    do k = 0, 15
+      if (k < depth) then
+        pair = split(operand.vvvv(k), 32)
+        if (pp == 2) then
+          a0 = amx_lanes(amx_wide(operand.rm(m)[32 * k + 15:32 * k]), pair)
+          a1 = amx_lanes(amx_wide(operand.rm(m)[32 * k + 31:32 * k + 16]), pair)
+          even = amx_fma(even, a0, amx_wide(pair[15:0]))
+          odd = amx_fma(odd, a1, amx_wide(pair[31:16]))
+        else
+          a0 = amx_lanes(amx_half(operand.rm(m)[32 * k + 15:32 * k]), pair)
+          a1 = amx_lanes(amx_half(operand.rm(m)[32 * k + 31:32 * k + 16]), pair)
+          even = amx_fma(even, a0, amx_half(pair[15:0]))
+          odd = amx_fma(odd, a1, amx_half(pair[31:16]))
+        end if
+      end if
+    end do
+    total = amx_sum(split(operand.reg(m), 32), amx_sum(even, odd))
+    fresh(m) = amx_written(total, m, rows, columns)
+  end do
+  operand.reg = fresh
+  TILECFG[15:8] = 0
+end instruction
+
+instruction TDPBF8PS, TDPBHF8PS, TDPHBF8PS, TDPHF8PS
+  use decode, only: pp
+  bits(128) :: sum(16)
+  bits(32) :: pair(16), acc(16), part(16), scaled(16), total(16), r(16)
+  bits(8) :: b(16), unused(16), e(16)
+  bits(8) :: a
+  bits(1) :: nan(16), plus(16), minus(16), infinite(16), sign(16), bad(16)
+  bits(512) :: fresh(16)
+  integer :: m, k, j, i, rows, columns, depth, first, second, factor
+  first = 0
+  second = 0
+  if ((pp == 0) | (pp == 3)) first = 1
+  if ((pp == 0) | (pp == 2)) second = 1
+  factor = 25
+  if ((first == 1) & (second == 1)) factor = 32
+  if ((first == 0) & (second == 0)) factor = 18
+  rows = amx_rows(operand.reg%number)
+  columns = amx_colsb(operand.reg%number)
+  depth = amx_colsb(operand.rm%number) >> 2
+  do m = 0, 15
+    sum = 0
+    nan = 0
+    plus = 0
+    minus = 0
+    do k = 0, 15
+      if (k < depth) then
+        pair = split(operand.vvvv(k), 32)
+        do j = 0, 3
+          a = operand.rm(m)[32 * k + 8 * j + 7:32 * k + 8 * j]
+          b = pair[8 * j + 7:8 * j]
+          sum = sum + amx_fp8_int(a, first) * amx_fp8_int(b, second)
+          nan = nan | amx_fp8_nan(a, first) | amx_fp8_nan(b, second)
+          nan = nan | (amx_fp8_inf(a, first) & ((b & 0x7F) == 0)) | (((a & 0x7F) == 0) & amx_fp8_inf(b, second))
+          infinite = (amx_fp8_inf(a, first) & ((b & 0x7F) != 0)) | (((a & 0x7F) != 0) & amx_fp8_inf(b, second))
+          sign = ((b >> 7) & 1) != (a >> 7)
+          plus = plus | (infinite & ~sign)
+          minus = minus | (infinite & sign)
+        end do
+      end if
+    end do
+    acc = split(operand.reg(m), 32)
+    call fp_from_int(binary32, sum, 1, ieee_nearest, part, unused)
+    do i = 0, 15
+      call fp_scale(binary32, part(i), 0 - factor, ieee_nearest, scaled(i), unused(i))
+    end do
+    call fp_add(binary32, acc, scaled, ieee_nearest, r, e)
+    total = merge(ieee_signed_zero(r), r, ieee_is_subnormal(binary32, r))
+    total = merge((total & 0) | 0x7F800000, total, plus)
+    total = merge((total & 0) | 0xFF800000, total, minus)
+    bad = nan | (plus & minus) | ieee_is_nan(binary32, acc) | (plus & (acc == 0xFF800000)) | (minus & (acc == 0x7F800000))
+    total = merge((total & 0) | 0xFFC00000, total, bad)
+    fresh(m) = amx_written(total, m, rows, columns)
+  end do
+  operand.reg = fresh
+  TILECFG[15:8] = 0
+end instruction
+
+instruction TCMMIMFP16PS, TCMMRLFP16PS
+  use decode, only: pp
+  bits(32) :: even(16), odd(16), pair(16), real(16), imaginary(16), total(16)
+  bits(512) :: fresh(16)
+  bits(16) :: low, high
+  integer :: m, k, rows, columns, depth
+  rows = amx_rows(operand.reg%number)
+  columns = amx_colsb(operand.reg%number)
+  depth = amx_colsb(operand.rm%number) >> 2
+  do m = 0, 15
+    even = 0
+    odd = 0
+    do k = 0, 15
+      if (k < depth) then
+        pair = split(operand.vvvv(k), 32)
+        low = operand.rm(m)[32 * k + 15:32 * k]
+        high = operand.rm(m)[32 * k + 31:32 * k + 16]
+        real = amx_half(pair[15:0])
+        imaginary = amx_half(pair[31:16])
+        if (pp == 1) then
+          even = amx_fma(even, amx_lanes(amx_half(high), pair), real)
+          odd = amx_fma(odd, amx_lanes(amx_half(low), pair), imaginary)
+        else
+          even = amx_fma(even, amx_lanes(amx_half(low), pair), real)
+          odd = amx_fma(odd, amx_lanes(amx_half(ieee_negated(high)), pair), imaginary)
+        end if
+      end if
+    end do
+    total = amx_sum(split(operand.reg(m), 32), amx_sum(even, odd))
+    fresh(m) = amx_written(total, m, rows, columns)
+  end do
+  operand.reg = fresh
+  TILECFG[15:8] = 0
+end instruction
+
+instruction TCVTROWD2PS
+  bits(512) :: row
+  bits(32) :: v(16)
+  bits(8) :: unused(16)
+  integer :: index
+  index = uint(src(1)[3:0])
+  row = amx_picked(operand.rm, index)
+  call fp_from_int(binary32, split(row, 32), 1, ieee_nearest, v, unused)
+  if (feature(ace)) then
+    dst(0) = v
+  else
+    dst(0) = split(amx_written(v, index, amx_rows(operand.rm%number), amx_colsb(operand.rm%number)), 32)
+    TILECFG[15:8] = 0
+  end if
+end instruction
+
+instruction TCVTROWPS2BF16H, TCVTROWPS2BF16L
+  bits(512) :: row
+  bits(16) :: v(16)
+  bits(1) :: kept(16)
+  integer :: index, i, columns
+  index = uint(src(1)[3:0])
+  columns = amx_colsb(operand.rm%number) >> 2
+  row = amx_picked(operand.rm, index)
+  v = bfloat16_of(split(row, 32))
+  do i = 0, 15
+    kept(i) = feature(ace) | ((i < columns) & (index < amx_rows(operand.rm%number)))
+  end do
+  dst(0) = merge(v, v & 0, kept)
+  if (~feature(ace)) TILECFG[15:8] = 0
+end instruction
+
+instruction TCVTROWPS2PHH, TCVTROWPS2PHL
+  bits(512) :: row
+  bits(16) :: v(16)
+  bits(8) :: unused(16)
+  bits(1) :: kept(16)
+  integer :: index, i, columns
+  index = uint(src(1)[3:0])
+  columns = amx_colsb(operand.rm%number) >> 2
+  row = amx_picked(operand.rm, index)
+  call fp_convert(binary32, binary16, amx_daz(split(row, 32)), ieee_nearest, v, unused)
+  v = merge(convert_nan(binary32, binary16, split(row, 32), 16), v, ieee_is_nan(binary32, split(row, 32)))
+  do i = 0, 15
+    kept(i) = feature(ace) | ((i < columns) & (index < amx_rows(operand.rm%number)))
+  end do
+  dst(0) = merge(v, v & 0, kept)
+  if (~feature(ace)) TILECFG[15:8] = 0
+end instruction
+
+instruction TILEMOVROW forms *_TMMu32_ZMMu32_*
+  bits(512) :: fresh(16)
+  integer :: r, index
+  index = uint(src(2)[3:0])
+  do r = 0, 15
+    fresh(r) = operand.reg(r)
+    if (r == index) fresh(r) = flat(operand.rm)
+  end do
+  operand.reg = fresh
+end instruction
+
+instruction TILEMOVROW forms *_ZMMu8_TMMu8_*
+  integer :: index
+  index = uint(src(1)[3:0])
+  if (feature(ace)) then
+    dst(0) = split(amx_picked(operand.rm, index), 8)
+  else
+    dst(0) = split(amx_written(amx_picked(operand.rm, index), index, amx_rows(operand.rm%number), amx_colsb(operand.rm%number)), 8)
+    TILECFG[15:8] = 0
+  end if
+end instruction

@@ -1,9 +1,10 @@
-enum space     compressed base
-enum bitness   32 64
-enum bank      none gpr fpr vr csr pair qr mr
-enum kind      reg imm mem agen rel
-enum hint      standard custom
-enum elements  one vl
+enum space          compressed base
+enum bitness        32 64
+enum bank           none gpr fpr vr csr pair qr mr
+enum kind           reg imm mem agen rel
+enum hint           standard custom
+enum elements       one vl
+enum memory_access  none management
 
 enum category
   arithmetic multiply divide logic shift bit compare conditional move convert address load store atomic stack
@@ -22,14 +23,16 @@ field bank             of=operand  enum=bank
 field register_number  of=slot                   bits=5
 field stride           of=operand                bits=8
 field elements         of=operand  enum=elements
+field check_access     of=operand  enum=memory_access
 
-field frm          of=register  bits=3
-field vtype.vlmul  of=register  bits=3
-field vtype.vsew   of=register  bits=3
-field vl           of=register  bits=64
-field vstart       of=register  bits=64
-field vlenb        of=register  bits=64
-field ratio        of=ratio     bits=3
+field frm          of=register    bits=3
+field vtype.vlmul  of=register    bits=3
+field vtype.vsew   of=register    bits=3
+field vl           of=register    bits=64
+field vstart       of=register    bits=64
+field vlen                        bits=64
+field vlenb        of=vlen_bytes  bits=64
+field ratio        of=ratio       bits=3
 
 field feature.e            bits=1  error=feature  initial=0
 field feature.zcd          bits=1  error=feature  initial=0
@@ -228,9 +231,13 @@ relation operand.rd
     when bank == pair & rd[0] == 1
   group     error=reserved
     when bank == vr & (emul == 0 | emul == 16 & rd[0] == 1 | emul == 32 & rd[1:0] != 0 | emul == 64 & rd[2:0] != 0)
+  whole1    file=operand  attribute=whole_1  => rd
+  whole2    file=operand  attribute=whole_2  => rd
+  whole4    file=operand  attribute=whole_4  => rd
+  whole8    file=operand  attribute=whole_8  => rd
   segment   error=reserved
     when bank == vr & elements == vl & ((nf + 1) * (emul + 7 >> 3) > 8 | rd + (nf + 1) * (emul + 7 >> 3) > 32)
-  default   file=operand  => rd
+  default   file=operand                     => rd
 
 relation operand.rs1  kinds=mem,agen
   embedded  error=register
@@ -337,6 +344,9 @@ relation operand.c_spimm  kinds=imm
                ,112,128,80,96,112,128,96,112,128,144,112,128,144,160
         => lut{c_rlist, c_spimm}
 
+relation vlen_bytes
+  default  => vlen >> 3
+
 relation ratio
   byte    values=3,2,1,0,0,0,0,0  => lut{vtype.vsew}
     when stride == 8
@@ -355,8 +365,17 @@ relation emul
     when elements == one | stride == 1
   thead   values=1,2,4,8,2,4,8,16,4,8,16,32,8,16,32,64,16,32,64,0,32,64,0,0,64,0,0,0,0,0,0,0  => lut{th.ratio, th.vtype.vlmul}
     when custom == thead & feature.zve32x == 0
+  whole1  attribute=whole_1                                                                   => 8
+  whole2  attribute=whole_2                                                                   => 16
+  whole4  attribute=whole_4                                                                   => 32
+  whole8  attribute=whole_8                                                                   => 64
   group   values=1,2,4,8,0,0,0,0,2,4,8,16,0,0,0,1,4,8,16,32,0,0,1,2,8,16,32,64,0,1,2,4,16,32,64,0,0,2,4,8,32,64,0,0,0,4,8,16,64,0,0,0,0,8,16,32,0,0,0
                  ,0,0,0,0,0                                                                   => lut{ratio, vtype.vlmul}
+
+tag whole_1
+tag whole_2
+tag whole_4
+tag whole_8
 
 relation counter  result=name
   default  names=0=CY,1=TM,2=IR,3=HPM3,4=HPM4,5=HPM5,6=HPM6,7=HPM7,8=HPM8,9=HPM9,10=HPM10,11=HPM11,12=HPM12,13=HPM13,14=HPM14,15=HPM15,16=HPM16
@@ -366,6 +385,15 @@ relation counter  result=name
 
 relation ordering  result=name
   default  names=1=rl,2=aq,3=aqrl  => {aq, rl}
+
+relation amo_order  result=name
+  default  names=0=relaxed,1=release,2=acquire,3=seq_cst  => {aq, rl}
+
+relation load_acquire_order  result=name
+  default  names=0=acquire,1=seq_cst  => {rl}
+
+relation store_release_order  result=name
+  default  names=0=release,1=seq_cst  => {aq}
 
 relation segment.fields
   default  => nf + 1

@@ -1,0 +1,383 @@
+instruction ADDPS, ADDPD, ADDSS, ADDSD, VADDPS, VADDPD, VADDSS, VADDSD, VADDPH, VADDSH forms *[!C]
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call fp_add(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r, e)
+  call sse_deliver(format(dst(0)), src(0), src(1), r, e, dst(0))
+end instruction
+
+instruction SUBPS, SUBPD, SUBSS, SUBSD, VSUBPS, VSUBPD, VSUBSS, VSUBSD, VSUBPH, VSUBSH forms *[!C]
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call fp_sub(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r, e)
+  call sse_deliver(format(dst(0)), src(0), src(1), r, e, dst(0))
+end instruction
+
+instruction MULPS, MULPD, MULSS, MULSD, VMULPS, VMULPD, VMULSS, VMULSD, VMULPH, VMULSH forms *[!C]
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call fp_mul(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r, e)
+  call sse_deliver(format(dst(0)), src(0), src(1), r, e, dst(0))
+end instruction
+
+instruction DIVPS, DIVPD, DIVSS, DIVSD, VDIVPS, VDIVPD, VDIVSS, VDIVSD, VDIVPH, VDIVSH forms *[!C]
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call fp_div(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r, e)
+  call sse_deliver(format(dst(0)), src(0), src(1), r, e, dst(0))
+end instruction
+
+instruction SQRTPS, SQRTPD, SQRTSS, SQRTSD, VSQRTPS, VSQRTPD, VSQRTSS, VSQRTSD, VSQRTPH, VSQRTSH forms *[!C]
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call fp_sqrt(format(dst(0)), sse_input(format(dst(0)), operand.rm), sse_rounding(), r, e)
+  call sse_deliver(format(dst(0)), operand.rm, operand.rm, r, e, dst(0))
+end instruction
+
+instruction MINPS, MINPD, MINSS, MINSD, VMINPS, VMINPD, VMINSS, VMINSD, VMINPH, VMINSH forms *[!C]
+  call sse_extreme(format(dst(0)), src(0), src(1), 0, dst(0))
+end instruction
+
+instruction MAXPS, MAXPD, MAXSS, MAXSD, VMAXPS, VMAXPD, VMAXSS, VMAXSD, VMAXPH, VMAXSH forms *[!C]
+  call sse_extreme(format(dst(0)), src(0), src(1), 1, dst(0))
+end instruction
+
+instruction ADDSUBPS, ADDSUBPD, VADDSUBPS, VADDSUBPD
+  bits(width(dst(0))) :: sum(lanes(dst(0))), difference(lanes(dst(0))), r(lanes(dst(0)))
+  bits(8) :: added(lanes(dst(0))), subtracted(lanes(dst(0))), e(lanes(dst(0)))
+  integer :: i
+  call fp_add(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), sum, added)
+  call fp_sub(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), difference, subtracted)
+  do i = 0, lanes(dst(0)) - 1
+    if (i % 2 == 0) then
+      r(i) = difference(i)
+      e(i) = subtracted(i)
+    else
+      r(i) = sum(i)
+      e(i) = added(i)
+    end if
+  end do
+  call sse_deliver(format(dst(0)), src(0), src(1), r, e, dst(0))
+end instruction
+
+instruction HADDPS, HADDPD, VHADDPS, VHADDPD
+  bits(width(dst(0))) :: x(lanes(dst(0))), y(lanes(dst(0))), r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  x = pair_members(src(0), src(1), 0)
+  y = pair_members(src(0), src(1), 1)
+  call fp_add(format(dst(0)), sse_input(format(dst(0)), x), sse_input(format(dst(0)), y), sse_rounding(), r, e)
+  call sse_deliver(format(dst(0)), x, y, r, e, dst(0))
+end instruction
+
+instruction HSUBPS, HSUBPD, VHSUBPS, VHSUBPD
+  bits(width(dst(0))) :: x(lanes(dst(0))), y(lanes(dst(0))), r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  x = pair_members(src(0), src(1), 0)
+  y = pair_members(src(0), src(1), 1)
+  call fp_sub(format(dst(0)), sse_input(format(dst(0)), x), sse_input(format(dst(0)), y), sse_rounding(), r, e)
+  call sse_deliver(format(dst(0)), x, y, r, e, dst(0))
+end instruction
+
+instruction ROUNDPS, ROUNDPD, VROUNDPS, VROUNDPD, VROUNDSS, VROUNDSD
+  call sse_round(format(dst(0)), operand.rm, imm0, 0, dst(0))
+end instruction
+
+instruction ROUNDSS
+  call sse_round(binary32, operand.rm, imm0, 0, dst(0))
+end instruction
+
+instruction ROUNDSD
+  call sse_round(binary64, operand.rm, imm0, 0, dst(0))
+end instruction
+
+instruction VRNDSCALEPS, VRNDSCALEPD, VRNDSCALESS, VRNDSCALESD, VRNDSCALEPH, VRNDSCALESH
+  call sse_round(format(dst(0)), operand.rm, imm0, uint(imm0[7:4]), dst(0))
+end instruction
+
+instruction RCPPS, RCPSS, VRCPPS, VRCPSS
+  bits(32) :: r(lanes(dst(0)))
+  r = reciprocal_estimate(operand.rm)
+  r = merge(ieee_infinity(binary32, 32) | ieee_signed_zero(operand.rm), r, ieee_is_zero(binary32, operand.rm) | ieee_is_subnormal(binary32, operand.rm))
+  r = merge(ieee_signed_zero(operand.rm), r, ieee_is_infinite(binary32, operand.rm))
+  dst(0) = merge(ieee_quieted(binary32, operand.rm), r, ieee_is_nan(binary32, operand.rm))
+end instruction
+
+instruction RSQRTPS, RSQRTSS, VRSQRTPS, VRSQRTSS
+  bits(32) :: r(lanes(dst(0)))
+  r = root_estimate(operand.rm)
+  r = merge((operand.rm & 0) | sse_default_nan(binary32, 32), r, ieee_sign(operand.rm))
+  r = merge(ieee_infinity(binary32, 32) | ieee_signed_zero(operand.rm), r, ieee_is_zero(binary32, operand.rm) | ieee_is_subnormal(binary32, operand.rm))
+  r = merge(operand.rm & 0, r, ieee_is_infinite(binary32, operand.rm) & ~ieee_sign(operand.rm))
+  dst(0) = merge(ieee_quieted(binary32, operand.rm), r, ieee_is_nan(binary32, operand.rm))
+end instruction
+
+instruction VRCP14PS, VRCP14PD, VRCP14SS, VRCP14SD forms *[!C]
+  dst(0) = each_rcp14(format(dst(0)), operand.rm)
+end instruction
+
+instruction VRSQRT14PS, VRSQRT14PD, VRSQRT14SS, VRSQRT14SD forms *[!C]
+  dst(0) = each_rsqrt14(format(dst(0)), operand.rm)
+end instruction
+
+instruction VRCP28PS, VRCP28PD, VRCP28SS, VRCP28SD
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(8) :: raised(lanes(dst(0)))
+  call each_er28(0, operand.rm, r, raised)
+  call sse_report(sse_seen(raised))
+  dst(0) = r
+end instruction
+
+instruction VRSQRT28PS, VRSQRT28PD, VRSQRT28SS, VRSQRT28SD
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(8) :: raised(lanes(dst(0)))
+  call each_er28(1, operand.rm, r, raised)
+  call sse_report(sse_seen(raised))
+  dst(0) = r
+end instruction
+
+instruction VEXP2PS, VEXP2PD
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(8) :: raised(lanes(dst(0)))
+  call each_er28(2, operand.rm, r, raised)
+  call sse_report(sse_seen(raised))
+  dst(0) = r
+end instruction
+
+instruction VRCPPH, VRCPSH
+  bits(16) :: r(lanes(dst(0))), q(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call fp_div(binary16, (operand.rm & 0) | ieee_one(binary16, 16), operand.rm, ieee_nearest, q, e)
+  r = merge(q, half_reciprocal_estimate(operand.rm), ((e >> fp_inexact) & 1) == 0)
+  r = merge(ieee_signed_zero(operand.rm) | ieee_infinity(binary16, 16), r, ieee_magnitude(operand.rm) ule 0x0100)
+  r = merge(ieee_signed_zero(operand.rm), r, ieee_is_infinite(binary16, operand.rm))
+  dst(0) = merge(ieee_quieted(binary16, operand.rm), r, ieee_is_nan(binary16, operand.rm))
+end instruction
+
+instruction VRSQRTPH, VRSQRTSH
+  bits(16) :: r(lanes(dst(0))), s(lanes(dst(0))), q(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0))), d(lanes(dst(0)))
+  call fp_sqrt(binary16, operand.rm, ieee_nearest, s, e)
+  call fp_div(binary16, (operand.rm & 0) | ieee_one(binary16, 16), s, ieee_nearest, q, d)
+  r = merge(q, half_root_estimate(operand.rm), (((e | d) >> fp_inexact) & 1) == 0)
+  r = merge((operand.rm & 0) | sse_default_nan(binary16, 16), r, ieee_sign(operand.rm))
+  r = merge(ieee_signed_zero(operand.rm) | ieee_infinity(binary16, 16), r, ieee_is_zero(binary16, operand.rm))
+  r = merge(operand.rm & 0, r, ieee_is_infinite(binary16, operand.rm) & ~ieee_sign(operand.rm))
+  dst(0) = merge(ieee_quieted(binary16, operand.rm), r, ieee_is_nan(binary16, operand.rm))
+end instruction
+
+instruction VSCALEFPS, VSCALEFPD, VSCALEFSS, VSCALEFSD, VSCALEFPH, VSCALEFSH forms *[!C]
+  call sse_scale(format(dst(0)), src(0), src(1), dst(0))
+end instruction
+
+instruction VGETEXPPS, VGETEXPPD, VGETEXPSS, VGETEXPSD, VGETEXPPH, VGETEXPSH forms *[!C]
+  bits(8) :: seen(lanes(dst(0)))
+  seen = zext(ieee_is_signalling(format(dst(0)), operand.rm), 8) | (zext(sse_denormal(format(dst(0)), operand.rm, operand.rm), 8) << 1)
+  call sse_report(sse_seen(seen))
+  dst(0) = exponent_result(format(dst(0)), operand.rm, sse_input(format(dst(0)), operand.rm))
+end instruction
+
+instruction VGETMANTPS, VGETMANTPD, VGETMANTSS, VGETMANTSD, VGETMANTPH, VGETMANTSH forms *[!C]
+  bits(width(dst(0))) :: a(lanes(dst(0)))
+  bits(1) :: zero(lanes(dst(0)))
+  bits(8) :: seen(lanes(dst(0)))
+  a = sse_input(format(dst(0)), operand.rm)
+  zero = ieee_is_zero(format(dst(0)), a)
+  seen = zext(ieee_is_signalling(format(dst(0)), operand.rm) | (significand_refused(operand.rm, zero, imm0) & ~ieee_is_nan(format(dst(0)), operand.rm)), 8)
+  seen = seen | (zext(sse_denormal(format(dst(0)), operand.rm, operand.rm) & ~(ieee_sign(operand.rm) & imm0[3:3]), 8) << 1)
+  call sse_report(sse_seen(seen))
+  dst(0) = significand_result(format(dst(0)), operand.rm, a, zero, imm0)
+end instruction
+
+instruction VREDUCEPS, VREDUCEPD, VREDUCESS, VREDUCESD, VREDUCEPH, VREDUCESH forms *[!C]
+  call sse_reduce(format(dst(0)), operand.rm, imm0, uint(imm0[7:4]), dst(0))
+end instruction
+
+instruction VRANGEPS, VRANGEPD, VRANGESS, VRANGESD forms *[!C]
+  call sse_range(format(dst(0)), src(0), src(1), imm0, dst(0))
+end instruction
+
+instruction VMINMAXPS, VMINMAXPD, VMINMAXSS, VMINMAXSD, VMINMAXPH, VMINMAXSH
+  bits(8) :: seen(lanes(dst(0)))
+  seen = zext(ieee_is_signalling(format(dst(0)), src(0)) | ieee_is_signalling(format(dst(0)), src(1)), 8) | (zext(sse_denormal(format(dst(0)), src(0), src(1)), 8) << 1)
+  call sse_report(sse_seen(seen))
+  dst(0) = minmax_result(format(dst(0)), src(0), src(1), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), imm0)
+end instruction
+
+instruction VFIXUPIMMPS, VFIXUPIMMPD, VFIXUPIMMSS, VFIXUPIMMSD forms *[!C]
+  call sse_fixup(format(dst(0)), operand.reg, operand.vvvv, operand.rm, imm0, dst(0))
+end instruction
+
+instruction VFMULCPH, VFMULCSH
+  bits(16) :: a(lanes(dst(0))), b(lanes(dst(0)))
+  bits(16) :: te(lanes(dst(0)) >> 1), to(lanes(dst(0)) >> 1), re(lanes(dst(0)) >> 1), ro(lanes(dst(0)) >> 1)
+  bits(8) :: fe(lanes(dst(0)) >> 1), fo(lanes(dst(0)) >> 1), ge(lanes(dst(0)) >> 1), go(lanes(dst(0)) >> 1)
+  a = split(flat(operand.vvvv), 16)
+  b = split(flat(operand.rm), 16)
+  call half_product(even_lanes(a), even_lanes(b), te, fe)
+  call half_product(odd_lanes(a), even_lanes(b), to, fo)
+  call fused(binary16, odd_lanes(a), odd_lanes(b), te, 1, 0, re, ge)
+  call fused(binary16, even_lanes(a), odd_lanes(b), to, 0, 0, ro, go)
+  call sse_record(fe | fo | ge | go)
+  dst(0) = split(flat(interleaved(re, ro)), width(dst(0)))
+end instruction
+
+instruction VFCMULCPH, VFCMULCSH
+  bits(16) :: a(lanes(dst(0))), b(lanes(dst(0)))
+  bits(16) :: te(lanes(dst(0)) >> 1), to(lanes(dst(0)) >> 1), re(lanes(dst(0)) >> 1), ro(lanes(dst(0)) >> 1)
+  bits(8) :: fe(lanes(dst(0)) >> 1), fo(lanes(dst(0)) >> 1), ge(lanes(dst(0)) >> 1), go(lanes(dst(0)) >> 1)
+  a = split(flat(operand.vvvv), 16)
+  b = split(flat(operand.rm), 16)
+  call half_product(even_lanes(a), even_lanes(b), te, fe)
+  call half_product(odd_lanes(a), even_lanes(b), to, fo)
+  call fused(binary16, odd_lanes(a), odd_lanes(b), te, 0, 0, re, ge)
+  call fused(binary16, even_lanes(a), odd_lanes(b), to, 1, 0, ro, go)
+  call sse_record(fe | fo | ge | go)
+  dst(0) = split(flat(interleaved(re, ro)), width(dst(0)))
+end instruction
+
+instruction VFCMADDCPH, VFCMADDCSH
+  bits(16) :: a(lanes(dst(0))), b(lanes(dst(0))), d(lanes(dst(0)))
+  bits(16) :: te(lanes(dst(0)) >> 1), to(lanes(dst(0)) >> 1), re(lanes(dst(0)) >> 1), ro(lanes(dst(0)) >> 1)
+  bits(8) :: fe(lanes(dst(0)) >> 1), fo(lanes(dst(0)) >> 1), ge(lanes(dst(0)) >> 1), go(lanes(dst(0)) >> 1)
+  a = split(flat(operand.vvvv), 16)
+  b = split(flat(operand.rm), 16)
+  d = split(flat(operand.reg), 16)
+  call fused(binary16, even_lanes(a), even_lanes(b), even_lanes(d), 0, 0, te, fe)
+  call fused(binary16, odd_lanes(a), even_lanes(b), odd_lanes(d), 0, 0, to, fo)
+  call fused(binary16, odd_lanes(a), odd_lanes(b), te, 0, 0, re, ge)
+  call fused(binary16, even_lanes(a), odd_lanes(b), to, 1, 0, ro, go)
+  call sse_record(fe | fo | ge | go)
+  dst(0) = split(flat(interleaved(re, ro)), width(dst(0)))
+end instruction
+
+instruction VDPPHPS
+  bits(16) :: a(2 * lanes(dst(0))), b(2 * lanes(dst(0)))
+  bits(32) :: ae(lanes(dst(0))), ao(lanes(dst(0))), be(lanes(dst(0))), bo(lanes(dst(0))), d(lanes(dst(0)))
+  bits(32) :: s(lanes(dst(0))), r(lanes(dst(0))), first(lanes(dst(0)))
+  bits(8) :: e1(lanes(dst(0))), e2(lanes(dst(0)))
+  a = split(flat(operand.vvvv), 16)
+  b = split(flat(operand.rm), 16)
+  ae = single_of_half(even_lanes(a))
+  ao = single_of_half(odd_lanes(a))
+  be = single_of_half(even_lanes(b))
+  bo = single_of_half(odd_lanes(b))
+  d = merge(ieee_signed_zero(operand.reg), operand.reg, ieee_is_subnormal(binary32, operand.reg))
+  call fp_fma(binary32, ao, bo, d, ieee_nearest, s, e1)
+  s = merge(ieee_signed_zero(s), s, ieee_is_subnormal(binary32, s))
+  call fp_fma(binary32, ae, be, s, ieee_nearest, r, e2)
+  r = merge(ieee_signed_zero(r), r, ieee_is_subnormal(binary32, r))
+  r = merge((r & 0) | sse_default_nan(binary32, 32), r, (((e1 | e2) >> fp_invalid) & 1) != 0)
+  first = merge(ae, merge(be, merge(ao, merge(bo, ieee_quieted(binary32, operand.reg), ieee_is_nan(binary32, bo)), ieee_is_nan(binary32, ao)), ieee_is_nan(binary32, be)), ieee_is_nan(binary32, ae))
+  dst(0) = merge(first, r, ieee_is_nan(binary32, ae) | ieee_is_nan(binary32, be) | ieee_is_nan(binary32, ao) | ieee_is_nan(binary32, bo) | ieee_is_nan(binary32, operand.reg))
+end instruction
+
+instruction VADDBF16
+  bits(16) :: r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call fp_add(bfloat16, bf16_input(src(0)), bf16_input(src(1)), ieee_nearest, r, e)
+  dst(0) = bf16_output(src(0), src(1), r, e)
+end instruction
+
+instruction VSUBBF16
+  bits(16) :: r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call fp_sub(bfloat16, bf16_input(src(0)), bf16_input(src(1)), ieee_nearest, r, e)
+  dst(0) = bf16_output(src(0), src(1), r, e)
+end instruction
+
+instruction VMULBF16
+  bits(16) :: r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call fp_mul(bfloat16, bf16_input(src(0)), bf16_input(src(1)), ieee_nearest, r, e)
+  dst(0) = bf16_output(src(0), src(1), r, e)
+end instruction
+
+instruction VDIVBF16
+  bits(16) :: r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call fp_div(bfloat16, bf16_input(src(0)), bf16_input(src(1)), ieee_nearest, r, e)
+  dst(0) = bf16_output(src(0), src(1), r, e)
+end instruction
+
+instruction VSQRTBF16
+  bits(16) :: r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call fp_sqrt(bfloat16, bf16_input(operand.rm), ieee_nearest, r, e)
+  dst(0) = bf16_output(operand.rm, operand.rm, r, e)
+end instruction
+
+instruction VMAXBF16
+  bits(16) :: a(lanes(dst(0))), b(lanes(dst(0)))
+  bits(1) :: less(lanes(dst(0))), equal(lanes(dst(0))), greater(lanes(dst(0))), unordered(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  a = bf16_input(src(0))
+  b = bf16_input(src(1))
+  call fp_compare(bfloat16, a, b, less, equal, greater, unordered, e)
+  dst(0) = merge(a, b, greater)
+end instruction
+
+instruction VMINBF16
+  bits(16) :: a(lanes(dst(0))), b(lanes(dst(0)))
+  bits(1) :: less(lanes(dst(0))), equal(lanes(dst(0))), greater(lanes(dst(0))), unordered(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  a = bf16_input(src(0))
+  b = bf16_input(src(1))
+  call fp_compare(bfloat16, a, b, less, equal, greater, unordered, e)
+  dst(0) = merge(a, b, less)
+end instruction
+
+instruction VMINMAXBF16
+  dst(0) = minmax_result(bfloat16, src(0), src(1), bf16_input(src(0)), bf16_input(src(1)), imm0)
+end instruction
+
+instruction VSCALEFBF16
+  bits(16) :: a(lanes(dst(0))), b(lanes(dst(0))), r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  a = bf16_input(src(0))
+  b = bf16_input(src(1))
+  call scaled_by_floor(bfloat16, a, b, ieee_nearest, r, e)
+  dst(0) = fixed_flushed(scale_result(bfloat16, src(0), src(1), a, b, r), merge(e, e & 0, scale_computed(bfloat16, a, b)))
+end instruction
+
+instruction VGETEXPBF16
+  dst(0) = exponent_result(bfloat16, operand.rm, bf16_input(operand.rm))
+end instruction
+
+instruction VGETMANTBF16
+  dst(0) = significand_result(bfloat16, operand.rm, bf16_input(operand.rm), ieee_is_zero(bfloat16, operand.rm), imm0)
+end instruction
+
+instruction VREDUCEBF16
+  bits(16) :: a(lanes(dst(0))), d(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  a = bf16_input(operand.rm)
+  call fp_sub(bfloat16, a, sse_multiple(bfloat16, a, ieee_nearest, uint(imm0[7:4])), ieee_nearest, d, e)
+  dst(0) = merge(ieee_quieted(bfloat16, operand.rm), fixed_flushed(merge(a & 0, d, ieee_is_infinite(bfloat16, a)), e), ieee_is_nan(bfloat16, operand.rm))
+end instruction
+
+instruction VRNDSCALEBF16
+  dst(0) = merge(ieee_quieted(bfloat16, operand.rm), sse_multiple(bfloat16, bf16_input(operand.rm), ieee_nearest, uint(imm0[7:4])), ieee_is_nan(bfloat16, operand.rm))
+end instruction
+
+instruction VRCPBF16
+  bits(16) :: a(lanes(dst(0))), r(lanes(dst(0))), q(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  a = bf16_input(operand.rm)
+  call fp_div(bfloat16, (a & 0) | ieee_one(bfloat16, 16), a, ieee_nearest, q, e)
+  r = merge(q, bf16_reciprocal_estimate(a), ((e >> fp_inexact) & 1) == 0)
+  r = merge(ieee_signed_zero(a) | ieee_infinity(bfloat16, 16), r, ieee_is_zero(bfloat16, a))
+  r = merge(ieee_signed_zero(a), r, ieee_is_infinite(bfloat16, a))
+  dst(0) = merge(ieee_quieted(bfloat16, operand.rm), bf16_flush(r), ieee_is_nan(bfloat16, operand.rm))
+end instruction
+
+instruction VRSQRTBF16
+  bits(16) :: a(lanes(dst(0))), r(lanes(dst(0))), s(lanes(dst(0))), q(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0))), d(lanes(dst(0)))
+  a = bf16_input(operand.rm)
+  call fp_sqrt(bfloat16, a, ieee_nearest, s, e)
+  call fp_div(bfloat16, (a & 0) | ieee_one(bfloat16, 16), s, ieee_nearest, q, d)
+  r = merge(q, bf16_root_estimate(a), (((e | d) >> fp_inexact) & 1) == 0)
+  r = merge((a & 0) | sse_default_nan(bfloat16, 16), r, ieee_sign(a))
+  r = merge(ieee_signed_zero(a) | ieee_infinity(bfloat16, 16), r, ieee_is_zero(bfloat16, a))
+  r = merge(a & 0, r, ieee_is_infinite(bfloat16, a) & ~ieee_sign(a))
+  dst(0) = merge(ieee_quieted(bfloat16, operand.rm), r, ieee_is_nan(bfloat16, operand.rm))
+end instruction

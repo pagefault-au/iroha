@@ -1,0 +1,74 @@
+space performance_counter(index) bits(64)
+
+instruction CPUID
+  bits(128) :: leaf
+  leaf = cpuid(reg0, reg2)
+  reg0 = leaf[31:0]
+  reg1 = leaf[63:32]
+  reg2 = leaf[95:64]
+  reg3 = leaf[127:96]
+  call serialize()
+end instruction
+
+instruction RDTSC
+  bits(64) :: now
+  now = time_stamp()
+  reg0 = now[31:0]
+  reg1 = now[63:32]
+end instruction
+
+instruction RDTSCP
+  bits(64) :: now
+  now = time_stamp()
+  reg0 = now[31:0]
+  reg1 = now[63:32]
+  reg2 = MSR.TSC_AUX.AUX
+end instruction
+
+instruction RDPID
+  reg0 = zext(reg1, width(reg0))
+end instruction
+
+instruction RDPMC
+  bits(64) :: count
+  count = performance_counter(reg2)
+  reg0 = count[31:0]
+  reg1 = count[63:32]
+end instruction
+
+instruction RDPRU
+  bits(64) :: value
+  bits(1) :: valid
+  value = 0
+  valid = (reg2 ule zext(CPUID.80000008.0.EDX[31:16], 32)) & (reg2 ule 1)
+  if (valid) then
+    if (reg2 == 0) value = MSR.MPERF
+    if (reg2 == 1) value = MSR.APERF
+  end if
+  CF = read_register_carry(valid)
+  PF = 0
+  AF = 0
+  ZF = 0
+  SF = 0
+  OF = 0
+  reg0 = value[63:32]
+  reg1 = value[31:0]
+end instruction
+
+instruction RDRAND, RDSEED
+  if (RNG.READY) then
+    dst(0) = RNG.VALUE[width(dst(0)) - 1 : 0]
+  else
+    dst(0) = random_failed_value()[width(dst(0)) - 1 : 0]
+  end if
+  CF = RNG.READY
+  PF = 0
+  AF = 0
+  ZF = 0
+  SF = 0
+  OF = 0
+end instruction
+
+instruction PTWRITE
+  if (PT.PTWRITE_ENABLED) PT.PTW_PAYLOAD = zext(src(0), 64)
+end instruction

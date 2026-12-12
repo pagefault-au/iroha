@@ -1,0 +1,52 @@
+function flat_code_attributes(level, wide) result(attributes)
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: wide
+  bits(32) :: attributes
+  attributes = 0x809B | (zext(level, 32) << 5) | merge(bits(0x2000, 32), bits(0x4000, 32), wide)
+end function
+
+function flat_stack_attributes(level) result(attributes)
+  bits(2), intent(in) :: level
+  bits(32) :: attributes
+  attributes = 0xC093 | (zext(level, 32) << 5)
+end function
+
+subroutine flat_code_segment(level, wide)
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: wide
+  CS.BASE = 0
+  CS.LIMIT = 0xFFFF_FFFF
+  CS.ATTR = flat_code_attributes(level, wide)
+  CPL = level
+end subroutine
+
+subroutine flat_stack_segment(level)
+  bits(2), intent(in) :: level
+  SS.BASE = 0
+  SS.LIMIT = 0xFFFF_FFFF
+  SS.ATTR = flat_stack_attributes(level)
+end subroutine
+
+function linear_adjusted(address) result(adjusted)
+  bits(64), intent(in) :: address
+  bits(64) :: adjusted, spare
+  spare = 64 - zext(CPUID.MAXLINADDR, 64)
+  adjusted = sar(address << spare, spare)
+end function
+
+subroutine fast_entry_shadow_stack(leaving, entering, adjust)
+  bits(1), intent(in) :: leaving, entering
+  bits(1), intent(in) :: adjust
+  if (leaving & shadow_stack_at(CPL)) then
+    if (adjust) then
+      MSR.PL3_SSP = linear_adjusted(ssp)
+    else
+      MSR.PL3_SSP = ssp
+    end if
+  end if
+  if (entering & shadow_stack_at(0)) ssp = 0
+end subroutine
+
+subroutine fast_return_shadow_stack()
+  if (shadow_stack_at(3)) ssp = MSR.PL3_SSP
+end subroutine

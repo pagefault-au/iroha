@@ -1,0 +1,56 @@
+subroutine flags_add(x, y, carry_in)
+  bits(*), intent(in) :: x, y
+  bits(1), intent(in) :: carry_in
+  bits(width(x)) :: sum
+  bits(1) :: carry, overflow
+  call add_with_carry(x, y, carry_in, sum, carry, overflow)
+  N = sum[width(sum) - 1]
+  Z = sum == 0
+  C = carry
+  V = overflow
+end subroutine
+
+subroutine flags_subtract(x, y)
+  bits(*), intent(in) :: x, y
+  call flags_add(x, ~y, 1)
+end subroutine
+
+subroutine flags_logic(r)
+  bits(*), intent(in) :: r
+  N = r[width(r) - 1]
+  Z = r == 0
+  C = 0
+  V = 0
+end subroutine
+
+subroutine flags_set(given)
+  bits(4), intent(in) :: given
+  N = given[3]
+  Z = given[2]
+  C = given[1]
+  V = given[0]
+end subroutine
+
+function condition(code) result(holds)
+  bits(4), intent(in) :: code
+  bits(1) :: holds, base
+  select case (code[3:1])
+  case (0)
+    base = Z
+  case (1)
+    base = C
+  case (2)
+    base = N
+  case (3)
+    base = V
+  case (4)
+    base = C & ~Z
+  case (5)
+    base = N == V
+  case (6)
+    base = (N == V) & ~Z
+  case (7)
+    base = 1
+  end select
+  holds = base ^ (code[0] & (code != 15))
+end function

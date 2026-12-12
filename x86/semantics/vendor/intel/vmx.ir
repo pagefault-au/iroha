@@ -1,0 +1,343 @@
+instruction INVEPT
+  bits(64) :: kind
+  bits(128) :: descriptor
+  kind = zext(src(0), 64)
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT) then
+    call vm_exit(50, sext(mem0%disp, 64))
+  else if ((kind ugt 3) | ~VMX.INVEPT_TYPES[uint(kind[1:0])]) then
+    call vm_fail(28)
+  else
+    descriptor = flat(src(1))
+    if (kind == 1 & eptp_refused(descriptor[63:0])) then
+      call vm_fail(28)
+    else
+      call vm_succeed()
+    end if
+  end if
+  call serialize()
+end instruction
+
+instruction INVVPID
+  bits(64) :: kind, address
+  bits(128) :: descriptor
+  kind = zext(src(0), 64)
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT) then
+    call vm_exit(53, sext(mem0%disp, 64))
+  else if ((kind ugt 3) | ~VMX.INVVPID_TYPES[uint(kind[1:0])]) then
+    call vm_fail(28)
+  else
+    descriptor = flat(src(1))
+    address = descriptor[127:64]
+    if (descriptor[63:16] != 0) then
+      call vm_fail(28)
+    else if (kind != 2 & descriptor[15:0] == 0) then
+      call vm_fail(28)
+    else if (kind == 0 & ~vpid_canonical(address)) then
+      call vm_fail(28)
+    else
+      call vm_succeed()
+    end if
+  end if
+  call serialize()
+end instruction
+
+instruction VMCALL
+  bits(32) :: error
+  if (~VMX.OPERATION) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT) then
+    call vm_exit(18, 0)
+  else if (VM | (long_mode() & ~code64())) then
+    fault (invalid_opcode)
+  else if (CPL != 0 | TDX.SEAM_ROOT) then
+    fault (general_protection, code = 0)
+  else if (SMM | ~MSR.VMX_BASIC.DUAL_MONITOR | ~msr(0x9B)[0]) then
+    call vm_fail(1)
+  else if (VMX.DUAL_MONITOR_ACTIVE) then
+    call smm_vm_exit()
+  else if (~vmcs_valid()) then
+    call vm_fail_invalid()
+  else if (VMCS.LAUNCHED) then
+    call vm_fail_valid(19)
+  else
+    error = dual_monitor_activate()
+    if (error != 0) call vm_fail_valid(error)
+  end if
+end instruction
+
+instruction VMCLEAR
+  bits(64) :: address
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT) then
+    call vm_exit(19, sext(mem0%disp, 64))
+  else
+    address = src(0)
+    if (vmx_address_refused(address)) then
+      call vm_fail(2)
+    else if (address == VMX.VMXON_REGION) then
+      call vm_fail(3)
+    else
+      call vmcs_clear(address)
+      if (address == VMX.CURRENT_VMCS) then
+        VMCS.LAUNCHED = 0
+        VMX.CURRENT_VMCS = 0xFFFF_FFFF_FFFF_FFFF
+      end if
+      call vm_succeed()
+    end if
+  end if
+end instruction
+
+instruction VMFUNC
+  bits(64) :: entry, index
+  index = zext(rcx, 64)
+  if (~VMX.NONROOT | ~VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] | ~VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[13] | (src(0) uge 64)) then
+    fault (invalid_opcode)
+  else if (~VMCS.VM_FUNCTION_CONTROLS[uint(src(0)[5:0])]) then
+    call vm_exit(59, 0)
+  else if (VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[24] & msr(0x570)[0]) then
+    call vm_exit(59, 0)
+  else if (index[31:0] uge 512) then
+    call vm_exit(59, 0)
+  else
+    entry = physical(VMCS.EPTP_LIST_ADDRESS + (index << 3), 8)
+    if (eptp_refused(entry) | (entry[5:3] != VMCS.EPT_POINTER[5:3])) then
+      call vm_exit(59, 0)
+    else
+      VMCS.EPT_POINTER = entry
+      VMX.EPTP_SWITCH = entry
+      if (MSR.VMX_PROCBASED_CTLS2[50]) VMCS.EPTP_INDEX = index[15:0]
+    end if
+  end if
+end instruction
+
+instruction VMLAUNCH
+  call vm_launch(1)
+end instruction
+
+instruction VMRESUME
+  call vm_launch(0)
+end instruction
+
+instruction VMPTRLD
+  bits(64) :: address
+  bits(32) :: revision
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT) then
+    call vm_exit(21, sext(mem0%disp, 64))
+  else
+    address = src(0)
+    if (vmx_address_refused(address)) then
+      call vm_fail(9)
+    else if (address == VMX.VMXON_REGION) then
+      call vm_fail(10)
+    else
+      revision = physical(address, 4)
+      if ((revision[30:0] != MSR.VMX_BASIC.REVISION) | (revision[31] & ~MSR.VMX_PROCBASED_CTLS2[46])) then
+        call vm_fail(11)
+      else
+        VMCS.LAUNCHED = vmcs_load(address)
+        VMCS.SHADOW = revision[31]
+        VMX.CURRENT_VMCS = address
+        call vm_succeed()
+      end if
+    end if
+  end if
+end instruction
+
+instruction VMPTRST
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT) then
+    call vm_exit(22, sext(mem0%disp, 64))
+  else
+    dst(0) = VMX.CURRENT_VMCS
+    call vm_succeed()
+  end if
+end instruction
+
+instruction VMREAD forms VMREAD_GPR32_GPR32, VMREAD_GPR64_GPR64
+  bits(64) :: field, whole
+  field = zext(src(0), 64)
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT & ~vmcs_shadowed(field, VMCS.VMREAD_BITMAP_ADDRESS)) then
+    call vm_exit(23, 0)
+  else if (VMX.NONROOT) then
+    if (VMCS.VMCS_LINK_POINTER == 0xFFFF_FFFF_FFFF_FFFF) then
+      call vm_fail_invalid()
+    else if (vmcs_field_refused(field)) then
+      call vm_fail_valid(12)
+    else
+      whole = vmcs_link_read(field[31:0])
+      dst(0) = trunc(vmcs_value(field, whole), width(dst(0)))
+      call vm_succeed()
+    end if
+  else if (~vmcs_valid()) then
+    call vm_fail_invalid()
+  else if (vmcs_field_refused(field)) then
+    call vm_fail_valid(12)
+  else
+    whole = vmcs(uint(field[14:1]) * 2)
+    dst(0) = trunc(vmcs_value(field, whole), width(dst(0)))
+    call vm_succeed()
+  end if
+end instruction
+
+instruction VMREAD forms VMREAD_MEMd_GPR32, VMREAD_MEMq_GPR64
+  bits(64) :: field, whole
+  field = zext(src(0), 64)
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT & ~vmcs_shadowed(field, VMCS.VMREAD_BITMAP_ADDRESS)) then
+    call vm_exit(23, sext(mem0%disp, 64))
+  else if (VMX.NONROOT) then
+    if (VMCS.VMCS_LINK_POINTER == 0xFFFF_FFFF_FFFF_FFFF) then
+      call vm_fail_invalid()
+    else if (vmcs_field_refused(field)) then
+      call vm_fail_valid(12)
+    else
+      whole = vmcs_link_read(field[31:0])
+      dst(0) = trunc(vmcs_value(field, whole), width(dst(0)))
+      call vm_succeed()
+    end if
+  else if (~vmcs_valid()) then
+    call vm_fail_invalid()
+  else if (vmcs_field_refused(field)) then
+    call vm_fail_valid(12)
+  else
+    whole = vmcs(uint(field[14:1]) * 2)
+    dst(0) = trunc(vmcs_value(field, whole), width(dst(0)))
+    call vm_succeed()
+  end if
+end instruction
+
+instruction VMWRITE forms VMWRITE_GPR32_GPR32, VMWRITE_GPR64_GPR64
+  bits(64) :: field, source, whole
+  field = zext(src(0), 64)
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT & ~vmcs_shadowed(field, VMCS.VMWRITE_BITMAP_ADDRESS)) then
+    call vm_exit(25, 0)
+  else if (VMX.NONROOT) then
+    if (VMCS.VMCS_LINK_POINTER == 0xFFFF_FFFF_FFFF_FFFF) then
+      call vm_fail_invalid()
+    else
+      source = zext(src(1), 64)
+      if (vmcs_field_refused(field)) then
+        call vm_fail_valid(12)
+      else if (field[11:10] == 1 & ~msr(0x485)[29]) then
+        call vm_fail_valid(13)
+      else
+        whole = vmcs_link_read(field[31:0])
+        call vmcs_link_write(field[31:0], vmcs_merged(field, whole, source))
+        call vm_succeed()
+      end if
+    end if
+  else if (~vmcs_valid()) then
+    call vm_fail_invalid()
+  else
+    source = zext(src(1), 64)
+    if (vmcs_field_refused(field)) then
+      call vm_fail_valid(12)
+    else if (field[11:10] == 1 & ~msr(0x485)[29]) then
+      call vm_fail_valid(13)
+    else
+      whole = vmcs(uint(field[14:1]) * 2)
+      vmcs(uint(field[14:1]) * 2) = vmcs_merged(field, whole, source)
+      call vm_succeed()
+    end if
+  end if
+end instruction
+
+instruction VMWRITE forms VMWRITE_GPR32_MEMd, VMWRITE_GPR64_MEMq
+  bits(64) :: field, source, whole
+  field = zext(src(0), 64)
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT & ~vmcs_shadowed(field, VMCS.VMWRITE_BITMAP_ADDRESS)) then
+    call vm_exit(25, sext(mem0%disp, 64))
+  else if (VMX.NONROOT) then
+    if (VMCS.VMCS_LINK_POINTER == 0xFFFF_FFFF_FFFF_FFFF) then
+      call vm_fail_invalid()
+    else
+      source = zext(src(1), 64)
+      if (vmcs_field_refused(field)) then
+        call vm_fail_valid(12)
+      else if (field[11:10] == 1 & ~msr(0x485)[29]) then
+        call vm_fail_valid(13)
+      else
+        whole = vmcs_link_read(field[31:0])
+        call vmcs_link_write(field[31:0], vmcs_merged(field, whole, source))
+        call vm_succeed()
+      end if
+    end if
+  else if (~vmcs_valid()) then
+    call vm_fail_invalid()
+  else
+    source = zext(src(1), 64)
+    if (vmcs_field_refused(field)) then
+      call vm_fail_valid(12)
+    else if (field[11:10] == 1 & ~msr(0x485)[29]) then
+      call vm_fail_valid(13)
+    else
+      whole = vmcs(uint(field[14:1]) * 2)
+      vmcs(uint(field[14:1]) * 2) = vmcs_merged(field, whole, source)
+      call vm_succeed()
+    end if
+  end if
+end instruction
+
+instruction VMXOFF
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT) then
+    call vm_exit(26, 0)
+  else if (TDX.SEAM_ROOT) then
+    fault (general_protection, code = 0)
+  else if (VMX.DUAL_MONITOR_ACTIVE) then
+    call vm_fail(23)
+  else
+    VMX.OPERATION = 0
+    MONITOR.ARMED = 0
+    call vm_succeed()
+  end if
+end instruction
+
+instruction VMXON
+  bits(64) :: address
+  bits(32) :: revision
+  if (~cr4.VMXE) then
+    fault (invalid_opcode)
+  else if (~VMX.OPERATION) then
+    if (CPU.A20M | ~VMX.CR_FIXED_OK | ~MSR.FEATURE_CONTROL.VMXON_OK) then
+      fault (general_protection, code = 0)
+    else
+      address = src(0)
+      if (vmx_address_refused(address)) then
+        call vm_fail_invalid()
+      else
+        revision = physical(address, 4)
+        if ((revision[30:0] != MSR.VMX_BASIC.REVISION) | revision[31]) then
+          call vm_fail_invalid()
+        else
+          VMX.CURRENT_VMCS = 0xFFFF_FFFF_FFFF_FFFF
+          VMX.VMXON_REGION = address
+          VMX.OPERATION = 1
+          MONITOR.ARMED = 0
+          if (CPUID.7.0.EBX[25] & ~msr(0x485)[14]) msr(0x570) = msr(0x570) & 0xFFFF_FFFF_FFFF_FFFE
+          call vm_succeed()
+        end if
+      end if
+    end if
+  else if (VMX.NONROOT) then
+    call vm_exit(27, sext(mem0%disp, 64))
+  else
+    call vm_fail(15)
+  end if
+end instruction

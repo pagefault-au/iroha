@@ -1,0 +1,344 @@
+function nexgen_ar(attributes, limit) result(word)
+  bits(32), intent(in) :: attributes, limit
+  bits(32) :: word
+  bits(20) :: units
+  units = merge(limit[31:12], limit[19:0], attributes[15])
+  word = cat(attributes[7:0], attributes[15:14], bits(0, 1), attributes[12], units)
+end function
+
+function nexgen_attributes(word) result(attributes)
+  bits(32), intent(in) :: word
+  bits(32) :: attributes
+  attributes = zext(cat(word[23:22], bits(0, 1), word[20], bits(0, 4), word[31:24]), 32)
+end function
+
+function nexgen_limit(word) result(limit)
+  bits(32), intent(in) :: word
+  bits(32) :: limit
+  limit = merge(cat(word[19:0], bits(0xFFF, 12)), zext(word[19:0], 32), word[23])
+end function
+
+instruction WRCFG0
+  NEXGEN.CFG0 = src(0)
+end instruction
+
+instruction WRCFG1
+  NEXGEN.CFG1 = src(0)
+end instruction
+
+instruction WRSBNK
+  NEXGEN.SEGMENT_BANK = src(0)[0]
+end instruction
+
+instruction WRCPL
+  CPL = src(0)[1:0]
+end instruction
+
+instruction RDCPL
+  dst(0) = zext(CPL, 32)
+end instruction
+
+instruction RDMOST
+  dst(0) = cat(nexgen_not_model(), nexgen_not_stepping(), nexgen_most_unused())
+end instruction
+
+instruction WRB forms WRB_SEG_GPR32
+  use decode, only: reg
+  select case (reg)
+  case (0)
+    ES.BASE = zext(src(0), 64)
+  case (1)
+    CS.BASE = zext(src(0), 64)
+  case (2)
+    SS.BASE = zext(src(0), 64)
+  case (3)
+    DS.BASE = zext(src(0), 64)
+  case (4)
+    FS.BASE = zext(src(0), 64)
+  case (5)
+    GS.BASE = zext(src(0), 64)
+  case (6)
+    NEXGEN.DESCRIPTOR_CACHE[31:0] = src(0)
+  case default
+    NEXGEN.DESCRIPTOR_CACHE[111:80] = src(0)
+  end select
+end instruction
+
+instruction WRB forms WRB_SYSTEM_GPR32
+  use decode, only: reg
+  select case (reg)
+  case (0)
+    LDTR.BASE = zext(src(0), 64)
+  case (1)
+    TR.BASE = zext(src(0), 64)
+  case (2)
+    gdtr[79:16] = zext(src(0), 64)
+  case (3)
+    idtr[79:16] = zext(src(0), 64)
+  case default
+    NEXGEN.DESCRIPTOR_CACHE[191:160] = src(0)
+  end select
+end instruction
+
+instruction RDB forms RDB_GPR32_SEG
+  use decode, only: reg
+  select case (reg)
+  case (0)
+    dst(0) = ES.BASE[31:0]
+  case (1)
+    dst(0) = CS.BASE[31:0]
+  case (2)
+    dst(0) = SS.BASE[31:0]
+  case (3)
+    dst(0) = DS.BASE[31:0]
+  case (4)
+    dst(0) = FS.BASE[31:0]
+  case (5)
+    dst(0) = GS.BASE[31:0]
+  case (6)
+    dst(0) = NEXGEN.DESCRIPTOR_CACHE[31:0]
+  case default
+    dst(0) = NEXGEN.DESCRIPTOR_CACHE[111:80]
+  end select
+end instruction
+
+instruction RDB forms RDB_GPR32_SYSTEM
+  use decode, only: reg
+  select case (reg)
+  case (0)
+    dst(0) = LDTR.BASE[31:0]
+  case (1)
+    dst(0) = TR.BASE[31:0]
+  case (2)
+    dst(0) = gdtr[47:16]
+  case (3)
+    dst(0) = idtr[47:16]
+  case default
+    dst(0) = NEXGEN.DESCRIPTOR_CACHE[191:160]
+  end select
+end instruction
+
+instruction WRAR forms WRAR_SEG_GPR32
+  use decode, only: reg
+  select case (reg)
+  case (0)
+    ES.ATTR = nexgen_attributes(src(0))
+    ES.LIMIT = nexgen_limit(src(0))
+  case (1)
+    CS.ATTR = nexgen_attributes(src(0))
+    CS.LIMIT = nexgen_limit(src(0))
+  case (2)
+    SS.ATTR = nexgen_attributes(src(0))
+    SS.LIMIT = nexgen_limit(src(0))
+  case (3)
+    DS.ATTR = nexgen_attributes(src(0))
+    DS.LIMIT = nexgen_limit(src(0))
+  case (4)
+    FS.ATTR = nexgen_attributes(src(0))
+    FS.LIMIT = nexgen_limit(src(0))
+  case (5)
+    GS.ATTR = nexgen_attributes(src(0))
+    GS.LIMIT = nexgen_limit(src(0))
+  case (6)
+    NEXGEN.DESCRIPTOR_CACHE[63:32] = src(0)
+  case default
+    NEXGEN.DESCRIPTOR_CACHE[143:112] = src(0)
+  end select
+end instruction
+
+instruction WRAR forms WRAR_SYSTEM_GPR32
+  use decode, only: reg
+  select case (reg)
+  case (0)
+    LDTR.ATTR = nexgen_attributes(src(0))
+    LDTR.LIMIT = nexgen_limit(src(0))
+  case (1)
+    TR.ATTR = nexgen_attributes(src(0))
+    TR.LIMIT = nexgen_limit(src(0))
+  case (2)
+    gdtr[15:0] = src(0)[15:0]
+  case (3)
+    idtr[15:0] = src(0)[15:0]
+  case default
+    NEXGEN.DESCRIPTOR_CACHE[223:192] = src(0)
+  end select
+end instruction
+
+instruction RDAR forms RDAR_GPR32_SEG
+  use decode, only: reg
+  select case (reg)
+  case (0)
+    dst(0) = nexgen_ar(ES.ATTR, ES.LIMIT)
+  case (1)
+    dst(0) = nexgen_ar(CS.ATTR, CS.LIMIT)
+  case (2)
+    dst(0) = nexgen_ar(SS.ATTR, SS.LIMIT)
+  case (3)
+    dst(0) = nexgen_ar(DS.ATTR, DS.LIMIT)
+  case (4)
+    dst(0) = nexgen_ar(FS.ATTR, FS.LIMIT)
+  case (5)
+    dst(0) = nexgen_ar(GS.ATTR, GS.LIMIT)
+  case (6)
+    dst(0) = NEXGEN.DESCRIPTOR_CACHE[63:32]
+  case default
+    dst(0) = NEXGEN.DESCRIPTOR_CACHE[143:112]
+  end select
+end instruction
+
+instruction RDAR forms RDAR_GPR32_SYSTEM
+  use decode, only: reg
+  select case (reg)
+  case (0)
+    dst(0) = nexgen_ar(LDTR.ATTR, LDTR.LIMIT)
+  case (1)
+    dst(0) = nexgen_ar(TR.ATTR, TR.LIMIT)
+  case (2)
+    dst(0) = zext(gdtr[15:0], 32)
+  case (3)
+    dst(0) = zext(idtr[15:0], 32)
+  case default
+    dst(0) = NEXGEN.DESCRIPTOR_CACHE[223:192]
+  end select
+end instruction
+
+instruction WRSEL forms WRSEL_SEG_GPR32
+  use decode, only: reg
+  select case (reg)
+  case (0)
+    es = src(0)[15:0]
+  case (1)
+    cs = src(0)[15:0]
+  case (2)
+    ss = src(0)[15:0]
+  case (3)
+    ds = src(0)[15:0]
+  case (4)
+    fs = src(0)[15:0]
+  case (5)
+    gs = src(0)[15:0]
+  case (6)
+    NEXGEN.DESCRIPTOR_CACHE[79:64] = src(0)[15:0]
+  case default
+    NEXGEN.DESCRIPTOR_CACHE[159:144] = src(0)[15:0]
+  end select
+end instruction
+
+instruction WRSEL forms WRSEL_SYSTEM_GPR32
+  use decode, only: reg
+  bits(16) :: selector
+  selector = src(0)[15:0]
+  select case (reg)
+  case (0)
+    ldtr = selector
+  case (1)
+    tr = selector
+  case (4)
+    NEXGEN.DESCRIPTOR_CACHE[239:224] = selector
+  case default
+  end select
+end instruction
+
+instruction RDSEL
+  use decode, only: reg
+  select case (reg)
+  case (0)
+    dst(0) = zext(ldtr, 32)
+  case (1)
+    dst(0) = zext(tr, 32)
+  case (4)
+    dst(0) = zext(NEXGEN.DESCRIPTOR_CACHE[239:224], 32)
+  case default
+    dst(0) = 0
+  end select
+end instruction
+
+subroutine nexgen_mask_byte(plane, byte, value)
+  integer, intent(in) :: plane, byte
+  bits(8), intent(in) :: value
+  integer :: i
+  do i = 0, 7
+    if (8 * byte + i <= 60) NEXGEN.OPCODE_MASK[2 * (8 * byte + i) + plane] = value[i]
+  end do
+end subroutine
+
+instruction LOPCMSK
+  use decode, only: reg, rm
+  select case (reg)
+  case (0)
+    select case (rm)
+
+    case (0)
+      call nexgen_mask_byte(0, 0, imm0)
+    case (1)
+      call nexgen_mask_byte(0, 1, imm0)
+    case (2)
+      call nexgen_mask_byte(0, 2, imm0)
+    case (3)
+      call nexgen_mask_byte(0, 3, imm0)
+    case (4)
+      call nexgen_mask_byte(0, 4, imm0)
+    case (5)
+      call nexgen_mask_byte(0, 5, imm0)
+    case (6)
+      call nexgen_mask_byte(0, 6, imm0)
+    case default
+      call nexgen_mask_byte(0, 7, imm0)
+    end select
+  case default
+    select case (rm)
+    case (0)
+      call nexgen_mask_byte(1, 0, imm0)
+    case (1)
+      call nexgen_mask_byte(1, 1, imm0)
+    case (2)
+      call nexgen_mask_byte(1, 2, imm0)
+    case (3)
+      call nexgen_mask_byte(1, 3, imm0)
+    case (4)
+      call nexgen_mask_byte(1, 4, imm0)
+    case (5)
+      call nexgen_mask_byte(1, 5, imm0)
+    case (6)
+      call nexgen_mask_byte(1, 6, imm0)
+    case default
+      call nexgen_mask_byte(1, 7, imm0)
+    end select
+  end select
+end instruction
+
+
+instruction FRDCFG
+  dst(0) = NEXGEN.FPU_CFG
+end instruction
+
+instruction FWRCFG
+  NEXGEN.FPU_CFG = src(0)
+end instruction
+
+instruction FNLDTW
+  FTW = src(0)
+end instruction
+
+instruction FNSTTW
+  dst(0) = FTW
+end instruction
+
+instruction FNLDSW
+  FSW = src(0)
+end instruction
+instruction NXOP
+  call nexgen_hypercode_call()
+end instruction
+
+instruction RETH
+  NEXGEN.HYPERMODE = 0
+  dst(0) = zext(nexgen_mortal_return(), width(dst(0)))
+end instruction
+
+instruction INTH
+  NEXGEN.HYPERMODE = 0
+  dst(0) = zext(nexgen_mortal_return(), width(dst(0)))
+  commit
+  call nexgen_mortal_exception(imm0)
+end instruction

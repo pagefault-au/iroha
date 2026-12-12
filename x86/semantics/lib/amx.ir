@@ -1,0 +1,284 @@
+function amx_rows(n) result(r)
+  integer, intent(in) :: n
+  integer :: r
+  r = uint(trunc(TILECFG >> (384 + 8 * n), 8))
+end function
+
+function amx_colsb(n) result(c)
+  integer, intent(in) :: n
+  integer :: c
+  c = uint(trunc(TILECFG >> (128 + 16 * n), 16))
+end function
+
+function amx_start() result(s)
+  integer :: s
+  s = uint(TILECFG[15:8])
+end function
+
+function amx_row(data, nbytes) result(r)
+  bits(*), intent(in) :: data
+  integer, intent(in) :: nbytes
+  bits(512) :: r
+  r = flat(data) & (~bits(0, 512) >> (512 - 8 * nbytes))
+end function
+
+function amx_written(data, m, rows, nbytes) result(r)
+  bits(*), intent(in) :: data
+  integer, intent(in) :: m, rows, nbytes
+  bits(512) :: r
+  r = 0
+  if (m < rows) r = amx_row(data, nbytes)
+end function
+
+function amx_resumed(row, m, start, nbytes) result(r)
+  bits(512), intent(in) :: row
+  integer, intent(in) :: m, start, nbytes
+  bits(512) :: r
+  r = amx_written(row, m, (start + 1) >> 1, nbytes)
+  if ((start % 2 == 1) & (m == start >> 1)) r = flat(split(r, 32) & 0x0000FFFF)
+end function
+
+function amx_interleaved(row, data, half, offset, nbytes) result(r)
+  bits(512), intent(in) :: row, data
+  integer, intent(in) :: half, offset, nbytes
+  bits(512) :: r
+  bits(32) :: dwords(16)
+  bits(32) :: word
+  integer :: d
+  dwords = split(row, 32)
+  do d = 0, 15
+    word = zext(trunc(data >> (16 * (offset + d)), 16), 32)
+    if (4 * d < nbytes) then
+      if (half == 0) then
+        dwords(d) = (dwords(d) & 0xFFFF0000) | word
+      else
+        dwords(d) = (dwords(d) & 0x0000FFFF) | (word << 16)
+      end if
+    end if
+  end do
+  r = amx_row(dwords, nbytes)
+end function
+
+function amx_picked(t, index) result(r)
+  bits(*), intent(in) :: t
+  integer, intent(in) :: index
+  bits(512) :: r
+  r = trunc(flat(t) >> (512 * index), 512)
+end function
+
+function amx_config_valid(config) result(ok)
+  bits(512), intent(in) :: config
+  bits(1) :: ok
+  bits(1) :: bad
+  integer :: n
+  bad = 0
+  if (config[7:0] == 2) then
+    bad = (config[511:8] != 0) | ~feature(ace) | (xcr0[18:17] != 0b11) | (xcr0[20:20] == 0)
+  else if (config[7:0] != 0) then
+    bad = (config[127:16] != 0) | (config[383:256] != 0) | (config[511:448] != 0)
+    bad = bad | (config[7:0] != 1) | ~feature(amx_tile) | (xcr0[18:17] != 0b11)
+    do n = 0, 7
+      bad = bad | (config[128 + 16 * n + 15:128 + 16 * n] ugt 64) | (config[384 + 8 * n + 7:384 + 8 * n] ugt 16)
+      bad = bad | ((config[128 + 16 * n + 15:128 + 16 * n] == 0) ^ (config[384 + 8 * n + 7:384 + 8 * n] == 0))
+    end do
+  end if
+  ok = ~bad
+end function
+
+function amx_scale_init() result(s)
+  bits(1024) :: s
+  s = bits(0x7F, 1024)
+  s = s | (s << 8)
+  s = s | (s << 16)
+  s = s | (s << 32)
+  s = s | (s << 64)
+  s = s | (s << 128)
+  s = s | (s << 256)
+  s = s | (s << 512)
+end function
+
+function amx_dpbd(acc, x, y, xs, ys) result(r)
+  bits(*), intent(in) :: acc, x, y
+  integer, intent(in) :: xs, ys
+  bits(32) :: r(lanes(acc)), b(lanes(acc))
+  bits(32) :: a
+  integer :: j
+  r = acc
+  do j = 0, 3
+    if (xs == 1) then
+      a = sext(x[8 * j + 7:8 * j], 32)
+    else
+      a = zext(x[8 * j + 7:8 * j], 32)
+    end if
+    if (ys == 1) then
+      b = sext(y[8 * j + 7:8 * j], 32)
+    else
+      b = zext(y[8 * j + 7:8 * j], 32)
+    end if
+    r = r + a * b
+  end do
+end function
+
+function amx_daz(x) result(v)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v(lanes(x))
+  v = merge(ieee_signed_zero(x), x, ieee_is_subnormal(binary32, x))
+end function
+
+function amx_settled(r) result(v)
+  bits(*), intent(in) :: r
+  bits(32) :: v(lanes(r))
+  v = merge(ieee_signed_zero(r), r, ieee_is_subnormal(binary32, r))
+  v = merge(amx_nan(r), v, ieee_is_nan(binary32, r))
+end function
+
+function amx_fma(c, a, b) result(v)
+  bits(*), intent(in) :: c, a, b
+  bits(32) :: v(lanes(c)), r(lanes(c))
+  bits(8) :: e(lanes(c))
+  call fp_fma(binary32, amx_daz(a), amx_daz(b), amx_daz(c), ieee_nearest, r, e)
+  v = amx_settled(r)
+end function
+
+function amx_sum(a, b) result(v)
+  bits(*), intent(in) :: a, b
+  bits(32) :: v(lanes(a)), r(lanes(a))
+  bits(8) :: e(lanes(a))
+  call fp_add(binary32, amx_daz(a), amx_daz(b), ieee_nearest, r, e)
+  v = amx_settled(r)
+end function
+
+function amx_product(a, b) result(v)
+  bits(*), intent(in) :: a, b
+  bits(32) :: v(lanes(b)), r(lanes(b))
+  bits(8) :: e(lanes(b))
+  call fp_mul(binary32, a, b, ieee_nearest, r, e)
+  v = merge((r & 0) | 0xFFC00000, r, ieee_is_nan(binary32, r))
+end function
+
+function amx_half_product(a, b) result(v)
+  bits(*), intent(in) :: a, b
+  bits(32) :: v(lanes(b)), r(lanes(b))
+  bits(8) :: e(lanes(b))
+  call fp_mul(binary32, a, b, ieee_nearest, r, e)
+  v = merge(amx_nan(r), r, ieee_is_nan(binary32, r))
+end function
+
+function amx_plain_sum(a, b) result(v)
+  bits(*), intent(in) :: a, b
+  bits(32) :: v(lanes(a)), r(lanes(a))
+  bits(8) :: e(lanes(a))
+  call fp_add(binary32, a, b, ieee_nearest, r, e)
+  v = amx_settled(r)
+end function
+
+function amx_wide(x) result(v)
+  bits(*), intent(in) :: x
+  bits(32) :: v(lanes(x))
+  v = zext(x, 32) << 16
+end function
+
+function amx_half(x) result(v)
+  bits(*), intent(in) :: x
+  bits(32) :: v(lanes(x))
+  v = single_of_half(x)
+end function
+
+function amx_tf32(x) result(v)
+  bits(*), intent(in) :: x
+  bits(32) :: v(lanes(x))
+  v = merge(ieee_quieted(binary32, x), x, ieee_is_signalling(binary32, x)) & 0xFFFFE000
+end function
+
+function amx_fp8_int(x, bf8) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: bf8
+  bits(128) :: v(lanes(x)), mant(lanes(x)), count(lanes(x))
+  bits(8) :: exponent(lanes(x)), fraction(lanes(x))
+  if (bf8 == 1) then
+    exponent = (x >> 2) & 0x1F
+    fraction = x & 0x03
+    mant = merge(zext(fraction, 128), zext(fraction, 128) | 4, exponent == 0)
+  else
+    exponent = (x >> 3) & 0x0F
+    fraction = x & 0x07
+    mant = merge(zext(fraction, 128), zext(fraction, 128) | 8, exponent == 0)
+  end if
+  count = merge(mant & 0, zext(exponent, 128) - 1, exponent == 0)
+  v = mant << count
+  v = merge(0 - v, v, ((x >> 7) & 1) != 0)
+  if (bf8 == 1) v = merge(v & 0, v, exponent == 0x1F)
+end function
+
+function amx_fp8_nan(x, bf8) result(n)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: bf8
+  bits(1) :: n(lanes(x))
+  if (bf8 == 1) then
+    n = ((x & 0x7C) == 0x7C) & ((x & 0x03) != 0)
+  else
+    n = (x & 0x7F) == 0x7F
+  end if
+end function
+
+function amx_fp8_inf(x, bf8) result(n)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: bf8
+  bits(1) :: n(lanes(x))
+  n = (x & 0x7F) == 0x7C
+  if (bf8 == 0) n = n & 0
+end function
+
+function amx_fp4_fixed(x) result(v)
+  bits(*), intent(in) :: x
+  bits(32) :: v(lanes(x)), exponent(lanes(x)), mantissa(lanes(x)), magnitude(lanes(x))
+  exponent = (zext(x, 32) >> 1) & 3
+  mantissa = zext(x, 32) & 1
+  magnitude = merge(mantissa, (mantissa + 2) << (exponent - 1), exponent == 0)
+  v = merge(0 - magnitude, magnitude, (zext(x, 32) & 8) != 0)
+end function
+
+function amx_int4(x, signed) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: signed
+  bits(32) :: v(lanes(x))
+  if (signed == 1) then
+    v = sext(trunc(x, 4), 32)
+  else
+    v = zext(trunc(x, 4), 32)
+  end if
+end function
+
+function amx_scale_mantissa(s, e5m3) result(m)
+  bits(*), intent(in) :: s
+  bits(1), intent(in) :: e5m3
+  bits(32) :: m(lanes(s))
+  m = (zext(s, 32) & 0) | 1
+  if (e5m3 == 1) m = merge(zext(s, 32) & 7, (zext(s, 32) & 7) | 8, (zext(s, 32) >> 3) == 0)
+end function
+
+function amx_scale_exponent(s, e5m3) result(e)
+  bits(*), intent(in) :: s
+  bits(1), intent(in) :: e5m3
+  bits(32) :: e(lanes(s))
+  e = zext(s, 32) - 127
+  if (e5m3 == 1) e = merge((zext(s, 32) & 0) - 17, (zext(s, 32) >> 3) - 18, (zext(s, 32) >> 3) == 0)
+end function
+
+function amx_fixed_to_single(x, adjust) result(v)
+  bits(*), intent(in) :: x, adjust
+  bits(32) :: v(lanes(x)), r(lanes(x)), biased(lanes(x))
+  bits(8) :: unused(lanes(x))
+  call fp_from_int(binary32, x, 1, ieee_nearest, r, unused)
+  biased = ((r >> 23) & 0xFF) + adjust
+  v = (r & 0x807FFFFF) | (biased << 23)
+  v = merge((r & 0x80000000) | 0x7F800000, v, biased sgt 254)
+  v = merge(r & 0x80000000, v, biased sle 0)
+  v = merge(r & 0, v, x == 0)
+end function
+
+function amx_lanes(x, like) result(v)
+  bits(*), intent(in) :: x, like
+  bits(32) :: v(lanes(like))
+  v = (like & 0) | x
+end function

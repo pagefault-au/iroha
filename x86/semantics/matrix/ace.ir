@@ -1,0 +1,240 @@
+instruction BSRINIT
+  dst(0) = 0x7F7F7F7F7F7F7F7F
+end instruction
+
+instruction BSRMOVF
+  dst(0) = split(cat(flat(operand.vvvv), flat(operand.rm)), 64)
+end instruction
+
+instruction BSRMOVH
+  use decode, only: w
+  integer :: i
+  do i = 0, 7
+    if (w == 1) then
+      dst(0)(8 + i) = src(0)(i)
+    else
+      dst(0)(i) = src(0)(8 + i)
+    end if
+  end do
+end instruction
+
+instruction BSRMOVL
+  integer :: i
+  do i = 0, 7
+    dst(0)(i) = src(0)(i)
+  end do
+end instruction
+
+instruction TILEMOVCOL
+  bits(512) :: fresh(16)
+  bits(512) :: place
+  integer :: r, rows, column
+  rows = amx_rows(operand.reg%number)
+  column = uint(src(2)[3:0])
+  place = bits(0xFFFFFFFF, 512) << (32 * column)
+  do r = 0, 15
+    fresh(r) = operand.reg(r)
+    if (r < rows) fresh(r) = (operand.reg(r) & ~place) | ((zext(operand.rm(r), 512) << (32 * column)) & place)
+  end do
+  operand.reg = fresh
+end instruction
+
+instruction TOP1PS, TOP1PD
+  bits(width(operand.vvvv)) :: a(lanes(operand.vvvv)), r(lanes(operand.vvvv))
+  bits(8) :: raised(lanes(operand.vvvv)), seen(lanes(operand.vvvv))
+  bits(512) :: fresh(16)
+  integer :: i, rows
+  rows = 16
+  if (lanes(operand.vvvv) == 16) rows = amx_rows(operand.reg%number)
+  seen = 0
+  do i = 0, 15
+    fresh(i) = operand.reg(i)
+    if (i < rows) then
+      if (i < lanes(operand.vvvv)) then
+        a = (operand.vvvv & 0) | operand.rm(i)
+      else
+        a = (operand.vvvv & 0) | trunc(zmm(operand.rm%number + 1) >> (64 * (i - 8)), 64)
+      end if
+      call fused(format(operand.vvvv), a, operand.vvvv, split(operand.reg(i), width(operand.vvvv)), 0, 0, r, raised)
+      seen = seen | raised
+      fresh(i) = flat(r)
+    end if
+  end do
+  call sse_report(sse_seen(seen))
+  operand.reg = fresh
+end instruction
+
+instruction TOP2BF16PS
+  bits(512) :: fresh(16)
+  bits(32) :: pair(16), first(16), second(16)
+  integer :: r, rows
+  rows = amx_rows(operand.reg%number)
+  pair = split(flat(operand.vvvv), 32)
+  do r = 0, 15
+    fresh(r) = operand.reg(r)
+    if (r < rows) then
+      first = amx_product(amx_lanes(amx_daz(amx_wide(flat(operand.rm)[32 * r + 15:32 * r])), pair), amx_daz(amx_wide(pair[15:0])))
+      second = amx_product(amx_lanes(amx_daz(amx_wide(flat(operand.rm)[32 * r + 31:32 * r + 16])), pair), amx_daz(amx_wide(pair[31:16])))
+      fresh(r) = flat(amx_sum(split(operand.reg(r), 32), amx_plain_sum(first, second)))
+    end if
+  end do
+  operand.reg = fresh
+end instruction
+
+instruction TOP2PHPS
+  bits(512) :: fresh(16)
+  bits(32) :: pair(16), first(16), second(16)
+  integer :: r, rows
+  rows = amx_rows(operand.reg%number)
+  pair = split(flat(operand.vvvv), 32)
+  do r = 0, 15
+    fresh(r) = operand.reg(r)
+    if (r < rows) then
+      first = amx_half_product(amx_lanes(amx_half(flat(operand.rm)[32 * r + 15:32 * r]), pair), amx_half(pair[15:0]))
+      second = amx_half_product(amx_lanes(amx_half(flat(operand.rm)[32 * r + 31:32 * r + 16]), pair), amx_half(pair[31:16]))
+      fresh(r) = flat(amx_sum(split(operand.reg(r), 32), amx_plain_sum(first, second)))
+    end if
+  end do
+  operand.reg = fresh
+end instruction
+
+instruction TOP4MXBF8PS, TOP4MXBHF8PS, TOP4MXHBF8PS, TOP4MXHF8PS
+  use decode, only: pp
+  bits(128) :: sum(16)
+  bits(32) :: pair(16), adjust(16), total(16), bscale(16)
+  bits(8) :: b(16)
+  bits(8) :: a, ascale
+  bits(1) :: nan(16), plus(16), minus(16), infinite(16), sign(16), bad(16)
+  bits(1024) :: scales
+  bits(512) :: fresh(16)
+  integer :: i, j, n, rows, first, second, factor
+  first = 0
+  second = 0
+  if ((pp == 0) | (pp == 3)) first = 1
+  if ((pp == 0) | (pp == 2)) second = 1
+  factor = 25
+  if ((first == 1) & (second == 1)) factor = 32
+  if ((first == 0) & (second == 0)) factor = 18
+  rows = amx_rows(operand.reg%number)
+  scales = flat(src(4))
+  pair = split(flat(operand.vvvv), 32)
+  do n = 0, 15
+    bscale(n) = zext(trunc(scales >> (8 * (4 * n + uint(operand.imm[4:3]))), 8), 32)
+  end do
+  do i = 0, 15
+    fresh(i) = operand.reg(i)
+    if (i < rows) then
+      ascale = trunc(scales >> (8 * (64 + 4 * i + uint(operand.imm[1:0]))), 8)
+      sum = 0
+      nan = 0
+      plus = 0
+      minus = 0
+      do j = 0, 3
+        a = flat(operand.rm)[32 * i + 8 * j + 7:32 * i + 8 * j]
+        b = pair[8 * j + 7:8 * j]
+        sum = sum + amx_fp8_int(a, first) * amx_fp8_int(b, second)
+        nan = nan | amx_fp8_nan(a, first) | amx_fp8_nan(b, second)
+        nan = nan | (amx_fp8_inf(a, first) & ((b & 0x7F) == 0)) | (((a & 0x7F) == 0) & amx_fp8_inf(b, second))
+        infinite = (amx_fp8_inf(a, first) & ((b & 0x7F) != 0)) | (((a & 0x7F) != 0) & amx_fp8_inf(b, second))
+        sign = ((b >> 7) & 1) != (a >> 7)
+        plus = plus | (infinite & ~sign)
+        minus = minus | (infinite & sign)
+      end do
+      adjust = zext(ascale, 32) + bscale - (factor + 254)
+      total = amx_sum(split(operand.reg(i), 32), amx_fixed_to_single(sum, adjust))
+      total = merge((total & 0) | 0x7F800000, total, plus)
+      total = merge((total & 0) | 0xFF800000, total, minus)
+      bad = nan | (plus & minus) | ieee_is_nan(binary32, split(operand.reg(i), 32)) | (ascale == 0xFF) | (bscale == 0xFF)
+      bad = bad | (plus & (split(operand.reg(i), 32) == 0xFF800000)) | (minus & (split(operand.reg(i), 32) == 0x7F800000))
+      total = merge((total & 0) | 0xFFC00000, total, bad)
+      fresh(i) = flat(total)
+    end if
+  end do
+  operand.reg = fresh
+end instruction
+
+instruction TOP4MXBSSPS, TOP4MXBSUPS, TOP4MXBUSPS, TOP4MXBUUPS
+  use decode, only: pp
+  bits(128) :: sum(16)
+  bits(32) :: pair(16), adjust(16), total(16), bscale(16)
+  bits(8) :: ascale
+  bits(1) :: bad(16)
+  bits(1024) :: scales
+  bits(512) :: fresh(16)
+  integer :: i, n, rows
+  rows = amx_rows(operand.reg%number)
+  scales = flat(src(4))
+  pair = split(flat(operand.vvvv), 32)
+  do n = 0, 15
+    bscale(n) = zext(trunc(scales >> (8 * (4 * n + uint(operand.imm[4:3]))), 8), 32)
+  end do
+  do i = 0, 15
+    fresh(i) = operand.reg(i)
+    if (i < rows) then
+      ascale = trunc(scales >> (8 * (64 + 4 * i + uint(operand.imm[1:0]))), 8)
+      sum = sext(amx_dpbd(pair & 0, flat(operand.rm)[32 * i + 31:32 * i], pair, pp / 2, pp % 2), 128)
+      adjust = zext(ascale, 32) + bscale - 266
+      total = amx_sum(split(operand.reg(i), 32), amx_fixed_to_single(sum, adjust))
+      bad = ieee_is_nan(binary32, split(operand.reg(i), 32)) | (ascale == 0xFF) | (bscale == 0xFF)
+      total = merge((total & 0) | 0xFFC00000, total, bad)
+      fresh(i) = flat(total)
+    end if
+  end do
+  operand.reg = fresh
+end instruction
+
+instruction TOP4BSSD, TOP4BSUD, TOP4BUSD, TOP4BUUD
+  use decode, only: pp
+  bits(512) :: fresh(16)
+  integer :: r, rows
+  rows = amx_rows(operand.reg%number)
+  do r = 0, 15
+    fresh(r) = operand.reg(r)
+    if (r < rows) fresh(r) = flat(amx_dpbd(split(operand.reg(r), 32), flat(operand.rm)[32 * r + 31:32 * r], split(flat(operand.vvvv), 32), pp / 2, pp % 2))
+  end do
+  operand.reg = fresh
+end instruction
+
+instruction TOP8FMXBF4PS, TOP8FMXNSSPS, TOP8FMXNSUPS, TOP8FMXNUSPS, TOP8FMXNUUPS
+  use decode, only: pp, opcode
+  bits(32) :: pair(16), sum(16), adjust(16), total(16)
+  bits(8) :: bscale(16)
+  bits(8) :: ascale
+  bits(4) :: a
+  bits(1) :: bad(16)
+  bits(1) :: e5m3
+  bits(1024) :: scales
+  bits(512) :: fresh(16)
+  integer :: i, k, n, rows, factor
+  factor = 0
+  if (opcode == 0x8C) factor = 2
+  rows = amx_rows(operand.reg%number)
+  scales = flat(src(4))
+  e5m3 = operand.imm[6:6]
+  pair = split(flat(operand.vvvv), 32)
+  do n = 0, 15
+    bscale(n) = trunc(scales >> (8 * (4 * n + uint(operand.imm[4:3]))), 8)
+  end do
+  do i = 0, 15
+    fresh(i) = operand.reg(i)
+    if (i < rows) then
+      ascale = trunc(scales >> (8 * (64 + 4 * i + uint(operand.imm[1:0]))), 8)
+      sum = 0
+      do k = 0, 7
+        a = flat(operand.rm)[32 * i + 4 * k + 3:32 * i + 4 * k]
+        if (opcode == 0x8C) then
+          sum = sum + amx_fp4_fixed(a) * amx_fp4_fixed(trunc(pair >> (4 * k), 4))
+        else
+          sum = sum + amx_int4(a, pp / 2) * amx_int4(trunc(pair >> (4 * k), 4), pp % 2)
+        end if
+      end do
+      sum = sum * amx_scale_mantissa(ascale, e5m3) * amx_scale_mantissa(bscale, e5m3)
+      adjust = amx_scale_exponent(ascale, e5m3) + amx_scale_exponent(bscale, e5m3) - factor
+      total = amx_sum(split(operand.reg(i), 32), amx_fixed_to_single(sum, adjust))
+      bad = ieee_is_nan(binary32, split(operand.reg(i), 32)) | (ascale == 0xFF) | (bscale == 0xFF)
+      total = merge((total & 0) | 0xFFC00000, total, bad)
+      fresh(i) = flat(total)
+    end if
+  end do
+  operand.reg = fresh
+end instruction

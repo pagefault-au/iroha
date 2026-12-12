@@ -5,14 +5,13 @@ instruction CLI  category=flags  requires=i86  flags=clear_interrupt  tags=notsx
     encoding  FA
 
 
-instruction CLTS  category=system_register  requires=i286real  tags=notsx  group=ring0
+instruction CLTS  category=system_register  requires=i286real  tags=notsx
 
   form
-    state     r    VMCS.CR0_GUEST_HOST_MASK
-    state     r?w  cr0
-    context   r  MSR.VMX_CR0_FIXED0 MSR.VMX_CR0_FIXED1 SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_0 VMCS.CR0_READ_SHADOW
-    context   r  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
-    context   r  VMX.OPERATION
+    state     r?w?  cr0
+    context   r   SVM.GUEST_MODE VMX.NONROOT
+    context   r?  MSR.VMX_CR0_FIXED0 MSR.VMX_CR0_FIXED1 VMCB.INTERCEPT_VECTOR_0 VMCS.CR0_GUEST_HOST_MASK VMCS.CR0_READ_SHADOW
+    context   r?  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.OPERATION
     encoding  0F 06
 
 
@@ -26,6 +25,7 @@ instruction HRESET  category=system  requires=hreset  group=ring0
 
 
 instruction IBHF  category=system  requires=ibhf
+  event  fence  speculation
 
   form
     encoding  F3 REX.W 0F 1E F8  when feature.ibhf == 1
@@ -60,17 +60,26 @@ instruction MOV_CR  category=system_register  requires=mov_special_registers  fl
   syntax intel=mov att=mov{size}
   state     r?  VMCS.CR0_GUEST_HOST_MASK VMCS.CR0_READ_SHADOW VMCS.CR4_GUEST_HOST_MASK VMCS.CR4_READ_SHADOW
   context   r   SVM.GUEST_MODE VMX.NONROOT
-  context   r?  VMCB.INTERCEPT_VECTOR_0 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+  context   r?  VMCB.INTERCEPT_VECTOR_0 VMCB.V_INTR_MASKING VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+  context   r?  VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.VIRTUAL_APIC_ADDRESS
 
   form CR_GPR32  tags=notsx  group=ring0,control_register_write  when not64
-    operand   w  cr:y     reg
-    operand   r  gpr:i32  rm
+    event  fence?  before=r,w,x,i,o  after=r,w,x,i,o  complete
+    event  fence?  context
+    operand   w?  cr:y     reg
+    operand   r   gpr:i32  rm
+    state     w?  VMCB.V_TPR
+    context   r?  VMCS.GUEST_INTERRUPT_STATUS VMCS.TPR_THRESHOLD
     encoding  0F 22 /r  modrm=ignore_mod  default_size=ctl  rules=cr1,cr5_7,absent_cr4  when lock == 0 | feature.altmovcr8 == 0 | reg != 0
     encoding  0F 22 /0  modrm=ignore_mod  default_size=ctl  tags+=locked  when lock == 1 & feature.altmovcr8 == 1 & feature.i386 == 1
 
   form CR_GPR64  tags=notsx  group=ring0,control_register_write
-    operand   w  cr:y     reg
-    operand   r  gpr:i64  rm
+    event  fence?  before=r,w,x,i,o  after=r,w,x,i,o  complete
+    event  fence?  context
+    operand   w?  cr:y     reg
+    operand   r   gpr:i64  rm
+    state     w?  VMCB.V_TPR
+    context   r?  VMCS.GUEST_INTERRUPT_STATUS VMCS.TPR_THRESHOLD
     encoding  0F 22 /r  modrm=ignore_mod  default_size=ctl  rules=cr1,cr5_7,absent_cr4,control_r4  when mode64 & r == 0 & (lock == 0 | feature.altmovcr8 == 0 | reg != 0)
     encoding  0F 22 /0  modrm=ignore_mod  default_size=ctl  tags+=locked  when lock == 1 & feature.altmovcr8 == 1 & feature.i386 == 1 & mode64 & r == 0
     encoding  0F 22 /r  modrm=ignore_mod  default_size=ctl  rules=cr9_15,control_r4  when r == 1
@@ -78,12 +87,14 @@ instruction MOV_CR  category=system_register  requires=mov_special_registers  fl
   form GPR32_CR  when not64
     operand   w  gpr:i32  rm
     operand   r  cr:y     reg
+    context   r?  VMCB.V_TPR
     encoding  0F 20 /r  modrm=ignore_mod  default_size=ctl  rules=cr1,cr5_7,absent_cr4  when lock == 0 | feature.altmovcr8 == 0 | reg != 0
     encoding  0F 20 /0  modrm=ignore_mod  default_size=ctl  tags+=locked  when lock == 1 & feature.altmovcr8 == 1 & feature.i386 == 1
 
   form GPR64_CR
     operand   w  gpr:i64  rm
     operand   r  cr:y     reg
+    context   r?  VMCB.V_TPR
     encoding  0F 20 /r  modrm=ignore_mod  default_size=ctl  rules=cr1,cr5_7,absent_cr4,control_r4  when mode64 & r == 0 & (lock == 0 | feature.altmovcr8 == 0 | reg != 0)
     encoding  0F 20 /0  modrm=ignore_mod  default_size=ctl  tags+=locked  when lock == 1 & feature.altmovcr8 == 1 & feature.i386 == 1 & mode64 & r == 0
     encoding  0F 20 /r  modrm=ignore_mod  default_size=ctl  rules=cr9_15,control_r4  when r == 1
@@ -93,30 +104,35 @@ instruction MOV_DR  category=system_register  requires=mov_special_registers  fl
   syntax intel=mov att=mov{size}
   state     r?w?  dr6
   state     rw?   dr7
-  context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_1 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+  context   r   SVM.GUEST_MODE
+  context   r?  VMCB.INTERCEPT_VECTOR_1
 
-  form DR_GPR32  tags=notsx
+  form DR_GPR32  tags=notsx  group=mov_dr_write_intercepts
+    event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
+    event  fence  context
     operand   w  dr:y     reg
     operand   r  gpr:i32  rm
     encoding  0F 23 /r  modrm=ignore_mod  default_size=ctl  when not64
 
-  form DR_GPR64  tags=notsx
+  form DR_GPR64  tags=notsx  group=mov_dr_write_intercepts
+    event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
+    event  fence  context
     operand   w  dr:y     reg
     operand   r  gpr:i64  rm
     encoding  0F 23 /r  modrm=ignore_mod  default_size=ctl  rules=dr8_15,control_r4  when mode64
 
-  form GPR32_DR
+  form GPR32_DR  group=mov_dr_read_intercepts
     operand   w  gpr:i32  rm
     operand   r  dr:y     reg
     encoding  0F 21 /r  modrm=ignore_mod  default_size=ctl  when not64
 
-  form GPR64_DR
+  form GPR64_DR  group=mov_dr_read_intercepts
     operand   w  gpr:i64  rm
     operand   r  dr:y     reg
     encoding  0F 21 /r  modrm=ignore_mod  default_size=ctl  rules=dr8_15,control_r4  when mode64
 
 
-instruction RDMSR  category=system_register  requires=msr  tags=notsx  group=ring0,msr_read,svm_msr
+instruction RDMSR  category=system_register  requires=msr  tags=notsx  group=ring0,msr_read,svm_msr,rdmsr_exits
 
   form
     operand   w  eax  hidden
@@ -124,18 +140,18 @@ instruction RDMSR  category=system_register  requires=msr  tags=notsx  group=rin
     operand   r  ecx  hidden
     encoding  0F 32
 
-  form GPR64u64_IMM32  requires=msr_imm  group=msr_imm,ring0,msr_read
+  form GPR64u64_IMM32  requires=msr_imm  group=msr_imm,ring0,msr_read,rdmsr_imm_exits
     operand   w  gpr:u64  rm
     operand   r  imm:u32  imm
     encoding  VEX.L0.F2.MAP7.W0 F6 /0
 
-  form GPR64u64_IMM32_APX  requires=apx_f_msr_imm  group=msr_imm,ring0,msr_read
+  form GPR64u64_IMM32_APX  requires=apx_f_msr_imm  group=msr_imm,ring0,msr_read,rdmsr_imm_exits
     operand   w  gpr:u64  rm
     operand   r  imm:u32  imm
     encoding  EVEX.L0.F2.MAP7.WIG.ND0.NF0 F6 /0
 
 
-instruction RDMSRLIST  category=system_register  requires=msrlist  tags=notsx  group=ring0,msr_read
+instruction RDMSRLIST  category=system_register  requires=msrlist  tags=notsx  group=ring0,msr_read,rdmsrlist_exits
 
   form
     operand   r    rsi:u64      hidden
@@ -147,7 +163,9 @@ instruction RDMSRLIST  category=system_register  requires=msrlist  tags=notsx  g
     encoding  F2 0F 01 C6
 
 
-instruction RSM  category=system  requires=smm
+instruction RSM  category=system  requires=smm  group=rsm_intercepts
+  event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
+  event  fence  context
 
   form  flags=smm_return  tags=notsx
     operand   r?w?  ip.bitness  hidden
@@ -167,7 +185,6 @@ instruction RSM  category=system  requires=smm
     state     r?    SMM.SAVED.UNRESTRICTED_GUEST SMM.SAVED.VMXE SMM.SAVED.VMX_NONROOT SMM.SAVED.VMX_OPERATION SMX.SENTERFLAG
     state     r?    VMX.VIRTUAL_NMIS msrs CR4.SUPPORTED
     state     rw?   SMM VMX.NONROOT
-    context   r  SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
     encoding  0F AA  when feature.cyrix_smm == 0
 
   form CYRIX  requires=cyrix_smm  flags=cyrix_smm_return  ud=v8086  group=ring0_ud,cyrix_smm
@@ -180,6 +197,8 @@ instruction RSM  category=system  requires=smm
 
 
 instruction SERIALIZE  category=fence  requires=serialize
+  event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
+  event  fence  context
 
   form
     encoding  NP 0F 01 E8
@@ -193,7 +212,7 @@ instruction STI  category=flags  requires=i86  flags=set_interrupt  tags=notsx
     encoding  FB
 
 
-instruction URDMSR  category=system_register  requires=user_msr  tags=notsx
+instruction URDMSR  category=system_register  requires=user_msr  tags=notsx  group=user_msr,msr_read,urdmsr_exits
   context   r  MSR.USER_MSR_CTL
 
   form GPR64u64_GPR64u64
@@ -221,28 +240,30 @@ instruction UWRMSR  category=system_register  requires=user_msr  tags=notsx
   state     w  msrs
   context   r  MSR.USER_MSR_CTL
 
-  form GPR64u64_GPR64u64  group=user_msr,msr_access
+  form GPR64u64_GPR64u64  group=user_msr,msr_access,uwrmsr_exits
     operand   r  gpr:u64  reg
     operand   r  gpr:u64  rm
     encoding  F3 0F38 F8 /r  default_size=d64
 
-  form GPR64u64_GPR64u64_APX  requires=apx_f_user_msr  group=user_msr,msr_access
+  form GPR64u64_GPR64u64_APX  requires=apx_f_user_msr  group=user_msr,msr_access,uwrmsr_exits
     operand   r  gpr:u64  reg
     operand   r  gpr:u64  rm
     encoding  EVEX.L0.F3.MAP4.W0.ND0.NF0 F8 /r
 
-  form IMM32_GPR64u64  group=user_msr,msr_access
+  form IMM32_GPR64u64  group=user_msr,msr_access,uwrmsr_exits
     operand   r  imm:u32  imm
     operand   r  gpr:u64  rm
     encoding  VEX.L0.F3.MAP7.W0 F8 /0
 
-  form IMM32_GPR64u64_APX  requires=apx_f_user_msr  group=user_msr,msr_access
+  form IMM32_GPR64u64_APX  requires=apx_f_user_msr  group=user_msr,msr_access,uwrmsr_exits
     operand   r  imm:u32  imm
     operand   r  gpr:u64  rm
     encoding  EVEX.L0.F3.MAP7.W0.ND0.NF0 F8 /0
 
 
-instruction WRMSR  category=system_register  requires=msr  tags=notsx  group=ring0,msr_access,svm_msr
+instruction WRMSR  category=system_register  requires=msr  tags=notsx  group=ring0,msr_access,svm_msr,wrmsr_exits
+  event  fence?  before=r,w,x,i,o  after=r,w,x,i,o  complete
+  event  fence?  context
 
   form
     operand   r  eax  hidden
@@ -252,7 +273,7 @@ instruction WRMSR  category=system_register  requires=msr  tags=notsx  group=rin
     encoding  0F 30
 
 
-instruction WRMSRLIST  category=system_register  requires=msrlist  tags=notsx  group=ring0,msr_access
+instruction WRMSRLIST  category=system_register  requires=msrlist  tags=notsx  group=ring0,msr_access,wrmsrlist_exits
 
   form
     operand   r    rsi:u64      hidden
@@ -265,7 +286,7 @@ instruction WRMSRLIST  category=system_register  requires=msrlist  tags=notsx  g
     encoding  F3 0F 01 C6
 
 
-instruction WRMSRNS  category=system_register  requires=wrmsrns  tags=notsx  group=ring0,msr_access
+instruction WRMSRNS  category=system_register  requires=wrmsrns  tags=notsx  group=ring0,msr_access,wrmsrns_exits
   state     w  msrs
 
   form
@@ -274,12 +295,12 @@ instruction WRMSRNS  category=system_register  requires=wrmsrns  tags=notsx  gro
     operand   r  ecx:u32  hidden
     encoding  NP 0F 01 C6
 
-  form IMM32_GPR64u64  requires=msr_imm  group=msr_imm,ring0,msr_access
+  form IMM32_GPR64u64  requires=msr_imm  group=msr_imm,ring0,msr_access,wrmsrns_imm_exits
     operand   r  imm:u32  imm
     operand   r  gpr:u64  rm
     encoding  VEX.L0.F3.MAP7.W0 F6 /0
 
-  form IMM32_GPR64u64_APX  requires=apx_f_msr_imm  group=msr_imm,ring0,msr_access
+  form IMM32_GPR64u64_APX  requires=apx_f_msr_imm  group=msr_imm,ring0,msr_access,wrmsrns_imm_exits
     operand   r  imm:u32  imm
     operand   r  gpr:u64  rm
     encoding  EVEX.L0.F3.MAP7.WIG.ND0.NF0 F6 /0

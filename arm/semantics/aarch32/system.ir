@@ -1,0 +1,169 @@
+instruction SVC_A32
+  fault (svc32, code = zext(imm0, 32) & 0xFFFF)
+end instruction
+
+instruction MCR
+  bits(32) :: value
+  integer :: number
+  value = operand.Rt
+  number = uint(imm1) * 2048 + uint(imm2) * 128 + uint(imm3) * 8 + uint(imm4)
+  if (imm0 == 1) then
+    cp15(number) = zext(value, 64)
+  else
+    if (number == 40) then
+      cp14.w(number) = value
+    else
+      cp14(number) = zext(value, 64)
+    end if
+  end if
+end instruction
+
+instruction MRC
+  bits(32) :: value
+  integer :: number
+  number = uint(imm1) * 2048 + uint(imm2) * 128 + uint(imm3) * 8 + uint(imm4)
+  value = trunc(merge(cp15(number), cp14(number), imm0), 32)
+  if (operand.Rt%number == 15) then
+    N = value[31]
+    Z = value[30]
+    C = value[29]
+    V = value[28]
+  else
+    operand.Rt = value
+  end if
+end instruction
+
+instruction MCRR
+  integer :: number
+  number = uint(imm1) * 16 + uint(imm2)
+  if (imm0 == 1) then
+    cp15.64(number) = cat(reg1, operand.Rt)
+  else
+    cp14(number) = cat(reg1, operand.Rt)
+  end if
+end instruction
+
+instruction MRRC
+  bits(64) :: value
+  integer :: number
+  number = uint(imm1) * 16 + uint(imm2)
+  value = merge(cp15.64(number), cp14(number), imm0)
+  operand.Rt = value[31:0]
+  reg1 = value[63:32]
+end instruction
+
+instruction STC forms STC_A1_off, STC_T1_off
+  use decode, only: space, imm8
+  call store_register(offset_address(read_core(operand.Rn, operand.Rn%number, space == a32, 0), bits(imm8 * 4, 32), imm0), 4,
+                      aarch32.DBGDTRRXint)
+end instruction
+
+instruction STC forms STC_A1_pre
+  use decode, only: imm8
+  bits(32) :: moved
+  moved = offset_address(operand.Rn, bits(imm8 * 4, 32), imm0)
+  call store_register(moved, 4, aarch32.DBGDTRRXint)
+  operand.Rn = moved
+end instruction
+
+instruction STC forms STC_A1_post
+  bits(32) :: base
+  base = operand.Rn
+  call store_register(base, 4, aarch32.DBGDTRRXint)
+  operand.Rn = offset_address(base, zext(imm1, 32), imm0)
+end instruction
+
+instruction STC forms STC_A1_unind, STC_T1_unind
+  touch read imm0
+  call store_register(operand.Rn, 4, aarch32.DBGDTRRXint)
+end instruction
+
+instruction LDC_I forms LDC_i_A1_off
+  use decode, only: imm8
+  aarch32.DBGDTRTXint = word_at(offset_address(operand.Rn, bits(imm8 * 4, 32), imm0))
+end instruction
+
+instruction LDC_I forms LDC_i_A1_pre
+  use decode, only: imm8
+  bits(32) :: moved
+  moved = offset_address(operand.Rn, bits(imm8 * 4, 32), imm0)
+  aarch32.DBGDTRTXint = word_at(moved)
+  operand.Rn = moved
+end instruction
+
+instruction LDC_I forms LDC_i_A1_post
+  bits(32) :: base
+  base = operand.Rn
+  aarch32.DBGDTRTXint = word_at(base)
+  operand.Rn = offset_address(base, zext(imm1, 32), imm0)
+end instruction
+
+instruction LDC_I forms LDC_i_A1_unind
+  touch read imm0
+  aarch32.DBGDTRTXint = word_at(operand.Rn)
+end instruction
+
+instruction LDC_L
+  use decode, only: space, imm8
+  aarch32.DBGDTRTXint = word_at(offset_address(word_aligned(pc_value(reg0, space == a32, 0)), bits(imm8 * 4, 32), imm0))
+end instruction
+
+instruction SETEND
+  PSTATE.E = imm0
+end instruction
+
+instruction SETPAN
+  if (PSTATE.EL != 0) PSTATE.PAN = imm0
+end instruction
+
+instruction CPS forms CPS_A1_AS
+  if (PSTATE.EL != 0) call write_mode_by_instruction(imm0)
+end instruction
+
+instruction CPS forms CPSID_A1_AS, CPSID_T1_AS
+  if (PSTATE.EL != 0) then
+    if (imm0[2] == 1) PSTATE.A = 1
+    if (imm0[1] == 1) PSTATE.I = 1
+    if (imm0[0] == 1) PSTATE.F = 1
+  end if
+end instruction
+
+instruction CPS forms CPSIE_A1_AS, CPSIE_T1_AS
+  if (PSTATE.EL != 0) then
+    if (imm0[2] == 1) PSTATE.A = 0
+    if (imm0[1] == 1) PSTATE.I = 0
+    if (imm0[0] == 1) PSTATE.F = 0
+  end if
+end instruction
+
+instruction CPS forms CPSID_A1_ASM
+  if (PSTATE.EL != 0) then
+    if (imm0[2] == 1) PSTATE.A = 1
+    if (imm0[1] == 1) PSTATE.I = 1
+    if (imm0[0] == 1) PSTATE.F = 1
+    call write_mode_by_instruction(imm1)
+  end if
+end instruction
+
+instruction CPS forms CPSIE_A1_ASM
+  if (PSTATE.EL != 0) then
+    if (imm0[2] == 1) PSTATE.A = 0
+    if (imm0[1] == 1) PSTATE.I = 0
+    if (imm0[0] == 1) PSTATE.F = 0
+    call write_mode_by_instruction(imm1)
+  end if
+end instruction
+
+instruction CLREX_A32
+  ExclusiveMonitor = 0
+end instruction
+
+instruction DSB_A32, DMB_A32, ISB_A32
+  touch read imm0
+end instruction
+
+instruction SSBB, PSSBB, SB_A32
+end instruction
+
+instruction PLI_I, PLD_L, PLD_I, PLI_R, PLD_R
+end instruction

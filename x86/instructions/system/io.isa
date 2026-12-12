@@ -1,80 +1,84 @@
-instruction ENQCMD  category=store  requires=enqcmd  flags=zero_only  tags=requires_alignment
+instruction ENQCMD  category=store  requires=enqcmd  flags=zero_only  group=pasid_translation
   syntax mem=-
   state     r  ENQCMD.RETRY MSR.PASID
 
   form GPRa_MEMu32
     operand   r  gpr:asz      reg
     operand   r  mem:[16]u32  rm
-    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es  align=64
     encoding  F2 0F38 F8 /r
 
   form GPRav_MEMu32_APX  requires=apx_f_enqcmd
     operand   r  gpr:asz      reg
     operand   r  mem:[16]u32  rm
-    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es  align=64
     encoding  EVEX.L0.F2.MAP4.WIG.ND0.NF0 F8 /r
 
 
-instruction ENQCMDS  category=store  requires=enqcmd  flags=zero_only  group=ring0  tags=requires_alignment
+instruction ENQCMDS  category=store  requires=enqcmd  flags=zero_only  group=ring0,pasid_translation
   syntax mem=-
   state     r  ENQCMD.RETRY
 
   form GPRa_MEMu32
     operand   r  gpr:asz      reg
     operand   r  mem:[16]u32  rm
-    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es  align=64
     encoding  F3 0F38 F8 /r
 
-  form GPRav_MEMu32_APX  requires=apx_f_enqcmd  group=ring0
+  form GPRav_MEMu32_APX  requires=apx_f_enqcmd  group=ring0,pasid_translation
     operand   r  gpr:asz      reg
     operand   r  mem:[16]u32  rm
-    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es
+    operand   w  mem:[16]u32  hidden  base=reg0  fixed_segment=es  align=64
     encoding  EVEX.L0.F3.MAP4.WIG.ND0.NF0 F8 /r
 
 
 instruction IN  category=io  requires=port_io
+  event  fence  before=r,w,i,o  after=i  complete
+  event  fence  before=i  after=r,w,i,o
   syntax att=in{size}
 
-  form AL_DX  tags=byteop
+  form AL_DX  tags=byteop  group=io_port,in_dx_intercepts
     operand   w  al  implicit
     operand   r  dx  implicit  value_kind=address
     encoding  EC
 
-  form AL_IMMb  tags=byteop,notsx
+  form AL_IMMb  tags=byteop,notsx  group=io_port,in_immediate_intercepts
     operand   w  al      implicit
     operand   r  imm:u8  imm  value_kind=address
     encoding  E4
 
-  form OeAX_DX  tags=scalable
+  form OeAX_DX  tags=scalable  group=io_port,in_dx_intercepts
     operand   w  gpr.ax:v  implicit
     operand   r  dx        implicit  value_kind=address
     encoding  ED  default_size=nw
 
-  form OeAX_IMMb  tags=notsx,scalable
+  form OeAX_IMMb  tags=notsx,scalable  group=io_port,in_immediate_intercepts
     operand   w  gpr.ax:v  implicit
     operand   r  imm:u8    imm  value_kind=address
     encoding  E5  default_size=nw
 
 
 instruction OUT  category=io  requires=port_io
+  event  fence  before=r,w,i,o  after=o  complete
+  event  fence  before=o  after=r,w,x,i,o  complete
   syntax att=out{size}
 
-  form DX_AL  tags=byteop
+  form DX_AL  tags=byteop  group=io_port,out_dx_intercepts
     operand   r  dx  implicit  value_kind=address
     operand   r  al  implicit
     encoding  EE
 
-  form DX_OeAX  tags=scalable
+  form DX_OeAX  tags=scalable  group=io_port,out_dx_intercepts
     operand   r  dx        implicit  value_kind=address
     operand   r  gpr.ax:v  implicit
     encoding  EF  default_size=nw
 
-  form IMMb_AL  tags=byteop,notsx
+  form IMMb_AL  tags=byteop,notsx  group=io_port,out_immediate_intercepts
     operand   r  imm:u8  imm  value_kind=address
     operand   r  al      implicit
     encoding  E6
 
-  form IMMb_OeAX  tags=notsx,scalable
+  form IMMb_OeAX  tags=notsx,scalable  group=io_port,out_immediate_intercepts
     operand   r  imm:u8    imm  value_kind=address
     operand   r  gpr.ax:v  implicit
     encoding  E7  default_size=nw

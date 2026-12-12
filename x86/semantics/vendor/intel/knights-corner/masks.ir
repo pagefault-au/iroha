@@ -1,0 +1,62 @@
+instruction KAND
+  dst(0) = src(0) & src(1)
+end instruction
+
+instruction KANDN
+  dst(0) = ~src(0) & src(1)
+end instruction
+
+instruction KANDNR
+  dst(0) = src(0) & ~src(1)
+end instruction
+
+instruction KOR
+  dst(0) = src(0) | src(1)
+end instruction
+
+instruction KXOR
+  dst(0) = src(0) ^ src(1)
+end instruction
+
+instruction KXNOR
+  dst(0) = ~(src(0) ^ src(1))
+end instruction
+
+instruction KNOT
+  dst(0) = ~src(0)
+end instruction
+
+instruction KMOV
+  dst(0) = zext(trunc(src(0), 16), width(dst(0)))
+end instruction
+
+instruction KCONCATH
+  dst(0) = zext(cat(src(0), src(1)), 64) << 32
+end instruction
+
+instruction KCONCATL
+  dst(0) = zext(cat(src(0), src(1)), 64)
+end instruction
+
+instruction KEXTRACT
+  dst(0) = trunc(src(0) >> (16 * uint(src(1)[1:0])), 16)
+end instruction
+
+instruction KMERGE2L1H
+  dst(0) = cat(src(1)[7:0], src(0)[15:8])
+end instruction
+
+instruction KMERGE2L1L
+  dst(0) = cat(src(1)[7:0], src(0)[7:0])
+end instruction
+
+instruction KORTEST
+  bits(16) :: both
+  both = src(0) | src(1)
+  ZF = both == 0
+  CF = ~both == 0
+  PF = 0
+  AF = 0
+  SF = 0
+  OF = 0
+end instruction

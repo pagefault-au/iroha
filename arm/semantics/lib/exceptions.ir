@@ -1,0 +1,554 @@
+subroutine set_syndrome(level, value)
+  bits(2), intent(in) :: level
+  bits(64), intent(in) :: value
+  select case (level)
+  case (1)
+    ESR_EL1 = value
+  case (2)
+    ESR_EL2 = value
+  case (3)
+    ESR_EL3 = value
+  end select
+end subroutine
+
+subroutine set_fault_address(level, value)
+  bits(2), intent(in) :: level
+  bits(64), intent(in) :: value
+  select case (level)
+  case (1)
+    FAR_EL1 = value
+  case (2)
+    FAR_EL2 = value
+  case (3)
+    FAR_EL3 = value
+  end select
+end subroutine
+
+subroutine set_saved(level, status, link)
+  bits(2), intent(in) :: level
+  bits(64), intent(in) :: status, link
+  select case (level)
+  case (1)
+    SPSR_EL1 = status
+    ELR_EL1 = link
+  case (2)
+    SPSR_EL2 = status
+    ELR_EL2 = link
+  case (3)
+    SPSR_EL3 = status
+    ELR_EL3 = link
+  end select
+end subroutine
+
+function vector_base(level) result(base)
+  bits(2), intent(in) :: level
+  bits(64) :: base
+  select case (level)
+  case (1)
+    base = VBAR_EL1
+  case (2)
+    base = VBAR_EL2
+  case (3)
+    base = VBAR_EL3
+  end select
+end function
+
+function saved_of(level) result(status)
+  bits(2), intent(in) :: level
+  bits(64) :: status
+  select case (level)
+  case (1)
+    status = SPSR_EL1
+  case (2)
+    status = SPSR_EL2
+  case (3)
+    status = SPSR_EL3
+  end select
+end function
+
+function link_of(level) result(link)
+  bits(2), intent(in) :: level
+  bits(64) :: link
+  select case (level)
+  case (1)
+    link = ELR_EL1
+  case (2)
+    link = ELR_EL2
+  case (3)
+    link = ELR_EL3
+  end select
+end function
+
+function entry_ssbs(level) result(y)
+  bits(2), intent(in) :: level
+  bits(1) :: y
+  select case (level)
+  case (1)
+    y = SCTLR_EL1.DSSBS
+  case (2)
+    y = SCTLR_EL2.DSSBS
+  case (3)
+    y = SCTLR_EL3.DSSBS
+  end select
+end function
+
+function entry_interrupt_mask(level) result(y)
+  bits(2), intent(in) :: level
+  bits(1) :: y
+  select case (level)
+  case (1)
+    y = SCTLR_EL1.SPINTMASK
+  case (2)
+    y = SCTLR_EL2.SPINTMASK
+  case (3)
+    y = SCTLR_EL3.SPINTMASK
+  end select
+end function
+
+function lock_enabled() result(yes)
+  bits(1) :: yes
+  yes = 0
+  select case (PSTATE.EL)
+  case (1)
+    yes = GCSCR_EL1.EXLOCKEN
+  case (2)
+    yes = GCSCR_EL2.EXLOCKEN
+  case (3)
+    yes = GCSCR_EL3.EXLOCKEN
+  end select
+  yes = yes & ~Halted
+end function
+
+function has_profiling_mask() result(yes)
+  bits(1) :: yes
+  yes = feature(ebep) | feature(spe_exc) | feature(trbe_exc)
+end function
+
+function saved_status() result(status)
+  bits(64) :: status
+  status = 0
+  status[35:35] = PSTATE.PACM & feature(pauth_lr)
+  status[34:34] = PSTATE.EXLOCK & feature(gcs)
+  status[32:32] = PSTATE.PM & has_profiling_mask()
+  status[31:31] = N
+  status[30:30] = Z
+  status[29:29] = C
+  status[28:28] = V
+  status[25:25] = PSTATE.TCO & feature(mte)
+  status[24:24] = PSTATE.DIT & feature(dit)
+  status[23:23] = PSTATE.UAO & feature(uao)
+  status[22:22] = PSTATE.PAN & feature(pan)
+  status[21:21] = PSTATE.SS
+  status[20:20] = PSTATE.IL
+  status[13:13] = PSTATE.ALLINT & feature(nmi)
+  status[12:12] = PSTATE.SSBS & feature(ssbs)
+  if (feature(bti)) status[11:10] = PSTATE.BTYPE
+  status[9:9] = PSTATE.D
+  status[8:8] = PSTATE.A
+  status[7:7] = PSTATE.I
+  status[6:6] = PSTATE.F
+  status[4:4] = PSTATE.nRW
+  status[3:2] = PSTATE.EL
+  status[0:0] = PSTATE.SP
+end function
+
+function keeps_branch_type(class) result(yes)
+  bits(6), intent(in) :: class
+  bits(1) :: yes
+  yes = class in {0x0D, 0x0E, 0x20, 0x21, 0x22, 0x30, 0x31, 0x32, 0x33, 0x3C}
+end function
+
+subroutine take_exception(level, class, detail, addressed, address, back, source, interrupt)
+  bits(2), intent(in) :: level
+  bits(6), intent(in) :: class
+  bits(25), intent(in) :: detail
+  bits(1), intent(in) :: addressed, interrupt
+  bits(64), intent(in) :: address, back
+  bits(11), intent(in) :: source
+  bits(64) :: status, base, vector, far
+  bits(11) :: offset
+  bits(3) :: nvx
+  bits(1) :: lower_32, pan_set, long, locked
+  status = saved_status()
+  nvx = nested()
+  if ((PSTATE.EL == 1) & (level == 1) & ((nvx[1:0] == 1) | (nvx == 7))) status[3:2] = 2
+  if (feature(bti) & ~interrupt & ~keeps_branch_type(class)) then
+    if (saved_branch_type_cleared()) status[11:10] = 0
+  end if
+  offset = source
+  if (level ugt PSTATE.EL) then
+    select case (level)
+    case (1)
+      lower_32 = PSTATE.nRW
+    case (2)
+      lower_32 = merge(PSTATE.nRW, EL1.aarch32, (PSTATE.EL == 0) & el0_in_host())
+    case (3)
+      lower_32 = merge(EL2.aarch32, EL1.aarch32, el2_enabled())
+    end select
+    offset = source + 0x400
+    if (lower_32) offset = source + 0x600
+  else if (PSTATE.SP == 1) then
+    offset = source + 0x200
+  end if
+  base = vector_base(level)
+  vector = cat(base[63:11], offset)
+  far = address
+  if (~addressed) far = unknown_register()
+  long = 1
+  locked = (level == PSTATE.EL) & lock_enabled()
+  pan_set = 0
+  if (level == 1) pan_set = ~SCTLR_EL1.SPAN
+  if (level == 2) pan_set = ~SCTLR_EL2.SPAN & (el0_in_host() | (el2_in_host() & (feature(nv3) | pan_set_under_e2h_alone())))
+  if (~interrupt) then
+    call set_syndrome(level, zext(cat(class, long, detail), 64))
+    call set_fault_address(level, far)
+  end if
+  call set_saved(level, status, back)
+  PSTATE.EL = level
+  PSTATE.nRW = 0
+  PSTATE.SP = 1
+  PSTATE.SS = 0
+  if (feature(ssbs)) PSTATE.SSBS = entry_ssbs(level)
+  if (has_profiling_mask()) PSTATE.PM = 1
+  if (feature(nmi)) PSTATE.ALLINT = ~entry_interrupt_mask(level)
+  PSTATE.D = 1
+  PSTATE.A = 1
+  PSTATE.I = 1
+  PSTATE.F = 1
+  if (feature(mte)) PSTATE.TCO = 1
+  PSTATE.IL = 0
+  if (feature(uao)) PSTATE.UAO = 0
+  if (feature(uinj)) PSTATE.UINJ = 0
+  if (feature(pauth_lr)) PSTATE.PACM = 0
+  if (feature(gcs)) PSTATE.EXLOCK = locked
+  if (feature(pan) & pan_set) PSTATE.PAN = 1
+  if (feature(bti)) PSTATE.BTYPE = 0
+  pc = vector
+end subroutine
+
+subroutine take_exception_halted(level, class, detail, addressed, address)
+  bits(2), intent(in) :: level
+  bits(6), intent(in) :: class
+  bits(25), intent(in) :: detail
+  bits(1), intent(in) :: addressed
+  bits(64), intent(in) :: address
+  bits(64) :: far
+  bits(1) :: pan_set, long
+  far = address
+  if (~addressed) far = unknown_register()
+  long = 1
+  pan_set = 0
+  if (level == 1) pan_set = ~SCTLR_EL1.SPAN
+  if (level == 2) pan_set = ~SCTLR_EL2.SPAN & el0_in_host()
+  call set_syndrome(level, zext(cat(class, long, detail), 64))
+  call set_fault_address(level, far)
+  call set_saved(level, unknown_register(), unknown_register())
+  PSTATE.EL = level
+  PSTATE.nRW = 0
+  PSTATE.SP = 1
+  PSTATE.SS = unknown_bit()
+  PSTATE.D = unknown_bit()
+  PSTATE.A = unknown_bit()
+  PSTATE.I = unknown_bit()
+  PSTATE.F = unknown_bit()
+  if (feature(ssbs)) PSTATE.SSBS = unknown_bit()
+  if (has_profiling_mask()) PSTATE.PM = unknown_bit()
+  if (feature(mte)) PSTATE.TCO = 1
+  PSTATE.IL = 0
+  if (feature(uao)) PSTATE.UAO = 0
+  if (feature(uinj)) PSTATE.UINJ = 0
+  if (feature(pauth_lr)) PSTATE.PACM = 0
+  if (feature(gcs)) PSTATE.EXLOCK = 0
+  if (feature(pan) & pan_set) PSTATE.PAN = 1
+  if (feature(bti)) PSTATE.BTYPE = 0
+  DLR_EL0 = unknown_register()
+  DSPSR_EL0 = unknown_register()
+  EDSCR.ERR = 1
+end subroutine
+
+function routed_level(cause) result(level)
+  integer, intent(in) :: cause
+  bits(2) :: level
+  level = PSTATE.EL
+  if (PSTATE.EL == 0) then
+    level = 1
+    if (el2_enabled() & HCR_EL2.TGE) level = 2
+  end if
+  if ((cause == 22) & (PSTATE.EL != 3)) level = 2
+  if (cause == 23) level = 3
+end function
+
+function nested_tge() result(yes)
+  bits(1) :: yes
+  yes = feature(nv3) & ~(feature(el3) & ~SCR2_EL3.NV3En) & (nested() == 5) & hcrx_enabled() & HCRX_EL2.NVTGE
+end function
+
+subroutine return_target(status, illegal, level)
+  bits(64), intent(in) :: status
+  bits(1), intent(out) :: illegal
+  bits(2), intent(out) :: level
+  bits(2) :: named
+  bits(1) :: valid, wide, known, narrow
+  wide = status[4] == 0
+  if (wide) then
+    named = status[3:2]
+    if (~Halted & (named == 2) & (PSTATE.EL == 1) & nested_tge()) named = 1
+    valid = level_implemented(named) & (status[1] == 0) & ~((named == 0) & status[0])
+    if (feature(rme) & (named != 3) & SCR_EL3.NSE & ~SCR_EL3.NS) valid = 0
+    if ((named == 2) & feature(el3) & ~secure_el2_enabled() & ~SCR_EL3.NS) valid = 0
+  else
+    named = 0
+    valid = feature(aa32el0) & (status[4:0] == 0x10)
+    if (feature(rme) & SCR_EL3.NSE & ~SCR_EL3.NS) valid = 0
+  end if
+  known = 1
+  select case (named)
+  case (0)
+    narrow = EL1.aarch32 & ~el0_in_host()
+    known = narrow | ~feature(aa32el0)
+  case (1)
+    narrow = EL1.aarch32
+  case (2)
+    narrow = EL2.aarch32
+  case (3)
+    narrow = EL3.aarch32
+  end select
+  if (named ugt PSTATE.EL) valid = 0
+  if (known & (narrow == wide)) valid = 0
+  if (el2_enabled() & (named == 1) & HCR_EL2.TGE & (~secure_below_el3() | secure_el2_enabled())) valid = 0
+  if (feature(gcs) & ~PSTATE.EXLOCK & (named == PSTATE.EL) & lock_enabled()) valid = 0
+  if (~Halted & feature(nv3) & (PSTATE.EL == 1) & (status[3:2] == 1) & (nested() == 5) & hcrx_enabled() & HCRX_EL2.NVTGE & NVHCR_EL2.TGE) valid = 0
+  illegal = ~valid
+  level = named
+end subroutine
+
+function debug_exceptions_from(level, secure, masked) result(enabled)
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: secure, masked
+  bits(1) :: enabled, to_el2, locked
+  bits(2) :: taker
+  to_el2 = feature(el2) & (~secure | secure_el2_enabled()) & (HCR_EL2.TGE | MDCR_EL2.TDE)
+  taker = 1
+  if (to_el2) taker = 2
+  enabled = 1
+  if (feature(el3) & secure) then
+    enabled = ~MDCR_EL3.SDD
+    if ((level == 0) & EL1.aarch32) enabled = enabled | SDER32_EL3.SUIDEN
+  end if
+  if (level == taker) then
+    enabled = enabled & MDSCR_EL1.KDE & ~masked
+  else
+    enabled = enabled & (taker ugt level)
+  end if
+  locked = OSLSR_EL1.OSLK | Halted | (feature(doublelock) & OSDLR_EL1.DLK & ~DBGPRCR_EL1.CORENPDRQ)
+  enabled = enabled & ~locked
+end function
+
+function step_after_return(status, level) result(y)
+  bits(64), intent(in) :: status
+  bits(2), intent(in) :: level
+  bits(1) :: y, source_on, landing_on, secure, to_el2, taker_wide
+  secure = secure_at(level)
+  source_on = debug_exceptions_from(PSTATE.EL, secure_at(PSTATE.EL), PSTATE.D)
+  landing_on = debug_exceptions_from(level, secure, status[9])
+  to_el2 = feature(el2) & (~secure | (feature(sel2) & (~feature(el3) | SCR_EL3.EEL2))) & (HCR_EL2.TGE | MDCR_EL2.TDE)
+  taker_wide = ~merge(EL2.aarch32, EL1.aarch32, to_el2)
+  y = taker_wide & MDSCR_EL1.SS & ~source_on & landing_on & status[21]
+end function
+
+subroutine restore_controls(status, illegal, level)
+  bits(64), intent(in) :: status
+  bits(1), intent(in) :: illegal
+  bits(2), intent(in) :: level
+  if (illegal) then
+    PSTATE.IL = 1
+    if (feature(ssbs)) PSTATE.SSBS = unknown_bit()
+    if (feature(bti)) PSTATE.BTYPE = cat(unknown_bit(), unknown_bit())
+    if (feature(uao)) PSTATE.UAO = unknown_bit()
+    if (feature(dit)) PSTATE.DIT = unknown_bit()
+    if (feature(mte)) PSTATE.TCO = unknown_bit()
+    if (feature(pauth_lr)) PSTATE.PACM = unknown_bit()
+    if (feature(uinj)) PSTATE.UINJ = 0
+    if (has_profiling_mask()) PSTATE.PM = status[32]
+    if (feature(nmi)) PSTATE.ALLINT = status[13]
+  else
+    PSTATE.IL = status[20]
+    if (feature(uinj)) PSTATE.UINJ = status[36]
+    if (status[4]) then
+      PSTATE.M = status[4:0]
+      if (feature(ssbs)) PSTATE.SSBS = status[23]
+      if (feature(dit)) PSTATE.DIT = status[24]
+      Q = status[27]
+      GE = status[19:16]
+      PSTATE.IT = cat(status[15:10], status[26:25])
+      PSTATE.E = status[9]
+      PSTATE.T = status[5]
+    else
+      PSTATE.nRW = 0
+      PSTATE.EL = level
+      PSTATE.SP = status[0]
+      if (feature(bti)) PSTATE.BTYPE = status[11:10]
+      if (feature(ssbs)) PSTATE.SSBS = status[12]
+      if (feature(uao)) PSTATE.UAO = status[23]
+      if (feature(dit)) PSTATE.DIT = status[24]
+      if (feature(mte)) PSTATE.TCO = status[25]
+      if (feature(gcs)) PSTATE.EXLOCK = status[34]
+      if (feature(pauth_lr)) PSTATE.PACM = status[35] & pacm_enabled_at(level)
+      if (has_profiling_mask()) PSTATE.PM = status[32]
+      if (feature(nmi)) PSTATE.ALLINT = status[13]
+    end if
+  end if
+  if (feature(pan)) PSTATE.PAN = status[22]
+end subroutine
+
+subroutine restore_flags_and_masks(status, illegal)
+  bits(64), intent(in) :: status
+  bits(1), intent(in) :: illegal
+  N = status[31]
+  Z = status[30]
+  C = status[29]
+  V = status[28]
+  if (illegal | ~status[4]) PSTATE.D = status[9]
+  PSTATE.A = status[8]
+  PSTATE.I = status[7]
+  PSTATE.F = status[6]
+end subroutine
+
+subroutine exception_return(address, status)
+  bits(64), intent(in) :: address, status
+  bits(64) :: landing_pc, unknown
+  bits(2) :: level, landing
+  bits(1) :: illegal
+  call return_target(status, illegal, level)
+  landing = level
+  if (illegal) landing = PSTATE.EL
+  landing_pc = branch_address(address, landing)
+  if (status[4]) then
+    landing_pc = address
+    landing_pc[0:0] = 0
+    if (illegal) then
+      unknown = unknown_register()
+      landing_pc = cat(unknown[63:32], address[31:2], unknown[1:0])
+    end if
+  end if
+  PSTATE.SS = step_after_return(status, landing)
+  call restore_controls(status, illegal, level)
+  call restore_flags_and_masks(status, illegal)
+  ExclusiveMonitor = 0
+  EventRegister = 1
+  pc = landing_pc
+end subroutine
+
+procedure deliver(cause, code, during, address)
+  integer, intent(in) :: cause, during
+  bits(32), intent(in) :: code
+  bits(64), intent(in) :: address
+  bits(64) :: back, far
+  bits(2) :: level
+  back = pc
+  if (cause in {21, 22, 23}) back = pc + 4
+  far = address
+  if (cause == 34) far = back
+  level = routed_level(cause)
+  if (Halted) then
+    call take_exception_halted(level, bits(cause, 6), code[24:0], addressed_cause(cause), far)
+  else
+    call take_exception(level, bits(cause, 6), code[24:0], addressed_cause(cause), far, back, 0, 0)
+  end if
+end procedure
+
+procedure deliver_to(cause, code, to, address)
+  integer, intent(in) :: cause, to
+  bits(32), intent(in) :: code
+  bits(64), intent(in) :: address
+  bits(64) :: back
+  back = pc
+  if (Halted) then
+    call take_exception_halted(bits(to, 2), bits(cause, 6), code[24:0], addressed_cause(cause), address)
+  else
+    call take_exception(bits(to, 2), bits(cause, 6), code[24:0], addressed_cause(cause), address, back, 0, 0)
+  end if
+end procedure
+
+function addressed_cause(cause) result(holds)
+  integer, intent(in) :: cause
+  bits(1) :: holds
+  holds = cause in {32, 33, 34, 36, 37, 52, 53}
+end function
+
+function system_access_syndrome(op0, op1, op2, crm, crn, register, reading) result(detail)
+  integer, intent(in) :: op0, op1, op2, crn, register, reading
+  bits(4), intent(in) :: crm
+  bits(25) :: detail
+  detail = cat(bits(0, 3), bits(op0, 2), bits(op2, 3), bits(op1, 3), bits(crn, 4), bits(register, 5), crm, bits(reading, 1))
+end function
+
+subroutine trap_to(level, class, detail)
+  integer, intent(in) :: level, class
+  bits(25), intent(in) :: detail
+  bits(64) :: back
+  back = here(pc)
+  if (Halted) then
+    call take_exception_halted(bits(level, 2), bits(class, 6), detail, 0, back)
+  else
+    call take_exception(bits(level, 2), bits(class, 6), detail, 0, back, back, 0, 0)
+  end if
+end subroutine
+
+subroutine debug_change_level(wanted)
+  integer, intent(in) :: wanted
+  bits(2) :: level
+  bits(1) :: pan_set
+  level = bits(wanted, 2)
+  select case (wanted)
+  case (1)
+    if (PSTATE.EL uge 2) then
+      level = PSTATE.EL
+    else if (el2_enabled() & HCR_EL2.TGE) then
+      fault (unknown_reason)
+    end if
+  case (2)
+    if (PSTATE.EL == 3) then
+      level = 3
+    else if (~secure_el2_enabled() & secure_at(PSTATE.EL)) then
+      fault (unknown_reason)
+    end if
+  case (3)
+    if (EDSCR.SDD) fault (unknown_reason)
+  end select
+  pan_set = 0
+  if (level == 1) pan_set = ~SCTLR_EL1.SPAN
+  if (level == 2) pan_set = ~SCTLR_EL2.SPAN & el0_in_host()
+  call set_saved(level, unknown_register(), unknown_register())
+  call set_syndrome(level, unknown_register())
+  DLR_EL0 = unknown_register()
+  DSPSR_EL0 = unknown_register()
+  PSTATE.nRW = 0
+  PSTATE.SP = 1
+  PSTATE.EL = level
+  if (feature(pan) & pan_set) PSTATE.PAN = 1
+  if (feature(uao)) PSTATE.UAO = 0
+  if (feature(mte)) PSTATE.TCO = 1
+  if (feature(gcs)) PSTATE.EXLOCK = 0
+  if (feature(uinj)) PSTATE.UINJ = 0
+end subroutine
+
+subroutine debug_restore()
+  bits(64) :: status
+  bits(2) :: level
+  bits(1) :: illegal
+  status = saved_of(PSTATE.EL)
+  call return_target(status, illegal, level)
+  PSTATE.SS = unknown_bit()
+  call restore_controls(status, illegal, level)
+  N = unknown_bit()
+  Z = unknown_bit()
+  C = unknown_bit()
+  V = unknown_bit()
+  PSTATE.D = unknown_bit()
+  PSTATE.A = unknown_bit()
+  PSTATE.I = unknown_bit()
+  PSTATE.F = unknown_bit()
+  DLR_EL0 = unknown_register()
+  DSPSR_EL0 = unknown_register()
+end subroutine

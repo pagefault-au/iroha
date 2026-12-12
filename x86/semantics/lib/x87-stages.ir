@@ -1,0 +1,32 @@
+procedure x87_pointers()
+  use decode, only: opcode, mod, reg, rm, bitness
+  bits(64) :: here
+  here = ip - zext(CPU.INSTRUCTION_LENGTH, 64)
+  if (bitness == 16) here = zext(here[15:0], 64)
+  if (bitness == 32) here = zext(here[31:0], 64)
+  if (x87_real_layout()) then
+    FIP = zext(CS.BASE[31:0] + here[31:0], 64)
+    FPU.CS = 0
+  else
+    FIP = here
+    FPU.CS = merge(0, cs, CPU.X87.DEPRECATED_SELECTORS)
+  end if
+  if (x87_opcode_kept(FSW.ES)) FOP = bits((opcode % 8) * 256 + mod * 64 + reg * 8 + rm, 11)
+end procedure
+
+procedure x87_operand_pointer()
+  if (CPU.X87.FDP_EXCEPTION_ONLY == 0 | FSW.ES == 1) then
+    if (x87_real_layout()) then
+      FDP = zext(linear_address(operand.rm%segment, operand.rm%address)[31:0], 64)
+      FPU.DS = 0
+    else
+      FDP = operand.rm%address
+      FPU.DS = merge(0, seg(operand.rm%segment), CPU.X87.DEPRECATED_SELECTORS)
+    end if
+  end if
+end procedure
+
+procedure mmx_environment()
+  TOP = 0
+  FTW = 0
+end procedure

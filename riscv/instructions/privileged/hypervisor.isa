@@ -1,4 +1,11 @@
 instruction HFENCE.VVMA  category=system  requires=hypervisor  ud=U
+  context   r  hgatp.VMID
+  event  fence  before=w  after=t
+  event  translation  op=invalidate  address asid  vmid  when rs1 != 0 & rs2 != 0
+  event  translation  op=invalidate  address  vmid  when rs1 != 0 & rs2 == 0
+  event  translation  op=invalidate  asid  vmid  when rs1 == 0 & rs2 != 0
+  event  translation  op=invalidate  vmid  when rs1 == 0 & rs2 == 0
+  event  fence  before=t  after=p
 
   form  group=-
     operand   r  gpr:xlen  rs1
@@ -9,6 +16,12 @@ instruction HFENCE.VVMA  category=system  requires=hypervisor  ud=U
 
 
 instruction HFENCE.GVMA  category=system  requires=hypervisor  group=hfence_g  ud=U
+  event  fence  before=w  after=t
+  event  translation  op=invalidate  address vmid  when rs1 != 0 & rs2 != 0
+  event  translation  op=invalidate  address  when rs1 != 0 & rs2 == 0
+  event  translation  op=invalidate  vmid  when rs1 == 0 & rs2 != 0
+  event  translation  op=invalidate  when rs1 == 0 & rs2 == 0
+  event  fence  before=t  after=p
 
   form
     operand   r  gpr:xlen  rs1

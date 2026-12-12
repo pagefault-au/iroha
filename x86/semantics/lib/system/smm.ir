@@ -1,0 +1,293 @@
+subroutine flags_restored(image, virtual)
+  bits(64), intent(in) :: image
+  integer, intent(in) :: virtual
+  CF = image[0]
+  PF = image[2]
+  AF = image[4]
+  ZF = image[6]
+  SF = image[7]
+  TF = image[8]
+  IF = image[9]
+  DF = image[10]
+  OF = image[11]
+  IOPL = image[13:12]
+  NT = image[14]
+  RF = image[16]
+  VM = image[17]
+  AC = image[18]
+  if (virtual == 1) then
+    VIF = image[19]
+    VIP = image[20]
+  end if
+  ID = image[21]
+end subroutine
+
+function sign_extended(address, la57) result(value)
+  bits(64), intent(in) :: address
+  bits(1), intent(in) :: la57
+  bits(64) :: value
+  value = merge(sext(address[56:0], 64), sext(address[47:0], 64), la57)
+end function
+
+function smm_shutdown(cr0_, cr4_, efer, flags_, level, code64_) result(refused)
+  bits(64), intent(in) :: cr0_, cr4_, efer, flags_
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: code64_
+  bits(1) :: refused
+  refused = ((cr4_ & ~CR4.SUPPORTED) != 0
+    | cr4_[13]
+    | (cr0_[31] & ~cr0_[0])
+    | (cr0_[29] & ~cr0_[30])
+    | (cr4_[17] & ~efer[10])
+    | (cr4_[23] & ~cr0_[16])
+    | (cr4_[32] & (~efer[10] | level == 1 | level == 2 | (level == 0 & ~code64_) | (level == 3 & flags_[13:12] != 0))))
+end function
+
+subroutine smm_hidden_restored()
+  ES.BASE = SMM.SAVED.ES.BASE
+  ES.LIMIT = SMM.SAVED.ES.LIMIT
+  ES.ATTR = SMM.SAVED.ES.ATTR
+  CS.BASE = SMM.SAVED.CS.BASE
+  CS.LIMIT = SMM.SAVED.CS.LIMIT
+  CS.ATTR = SMM.SAVED.CS.ATTR
+  SS.BASE = SMM.SAVED.SS.BASE
+  SS.LIMIT = SMM.SAVED.SS.LIMIT
+  SS.ATTR = SMM.SAVED.SS.ATTR
+  DS.BASE = SMM.SAVED.DS.BASE
+  DS.LIMIT = SMM.SAVED.DS.LIMIT
+  DS.ATTR = SMM.SAVED.DS.ATTR
+  FS.BASE = SMM.SAVED.FS.BASE
+  FS.LIMIT = SMM.SAVED.FS.LIMIT
+  FS.ATTR = SMM.SAVED.FS.ATTR
+  GS.BASE = SMM.SAVED.GS.BASE
+  GS.LIMIT = SMM.SAVED.GS.LIMIT
+  GS.ATTR = SMM.SAVED.GS.ATTR
+  LDTR.BASE = SMM.SAVED.LDTR.BASE
+  LDTR.LIMIT = SMM.SAVED.LDTR.LIMIT
+  LDTR.ATTR = SMM.SAVED.LDTR.ATTR
+  TR.BASE = SMM.SAVED.TR.BASE
+  TR.LIMIT = SMM.SAVED.TR.LIMIT
+  TR.ATTR = SMM.SAVED.TR.ATTR
+  gdtr = cat(SMM.SAVED.GDTR.BASE, SMM.SAVED.GDTR.LIMIT)
+  idtr = cat(SMM.SAVED.IDTR.BASE, SMM.SAVED.IDTR.LIMIT)
+end subroutine
+
+subroutine smm_left(base, halt_place, smbase_place, wide)
+  bits(64), intent(in) :: base
+  integer, intent(in) :: halt_place, smbase_place, wide
+  if (wide == 1) then
+    CPU.HALTED = physical(base + halt_place, 1) != 0
+  else
+    CPU.HALTED = physical(base + halt_place, 2)[0]
+  end if
+  if (SMM.REVISION_ID[17]) SMBASE = physical(base + smbase_place, 4)
+  TLB.ALL_AT = TLB.CLOCK + 1
+  TLB.CLOCK = TLB.CLOCK + 1
+  SMM = 0
+end subroutine
+
+function io_restarted(base, restart_place, wide) result(restart)
+  bits(64), intent(in) :: base
+  integer, intent(in) :: restart_place, wide
+  bits(1) :: restart
+  if (wide == 1) then
+    restart = physical(base + restart_place, 1) != 0
+  else
+    restart = SMM.REVISION_ID[16] & (physical(base + restart_place, 2)[7:0] == 0xFF)
+  end if
+end function
+
+subroutine rsm_intel(base, wide)
+  bits(64), intent(in) :: base
+  bits(1), intent(in) :: wide
+  bits(64) :: g(16), cr0_, cr3_, cr4_, efer, flags_, next, debug6, debug7, fixed0, fixed1
+  bits(16) :: selectors(6), local_
+  bits(2) :: level
+  bits(1) :: restart, unrestricted
+  integer :: i
+  if (wide) then
+    do i = 0, 7
+      g(i) = physical(base + 0x7F5C + 8 * i, 8)
+    end do
+    do i = 8, 15
+      g(i) = physical(base + 0x7F54 - 8 * (i - 8), 8)
+    end do
+    cr0_ = physical(base + 0x7FF8, 8)
+    cr3_ = physical(base + 0x7FF0, 8)
+    flags_ = physical(base + 0x7FE8, 8)
+    efer = physical(base + 0x7FE0, 8)
+    next = physical(base + 0x7FD8, 8)
+    debug6 = physical(base + 0x7FD0, 8)
+    debug7 = physical(base + 0x7FC8, 8)
+    local_ = physical(base + 0x7FC0, 2)
+  else
+    do i = 0, 7
+      g(i) = zext(physical(base + 0x7FD0 + 4 * i, 4), 64)
+    end do
+    cr0_ = zext(physical(base + 0x7FFC, 4), 64)
+    cr3_ = zext(physical(base + 0x7FF8, 4), 64)
+    flags_ = zext(physical(base + 0x7FF4, 4), 64)
+    efer = EFER
+    next = zext(physical(base + 0x7FF0, 4), 64)
+    debug6 = zext(physical(base + 0x7FCC, 4), 64)
+    debug7 = zext(physical(base + 0x7FC8, 4), 64)
+    local_ = SMM.SAVED.LDTR.SEL
+  end if
+  do i = 0, 5
+    selectors(i) = physical(base + 0x7FA8 + 4 * i, 2)
+  end do
+  restart = io_restarted(base, 0x7F00, 0)
+  if (restart) then
+    next = SMM.SAVED.IO.RIP
+    g(0) = SMM.SAVED.IO.RAX
+    g(1) = SMM.SAVED.IO.RCX
+    g(6) = SMM.SAVED.IO.RSI
+    g(7) = SMM.SAVED.IO.RDI
+  end if
+  cr4_ = SMM.SAVED.CR4
+  level = SMM.SAVED.SS.ATTR[6:5]
+  if (smm_shutdown(cr0_, cr4_, efer, flags_, level, SMM.SAVED.CS.ATTR[13]) | (smbase_alignment() & SMBASE[14:0] != 0)) CPU.SHUTDOWN = 1
+  if (SMM.SAVED.VMX_OPERATION) then
+    cr4_[13] = SMM.SAVED.VMXE
+    unrestricted = SMM.SAVED.VMX_NONROOT & SMM.SAVED.UNRESTRICTED_GUEST
+    fixed0 = msr(0x486)
+    fixed1 = msr(0x487)
+    if (unrestricted) then
+      fixed0[31] = 0
+      fixed0[0] = 0
+    end if
+    cr0_ = cr0_ & fixed1 | fixed0
+    cr4_ = cr4_ & msr(0x489) | msr(0x488)
+    if (~flags_[17] & ~unrestricted) then
+      selectors(1)[1:0] = SMM.SAVED.SS_DPL
+      selectors(2)[1:0] = SMM.SAVED.SS_DPL
+    end if
+    VMX.CURRENT_VMCS = SMM.SAVED.CURRENT_VMCS
+  end if
+  VMX.OPERATION = SMM.SAVED.VMX_OPERATION
+  VMX.NONROOT = SMM.SAVED.VMX_NONROOT
+  if (SMM.SAVED.VMX_NONROOT & VMX.VIRTUAL_NMIS) then
+    NMI.BLOCKED = 0
+    NMI.VIRTUAL_BLOCKED = SMM.SAVED.NMI_VIRTUAL_BLOCKED
+  else
+    NMI.BLOCKED = SMM.SAVED.NMI_BLOCKED
+  end if
+  if (feature(smx) & SMM.SAVED.TXT_UNLOCKED) SMX.PRIVATE_OPEN = 1
+  if (SMM.SAVED.VMX_OPERATION | SMX.SENTERFLAG) then
+    CPU.A20M = 0
+    SMX.A20M_MASKED = 1
+  end if
+  if (wide) then
+    if (feature(cet_ss)) ssp = sign_extended(physical(base + 0x7EC8, 8), cr4_[12])
+    if (feature(mpx)) MSR.BNDCFGS = cat(sign_extended(physical(base + 0x7ED0, 8), cr4_[12])[63:12], bits(0, 10), physical(base + 0x7ED0, 8)[1:0])
+    if (feature(sgx)) SMM.INCIDENT_TO_ENCLAVE = physical(base + 0x7EE0, 4)[1]
+    EFER = efer
+  end if
+  call smm_hidden_restored()
+  do i = 0, 15
+    gpr64(i) = g(i)
+  end do
+  do i = 0, 5
+    seg(i) = selectors(i)
+  end do
+  ldtr = local_
+  tr = physical(base + 0x7FC4, 2)
+  cr0 = cr0_
+  cr3 = cr3_
+  cr4 = cr4_
+  dr6 = debug6
+  dr7 = debug7
+  CPL = level
+  ip = next
+  call flags_restored(flags_, 1)
+  call smm_left(base, 0x7F02, 0x7EF8, 0)
+end subroutine
+
+subroutine rsm_amd(base)
+  bits(64), intent(in) :: base
+  bits(64) :: g(16), cr0_, cr3_, cr4_, efer, flags_, next, debug6, debug7, bases(6)
+  bits(32) :: limits(6), attributes(6)
+  bits(16) :: selectors(6)
+  bits(2) :: level
+  bits(1) :: la57, lma
+  integer :: i
+  do i = 0, 15
+    g(i) = physical(base + 0x7FF8 - 8 * i, 8)
+  end do
+  cr4_ = physical(base + 0x7F48, 8)
+  cr3_ = physical(base + 0x7F50, 8)
+  cr0_ = physical(base + 0x7F58, 8)
+  debug7 = physical(base + 0x7F60, 8)
+  debug6 = physical(base + 0x7F68, 8)
+  flags_ = physical(base + 0x7F70, 8)
+  next = physical(base + 0x7F78, 8)
+  efer = physical(base + 0x7ED0, 8)
+  la57 = cr4_[12]
+  do i = 0, 5
+    selectors(i) = physical(base + 0x7E00 + 16 * i, 2)
+    attributes(i) = vmcb_attributes(physical(base + 0x7E02 + 16 * i, 2))
+    limits(i) = physical(base + 0x7E04 + 16 * i, 4)
+    bases(i) = physical(base + 0x7E08 + 16 * i, 8)
+  end do
+  if (io_restarted(base, 0x7EC8, 1)) then
+    next = physical(base + 0x7EA0, 8)
+    g(1) = physical(base + 0x7EA8, 8)
+    g(6) = physical(base + 0x7EB0, 8)
+    g(7) = physical(base + 0x7EB8, 8)
+  end if
+  lma = efer[8] & cr0_[31] & cr4_[5]
+  efer[10] = lma
+  flags_[17] = flags_[17] & cr0_[0] & ~lma
+  level = merge(0b11, merge(attributes(2)[6:5], 0b00, cr0_[0]), flags_[17])
+  if ((cr0_[31] & ~cr0_[0]) | (cr0_[29] & ~cr0_[30]) | (cr4_[23] & ~cr0_[16])
+      | cr0_[63:32] != 0 | (cr4_ & ~CR4.SUPPORTED) != 0 | debug6[63:32] != 0 | debug7[63:32] != 0
+      | (efer[8] & cr0_[31] & ~cr4_[5]) | (efer[8] & cr0_[31] & cr4_[5] & attributes(1)[13] & attributes(1)[14])
+      | (flags_[17] & cr4_[23] & msr(0x6A0)[0])
+      | (cr4_[17] & (~efer[8] | ~cr0_[31] | ~cr4_[5]))) CPU.SHUTDOWN = 1
+  do i = 0, 15
+    gpr64(i) = g(i)
+  end do
+  do i = 0, 5
+    seg(i) = selectors(i)
+  end do
+  ES.BASE = bases(0)
+  ES.LIMIT = limits(0)
+  ES.ATTR = attributes(0)
+  CS.BASE = bases(1)
+  CS.LIMIT = limits(1)
+  CS.ATTR = attributes(1)
+  SS.BASE = bases(2)
+  SS.LIMIT = limits(2)
+  SS.ATTR = attributes(2)
+  DS.BASE = bases(3)
+  DS.LIMIT = limits(3)
+  DS.ATTR = attributes(3)
+  FS.BASE = sign_extended(bases(4), la57)
+  FS.LIMIT = limits(4)
+  FS.ATTR = attributes(4)
+  GS.BASE = sign_extended(bases(5), la57)
+  GS.LIMIT = limits(5)
+  GS.ATTR = attributes(5)
+  ldtr = physical(base + 0x7E70, 2)
+  LDTR.ATTR = vmcb_attributes(physical(base + 0x7E72, 2))
+  LDTR.LIMIT = physical(base + 0x7E74, 4)
+  LDTR.BASE = sign_extended(physical(base + 0x7E78, 8), la57)
+  tr = physical(base + 0x7E90, 2)
+  TR.ATTR = vmcb_attributes(physical(base + 0x7E92, 2))
+  TR.LIMIT = physical(base + 0x7E94, 4)
+  TR.BASE = sign_extended(physical(base + 0x7E98, 8), la57)
+  gdtr = cat(sign_extended(physical(base + 0x7E68, 8), la57), physical(base + 0x7E64, 2))
+  idtr = cat(sign_extended(physical(base + 0x7E88, 8), la57), physical(base + 0x7E84, 2))
+  if (feature(cet_ss)) ssp = physical(base + 0x7F18, 8)
+  cr0 = cr0_
+  cr3 = cr3_
+  cr4 = cr4_
+  EFER = efer
+  dr6 = debug6
+  dr7 = debug7
+  CPL = level
+  ip = next
+  call flags_restored(flags_, 1)
+  NMI.BLOCKED = 0
+  call smm_left(base, 0x7EC9, 0x7F00, 1)
+end subroutine

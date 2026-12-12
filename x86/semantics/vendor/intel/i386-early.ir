@@ -1,0 +1,51 @@
+function bit_string_mask(length, w) result(mask)
+  bits(8), intent(in) :: length
+  integer, intent(in) :: w
+  bits(w) :: mask
+  mask = ~bits(0, w) >> (bits(w - 1, w) - zext(length & (w - 1), w))
+end function
+
+function bit_string_spans(offset, length) result(spans)
+  bits(*), intent(in) :: offset
+  bits(8), intent(in) :: length
+  bits(1) :: spans
+  spans = zext(length & (width(offset) - 1), width(offset)) ugt (bits(width(offset) - 1, width(offset)) - offset)
+end function
+
+instruction XBTS forms XBTS_GPRv_GPRv
+  dst(0) = (src(0) >> (src(1) & (width(dst(0)) - 1))) & bit_string_mask(src(2), width(dst(0)))
+end instruction
+
+instruction XBTS forms XBTS_GPRv_MEMv
+  bits(width(reg0)) :: offset, low, high
+  bits(width(mem0%address)) :: address
+  address = bit_string_address(mem0%address, reg1)
+  offset = reg1 & (width(reg0) - 1)
+  low = mem(mem0%segment, address, width(reg0) >> 3)
+  if (bit_string_spans(offset, reg2)) high = mem(mem0%segment, address + (width(reg0) >> 3), width(reg0) >> 3)
+  reg0 = trunc(cat(high, low) >> zext(offset, 2 * width(reg0)), width(reg0)) & bit_string_mask(reg2, width(reg0))
+end instruction
+
+instruction IBTS forms IBTS_GPRv_GPRv
+  bits(width(dst(0))) :: offset, mask
+  offset = src(1) & (width(dst(0)) - 1)
+  mask = bit_string_mask(src(2), width(dst(0)))
+  dst(0) = (src(0) & ~(mask << offset)) | ((src(3) & mask) << offset)
+end instruction
+
+instruction IBTS forms IBTS_MEMv_GPRv
+  bits(width(reg2)) :: offset, mask, low, high
+  bits(2 * width(reg2)) :: place, value
+  bits(width(mem0%address)) :: address
+  bits(1) :: spans
+  address = bit_string_address(mem0%address, reg0)
+  offset = reg0 & (width(reg2) - 1)
+  mask = bit_string_mask(reg1, width(reg2))
+  spans = bit_string_spans(offset, reg1)
+  low = mem(mem0%segment, address, width(reg2) >> 3)
+  if (spans) high = mem(mem0%segment, address + (width(reg2) >> 3), width(reg2) >> 3)
+  place = zext(mask, 2 * width(reg2)) << zext(offset, 2 * width(reg2))
+  value = (cat(high, low) & ~place) | (zext(reg2 & mask, 2 * width(reg2)) << zext(offset, 2 * width(reg2)))
+  mem(mem0%segment, address, width(reg2) >> 3) = value[width(reg2) - 1:0]
+  if (spans) mem(mem0%segment, address + (width(reg2) >> 3), width(reg2) >> 3) = value[2 * width(reg2) - 1:width(reg2)]
+end instruction

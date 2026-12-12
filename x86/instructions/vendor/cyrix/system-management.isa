@@ -97,11 +97,13 @@ instruction WRSHR  category=system_register  requires=cyrix_smhr  flags=unchange
 instruction SMINT  category=system  requires=cyrix_smint  flags=cyrix_smm_entry  group=cyrix_smm  when not64
   state     rw  cs CS.BASE CS.LIMIT CS.ATTR cr0 dr7 SMM
   state     w   NMI.BLOCKED CYRIX.SMM_HEADER
+  state     r   CPU.INSTRUCTION_LENGTH
   context   r  CPL
 
   form
     operand   rw  eip  hidden
-    state     rw?  CYRIX.CCR6 CYRIX.SMHR
+    state     r?w?  CYRIX.CCR6 CYRIX.SMHR
+    state     w?    CYRIX.CCR4 CYRIX.NESTED_SMI
     encoding  NP 0F 38  when feature.cyrix_smint == 1
 
   form 0F7E  requires=cyrix_smint_7e
@@ -130,8 +132,8 @@ instruction CPU_WRITE  category=system_register  requires=mediagx  flags=unchang
   form
     operand   r  ebx  hidden
     operand   r  eax  hidden
-    state     r  GX.GCR
-    state     w  GX.CPU_REGISTERS
+    state     r   GX.GCR
+    state     w?  GX.BB0_BASE GX.BB1_BASE GX.BB0_POINTER GX.BB1_POINTER GX.PM_BASE GX.PM_MASK
     encoding  NP 0F 3C
 
 
@@ -140,5 +142,6 @@ instruction CPU_READ  category=system_register  requires=mediagx  flags=unchange
   form
     operand   r  ebx  hidden
     operand   w  eax  hidden
-    state     r  GX.GCR GX.CPU_REGISTERS
+    state     r   GX.GCR
+    state     r?  GX.BB0_BASE GX.BB1_BASE GX.BB0_POINTER GX.BB1_POINTER GX.PM_BASE GX.PM_MASK
     encoding  NP 0F 3D

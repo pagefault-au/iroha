@@ -283,3 +283,170 @@ instruction BTCLR
   NEC.SFR = NEC.SFR & ~one
   if (found) reg0 = landing
 end instruction
+
+function nec_bank_bit(bank, offset) result(at)
+  bits(4), intent(in) :: bank
+  integer, intent(in) :: offset
+  bits(12) :: at
+  at = cat(bank, bits(offset, 5), bits(0, 3))
+end function
+
+function nec_bank_word(file, bank, offset) result(w)
+  bits(*), intent(in) :: file
+  bits(4), intent(in) :: bank
+  integer, intent(in) :: offset
+  bits(16) :: w
+  w = trunc(file >> nec_bank_bit(bank, offset), 16)
+end function
+
+function nec_bank_put(file, bank, offset, w) result(r)
+  bits(*), intent(in) :: file
+  bits(4), intent(in) :: bank
+  integer, intent(in) :: offset
+  bits(16), intent(in) :: w
+  bits(width(file)) :: r
+  r = (file & ~(zext(bits(0xFFFF, 16), width(file)) << nec_bank_bit(bank, offset))) | (zext(w, width(file)) << nec_bank_bit(bank, offset))
+end function
+
+function nec_bank_number(x) result(n)
+  bits(16), intent(in) :: x
+  bits(4) :: n
+  n = merge(x[3:0], cat(bits(0, 1), x[2:0]), feature(nec_v55))
+end function
+
+function nec_psw_bank(psw) result(n)
+  bits(16), intent(in) :: psw
+  bits(4) :: n
+  n = merge(psw[15:12], cat(bits(0, 1), psw[14:12]), feature(nec_v55))
+end function
+
+function nec_psw() result(psw)
+  bits(16) :: psw
+  psw = merge(cat(NEC.RB, flags[11:0]), cat(flags[15], NEC.RB[2:0], flags[11:0]), feature(nec_v55))
+end function
+
+function nec_bank_saved(file, bank) result(r)
+  bits(*), intent(in) :: file
+  bits(4), intent(in) :: bank
+  bits(width(file)) :: r
+  r = nec_bank_put(file, bank, 0x08, ds)
+  r = nec_bank_put(r, bank, 0x0A, ss)
+  r = nec_bank_put(r, bank, 0x0C, cs)
+  r = nec_bank_put(r, bank, 0x0E, es)
+  r = nec_bank_put(r, bank, 0x10, di)
+  r = nec_bank_put(r, bank, 0x12, si)
+  r = nec_bank_put(r, bank, 0x14, bp)
+  r = nec_bank_put(r, bank, 0x16, sp)
+  r = nec_bank_put(r, bank, 0x18, bx)
+  r = nec_bank_put(r, bank, 0x1A, dx)
+  r = nec_bank_put(r, bank, 0x1C, cx)
+  r = nec_bank_put(r, bank, 0x1E, ax)
+  if (feature(nec_v55)) then
+    r = nec_bank_put(r, bank, 0x00, ds2)
+    r = nec_bank_put(r, bank, 0x02, ds3)
+  end if
+end function
+
+subroutine nec_bank_load(file, bank)
+  bits(*), intent(in) :: file
+  bits(4), intent(in) :: bank
+  ds = nec_bank_word(file, bank, 0x08)
+  DS.BASE = zext(cat(nec_bank_word(file, bank, 0x08), bits(0, 4)), width(DS.BASE))
+  ss = nec_bank_word(file, bank, 0x0A)
+  SS.BASE = zext(cat(nec_bank_word(file, bank, 0x0A), bits(0, 4)), width(SS.BASE))
+  cs = nec_bank_word(file, bank, 0x0C)
+  CS.BASE = zext(cat(nec_bank_word(file, bank, 0x0C), bits(0, 4)), width(CS.BASE))
+  es = nec_bank_word(file, bank, 0x0E)
+  ES.BASE = zext(cat(nec_bank_word(file, bank, 0x0E), bits(0, 4)), width(ES.BASE))
+  di = nec_bank_word(file, bank, 0x10)
+  si = nec_bank_word(file, bank, 0x12)
+  bp = nec_bank_word(file, bank, 0x14)
+  sp = nec_bank_word(file, bank, 0x16)
+  bx = nec_bank_word(file, bank, 0x18)
+  dx = nec_bank_word(file, bank, 0x1A)
+  cx = nec_bank_word(file, bank, 0x1C)
+  ax = nec_bank_word(file, bank, 0x1E)
+  if (feature(nec_v55)) then
+    ds2 = nec_bank_word(file, bank, 0x00)
+    ds3 = nec_bank_word(file, bank, 0x02)
+  end if
+end subroutine
+
+subroutine nec_psw_restore(psw)
+  bits(16), intent(in) :: psw
+  CF = psw[0]
+  PF = psw[2]
+  AF = psw[4]
+  ZF = psw[6]
+  SF = psw[7]
+  TF = psw[8]
+  IF = psw[9]
+  DF = psw[10]
+  OF = psw[11]
+end subroutine
+
+instruction BRKCS
+  bits(4096) :: file
+  bits(4) :: bank
+  bits(16) :: psw
+  bank = nec_bank_number(reg0)
+  psw = nec_psw()
+  file = nec_bank_saved(NEC.REGISTER_FILE, NEC.RB)
+  file = nec_bank_put(file, bank, 0x04, psw)
+  file = nec_bank_put(file, bank, 0x06, reg1[15:0])
+  NEC.REGISTER_FILE = file
+  NEC.RB = bank
+  TF = 0
+  IF = 0
+  call nec_bank_load(file, bank)
+  reg1 = zext(nec_bank_word(file, bank, 0x02), width(reg1))
+end instruction
+
+instruction TSKSW
+  bits(4096) :: file
+  bits(4) :: bank, old
+  bits(16) :: psw
+  bank = nec_bank_number(reg0)
+  old = NEC.RB
+  file = nec_bank_saved(NEC.REGISTER_FILE, old)
+  file = nec_bank_put(file, old, 0x04, nec_psw())
+  file = nec_bank_put(file, old, 0x06, reg1[15:0])
+  psw = nec_bank_word(file, bank, 0x04)
+  NEC.REGISTER_FILE = file
+  NEC.RB = bank
+  call nec_psw_restore(psw)
+  call nec_bank_load(file, bank)
+  reg1 = zext(nec_bank_word(file, bank, 0x06), width(reg1))
+end instruction
+
+instruction RETRBI
+  bits(4096) :: file
+  bits(4) :: bank, old
+  bits(16) :: psw
+  old = NEC.RB
+  file = nec_bank_saved(NEC.REGISTER_FILE, old)
+  psw = nec_bank_word(file, old, 0x04)
+  bank = nec_psw_bank(psw)
+  NEC.REGISTER_FILE = file
+  NEC.RB = bank
+  call nec_psw_restore(psw)
+  call nec_bank_load(file, bank)
+  reg0 = zext(nec_bank_word(file, old, 0x06), width(reg0))
+end instruction
+
+instruction MOVSPA
+  bits(4) :: old
+  bits(16) :: selector, pointer
+  old = nec_psw_bank(nec_bank_word(NEC.REGISTER_FILE, NEC.RB, 0x04))
+  selector = merge(ss, nec_bank_word(NEC.REGISTER_FILE, old, 0x0A), old == NEC.RB)
+  pointer = merge(sp, nec_bank_word(NEC.REGISTER_FILE, old, 0x16), old == NEC.RB)
+  ss = selector
+  SS.BASE = zext(cat(selector, bits(0, 4)), width(SS.BASE))
+  sp = pointer
+end instruction
+
+instruction MOVSPB
+  bits(4) :: bank
+  bank = nec_bank_number(reg0)
+  NEC.REGISTER_FILE = nec_bank_put(nec_bank_put(NEC.REGISTER_FILE, bank, 0x0A, ss), bank, 0x16, sp)
+end instruction

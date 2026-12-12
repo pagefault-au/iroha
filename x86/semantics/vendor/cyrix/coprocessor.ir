@@ -1,0 +1,23 @@
+instruction FRICHOP
+  call x87_vendor_available()
+  call cyrix_round(src(0), ieee_to_zero, dst(0))
+end instruction
+
+instruction FRINEAR
+  call x87_vendor_available()
+  call cyrix_round(src(0), ieee_nearest, dst(0))
+end instruction
+
+instruction FRINT2
+  call x87_vendor_available()
+  call cyrix_round(src(0), ieee_away, dst(0))
+end instruction
+
+instruction FTSTP
+  bits(1) :: c3, c2, c0, stack, done
+  bits(6) :: raised
+  call x87_vendor_available()
+  call x87_compare(src(0), bits(0, 80), x87_empty(0), 0, 0, 1, c3, c2, c0, raised, stack)
+  call x87_compare_to_codes(c3, c2, c0, raised, stack, done)
+  if (done) call x87_pop()
+end instruction

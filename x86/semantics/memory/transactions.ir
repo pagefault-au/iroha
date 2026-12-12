@@ -1,0 +1,123 @@
+subroutine transaction_checkpoint()
+  RTM.CHECKPOINT.RBX = GPR3
+  RTM.CHECKPOINT.RCX = GPR1
+  RTM.CHECKPOINT.RDX = GPR2
+  RTM.CHECKPOINT.RSP = GPR4
+  RTM.CHECKPOINT.RBP = GPR5
+  RTM.CHECKPOINT.RSI = GPR6
+  RTM.CHECKPOINT.RDI = GPR7
+  RTM.CHECKPOINT.R8 = GPR8
+  RTM.CHECKPOINT.R9 = GPR9
+  RTM.CHECKPOINT.R10 = GPR10
+  RTM.CHECKPOINT.R11 = GPR11
+  RTM.CHECKPOINT.R12 = GPR12
+  RTM.CHECKPOINT.R13 = GPR13
+  RTM.CHECKPOINT.R14 = GPR14
+  RTM.CHECKPOINT.R15 = GPR15
+  RTM.CHECKPOINT.RFLAGS = flags
+end subroutine
+
+subroutine transaction_restore()
+  GPR3 = RTM.CHECKPOINT.RBX
+  GPR1 = RTM.CHECKPOINT.RCX
+  GPR2 = RTM.CHECKPOINT.RDX
+  GPR4 = RTM.CHECKPOINT.RSP
+  GPR5 = RTM.CHECKPOINT.RBP
+  GPR6 = RTM.CHECKPOINT.RSI
+  GPR7 = RTM.CHECKPOINT.RDI
+  GPR8 = RTM.CHECKPOINT.R8
+  GPR9 = RTM.CHECKPOINT.R9
+  GPR10 = RTM.CHECKPOINT.R10
+  GPR11 = RTM.CHECKPOINT.R11
+  GPR12 = RTM.CHECKPOINT.R12
+  GPR13 = RTM.CHECKPOINT.R13
+  GPR14 = RTM.CHECKPOINT.R14
+  GPR15 = RTM.CHECKPOINT.R15
+  flags = RTM.CHECKPOINT.RFLAGS
+  RTM.ACTIVE = 0
+  RTM.NEST_COUNT = 0
+  RTM.SUSLDTRK = 0
+end subroutine
+
+instruction XBEGIN
+  bits(width(reg0)) :: fallback
+  bits(8) :: depth
+  fallback = near_target(reg0, rel0)
+  depth = RTM.NEST_COUNT
+  if (RTM.ABORT | (depth uge RTM.MAX_NEST)) then
+    if (depth != 0) then
+      reg0 = RTM.FALLBACK_RIP[width(reg0) - 1 : 0]
+      call transaction_restore()
+    else
+      reg0 = fallback
+    end if
+    GPR0 = zext(RTM.ABORT_STATUS, 64)
+  else
+    if (depth == 0) then
+      call transaction_checkpoint()
+      RTM.FALLBACK_RIP = zext(fallback, 64)
+    end if
+    RTM.NEST_COUNT = depth + 1
+    RTM.ACTIVE = 1
+  end if
+end instruction
+
+instruction XEND
+  if (~RTM.ACTIVE) fault (general_protection, code = 0)
+  if (RTM.SUSLDTRK) fault (general_protection, code = 0)
+  if (RTM.NEST_COUNT == 1) then
+    if (RTM.ABORT) then
+      call transaction_restore()
+      GPR0 = zext(RTM.ABORT_STATUS, 64)
+      reg0 = RTM.FALLBACK_RIP[width(reg0) - 1 : 0]
+    else
+      RTM.NEST_COUNT = 0
+      RTM.ACTIVE = 0
+    end if
+  else
+    RTM.NEST_COUNT = RTM.NEST_COUNT - 1
+  end if
+end instruction
+
+instruction XABORT
+  bits(32) :: status
+  status = cat(imm0, bits(0, 18), RTM.NEST_COUNT ugt 1, bits(1, 5))
+  if (RTM.ACTIVE) then
+    call transaction_restore()
+    reg0 = status
+    reg1 = RTM.FALLBACK_RIP[width(reg1) - 1 : 0]
+  end if
+end instruction
+
+instruction XTEST
+  ZF = ~(RTM.ACTIVE | HLE.ACTIVE)
+  CF = 0
+  PF = 0
+  AF = 0
+  SF = 0
+  OF = 0
+end instruction
+
+instruction XSUSLDTRK
+  if (RTM.ACTIVE) then
+    if (RTM.SUSLDTRK) then
+      call transaction_restore()
+      GPR0 = zext(RTM.ABORT_STATUS, 64)
+      ip = RTM.FALLBACK_RIP
+    else
+      RTM.SUSLDTRK = 1
+    end if
+  end if
+end instruction
+
+instruction XRESLDTRK
+  if (RTM.ACTIVE) then
+    if (~RTM.SUSLDTRK) then
+      call transaction_restore()
+      GPR0 = zext(RTM.ABORT_STATUS, 64)
+      ip = RTM.FALLBACK_RIP
+    else
+      RTM.SUSLDTRK = 0
+    end if
+  end if
+end instruction

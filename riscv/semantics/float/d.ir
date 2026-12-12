@@ -1,0 +1,23 @@
+instruction FCVT.S.D, FCVT.S.Q, FCVT.D.Q, FCVT.H.S, FCVT.H.D, FCVT.H.Q, FCVT.BF16.S
+  bits(width(src(0))) :: a
+  bits(width(dst(0))) :: r
+  bits(1) :: da
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(1))
+  call float_operand(format(src(0)), src(0), src(0)%register, a, da)
+  call fp_convert(format(src(0)), format(dst(0)), a, mode, r, e)
+  call deliver_arithmetic(format(dst(0)), r, e, da, dst(0))
+end instruction
+
+instruction FCVT.D.S, FCVT.Q.S, FCVT.Q.D, FCVT.S.H, FCVT.D.H, FCVT.Q.H, FCVT.S.BF16
+  bits(width(src(0))) :: a
+  bits(width(dst(0))) :: r
+  bits(1) :: da
+  bits(8) :: e
+  integer :: mode
+  mode = rounding_mode(src(1))
+  call float_operand(format(src(0)), src(0), src(0)%register, a, da)
+  call fp_convert(format(src(0)), format(dst(0)), a, mode, r, e)
+  call deliver_invalid(format(dst(0)), r, e, da, dst(0))
+end instruction

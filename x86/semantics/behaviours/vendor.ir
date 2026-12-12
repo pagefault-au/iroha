@@ -1,0 +1,74 @@
+behaviour geode_dmm_temporaries() result(t)
+  bits(96) :: t
+  select chip
+  case default
+    t = undefined
+  end select
+end behaviour
+
+behaviour padlock_hash_blocks() result(blocks)
+  bits(1) :: blocks
+  select chip
+  case (zhaoxin)
+    blocks = 1
+  case default
+    blocks = undefined
+  end select
+end behaviour
+
+behaviour padlock_hash_empty_nop() result(nop)
+  bits(1) :: nop
+  select chip
+  case (zhaoxin_zx_d)
+    nop = 1
+  case default
+    nop = 0
+  end select
+end behaviour
+
+behaviour padlock_rounds(round) result(n)
+  bits(4), intent(in) :: round
+  bits(5) :: n
+  select chip
+  case (zhaoxin)
+    n = zext(round, 5)
+  case default
+    n = merge(bits(16, 5), zext(round, 5), round == 0)
+  end select
+end behaviour
+
+behaviour padlock_chain_pointer() result(p)
+  bits(1) :: p
+  select chip
+  case (via_nano | zhaoxin)
+    p = 0
+  case default
+    p = 1
+  end select
+end behaviour
+
+behaviour padlock_montmul_state() result(state)
+  bits(32) :: state
+  select chip
+  case default
+    state = undefined
+  end select
+end behaviour
+
+behaviour padlock_scratch_byte(old) result(b)
+  bits(8), intent(in) :: old
+  bits(8) :: b
+  select chip
+  case default
+    b = undefined
+  end select
+end behaviour
+
+behaviour sm2_scratch(old) result(r)
+  bits(65536), intent(in) :: old
+  bits(65536) :: r
+  select chip
+  case default
+    r = undefined
+  end select
+end behaviour

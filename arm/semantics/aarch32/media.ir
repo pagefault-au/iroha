@@ -1,0 +1,486 @@
+instruction SADD16
+  call halves_with_ge(operand.Rn, operand.Rm, 0, 1, operand.Rd)
+end instruction
+
+instruction SASX
+  call halves_with_ge(operand.Rn, operand.Rm, 1, 1, operand.Rd)
+end instruction
+
+instruction SSAX
+  call halves_with_ge(operand.Rn, operand.Rm, 2, 1, operand.Rd)
+end instruction
+
+instruction SSUB16
+  call halves_with_ge(operand.Rn, operand.Rm, 3, 1, operand.Rd)
+end instruction
+
+instruction SADD8
+  call bytes_with_ge(operand.Rn, operand.Rm, 0, 1, operand.Rd)
+end instruction
+
+instruction SSUB8
+  call bytes_with_ge(operand.Rn, operand.Rm, 1, 1, operand.Rd)
+end instruction
+
+instruction UADD16
+  call halves_with_ge(operand.Rn, operand.Rm, 0, 0, operand.Rd)
+end instruction
+
+instruction UASX
+  call halves_with_ge(operand.Rn, operand.Rm, 1, 0, operand.Rd)
+end instruction
+
+instruction USAX
+  call halves_with_ge(operand.Rn, operand.Rm, 2, 0, operand.Rd)
+end instruction
+
+instruction USUB16
+  call halves_with_ge(operand.Rn, operand.Rm, 3, 0, operand.Rd)
+end instruction
+
+instruction UADD8
+  call bytes_with_ge(operand.Rn, operand.Rm, 0, 0, operand.Rd)
+end instruction
+
+instruction USUB8
+  call bytes_with_ge(operand.Rn, operand.Rm, 1, 0, operand.Rd)
+end instruction
+
+instruction QADD16
+  operand.Rd = halves_saturated(operand.Rn, operand.Rm, 0, 1)
+end instruction
+
+instruction QASX
+  operand.Rd = halves_saturated(operand.Rn, operand.Rm, 1, 1)
+end instruction
+
+instruction QSAX
+  operand.Rd = halves_saturated(operand.Rn, operand.Rm, 2, 1)
+end instruction
+
+instruction QSUB16
+  operand.Rd = halves_saturated(operand.Rn, operand.Rm, 3, 1)
+end instruction
+
+instruction QADD8
+  operand.Rd = bytes_saturated(operand.Rn, operand.Rm, 0, 1)
+end instruction
+
+instruction QSUB8
+  operand.Rd = bytes_saturated(operand.Rn, operand.Rm, 1, 1)
+end instruction
+
+instruction UQADD16
+  operand.Rd = halves_saturated(operand.Rn, operand.Rm, 0, 0)
+end instruction
+
+instruction UQASX
+  operand.Rd = halves_saturated(operand.Rn, operand.Rm, 1, 0)
+end instruction
+
+instruction UQSAX
+  operand.Rd = halves_saturated(operand.Rn, operand.Rm, 2, 0)
+end instruction
+
+instruction UQSUB16
+  operand.Rd = halves_saturated(operand.Rn, operand.Rm, 3, 0)
+end instruction
+
+instruction UQADD8
+  operand.Rd = bytes_saturated(operand.Rn, operand.Rm, 0, 0)
+end instruction
+
+instruction UQSUB8
+  operand.Rd = bytes_saturated(operand.Rn, operand.Rm, 1, 0)
+end instruction
+
+instruction SHADD16
+  operand.Rd = halves_halved(operand.Rn, operand.Rm, 0, 1)
+end instruction
+
+instruction SHASX
+  operand.Rd = halves_halved(operand.Rn, operand.Rm, 1, 1)
+end instruction
+
+instruction SHSAX
+  operand.Rd = halves_halved(operand.Rn, operand.Rm, 2, 1)
+end instruction
+
+instruction SHSUB16
+  operand.Rd = halves_halved(operand.Rn, operand.Rm, 3, 1)
+end instruction
+
+instruction SHADD8
+  operand.Rd = bytes_halved(operand.Rn, operand.Rm, 0, 1)
+end instruction
+
+instruction SHSUB8
+  operand.Rd = bytes_halved(operand.Rn, operand.Rm, 1, 1)
+end instruction
+
+instruction UHADD16
+  operand.Rd = halves_halved(operand.Rn, operand.Rm, 0, 0)
+end instruction
+
+instruction UHASX
+  operand.Rd = halves_halved(operand.Rn, operand.Rm, 1, 0)
+end instruction
+
+instruction UHSAX
+  operand.Rd = halves_halved(operand.Rn, operand.Rm, 2, 0)
+end instruction
+
+instruction UHSUB16
+  operand.Rd = halves_halved(operand.Rn, operand.Rm, 3, 0)
+end instruction
+
+instruction UHADD8
+  operand.Rd = bytes_halved(operand.Rn, operand.Rm, 0, 0)
+end instruction
+
+instruction UHSUB8
+  operand.Rd = bytes_halved(operand.Rn, operand.Rm, 1, 0)
+end instruction
+
+instruction SEL
+  bits(32) :: answer
+  integer :: k
+  do k = 0, 3
+    answer[8 * k + 7 : 8 * k] = merge(operand.Rn[8 * k + 7 : 8 * k], operand.Rm[8 * k + 7 : 8 * k], GE[k])
+  end do
+  operand.Rd = answer
+end instruction
+
+instruction SSAT16
+  bits(32) :: low, high
+  bits(1) :: first, second
+  call saturate_signed(sext(operand.Rn[15:0], 32), uint(imm0), low, first)
+  call saturate_signed(sext(operand.Rn[31:16], 32), uint(imm0), high, second)
+  if ((first | second) == 1) Q = 1
+  operand.Rd = cat(high[15:0], low[15:0])
+end instruction
+
+instruction USAT16
+  bits(32) :: low, high
+  bits(1) :: first, second
+  call saturate_unsigned(sext(operand.Rn[15:0], 32), uint(imm0), low, first)
+  call saturate_unsigned(sext(operand.Rn[31:16], 32), uint(imm0), high, second)
+  if ((first | second) == 1) Q = 1
+  operand.Rd = cat(high[15:0], low[15:0])
+end instruction
+
+instruction SSAT forms SSAT_A1_LSL, SSAT_T1_LSL
+  bits(32) :: answer
+  bits(1) :: clamped
+  call saturate_signed(sext(shifted_immediate(operand.Rn, 0, imm1, C), 33), uint(imm0), answer, clamped)
+  if (clamped == 1) Q = 1
+  operand.Rd = answer
+end instruction
+
+instruction SSAT forms SSAT_A1_ASR, SSAT_T1_ASR
+  bits(32) :: answer
+  bits(1) :: clamped
+  call saturate_signed(sext(shifted_immediate(operand.Rn, 2, imm1, C), 33), uint(imm0), answer, clamped)
+  if (clamped == 1) Q = 1
+  operand.Rd = answer
+end instruction
+
+instruction USAT forms USAT_A1_LSL, USAT_T1_LSL
+  bits(32) :: answer
+  bits(1) :: clamped
+  call saturate_unsigned(sext(shifted_immediate(operand.Rn, 0, imm1, C), 33), uint(imm0), answer, clamped)
+  if (clamped == 1) Q = 1
+  operand.Rd = answer
+end instruction
+
+instruction USAT forms USAT_A1_ASR, USAT_T1_ASR
+  bits(32) :: answer
+  bits(1) :: clamped
+  call saturate_unsigned(sext(shifted_immediate(operand.Rn, 2, imm1, C), 33), uint(imm0), answer, clamped)
+  if (clamped == 1) Q = 1
+  operand.Rd = answer
+end instruction
+
+instruction REV_A32
+  operand.Rd = bytes_reversed_within(operand.Rm, 32)
+end instruction
+
+instruction REV16
+  operand.Rd = bytes_reversed_within(operand.Rm, 16)
+end instruction
+
+instruction REVSH
+  bits(32) :: turned
+  turned = bytes_reversed_within(operand.Rm, 16)
+  operand.Rd = sext(turned[15:0], 32)
+end instruction
+
+instruction RBIT
+  operand.Rd = bit_reverse(operand.Rm)
+end instruction
+
+instruction SXTB forms SXTB_A1
+  use decode, only: rotate
+  bits(32) :: turned
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  operand.Rd = sext(turned[7:0], 32)
+end instruction
+
+instruction SXTB forms SXTB_T1
+  operand.Rd = sext(operand.Rm[7:0], 32)
+end instruction
+
+instruction SXTH forms SXTH_A1
+  use decode, only: rotate
+  bits(32) :: turned
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  operand.Rd = sext(turned[15:0], 32)
+end instruction
+
+instruction SXTH forms SXTH_T1
+  operand.Rd = sext(operand.Rm[15:0], 32)
+end instruction
+
+instruction UXTB forms UXTB_A1
+  use decode, only: rotate
+  bits(32) :: turned
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  operand.Rd = zext(turned[7:0], 32)
+end instruction
+
+instruction UXTB forms UXTB_T1
+  operand.Rd = zext(operand.Rm[7:0], 32)
+end instruction
+
+instruction UXTH forms UXTH_A1
+  use decode, only: rotate
+  bits(32) :: turned
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  operand.Rd = zext(turned[15:0], 32)
+end instruction
+
+instruction UXTH forms UXTH_T1
+  operand.Rd = zext(operand.Rm[15:0], 32)
+end instruction
+
+instruction SXTB16
+  use decode, only: rotate
+  bits(32) :: turned
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  operand.Rd = cat(sext(turned[23:16], 16), sext(turned[7:0], 16))
+end instruction
+
+instruction UXTB16
+  use decode, only: rotate
+  bits(32) :: turned
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  operand.Rd = cat(zext(turned[23:16], 16), zext(turned[7:0], 16))
+end instruction
+
+instruction SXTAB
+  use decode, only: rotate
+  bits(32) :: turned
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  operand.Rd = operand.Rn + sext(turned[7:0], 32)
+end instruction
+
+instruction SXTAH
+  use decode, only: rotate
+  bits(32) :: turned
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  operand.Rd = operand.Rn + sext(turned[15:0], 32)
+end instruction
+
+instruction UXTAB
+  use decode, only: rotate
+  bits(32) :: turned
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  operand.Rd = operand.Rn + zext(turned[7:0], 32)
+end instruction
+
+instruction UXTAH
+  use decode, only: rotate
+  bits(32) :: turned
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  operand.Rd = operand.Rn + zext(turned[15:0], 32)
+end instruction
+
+instruction SXTAB16
+  use decode, only: rotate
+  bits(32) :: turned, first
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  first = operand.Rn
+  operand.Rd = cat(first[31:16] + sext(turned[23:16], 16), first[15:0] + sext(turned[7:0], 16))
+end instruction
+
+instruction UXTAB16
+  use decode, only: rotate
+  bits(32) :: turned, first
+  turned = ror(operand.Rm, bits(8 * rotate, 32))
+  first = operand.Rn
+  operand.Rd = cat(first[31:16] + zext(turned[23:16], 16), first[15:0] + zext(turned[7:0], 16))
+end instruction
+
+instruction PKH forms PKHBT_A1, PKHBT_T1
+  bits(32) :: moved
+  moved = shifted_immediate(operand.Rm, 0, imm0, C)
+  operand.Rd = cat(moved[31:16], operand.Rn[15:0])
+end instruction
+
+instruction PKH forms PKHTB_A1, PKHTB_T1
+  bits(32) :: moved
+  moved = shifted_immediate(operand.Rm, 2, imm0, C)
+  operand.Rd = cat(operand.Rn[31:16], moved[15:0])
+end instruction
+
+instruction SMLAD forms SMLAD_A1
+  call dual_multiply(operand.Rn, operand.Rm, reg3, 0, 0, 1, operand.Rd)
+end instruction
+
+instruction SMLAD forms SMLADX_A1
+  call dual_multiply(operand.Rn, operand.Rm, reg3, 1, 0, 1, operand.Rd)
+end instruction
+
+instruction SMLSD forms SMLSD_A1
+  call dual_multiply(operand.Rn, operand.Rm, reg3, 0, 1, 1, operand.Rd)
+end instruction
+
+instruction SMLSD forms SMLSDX_A1
+  call dual_multiply(operand.Rn, operand.Rm, reg3, 1, 1, 1, operand.Rd)
+end instruction
+
+instruction SMUAD forms SMUAD_A1
+  call dual_multiply(operand.Rn, operand.Rm, 0, 0, 0, 1, operand.Rd)
+end instruction
+
+instruction SMUAD forms SMUADX_A1
+  call dual_multiply(operand.Rn, operand.Rm, 0, 1, 0, 1, operand.Rd)
+end instruction
+
+instruction SMUSD forms SMUSD_A1
+  call dual_multiply(operand.Rn, operand.Rm, 0, 0, 1, 0, operand.Rd)
+end instruction
+
+instruction SMUSD forms SMUSDX_A1
+  call dual_multiply(operand.Rn, operand.Rm, 0, 1, 1, 0, operand.Rd)
+end instruction
+
+instruction SMLALD forms SMLALD_A1
+  bits(64) :: answer
+  answer = dual_products(operand.Rn, operand.Rm, 0, 0) + cat(reg1, reg0)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMLALD forms SMLALDX_A1
+  bits(64) :: answer
+  answer = dual_products(operand.Rn, operand.Rm, 1, 0) + cat(reg1, reg0)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMLSLD forms SMLSLD_A1
+  bits(64) :: answer
+  answer = dual_products(operand.Rn, operand.Rm, 0, 1) + cat(reg1, reg0)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMLSLD forms SMLSLDX_A1
+  bits(64) :: answer
+  answer = dual_products(operand.Rn, operand.Rm, 1, 1) + cat(reg1, reg0)
+  reg0 = answer[31:0]
+  reg1 = answer[63:32]
+end instruction
+
+instruction SMMLA forms SMMLA_A1
+  bits(64) :: answer
+  answer = cat(reg3, bits(0, 32)) + sext(operand.Rn, 64) * sext(operand.Rm, 64)
+  operand.Rd = answer[63:32]
+end instruction
+
+instruction SMMLA forms SMMLAR_A1
+  bits(64) :: answer
+  answer = cat(reg3, bits(0, 32)) + sext(operand.Rn, 64) * sext(operand.Rm, 64) + 0x80000000
+  operand.Rd = answer[63:32]
+end instruction
+
+instruction SMMLS forms SMMLS_A1
+  bits(64) :: answer
+  answer = cat(reg3, bits(0, 32)) - sext(operand.Rn, 64) * sext(operand.Rm, 64)
+  operand.Rd = answer[63:32]
+end instruction
+
+instruction SMMLS forms SMMLSR_A1
+  bits(64) :: answer
+  answer = cat(reg3, bits(0, 32)) - sext(operand.Rn, 64) * sext(operand.Rm, 64) + 0x80000000
+  operand.Rd = answer[63:32]
+end instruction
+
+instruction SMMUL forms SMMUL_A1
+  bits(64) :: answer
+  answer = sext(operand.Rn, 64) * sext(operand.Rm, 64)
+  operand.Rd = answer[63:32]
+end instruction
+
+instruction SMMUL forms SMMULR_A1
+  bits(64) :: answer
+  answer = sext(operand.Rn, 64) * sext(operand.Rm, 64) + 0x80000000
+  operand.Rd = answer[63:32]
+end instruction
+
+instruction USAD8
+  operand.Rd = absolute_differences(operand.Rn, operand.Rm)
+end instruction
+
+instruction USADA8
+  operand.Rd = absolute_differences(operand.Rn, operand.Rm) + reg3
+end instruction
+
+instruction SDIV_A32
+  bits(32) :: first, second, answer
+  first = operand.Rn
+  second = operand.Rm
+  answer = 0
+  if (second != 0) answer = sdiv(first, second)
+  operand.Rd = answer
+end instruction
+
+instruction UDIV_A32
+  bits(32) :: first, second, answer
+  first = operand.Rn
+  second = operand.Rm
+  answer = 0
+  if (second != 0) answer = udiv(first, second)
+  operand.Rd = answer
+end instruction
+
+instruction BFI
+  use decode, only: msb
+  bits(32) :: mask
+  mask = field_mask(imm0, bits(msb, 5))
+  operand.Rd = (operand.Rd & ~mask) | ((operand.Rn << zext(imm0, 32)) & mask)
+end instruction
+
+instruction BFC
+  use decode, only: msb
+  bits(32) :: mask
+  mask = field_mask(imm0, bits(msb, 5))
+  operand.Rd = operand.Rd & ~mask
+end instruction
+
+instruction SBFX
+  bits(32) :: up
+  up = 32 - zext(imm0, 32) - zext(imm1, 32)
+  operand.Rd = sar(operand.Rn << up, 32 - zext(imm1, 32))
+end instruction
+
+instruction UBFX
+  bits(32) :: up
+  up = 32 - zext(imm0, 32) - zext(imm1, 32)
+  operand.Rd = (operand.Rn << up) >> (32 - zext(imm1, 32))
+end instruction
+
+instruction UDF
+  touch read imm0
+end instruction

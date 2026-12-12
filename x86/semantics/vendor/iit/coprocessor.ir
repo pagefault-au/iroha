@@ -1,0 +1,93 @@
+instruction FSBP0
+  call x87_vendor_available()
+  IIT.BANK = 0
+end instruction
+
+instruction FSBP1
+  call x87_vendor_available()
+  IIT.BANK = 1
+end instruction
+
+instruction FSBP2
+  call x87_vendor_available()
+  IIT.BANK = 2
+end instruction
+
+instruction FSBP3
+  call x87_vendor_available()
+  IIT.BANK = 3
+end instruction
+
+subroutine iit_operation(op, a, b, r, raised, up)
+  integer, intent(in) :: op
+  bits(80), intent(in) :: a, b
+  bits(80), intent(out) :: r
+  bits(6), intent(out) :: raised
+  bits(1), intent(out) :: up
+  bits(3) :: ca, cb
+  bits(8) :: e
+  ca = x87_class(a)
+  cb = x87_class(b)
+  raised = 0
+  up = 0
+  r = x87_indefinite()
+  if (ca == 6 | cb == 6) then
+    raised = 0x01
+  else if (x87_is_nan(ca) | x87_is_nan(cb)) then
+    r = x87_pick_nan(a, b, ca, cb)
+    if (ca == 5 | cb == 5) raised = 0x01
+  else
+    if (ca == 1 | cb == 1) raised = 0x02
+    call x87_compute(op, x87_canonical(a), x87_canonical(b), r, e)
+    if (e[fp_invalid]) then
+      raised = raised | 0x01
+      r = x87_indefinite()
+    else
+      raised = raised | x87_numeric(e)
+      up = e[fp_rounded_up]
+      r = x87_delivered(r, raised)
+    end if
+  end if
+end subroutine
+
+subroutine iit_row(x, y, z, w, a, b, c, d, r, raised, up)
+  bits(80), intent(in) :: x, y, z, w, a, b, c, d
+  bits(80), intent(out) :: r
+  bits(6), intent(out) :: raised
+  bits(1), intent(out) :: up
+  bits(80) :: p0, p1, p2, p3, s0, s1
+  bits(6) :: e0, e1, e2, e3, e4, e5, e6
+  bits(1) :: u0, u1, u2, u3, u4, u5
+  call iit_operation(2, x, a, p0, e0, u0)
+  call iit_operation(2, y, b, p1, e1, u1)
+  call iit_operation(2, z, c, p2, e2, u2)
+  call iit_operation(2, w, d, p3, e3, u3)
+  call iit_operation(0, p0, p1, s0, e4, u4)
+  call iit_operation(0, s0, p2, s1, e5, u5)
+  call iit_operation(0, s1, p3, r, e6, up)
+  raised = e0 | e1 | e2 | e3 | e4 | e5 | e6
+end subroutine
+
+instruction F4X4
+  bits(80) :: x, y, z, w, xn, yn, zn, wn
+  bits(6) :: ex, ey, ez, ew, raised
+  bits(1) :: ux, uy, uz, uw
+  call x87_vendor_available()
+  x = st0
+  y = st1
+  z = st2
+  w = st3
+  call iit_row(x, y, z, w, IIT.R2(7), IIT.R2(3), IIT.R1(7), IIT.R1(3), xn, ex, ux)
+  call iit_row(x, y, z, w, IIT.R2(6), IIT.R2(2), IIT.R1(6), IIT.R1(2), yn, ey, uy)
+  call iit_row(x, y, z, w, IIT.R2(5), IIT.R2(1), IIT.R1(5), IIT.R1(1), zn, ez, uz)
+  call iit_row(x, y, z, w, IIT.R2(4), IIT.R2(0), IIT.R1(4), IIT.R1(0), wn, ew, uw)
+  raised = ex | ey | ez | ew
+  if (x87_writes(raised)) then
+    st0 = xn
+    st1 = yn
+    st2 = zn
+    st3 = wn
+  end if
+  call x87_raise(raised, uw, 0)
+  call x87_codes_open()
+end instruction

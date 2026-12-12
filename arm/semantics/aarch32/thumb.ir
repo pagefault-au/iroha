@@ -1,0 +1,88 @@
+instruction IT
+  PSTATE.IT = cat(imm0, imm1)
+end instruction
+
+instruction CBNZ_A32 forms CBZ_T1
+  reg1 = merge(branch_target(pc_value(reg1, 0, 1) + zext(rel0, 32), 0), reg1, operand.Rn == 0)
+end instruction
+
+instruction CBNZ_A32 forms CBNZ_T1
+  reg1 = merge(branch_target(pc_value(reg1, 0, 1) + zext(rel0, 32), 0), reg1, operand.Rn != 0)
+end instruction
+
+instruction PUSH
+  call store_multiple(imm0, reg0 - listed_bytes(imm0), 13, 0, pc)
+  reg0 = reg0 - listed_bytes(imm0)
+end instruction
+
+instruction POP
+  use decode, only: P, register_list
+  bits(16) :: list
+  list = cat(bits(P, 1), bits(0, 7), bits(register_list, 8))
+  call load_multiple(list, reg1, 13, 1, reg1 + listed_bytes(list), reg1, reg0)
+end instruction
+
+instruction TBB forms TBB_T1
+  bits(32) :: base, offset
+  base = read_core(operand.Rn, operand.Rn%number, 0, 0)
+  offset = zext(mem(zext(base + operand.Rm, 64), 1), 32)
+  reg2 = branch_target(pc_value(reg2, 0, 0) + (offset << 1), 0)
+end instruction
+
+instruction TBB forms TBH_T1
+  bits(32) :: base, offset
+  base = read_core(operand.Rn, operand.Rn%number, 0, 0)
+  offset = zext(mem(zext(base + (operand.Rm << 1), 64), 2), 32)
+  reg2 = branch_target(pc_value(reg2, 0, 0) + (offset << 1), 0)
+end instruction
+
+instruction ORN_R forms ORN_r_T1
+  operand.Rd = operand.Rn | ~shifted_immediate(operand.Rm, imm0, imm1, C)
+end instruction
+
+instruction ORN_R forms ORN_r_T1_RRX
+  operand.Rd = operand.Rn | ~shifted_immediate(operand.Rm, 3, 0, C)
+end instruction
+
+instruction ORN_R forms ORNS_r_T1
+  bits(32) :: second, answer
+  bits(1) :: carry
+  call shift_immediate(operand.Rm, imm0, imm1, C, second, carry)
+  answer = operand.Rn | ~second
+  call flags_nzc(answer, carry)
+  operand.Rd = answer
+end instruction
+
+instruction ORN_R forms ORNS_r_T1_RRX
+  bits(32) :: second, answer
+  bits(1) :: carry
+  call shift_immediate(operand.Rm, 3, 0, C, second, carry)
+  answer = operand.Rn | ~second
+  call flags_nzc(answer, carry)
+  operand.Rd = answer
+end instruction
+
+instruction ORN_I forms ORN_i_T1
+  operand.Rd = operand.Rn | ~expand_t32(imm0[11:0])
+end instruction
+
+instruction ORN_I forms ORNS_i_T1
+  bits(32) :: second, answer
+  bits(1) :: carry
+  call expand_t32_c(imm0[11:0], C, second, carry)
+  answer = operand.Rn | ~second
+  call flags_nzc(answer, carry)
+  operand.Rd = answer
+end instruction
+
+instruction DCPS1_A32
+  call debug_change_level(1)
+end instruction
+
+instruction DCPS2_A32
+  call debug_change_level(2)
+end instruction
+
+instruction DCPS3_A32
+  call debug_change_level(3)
+end instruction

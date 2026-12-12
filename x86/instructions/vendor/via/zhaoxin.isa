@@ -1,10 +1,11 @@
 instruction PAUSEOPT  category=wait  requires=zhaoxin_pauseopt  flags=write_carry
+  event  wait  until=interrupt,deadline
 
   form
     operand   r  eax  hidden
     operand   r  edx  hidden
     operand   r  ecx  hidden
-    state     r  MSR.PAUSEOPT_CONTROL tsc
+    state     r  MSR.PAUSEOPT_CONTROL WAIT.TSC_REACHED tsc
     context   r  CPL VMX.NONROOT
     encoding  F2 0F A6 /2  when mod == 3 & feature.i486_a_cmpxchg == 0
 
@@ -100,6 +101,7 @@ instruction SM2  category=crypto  requires=zhaoxin_sm2  tags=fixed_base0
     operand   r     gpr.si:asz    hidden
     operand   r?w?  mem:u8        hidden  base=reg5  fixed_segment=es
     operand   r?w?  gpr.di:asz    hidden
+    state     r?  RNG.SCALAR
     encoding  F2 0F A6 C0  when feature.i486_a_cmpxchg == 0
 
 

@@ -1,0 +1,184 @@
+integer, parameter :: ieee_exponent_bits(8) = [5, 8, 11, 15, 8, 15, 15, 15]
+integer, parameter :: ieee_stored_bits(8)   = [10, 23, 52, 112, 7, 64, 64, 64]
+integer, parameter :: ieee_integer_bit(8)   = [0, 0, 0, 0, 0, 1, 1, 1]
+integer, parameter :: ieee_precision(8)     = [11, 24, 53, 113, 8, 64, 53, 24]
+
+function ieee_sign(x) result(s)
+  bits(*), intent(in) :: x
+  bits(1) :: s(lanes(x))
+  s = x slt 0
+end function
+
+function ieee_sign_mask(n) result(m)
+  integer, intent(in) :: n
+  bits(n) :: m
+  m = bits(1 << (n - 1), n)
+end function
+
+function ieee_infinity(f, n) result(v)
+  integer, intent(in) :: f, n
+  bits(n) :: v
+  v = bits((((1 << ieee_exponent_bits(f)) - 1) << ieee_stored_bits(f)) + (ieee_integer_bit(f) << (ieee_stored_bits(f) - 1)), n)
+end function
+
+function ieee_quiet_bit(f, n) result(v)
+  integer, intent(in) :: f, n
+  bits(n) :: v
+  v = bits(1 << (ieee_stored_bits(f) - 1 - ieee_integer_bit(f)), n)
+end function
+
+function ieee_quiet_nan(f, n) result(v)
+  integer, intent(in) :: f, n
+  bits(n) :: v
+  v = ieee_infinity(f, n) | ieee_quiet_bit(f, n)
+end function
+
+function ieee_one(f, n) result(v)
+  integer, intent(in) :: f, n
+  bits(n) :: v
+  v = bits((((1 << (ieee_exponent_bits(f) - 1)) - 1) << ieee_stored_bits(f)) + (ieee_integer_bit(f) << (ieee_stored_bits(f) - 1)), n)
+end function
+
+function ieee_is_zero(f, x) result(r)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(1) :: r(lanes(x))
+  r = (x << 1) == 0
+end function
+
+function ieee_is_subnormal(f, x) result(r)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(1) :: r(lanes(x))
+  r = ((x << 1) != 0) & ((x << 1) ult bits(1 << (ieee_stored_bits(f) + 1), width(x)))
+end function
+
+function ieee_is_infinite(f, x) result(r)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(1) :: r(lanes(x))
+  r = (x << 1) == (ieee_infinity(f, width(x)) << 1)
+end function
+
+function ieee_is_nan(f, x) result(r)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(1) :: r(lanes(x))
+  r = (x << 1) ugt (ieee_infinity(f, width(x)) << 1)
+end function
+
+function ieee_is_finite(f, x) result(r)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(1) :: r(lanes(x))
+  r = (x << 1) ult (ieee_infinity(f, width(x)) << 1)
+end function
+
+function ieee_is_normal(f, x) result(r)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(1) :: r(lanes(x))
+  r = ((x << 1) uge bits(1 << (ieee_stored_bits(f) + 1), width(x))) & ((x << 1) ult (ieee_infinity(f, width(x)) << 1))
+end function
+
+function ieee_is_quiet(f, x) result(r)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(1) :: r(lanes(x))
+  r = ieee_is_nan(f, x) & ((x & ieee_quiet_bit(f, width(x))) != 0)
+end function
+
+function ieee_is_signalling(f, x) result(r)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(1) :: r(lanes(x))
+  r = ieee_is_nan(f, x) & ((x & ieee_quiet_bit(f, width(x))) == 0)
+end function
+
+function ieee_quieted(f, x) result(r)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x))
+  r = x | ieee_quiet_bit(f, width(x))
+end function
+
+function ieee_signed_zero(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x))
+  r = x & ieee_sign_mask(width(x))
+end function
+
+function ieee_negated(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x))
+  r = x ^ ieee_sign_mask(width(x))
+end function
+
+function ieee_magnitude(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x))
+  r = x & ~ieee_sign_mask(width(x))
+end function
+
+function ieee_bias(f) result(n)
+  integer, intent(in) :: f
+  integer :: n
+  n = (1 << (ieee_exponent_bits(f) - 1)) - 1
+end function
+
+function ieee_digits(f) result(n)
+  integer, intent(in) :: f
+  integer :: n
+  n = ieee_precision(f)
+end function
+
+function ieee_power_of_two(f, k, n) result(v)
+  integer, intent(in) :: f, k, n
+  bits(n) :: v
+  v = bits(ieee_bias(f) + k, n) << ieee_stored_bits(f)
+end function
+
+function ieee_stored(f) result(n)
+  integer, intent(in) :: f
+  integer :: n
+  n = ieee_stored_bits(f)
+end function
+
+function ieee_fraction_mask(f, n) result(v)
+  integer, intent(in) :: f, n
+  bits(n) :: v
+  v = bits((1 << (ieee_stored_bits(f) - ieee_integer_bit(f))) - 1, n)
+end function
+
+function ieee_least_normal(f, n) result(v)
+  integer, intent(in) :: f, n
+  bits(n) :: v
+  v = bits((1 << ieee_stored_bits(f)) + (ieee_integer_bit(f) << (ieee_stored_bits(f) - 1)), n)
+end function
+
+function ieee_greatest(f, n) result(v)
+  integer, intent(in) :: f, n
+  bits(n) :: v
+  v = bits((((1 << ieee_exponent_bits(f)) - 1) << ieee_stored_bits(f)) - 1, n)
+end function
+
+subroutine ieee_normalized(f, x, e, fraction)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: e, fraction
+  bits(width(x)) :: m(lanes(x)), shift(lanes(x))
+  bits(1) :: tiny(lanes(x))
+  m = ieee_magnitude(x)
+  tiny = ieee_is_subnormal(f, x)
+  shift = leadz(m) - bits(width(x) - 1 - ieee_stored_bits(f), width(x))
+  e = merge(bits(1, width(x)) - shift, m >> ieee_stored_bits(f), tiny)
+  fraction = merge(m << shift, m, tiny) & ieee_fraction_mask(f, width(x))
+end subroutine
+
+function ieee_exponent_of(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v(lanes(x)), m(lanes(x))
+  m = ieee_magnitude(x)
+  v = merge(bits(0, width(x)) - (bits(ieee_bias(f) + ieee_stored_bits(f) - width(x), width(x)) + leadz(m)), (m >> ieee_stored_bits(f)) - bits(ieee_bias(f), width(x)), ieee_is_subnormal(f, x))
+end function

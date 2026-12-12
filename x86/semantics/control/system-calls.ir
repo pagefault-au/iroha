@@ -1,0 +1,159 @@
+instruction SYSCALL
+  bits(64) :: image, saved, masked
+  bits(16) :: selector
+  if (cr4.FRED == 0) then
+    image = reg3
+    selector = MSR.STAR[47:32]
+    saved = image
+    saved[16] = syscall_resume_flag(image[16])
+    masked = image & ~MSR.FMASK
+    masked[16] = syscall_resume_flag(masked[16])
+    reg1 = reg0
+    reg2 = saved
+    reg0 = MSR.LSTAR
+    reg3 = masked
+    reg4 = selector & 0xFFFC
+    reg5 = selector + 8
+    call fast_entry_shadow_stack(1, 1, 1)
+    call wait_for_endbranch(0)
+    call flat_code_segment(0, 1)
+    call flat_stack_segment(0)
+  else
+    call deliver_fred(1, 7, 0, 0, 0, 0)
+  end if
+end instruction
+
+instruction SYSCALL_AMD
+  bits(64) :: image, saved, masked
+  bits(16) :: selector
+  if (CPU.SYSCALL_SUPPORTED == 0) fault (invalid_opcode)
+  image = reg1
+  selector = MSR.STAR[47:32]
+  reg4 = ip
+  reg2 = selector & 0xFFFC
+  reg3 = selector + 8
+  call fast_entry_shadow_stack(cr0.PE & cr0.PG & ~VM, cr0.PE & cr0.PG, 0)
+  if (long_mode()) then
+    saved = image
+    saved[16] = 0
+    masked = image & ~MSR.FMASK
+    masked[16] = 0
+    reg5 = saved
+    ip = MSR.CSTAR
+    reg1 = masked
+    call flat_code_segment(0, 1)
+  else
+    masked = image
+    masked[17:16] = 0
+    masked[9] = 0
+    reg0 = MSR.STAR[31:0]
+    reg1 = masked
+    call flat_code_segment(0, 0)
+  end if
+  call flat_stack_segment(0)
+end instruction
+
+instruction SYSRET
+  bits(64) :: image
+  bits(16) :: selector
+  image = reg5
+  selector = MSR.STAR[63:48]
+  reg0 = reg1
+  reg2 = (image & 0x3C7FD7) | 2
+  reg3 = selector | 3
+  reg4 = sysret_stack_selector(selector + 8)
+  call fast_return_shadow_stack()
+  call flat_code_segment(3, 0)
+  SS.BASE = sysret_stack_base(SS.BASE)
+  SS.LIMIT = sysret_stack_limit(SS.LIMIT)
+  SS.ATTR = sysret_stack_attributes(SS.ATTR)
+  UMONITOR.ARMED = 0
+end instruction
+
+instruction SYSRET64
+  bits(64) :: landing, image
+  bits(16) :: selector
+  landing = reg1
+  image = reg2
+  selector = MSR.STAR[63:48]
+  if (sysret_checks_target() & ~canonical(landing)) fault (general_protection, code = 0)
+  reg0 = landing
+  reg3 = (image & 0x3C7FD7) | 2
+  reg4 = (selector + 16) | 3
+  reg5 = sysret_stack_selector(selector + 8)
+  call fast_return_shadow_stack()
+  call flat_code_segment(3, 1)
+  SS.BASE = sysret_stack_base(SS.BASE)
+  SS.LIMIT = sysret_stack_limit(SS.LIMIT)
+  SS.ATTR = sysret_stack_attributes(SS.ATTR)
+  UMONITOR.ARMED = 0
+end instruction
+
+instruction SYSRET_AMD
+  bits(64) :: image
+  bits(16) :: selector
+  if (CPU.SYSCALL_SUPPORTED == 0) fault (invalid_opcode)
+  if (VM) fault (general_protection, code = 0)
+  image = reg1
+  image[9] = 1
+  selector = MSR.STAR[63:48]
+  reg0 = reg4
+  reg1 = image
+  reg2 = selector | 3
+  reg3 = selector + 8
+  call fast_return_shadow_stack()
+  call flat_code_segment(3, 0)
+  UMONITOR.ARMED = 0
+end instruction
+
+instruction SYSENTER
+  bits(64) :: image
+  bits(16) :: selector
+  if (cr4.FRED == 0) then
+    selector = MSR.SYSENTER_CS[15:0]
+    if (selector[15:2] == 0) fault (general_protection, code = 0)
+    image = reg2
+    image[17] = 0
+    image[9] = 0
+    reg2 = image
+    if (long_mode()) then
+      reg1 = MSR.SYSENTER_ESP
+      reg0 = MSR.SYSENTER_EIP
+    else
+      reg1 = zext(MSR.SYSENTER_ESP[31:0], 64)
+      reg0 = zext(MSR.SYSENTER_EIP[31:0], 64)
+    end if
+    reg3 = selector & 0xFFFC
+    reg4 = (selector & 0xFFFC) + 8
+    call fast_entry_shadow_stack(1, 1, long_mode())
+    call wait_for_endbranch(0)
+    call flat_code_segment(0, long_mode())
+    call flat_stack_segment(0)
+  else
+    call deliver_fred(2, 7, 0, 0, 0, 0)
+  end if
+end instruction
+
+instruction SYSEXIT
+  bits(width(reg2)) :: top, landing
+  bits(16) :: selector
+  top = reg2
+  landing = reg3
+  selector = MSR.SYSENTER_CS[15:0]
+  if (selector[15:2] == 0) fault (general_protection, code = 0)
+  if (width(reg2) == 64) then
+    if (~canonical(zext(top, 64)) | ~canonical(zext(landing, 64))) fault (general_protection, code = 0)
+    reg4 = (selector + 32) | 3
+    reg5 = ((selector + 32) | 3) + 8
+    call flat_code_segment(3, 1)
+  else
+    reg4 = (selector + 16) | 3
+    reg5 = ((selector + 16) | 3) + 8
+    call flat_code_segment(3, 0)
+  end if
+  reg1 = top
+  ip = zext(landing, 64)
+  call fast_return_shadow_stack()
+  call flat_stack_segment(3)
+  UMONITOR.ARMED = 0
+end instruction

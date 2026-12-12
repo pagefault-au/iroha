@@ -2,7 +2,7 @@ instruction FADD forms FADD_*X87*
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(0, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FADD forms FADD_*MEM*
@@ -10,7 +10,7 @@ instruction FADD forms FADD_*MEM*
   bits(1) :: denormal, done
   call x87_widen(src(1), b, denormal)
   call x87_arithmetic(0, src(0), b, x87_empty(0), 0, denormal, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FIADD
@@ -18,24 +18,21 @@ instruction FIADD
   bits(1) :: done
   call x87_from_integer(src(1), b)
   call x87_arithmetic(0, src(0), b, x87_empty(0), 0, 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FADDP
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(0, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(0), 0, r, done)
-  if (done) then
-    dst(0) = r
-    call x87_pop()
-  end if
+  if (done) call x87_result_popped(r)
 end instruction
 
 instruction FMUL forms FMUL_*X87*
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(2, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FMUL forms FMUL_*MEM*
@@ -43,7 +40,7 @@ instruction FMUL forms FMUL_*MEM*
   bits(1) :: denormal, done
   call x87_widen(src(1), b, denormal)
   call x87_arithmetic(2, src(0), b, x87_empty(0), 0, denormal, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FIMUL
@@ -51,24 +48,21 @@ instruction FIMUL
   bits(1) :: done
   call x87_from_integer(src(1), b)
   call x87_arithmetic(2, src(0), b, x87_empty(0), 0, 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FMULP
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(2, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(0), 0, r, done)
-  if (done) then
-    dst(0) = r
-    call x87_pop()
-  end if
+  if (done) call x87_result_popped(r)
 end instruction
 
 instruction FSUB forms FSUB_*X87*
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(1, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FSUB forms FSUB_*MEM*
@@ -76,7 +70,7 @@ instruction FSUB forms FSUB_*MEM*
   bits(1) :: denormal, done
   call x87_widen(src(1), b, denormal)
   call x87_arithmetic(1, src(0), b, x87_empty(0), 0, denormal, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FISUB
@@ -84,24 +78,21 @@ instruction FISUB
   bits(1) :: done
   call x87_from_integer(src(1), b)
   call x87_arithmetic(1, src(0), b, x87_empty(0), 0, 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FSUBP
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(1, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(0), 0, r, done)
-  if (done) then
-    dst(0) = r
-    call x87_pop()
-  end if
+  if (done) call x87_result_popped(r)
 end instruction
 
 instruction FSUBR forms FSUBR_*X87*
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(1, src(1), src(0), x87_empty(bits(src(1)%number, 3)), x87_empty(bits(src(0)%number, 3)), 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FSUBR forms FSUBR_*MEM*
@@ -109,7 +100,7 @@ instruction FSUBR forms FSUBR_*MEM*
   bits(1) :: denormal, done
   call x87_widen(src(1), b, denormal)
   call x87_arithmetic(1, b, src(0), 0, x87_empty(0), denormal, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FISUBR
@@ -117,24 +108,21 @@ instruction FISUBR
   bits(1) :: done
   call x87_from_integer(src(1), b)
   call x87_arithmetic(1, b, src(0), 0, x87_empty(0), 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FSUBRP
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(1, src(1), src(0), x87_empty(0), x87_empty(bits(src(0)%number, 3)), 0, r, done)
-  if (done) then
-    dst(0) = r
-    call x87_pop()
-  end if
+  if (done) call x87_result_popped(r)
 end instruction
 
 instruction FDIV forms FDIV_*X87*
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(3, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FDIV forms FDIV_*MEM*
@@ -142,7 +130,7 @@ instruction FDIV forms FDIV_*MEM*
   bits(1) :: denormal, done
   call x87_widen(src(1), b, denormal)
   call x87_arithmetic(3, src(0), b, x87_empty(0), 0, denormal, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FIDIV
@@ -150,24 +138,21 @@ instruction FIDIV
   bits(1) :: done
   call x87_from_integer(src(1), b)
   call x87_arithmetic(3, src(0), b, x87_empty(0), 0, 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FDIVP
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(3, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(0), 0, r, done)
-  if (done) then
-    dst(0) = r
-    call x87_pop()
-  end if
+  if (done) call x87_result_popped(r)
 end instruction
 
 instruction FDIVR forms FDIVR_*X87*
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(3, src(1), src(0), x87_empty(bits(src(1)%number, 3)), x87_empty(bits(src(0)%number, 3)), 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FDIVR forms FDIVR_*MEM*
@@ -175,7 +160,7 @@ instruction FDIVR forms FDIVR_*MEM*
   bits(1) :: denormal, done
   call x87_widen(src(1), b, denormal)
   call x87_arithmetic(3, b, src(0), 0, x87_empty(0), denormal, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FIDIVR
@@ -183,17 +168,14 @@ instruction FIDIVR
   bits(1) :: done
   call x87_from_integer(src(1), b)
   call x87_arithmetic(3, b, src(0), 0, x87_empty(0), 0, r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FDIVRP
   bits(80) :: r
   bits(1) :: done
   call x87_arithmetic(3, src(1), src(0), x87_empty(0), x87_empty(bits(src(0)%number, 3)), 0, r, done)
-  if (done) then
-    dst(0) = r
-    call x87_pop()
-  end if
+  if (done) call x87_result_popped(r)
 end instruction
 
 instruction FABS
@@ -202,7 +184,7 @@ instruction FABS
   call x87_raise(zext(empty, 6), 0, empty)
   call x87_codes_open()
   if (empty) then
-    if (FCW[0]) dst(0) = x87_indefinite()
+    if (FCW[0]) call x87_result(x87_indefinite())
   else
     dst(0) = cat(bits(0, 1), src(0)[78:0])
   end if
@@ -214,7 +196,7 @@ instruction FCHS
   call x87_raise(zext(empty, 6), 0, empty)
   call x87_codes_open()
   if (empty) then
-    if (FCW[0]) dst(0) = x87_indefinite()
+    if (FCW[0]) call x87_result(x87_indefinite())
   else
     dst(0) = cat(~src(0)[79], src(0)[78:0])
   end if
@@ -241,7 +223,7 @@ instruction FSQRT
   end if
   call x87_raise(raised, c1, stack)
   call x87_codes_open()
-  if (x87_writes(raised)) dst(0) = r
+  if (x87_writes(raised)) call x87_result(r)
 end instruction
 
 instruction FRNDINT
@@ -260,7 +242,7 @@ instruction FRNDINT
   end if
   call x87_raise(raised, c1, stack)
   call x87_codes_open()
-  if (x87_writes(raised)) dst(0) = r
+  if (x87_writes(raised)) call x87_result(r)
 end instruction
 
 instruction FSCALE
@@ -317,7 +299,7 @@ instruction FSCALE
   end if
   call x87_raise(raised, c1, stack)
   call x87_codes_open()
-  if (x87_writes(raised)) dst(0) = r
+  if (x87_writes(raised)) call x87_result(r)
 end instruction
 
 instruction FXTRACT
@@ -365,14 +347,14 @@ instruction FPREM
   bits(80) :: r
   bits(1) :: done
   call x87_remainder(0, src(0), src(1), x87_empty(0), x87_empty(1), r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FPREM1
   bits(80) :: r
   bits(1) :: done
   call x87_remainder(1, src(0), src(1), x87_empty(0), x87_empty(1), r, done)
-  if (done) dst(0) = r
+  if (done) call x87_result(r)
 end instruction
 
 instruction FSIN
@@ -405,7 +387,7 @@ instruction FSIN
   FSW.C2 = c2
   FSW.C0 = x87_code(FSW.C0)
   FSW.C3 = x87_code(FSW.C3)
-  if (x87_writes(raised)) dst(0) = r
+  if (x87_writes(raised)) call x87_result(r)
 end instruction
 
 instruction FCOS
@@ -437,7 +419,7 @@ instruction FCOS
   FSW.C2 = c2
   FSW.C0 = x87_code(FSW.C0)
   FSW.C3 = x87_code(FSW.C3)
-  if (x87_writes(raised)) dst(0) = r
+  if (x87_writes(raised)) call x87_result(r)
 end instruction
 
 instruction FSINCOS
@@ -584,5 +566,5 @@ instruction F2XM1
   end if
   call x87_raise(raised, c1, stack)
   call x87_codes_open()
-  if (x87_writes(raised)) dst(0) = r
+  if (x87_writes(raised)) call x87_result(r)
 end instruction

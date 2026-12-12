@@ -78,3 +78,134 @@ subroutine emulation_push(segment, pointer, value)
   bits(16), intent(in) :: pointer, value
   mem(segment, zext(pointer - 2, 64), 2) = value
 end subroutine
+
+function register_file_word(file, address) result(word)
+  bits(*), intent(in) :: file
+  bits(16), intent(in) :: address
+  bits(16) :: word
+  word = trunc(file >> cat(address[8:0], bits(0, 3)), 16)
+end function
+
+function register_file_put(file, address, word) result(updated)
+  bits(*), intent(in) :: file
+  bits(16), intent(in) :: address, word
+  bits(width(file)) :: updated
+  updated = (file & ~(zext(bits(0xFFFF, 16), width(file)) << cat(address[8:0], bits(0, 3)))) | (zext(word, width(file)) << cat(address[8:0], bits(0, 3)))
+end function
+
+function bank_word(file, bank, offset) result(word)
+  bits(*), intent(in) :: file
+  bits(8), intent(in) :: bank
+  integer, intent(in) :: offset
+  bits(16) :: word
+  word = register_file_word(file, zext(cat(bank[3:0], bits(offset, 5)), 16))
+end function
+
+function bank_put(file, bank, offset, word) result(updated)
+  bits(*), intent(in) :: file
+  bits(8), intent(in) :: bank
+  integer, intent(in) :: offset
+  bits(16), intent(in) :: word
+  bits(width(file)) :: updated
+  updated = register_file_put(file, zext(cat(bank[3:0], bits(offset, 5)), 16), word)
+end function
+
+function segment_address(segment, offset, expanded) result(address)
+  bits(16), intent(in) :: segment, offset
+  bits(1), intent(in) :: expanded
+  bits(64) :: address
+  address = merge(zext(segment, 64) << 8, zext(segment, 64) << 4, expanded) + zext(offset, 64)
+end function
+
+subroutine codec_put_bits(held, pending, room, at, code, length, held_out, pending_out, room_out, at_out, word, stored)
+  bits(16), intent(in) :: held, room, at, code
+  bits(8), intent(in) :: pending, length
+  bits(16), intent(out) :: held_out, room_out, at_out, word
+  bits(8), intent(out) :: pending_out
+  bits(1), intent(out) :: stored
+  bits(32) :: stream
+  bits(8) :: total
+  stream = (zext(held, 32) >> (16 - pending)) | (zext(code, 32) << pending)
+  total = pending + length
+  stored = total uge 16
+  word = stream[15:0]
+  if (stored) then
+    pending_out = total - 16
+    held_out = trunc(stream >> 16, 16) << (16 - pending_out)
+    room_out = room - 2
+    at_out = at + 2
+  else
+    pending_out = total
+    held_out = trunc(stream << (16 - total), 16)
+    room_out = room
+    at_out = at
+  end if
+end subroutine
+
+subroutine mh_split(remaining, makeup, index, rest)
+  bits(16), intent(in) :: remaining
+  bits(1), intent(out) :: makeup
+  bits(8), intent(out) :: index
+  bits(16), intent(out) :: rest
+  if (remaining uge 2624) then
+    makeup = 1
+    index = 40
+    rest = remaining - 2560
+  else if (remaining uge 64) then
+    makeup = 1
+    index = trunc(remaining >> 6, 8)
+    rest = remaining & 63
+  else
+    makeup = 0
+    index = trunc(remaining, 8)
+    rest = 0
+  end if
+end subroutine
+
+subroutine mh_code(codes, colour, makeup, index, code, length)
+  bits(16), intent(in) :: codes
+  bits(1), intent(in) :: colour, makeup
+  bits(8), intent(in) :: index
+  bits(16), intent(out) :: code
+  bits(8), intent(out) :: length
+  bits(16) :: entry
+  entry = linear(segment_address(codes, zext(cat(colour, makeup, index[5:0], bits(0, 1)), 16), 0), 2)
+  length = entry[15:8]
+  code = merge(zext(entry[7:0], 16) << (length - 8), zext(entry[7:0], 16), length ugt 8)
+end subroutine
+
+subroutine codec_window(data, count, next, fetched, window, have)
+  bits(16), intent(in) :: data, count, next
+  bits(1), intent(in) :: fetched
+  bits(32), intent(out) :: window
+  bits(8), intent(out) :: have
+  window = zext(data & ~(bits(0xFFFF, 16) << count), 32) | (zext(next, 32) << count)
+  have = trunc(count, 8) + merge(bits(16, 8), bits(0, 8), fetched)
+end subroutine
+
+subroutine codec_consume(data, count, next, used, data_out, count_out, advanced)
+  bits(16), intent(in) :: data, count, next
+  bits(8), intent(in) :: used
+  bits(16), intent(out) :: data_out, count_out
+  bits(1), intent(out) :: advanced
+  advanced = zext(used, 16) ugt count
+  if (advanced) then
+    data_out = next >> (used - trunc(count, 8))
+    count_out = 16 - zext(used - trunc(count, 8), 16)
+  else
+    data_out = data >> used
+    count_out = count - zext(used, 16)
+  end if
+end subroutine
+
+subroutine mh_lookup(window, zeros, colour, decodes, x, rest)
+  bits(32), intent(in) :: window
+  bits(8), intent(in) :: zeros
+  bits(1), intent(in) :: colour
+  bits(16), intent(in) :: decodes
+  bits(8), intent(out) :: x, rest
+  bits(7) :: peek
+  peek = trunc(window >> (zeros + 1), 7)
+  x = linear(segment_address(decodes, zext(cat(trunc(zeros + 1, 4), colour, peek), 16), 0), 1)
+  rest = linear(segment_address(decodes, zext(x, 16), 0), 1)
+end subroutine

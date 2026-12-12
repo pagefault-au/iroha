@@ -96,62 +96,59 @@ instruction JMPABS  category=jump  requires=apx_f  extension=apxlegacy  ud=-
 
 instruction JMP_FAR  category=jump  requires=i86  group=enclave_illegal  tags=far_xfer,indirect_branch,notsx,scalable
   syntax intel=ljmp att=ljmp{size}
-  state     w?    CS.ATTR CS.BASE
-  state     rw?   CS.LIMIT
-  state     r     cr4 ssp
-  state     r?w?  MSR.S_CET MSR.U_CET
 
   form MEMb_FEr5  tags=byteop,far_xfer,indirect_branch,undocumented
-    operand   r  mem:[2]u8  rm  stride=16
-    operand   w  ip         hidden
-    state     w  cs
+    operand   r  mem:u8  rm
+    operand   w  ip      hidden
+    operand   r  mem:u8  rm.default  hidden
+    state     w  CS.BASE cs
     encoding  FE /5  when i86_aliases == 1
 
   form GPR8_FEr5  tags=byteop,far_xfer,indirect_branch,undocumented
     operand   -  gpr:u8  rm
     operand   w  ip      hidden  value_kind=undefined
     operand   r  mem:u8  hidden  fixed_segment=ds  overridable=true
-    state     w  cs
+    state     w  CS.BASE cs
     encoding  FE /5  when i86_aliases == 1
 
   form GPR16_FFr5  tags=far_xfer,indirect_branch,undocumented
     operand   -  gpr:u16  rm
     operand   w  ip       hidden  value_kind=undefined
     operand   r  mem:u16  hidden  fixed_segment=ds  overridable=true
-    state     w  cs
+    state     w  CS.BASE cs
     encoding  FF /5  when i86_aliases == 1
 
-  form MEMp2  group=enclave_illegal,far_transfer
+  form MEMp2  flags=test_virtual8086  group=enclave_illegal,far_transfer
     operand   r     mem:p64    rm
     operand   r?w?  ip.branch  hidden
-    state     rw?   CPL
+    state     rw?   CPL CS.LIMIT
     state     r?    gdtr
-    state     w?    SS.ATTR SS.BASE SS.LIMIT
-    state     r?w?  LDTR.ATTR LDTR.BASE LDTR.LIMIT TR.ATTR TR.BASE TR.LIMIT cs rsp ss
+    state     w?    CS.ATTR CS.BASE SS.ATTR SS.BASE SS.LIMIT
+    state     r?w?  LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.S_CET MSR.U_CET TR.ATTR TR.BASE TR.LIMIT cs rsp ss ssp
     encoding  FF /5  when (!mode64 | w == 0 | amd_branch == 0)
     syntax intel=ljmp  when operand_size != 32
     syntax intel=jmp
     syntax mem=-
 
-  form MEMp2_W1  group=enclave_illegal,far_transfer
+  form MEMp2_W1  flags=test_virtual8086  group=enclave_illegal,far_transfer
     operand   r     mem:p      rm
     operand   r?w?  ip.branch  hidden
-    state     rw?   CPL
+    state     rw?   CPL CS.LIMIT
     state     r?    gdtr
-    state     w?    SS.ATTR SS.BASE SS.LIMIT
-    state     r?w?  LDTR.ATTR LDTR.BASE LDTR.LIMIT TR.ATTR TR.BASE TR.LIMIT cs rsp ss
+    state     w?    CS.ATTR CS.BASE SS.ATTR SS.BASE SS.LIMIT
+    state     r?w?  LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.S_CET MSR.U_CET TR.ATTR TR.BASE TR.LIMIT cs rsp ss ssp
     encoding  REX.W FF /5  when amd_branch == 1
     syntax intel=ljmp  when operand_size != 32
     syntax intel=jmp
     syntax mem=-
 
-  form PTRp_IMMw  tags=far_xfer,notsx,scalable  group=enclave_illegal,far_transfer
+  form PTRp_IMMw  tags=far_xfer,notsx,scalable  flags=test_virtual8086  group=enclave_illegal,far_transfer
     operand   r     ptr:p
     operand   r?w?  ip.branch  hidden
-    state     rw?   CPL LDTR.ATTR LDTR.BASE LDTR.LIMIT
-    state     w?    SS.ATTR SS.BASE SS.LIMIT
-    state     r     gdtr
-    state     r?w?  TR.ATTR TR.BASE TR.LIMIT cs rsp ss
+    state     rw?   CS.LIMIT
+    state     w?    CS.ATTR CS.BASE SS.ATTR SS.BASE SS.LIMIT
+    state     r?    gdtr
+    state     r?w?  CPL LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.S_CET MSR.U_CET TR.ATTR TR.BASE TR.LIMIT cs rsp ss ssp
     encoding  EA  when not64
 
 

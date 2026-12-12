@@ -1,0 +1,358 @@
+instruction VADDNPS, VADDNPD
+  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0))), r(lanes(dst(0)))
+  bits(1) :: invalid(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call knc_float_source(format(dst(0)), src(1), b, invalid)
+  a = ieee_negated(src(0))
+  b = ieee_negated(b)
+  call fp_add(format(dst(0)), sse_input(format(dst(0)), a), sse_input(format(dst(0)), b), knc_rounding(), r, e)
+  call knc_deliver(format(dst(0)), a, b, r, e, invalid, dst(0))
+end instruction
+
+instruction VSUBRPS, VSUBRPD
+  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0))), r(lanes(dst(0)))
+  bits(1) :: invalid(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0)))
+  call knc_float_source(format(dst(0)), src(1), b, invalid)
+  a = ieee_negated(src(0))
+  call fp_add(format(dst(0)), sse_input(format(dst(0)), a), sse_input(format(dst(0)), b), knc_rounding(), r, e)
+  call knc_deliver(format(dst(0)), a, b, r, e, invalid, dst(0))
+end instruction
+
+instruction VADDSETSPS
+  bits(32) :: b(16), r(16), v(16)
+  bits(1) :: invalid(16)
+  bits(8) :: e(16)
+  bits(16) :: k, sign
+  integer :: i
+  k = operand.aaa
+  call knc_f32(operand.rm, 16, b, invalid)
+  call fp_add(binary32, sse_input(binary32, operand.vvvv), sse_input(binary32, b), knc_rounding(), r, e)
+  call knc_deliver(binary32, operand.vvvv, b, r, e, invalid, v)
+  sign = 0
+  do i = 0, 15
+    sign[i:i] = v(i)[31:31]
+  end do
+  do i = 0, 15
+    if (k[i:i]) operand.reg(i) = v(i)
+  end do
+  operand.aaa = k & sign
+end instruction
+
+instruction VPADDSETSD
+  bits(32) :: v(16)
+  bits(16) :: k, sign
+  integer :: i
+  k = operand.aaa
+  v = operand.vvvv + knc_i32(operand.rm, 16)
+  sign = 0
+  do i = 0, 15
+    sign[i:i] = v(i)[31:31]
+  end do
+  do i = 0, 15
+    if (k[i:i]) operand.reg(i) = v(i)
+  end do
+  operand.aaa = k & sign
+end instruction
+
+instruction VPADCD
+  bits(32) :: a(16), b(16), r(16)
+  bits(33) :: wide
+  bits(16) :: k, carry
+  integer :: i
+  a = operand.reg
+  b = knc_i32(operand.rm, 16)
+  k = operand.vvvv
+  carry = 0
+  do i = 0, 15
+    wide = zext(a(i), 33) + zext(k[i:i], 33) + zext(b(i), 33)
+    r(i) = trunc(wide, 32)
+    carry[i:i] = wide[32:32]
+  end do
+  operand.reg = r
+  operand.vvvv = carry
+end instruction
+
+instruction VPSBBD
+  bits(32) :: a(16), b(16), r(16)
+  bits(33) :: wide
+  bits(16) :: k, borrow
+  integer :: i
+  a = operand.reg
+  b = knc_i32(operand.rm, 16)
+  k = operand.vvvv
+  borrow = 0
+  do i = 0, 15
+    wide = zext(a(i), 33) - zext(k[i:i], 33) - zext(b(i), 33)
+    r(i) = trunc(wide, 32)
+    borrow[i:i] = wide[32:32]
+  end do
+  operand.reg = r
+  operand.vvvv = borrow
+end instruction
+
+instruction VPSBBRD
+  bits(32) :: a(16), b(16), r(16)
+  bits(33) :: wide
+  bits(16) :: k, borrow
+  integer :: i
+  a = operand.reg
+  b = knc_i32(operand.rm, 16)
+  k = operand.vvvv
+  borrow = 0
+  do i = 0, 15
+    wide = zext(b(i), 33) - zext(k[i:i], 33) - zext(a(i), 33)
+    r(i) = trunc(wide, 32)
+    borrow[i:i] = wide[32:32]
+  end do
+  operand.reg = r
+  operand.vvvv = borrow
+end instruction
+
+instruction VPADDSETCD
+  bits(32) :: a(16), b(16), r(16)
+  bits(33) :: wide
+  bits(16) :: carry
+  integer :: i
+  a = operand.reg
+  b = knc_i32(operand.rm, 16)
+  carry = 0
+  do i = 0, 15
+    wide = zext(a(i), 33) + zext(b(i), 33)
+    r(i) = trunc(wide, 32)
+    carry[i:i] = wide[32:32]
+  end do
+  operand.reg = r
+  operand.vvvv = carry
+end instruction
+
+instruction VPSUBSETBD
+  bits(32) :: a(16), b(16), r(16)
+  bits(33) :: wide
+  bits(16) :: borrow
+  integer :: i
+  a = operand.reg
+  b = knc_i32(operand.rm, 16)
+  borrow = 0
+  do i = 0, 15
+    wide = zext(a(i), 33) - zext(b(i), 33)
+    r(i) = trunc(wide, 32)
+    borrow[i:i] = wide[32:32]
+  end do
+  operand.reg = r
+  operand.vvvv = borrow
+end instruction
+
+instruction VPSUBRSETBD
+  bits(32) :: a(16), b(16), r(16)
+  bits(33) :: wide
+  bits(16) :: borrow
+  integer :: i
+  a = operand.reg
+  b = knc_i32(operand.rm, 16)
+  borrow = 0
+  do i = 0, 15
+    wide = zext(b(i), 33) - zext(a(i), 33)
+    r(i) = trunc(wide, 32)
+    borrow[i:i] = wide[32:32]
+  end do
+  operand.reg = r
+  operand.vvvv = borrow
+end instruction
+
+instruction VPSUBRD
+  dst(0) = knc_i32(src(1), 16) - src(0)
+end instruction
+
+instruction VPCMPLTD
+  dst(0) = knc_mask_result(src(0) slt knc_i32(src(1), 16))
+end instruction
+
+instruction VPMULHD
+  bits(32) :: b(16)
+  b = knc_i32(src(1), 16)
+  dst(0) = trunc((sext(src(0), 64) * sext(b, 64)) >> 32, 32)
+end instruction
+
+instruction VPMULHUD
+  bits(32) :: b(16)
+  b = knc_i32(src(1), 16)
+  dst(0) = trunc((zext(src(0), 64) * zext(b, 64)) >> 32, 32)
+end instruction
+
+instruction VPMADD231D
+  dst(0) = operand.vvvv * knc_i32(operand.rm, 16) + operand.reg
+end instruction
+
+instruction VPMADD233D
+  bits(32) :: t(16), scale(16), bias(16)
+  integer :: i
+  t = knc_i32(operand.rm, 16)
+  do i = 0, 15
+    scale(i) = t(i - i % 4 + 1)
+    bias(i) = t(i - i % 4)
+  end do
+  dst(0) = operand.vvvv * scale + bias
+end instruction
+
+instruction VFMADD233PS
+  bits(32) :: t(16), scale(16), bias(16)
+  bits(1) :: invalid(16)
+  integer :: i
+  call knc_f32(operand.rm, 16, t, invalid)
+  do i = 0, 15
+    scale(i) = t(i - i % 4 + 1)
+    bias(i) = t(i - i % 4)
+  end do
+  call knc_fused(binary32, operand.vvvv, scale, bias, 0, 0, invalid, dst(0))
+end instruction
+
+instruction VPERMF32X4
+  bits(32) :: r(16)
+  integer :: i
+  do i = 0, 15
+    r(i) = trunc(flat(operand.rm) >> (128 * uint(operand.imm[2 * (i / 4) + 1:2 * (i / 4)]) + 32 * (i % 4)), 32)
+  end do
+  dst(0) = r
+end instruction
+
+instruction VGMAXPS, VGMAXPD
+  bits(width(dst(0))) :: b(lanes(dst(0)))
+  bits(1) :: invalid(lanes(dst(0)))
+  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
+  call knc_extreme(format(dst(0)), operand.vvvv, b, 1, invalid, dst(0))
+end instruction
+
+instruction VGMINPS, VGMINPD
+  bits(width(dst(0))) :: b(lanes(dst(0)))
+  bits(1) :: invalid(lanes(dst(0)))
+  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
+  call knc_extreme(format(dst(0)), operand.vvvv, b, 0, invalid, dst(0))
+end instruction
+
+instruction VGMAXABSPS
+  bits(32) :: b(16)
+  bits(1) :: invalid(16)
+  call knc_f32(operand.rm, 16, b, invalid)
+  call knc_extreme(binary32, operand.vvvv, b, 2, invalid, dst(0))
+end instruction
+
+instruction VFIXUPNANPS, VFIXUPNANPD
+  bits(width(dst(0))) :: t(lanes(dst(0)))
+  if (lanes(dst(0)) == 16) then
+    t = knc_i32(operand.rm, 16)
+  else
+    t = knc_q64(operand.rm)
+  end if
+  call knc_report(sse_seen(zext(ieee_is_signalling(format(dst(0)), operand.vvvv), 8)))
+  dst(0) = knc_fixup(format(dst(0)), operand.reg, operand.vvvv, t)
+end instruction
+
+instruction VCVTFXPNTDQ2PS, VCVTFXPNTUDQ2PS
+  use decode, only: opcode
+  bits(32) :: b(16), r(16), v(16)
+  bits(8) :: e(16), unused(16)
+  integer :: i
+  b = knc_i32(operand.rm, 16)
+  call fp_from_int(binary32, b, bits(opcode, 8)[0:0], knc_rounding(), r, e)
+  do i = 0, 15
+    call fp_scale(binary32, r(i), 0 - knc_exponent_adjust(uint(operand.imm[6:4])), ieee_nearest, v(i), unused(i))
+  end do
+  call knc_report(sse_seen(knc_raised(e, no_denormal(b))))
+  dst(0) = v
+end instruction
+
+instruction VCVTFXPNTPS2DQ, VCVTFXPNTPS2UDQ
+  use decode, only: opcode
+  bits(32) :: b(16), s(16), r(16)
+  bits(1) :: invalid(16)
+  bits(8) :: e(16), unused(16)
+  integer :: i
+  call knc_f32(operand.rm, 16, b, invalid)
+  do i = 0, 15
+    call fp_scale(binary32, sse_input(binary32, b(i)), knc_exponent_adjust(uint(operand.imm[6:4])), ieee_nearest, s(i), unused(i))
+  end do
+  call fp_to_int(binary32, s, 32, bits(opcode, 8)[0:0], knc_immediate_rounding(operand.imm), r, e)
+  call knc_report(sse_seen(((e >> fp_invalid) & 1) | (((e >> fp_inexact) & ~(e >> fp_invalid) & 1) << 5) | zext(invalid, 8)))
+  dst(0) = r
+end instruction
+
+instruction VCVTFXPNTPD2DQ, VCVTFXPNTPD2UDQ
+  use decode, only: opcode
+  bits(64) :: b(8)
+  bits(32) :: r(8), packed(16)
+  bits(8) :: e(8)
+  integer :: i
+  b = knc_q64(operand.rm)
+  call fp_to_int(binary64, sse_input(binary64, b), 32, opcode == 0xE6, knc_immediate_rounding(operand.imm), r, e)
+  call knc_report(sse_seen(((e >> fp_invalid) & 1) | (((e >> fp_inexact) & ~(e >> fp_invalid) & 1) << 5)))
+  packed = 0
+  do i = 0, 7
+    packed(i) = r(i)
+  end do
+  dst(0) = packed
+end instruction
+
+instruction VRNDFXPNTPS, VRNDFXPNTPD
+  bits(width(dst(0))) :: b(lanes(dst(0))), a(lanes(dst(0)))
+  bits(1) :: invalid(lanes(dst(0)))
+  bits(8) :: seen(lanes(dst(0)))
+  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
+  a = sse_input(format(dst(0)), b)
+  seen = zext(ieee_is_signalling(format(dst(0)), b) | invalid, 8)
+  seen = seen | (zext(sse_multiple_inexact(format(dst(0)), a, knc_immediate_rounding(operand.imm), knc_exponent_adjust(uint(operand.imm[6:4]))) & ~ieee_is_nan(format(dst(0)), b), 8) << 5)
+  call knc_report(sse_seen(seen))
+  dst(0) = merge(ieee_quieted(format(dst(0)), b), sse_multiple(format(dst(0)), a, knc_immediate_rounding(operand.imm), knc_exponent_adjust(uint(operand.imm[6:4]))), ieee_is_nan(format(dst(0)), b))
+end instruction
+
+instruction VSCALEPS
+  bits(32) :: a(16), k(16), r(16)
+  bits(8) :: e(16)
+  integer :: i
+  k = knc_i32(operand.rm, 16)
+  a = sse_input(binary32, operand.vvvv)
+  do i = 0, 15
+    call fp_scale(binary32, a(i), sint(k(i)), knc_rounding(), r(i), e(i))
+  end do
+  call knc_report(sse_seen(knc_raised(e, sse_denormal(binary32, operand.vvvv, operand.vvvv))))
+  dst(0) = knc_flushed(merge(ieee_quieted(binary32, operand.vvvv), r, ieee_is_nan(binary32, operand.vvvv)), e)
+end instruction
+
+instruction VEXP223PS
+  bits(32) :: x(16), v(16), biased(16)
+  bits(1) :: top(16)
+  x = operand.rm
+  biased = sar(x, 24) + 127
+  v = merge(merge(biased << 23, biased & 0, biased sgt 0), knc_exp2_estimate(x), (x & 0x00FFFFFF) == 0)
+  v = merge(ieee_signed_zero(v), v, ieee_is_subnormal(binary32, v))
+  v = merge(x & 0, v, x == 0x80000000)
+  top = x == 0x7FFFFFFF
+  v = merge((x & 0) | 0x7F800000, v, top)
+  call knc_report(sse_seen(zext(top, 8) << 3))
+  dst(0) = v
+end instruction
+
+instruction VRCP23PS
+  call knc_report(sse_seen(knc_approximated_flags(operand.rm, 0)))
+  dst(0) = knc_approximated(operand.rm, 0)
+end instruction
+
+instruction VRSQRT23PS
+  call knc_report(sse_seen(knc_approximated_flags(operand.rm, 1)))
+  dst(0) = knc_approximated(operand.rm, 1)
+end instruction
+
+instruction VLOG2PS
+  call knc_report(sse_seen(knc_approximated_flags(operand.rm, 2)))
+  dst(0) = knc_approximated(operand.rm, 2)
+end instruction
+
+instruction VMOVNRAPS, VMOVNRNGOAPS
+  bits(8) :: raised(16)
+  call knc_store_f32(src(0), dst(0), raised)
+  if (width(dst(0)) != 32) call knc_report(sse_seen(raised))
+end instruction
+
+instruction VMOVNRAPD, VMOVNRNGOAPD
+  dst(0) = src(0)
+end instruction

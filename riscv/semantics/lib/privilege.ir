@@ -1,3 +1,8 @@
+integer, parameter :: user = 0
+integer, parameter :: supervisor = 1
+integer, parameter :: machine = 3
+integer, parameter :: cbie_flush = 0b01
+
 subroutine return_to(saved, counter)
   bits(64), intent(in) :: saved
   bits(*), intent(out) :: counter
@@ -51,4 +56,19 @@ function breakpoint_halts() result(halts)
   else
     halts = merge(dcsr.EBREAKVU, dcsr.EBREAKU, V)
   end if
+end function
+
+function invalidate_as_flush() result(flush)
+  bits(1) :: flush
+  flush = 0
+  if (privilege != machine & menvcfg.CBIE == cbie_flush) flush = 1
+  if (privilege == user & misa.S == 1 & senvcfg.CBIE == cbie_flush) flush = 1
+  if (V == 1 & privilege == supervisor & henvcfg.CBIE == cbie_flush) flush = 1
+  if (V == 1 & privilege == user & (henvcfg.CBIE == cbie_flush | senvcfg.CBIE == cbie_flush)) flush = 1
+end function
+
+function guest_address(x) result(a)
+  bits(*), intent(in) :: x
+  bits(width(x) + 2) :: a
+  a = zext(x, width(x) + 2) << 2
 end function

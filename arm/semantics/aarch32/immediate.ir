@@ -1,0 +1,315 @@
+instruction ADR_A32 forms ADR_A1
+  bits(32) :: base
+  base = word_aligned(pc_value(reg1, 1, 0))
+  call write_core(base + expand_a32(rel0[11:0]), operand.Rd%number, 1, operand.Rd)
+end instruction
+
+instruction ADR_A32 forms ADR_A2
+  bits(32) :: base
+  touch read imm0
+  base = word_aligned(pc_value(reg1, 1, 0))
+  call write_core(base - expand_a32(rel0[11:0]), operand.Rd%number, 1, operand.Rd)
+end instruction
+
+instruction ADR_A32 forms ADR_T1, ADR_T3
+  use decode, only: space
+  operand.Rd = word_aligned(pc_value(reg1, 0, space == t16)) + zext(rel0, 32)
+end instruction
+
+instruction ADR_A32 forms ADR_T2
+  touch read imm0
+  operand.Rd = word_aligned(pc_value(reg1, 0, 0)) - zext(rel0, 32)
+end instruction
+
+instruction AND_I forms AND_i_A1, AND_i_T1
+  use decode, only: space
+  call write_core(read_core(operand.Rn, operand.Rn%number, space == a32, 0) & expanded(imm0, space == a32),
+                  operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction AND_I forms ANDS_i_A1, ANDS_i_T1
+  use decode, only: space
+  bits(32) :: second
+  bits(1) :: carry
+  call expanded_c(imm0, space == a32, C, second, carry)
+  call logic_result(read_core(operand.Rn, operand.Rn%number, space == a32, 0) & second, carry, operand.Rd%number,
+                    space == a32, operand.Rd)
+end instruction
+
+instruction EOR_I forms EOR_i_A1, EOR_i_T1
+  use decode, only: space
+  call write_core(read_core(operand.Rn, operand.Rn%number, space == a32, 0) ^ expanded(imm0, space == a32),
+                  operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction EOR_I forms EORS_i_A1, EORS_i_T1
+  use decode, only: space
+  bits(32) :: second
+  bits(1) :: carry
+  call expanded_c(imm0, space == a32, C, second, carry)
+  call logic_result(read_core(operand.Rn, operand.Rn%number, space == a32, 0) ^ second, carry, operand.Rd%number,
+                    space == a32, operand.Rd)
+end instruction
+
+instruction ORR_I forms ORR_i_A1, ORR_i_T1
+  use decode, only: space
+  call write_core(read_core(operand.Rn, operand.Rn%number, space == a32, 0) | expanded(imm0, space == a32),
+                  operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction ORR_I forms ORRS_i_A1, ORRS_i_T1
+  use decode, only: space
+  bits(32) :: second
+  bits(1) :: carry
+  call expanded_c(imm0, space == a32, C, second, carry)
+  call logic_result(read_core(operand.Rn, operand.Rn%number, space == a32, 0) | second, carry, operand.Rd%number,
+                    space == a32, operand.Rd)
+end instruction
+
+instruction BIC_I forms BIC_i_A1, BIC_i_T1
+  use decode, only: space
+  call write_core(read_core(operand.Rn, operand.Rn%number, space == a32, 0) & ~expanded(imm0, space == a32),
+                  operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction BIC_I forms BICS_i_A1, BICS_i_T1
+  use decode, only: space
+  bits(32) :: second
+  bits(1) :: carry
+  call expanded_c(imm0, space == a32, C, second, carry)
+  call logic_result(read_core(operand.Rn, operand.Rn%number, space == a32, 0) & ~second, carry, operand.Rd%number,
+                    space == a32, operand.Rd)
+end instruction
+
+instruction MVN_I forms MVN_i_A1, MVN_i_T1
+  use decode, only: space
+  call write_core(~expanded(imm0, space == a32), operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction MVN_I forms MVNS_i_A1, MVNS_i_T1
+  use decode, only: space
+  bits(32) :: second
+  bits(1) :: carry
+  call expanded_c(imm0, space == a32, C, second, carry)
+  call logic_result(~second, carry, operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction TST_I
+  use decode, only: space
+  bits(32) :: second
+  bits(1) :: carry
+  call expanded_c(imm0, space == a32, C, second, carry)
+  call flags_nzc(read_core(operand.Rn, operand.Rn%number, space == a32, 0) & second, carry)
+end instruction
+
+instruction TEQ_I
+  use decode, only: space
+  bits(32) :: second
+  bits(1) :: carry
+  call expanded_c(imm0, space == a32, C, second, carry)
+  call flags_nzc(read_core(operand.Rn, operand.Rn%number, space == a32, 0) ^ second, carry)
+end instruction
+
+instruction MOV_I forms MOV_i_A1, MOV_i_T2
+  use decode, only: space
+  call write_core(expanded(imm0, space == a32), operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction MOV_I forms MOVS_i_A1, MOVS_i_T2
+  use decode, only: space
+  bits(32) :: second
+  bits(1) :: carry
+  call expanded_c(imm0, space == a32, C, second, carry)
+  call logic_result(second, carry, operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction MOV_I forms MOV_i_A2, MOV_i_T1, MOV_i_T3
+  operand.Rd = zext(imm0, 32)
+end instruction
+
+instruction MOV_I forms MOVS_i_T1
+  bits(32) :: answer
+  answer = zext(imm0, 32)
+  call flags_nz(answer)
+  operand.Rd = answer
+end instruction
+
+instruction MOVT
+  operand.Rd = cat(imm0, operand.Rd[15:0])
+end instruction
+
+instruction ADD_I forms ADD_i_A1, ADD_i_T3
+  use decode, only: space
+  call write_core(read_core(operand.Rn, operand.Rn%number, space == a32, 0) + expanded(imm0, space == a32),
+                  operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction ADD_I forms ADDS_i_A1, ADDS_i_T3
+  use decode, only: space
+  call arith_result(read_core(operand.Rn, operand.Rn%number, space == a32, 0), expanded(imm0, space == a32), 0,
+                    operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction ADD_I forms ADD_i_T1, ADD_i_T2, ADD_i_T4
+  dst(0) = src(0) + zext(imm0, 32)
+end instruction
+
+instruction ADD_I forms ADDS_i_T1, ADDS_i_T2
+  bits(32) :: first, second
+  first = src(0)
+  second = zext(imm0, 32)
+  call flags_add(first, second, 0)
+  dst(0) = first + second
+end instruction
+
+instruction SUB_I forms SUB_i_A1, SUB_i_T3
+  use decode, only: space
+  call write_core(read_core(operand.Rn, operand.Rn%number, space == a32, 0) - expanded(imm0, space == a32),
+                  operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction SUB_I forms SUBS_i_A1, SUBS_i_T3
+  use decode, only: space
+  call arith_result(read_core(operand.Rn, operand.Rn%number, space == a32, 0), ~expanded(imm0, space == a32), 1,
+                    operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction SUB_I forms SUB_i_T1, SUB_i_T2, SUB_i_T4
+  dst(0) = src(0) - zext(imm0, 32)
+end instruction
+
+instruction SUB_I forms SUBS_i_T1, SUBS_i_T2
+  bits(32) :: first, second
+  first = src(0)
+  second = zext(imm0, 32)
+  call flags_subtract(first, second)
+  dst(0) = first - second
+end instruction
+
+instruction SUB_I forms SUBS_PC_T5_AS
+  call alu_exception_return(reg1 - zext(imm0, 32), reg0)
+end instruction
+
+instruction RSB_I forms RSB_i_A1, RSB_i_T2
+  use decode, only: space
+  call write_core(expanded(imm0, space == a32) - read_core(operand.Rn, operand.Rn%number, space == a32, 0),
+                  operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction RSB_I forms RSBS_i_A1, RSBS_i_T2
+  use decode, only: space
+  call arith_result(~read_core(operand.Rn, operand.Rn%number, space == a32, 0), expanded(imm0, space == a32), 1,
+                    operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction RSB_I forms RSB_i_T1
+  operand.Rd = 0 - operand.Rn
+end instruction
+
+instruction RSB_I forms RSBS_i_T1
+  bits(32) :: first
+  first = operand.Rn
+  call flags_add(~first, bits(0, 32), 1)
+  operand.Rd = 0 - first
+end instruction
+
+instruction ADC_I forms ADC_i_A1, ADC_i_T1
+  use decode, only: space
+  call write_core(read_core(operand.Rn, operand.Rn%number, space == a32, 0) + expanded(imm0, space == a32) + zext(C, 32),
+                  operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction ADC_I forms ADCS_i_A1, ADCS_i_T1
+  use decode, only: space
+  call arith_result(read_core(operand.Rn, operand.Rn%number, space == a32, 0), expanded(imm0, space == a32), C,
+                    operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction SBC_I forms SBC_i_A1, SBC_i_T1
+  use decode, only: space
+  call write_core(read_core(operand.Rn, operand.Rn%number, space == a32, 0) + ~expanded(imm0, space == a32) + zext(C, 32),
+                  operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction SBC_I forms SBCS_i_A1, SBCS_i_T1
+  use decode, only: space
+  call arith_result(read_core(operand.Rn, operand.Rn%number, space == a32, 0), ~expanded(imm0, space == a32), C,
+                    operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction RSC_I forms RSC_i_A1
+  call write_core(~read_core(operand.Rn, operand.Rn%number, 1, 0) + expand_a32(imm0[11:0]) + zext(C, 32),
+                  operand.Rd%number, 1, operand.Rd)
+end instruction
+
+instruction RSC_I forms RSCS_i_A1
+  call arith_result(~read_core(operand.Rn, operand.Rn%number, 1, 0), expand_a32(imm0[11:0]), C, operand.Rd%number, 1, operand.Rd)
+end instruction
+
+instruction CMP_I forms CMP_i_A1, CMP_i_T2
+  use decode, only: space
+  call flags_subtract(read_core(operand.Rn, operand.Rn%number, space == a32, 0), expanded(imm0, space == a32))
+end instruction
+
+instruction CMP_I forms CMP_i_T1
+  call flags_subtract(operand.Rn, zext(imm0, 32))
+end instruction
+
+instruction CMN_I
+  use decode, only: space
+  call flags_add(read_core(operand.Rn, operand.Rn%number, space == a32, 0), expanded(imm0, space == a32), 0)
+end instruction
+
+instruction ADD_SP_I forms ADD_SP_i_A1, ADD_SP_i_T3
+  use decode, only: space
+  call write_core(reg1 + expanded(imm0, space == a32), operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction ADD_SP_I forms ADDS_SP_i_A1, ADDS_SP_i_T3
+  use decode, only: space
+  call arith_result(reg1, expanded(imm0, space == a32), 0, operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction ADD_SP_I forms ADD_SP_i_T1, ADD_SP_i_T4
+  operand.Rd = reg1 + zext(imm0, 32)
+end instruction
+
+instruction ADD_SP_I forms ADD_SP_i_T2
+  reg0 = reg0 + zext(imm0, 32)
+end instruction
+
+instruction SUB_SP_I forms SUB_SP_i_A1, SUB_SP_i_T2
+  use decode, only: space
+  call write_core(reg1 - expanded(imm0, space == a32), operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction SUB_SP_I forms SUBS_SP_i_A1, SUBS_SP_i_T2
+  use decode, only: space
+  call arith_result(reg1, ~expanded(imm0, space == a32), 1, operand.Rd%number, space == a32, operand.Rd)
+end instruction
+
+instruction SUB_SP_I forms SUB_SP_i_T3
+  operand.Rd = reg1 - zext(imm0, 32)
+end instruction
+
+instruction SUB_SP_I forms SUB_SP_i_T1
+  reg0 = reg0 - zext(imm0, 32)
+end instruction
+
+instruction NOP_A32, YIELD_A32, ESB_A32, TSB_A32, CSDB_A32, CLRBHB_A32
+end instruction
+
+instruction DBG
+  touch read imm0
+end instruction
+
+instruction WFE_A32
+  EventRegister = 0
+end instruction
+
+instruction WFI_A32
+end instruction
+
+instruction SEV_A32, SEVL_A32
+  EventRegister = 1
+end instruction

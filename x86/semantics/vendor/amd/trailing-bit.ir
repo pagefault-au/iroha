@@ -1,0 +1,75 @@
+instruction BEXTR_XOP
+  bits(width(dst(0))) :: a, r
+  a = src(0)
+  r = (a >> src(1)[7:0]) & ~(~bits(0, width(dst(0))) << src(1)[15:8])
+  ZF = r == 0
+  CF = 0
+  OF = 0
+  PF = trailing_bit_open(a, r)
+  AF = trailing_bit_open(a, r)
+  SF = extract_immediate_sf(a, r)
+  dst(0) = r
+end instruction
+
+instruction BLCFILL
+  bits(width(dst(0))) :: a
+  a = src(0)
+  call flags_trailing_bit(a, (a + 1) & a, ~a == 0)
+  dst(0) = (a + 1) & a
+end instruction
+
+instruction BLCI
+  bits(width(dst(0))) :: a
+  a = src(0)
+  call flags_trailing_bit(a, ~(a + 1) | a, ~a == 0)
+  dst(0) = ~(a + 1) | a
+end instruction
+
+instruction BLCIC
+  bits(width(dst(0))) :: a
+  a = src(0)
+  call flags_trailing_bit(a, (a + 1) & ~a, ~a == 0)
+  dst(0) = (a + 1) & ~a
+end instruction
+
+instruction BLCMSK
+  bits(width(dst(0))) :: a
+  a = src(0)
+  call flags_trailing_bit(a, (a + 1) ^ a, ~a == 0)
+  dst(0) = (a + 1) ^ a
+end instruction
+
+instruction BLCS
+  bits(width(dst(0))) :: a
+  a = src(0)
+  call flags_trailing_bit(a, (a + 1) | a, ~a == 0)
+  dst(0) = (a + 1) | a
+end instruction
+
+instruction BLSFILL
+  bits(width(dst(0))) :: a
+  a = src(0)
+  call flags_trailing_bit(a, (a - 1) | a, a == 0)
+  dst(0) = (a - 1) | a
+end instruction
+
+instruction BLSIC
+  bits(width(dst(0))) :: a
+  a = src(0)
+  call flags_trailing_bit(a, (a - 1) | ~a, a == 0)
+  dst(0) = (a - 1) | ~a
+end instruction
+
+instruction T1MSKC
+  bits(width(dst(0))) :: a
+  a = src(0)
+  call flags_trailing_bit(a, (a + 1) | ~a, ~a == 0)
+  dst(0) = (a + 1) | ~a
+end instruction
+
+instruction TZMSK
+  bits(width(dst(0))) :: a
+  a = src(0)
+  call flags_trailing_bit(a, (a - 1) & ~a, a == 0)
+  dst(0) = (a - 1) & ~a
+end instruction

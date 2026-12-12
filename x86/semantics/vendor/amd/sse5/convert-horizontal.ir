@@ -1,0 +1,49 @@
+instruction CVTPH2PS
+  bits(32) :: r(4)
+  bits(8) :: unused(4)
+  call fp_convert(binary16, binary32, merge(ieee_signed_zero(src(0)), src(0), ieee_is_subnormal(binary16, src(0))), ieee_nearest, r, unused)
+  dst(0) = merge(convert_nan(binary16, binary32, src(0), 32), r, ieee_is_nan(binary16, src(0)))
+end instruction
+
+instruction CVTPS2PH
+  bits(16) :: r(4)
+  bits(8) :: unused(4)
+  call fp_convert(binary32, binary16, src(0), ieee_to_zero, r, unused)
+  r = merge(ieee_signed_zero(r), r, ieee_is_subnormal(binary16, r))
+  dst(0) = merge(convert_nan(binary32, binary16, src(0), 16), r, ieee_is_nan(binary32, src(0)))
+end instruction
+
+instruction FRCZPS, FRCZPD, FRCZSS, FRCZSD
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(8) :: e(lanes(dst(0))), whole(lanes(dst(0)))
+  call fraction_of(format(dst(0)), sse_input(format(dst(0)), src(0)), ieee_nearest, r, e, whole)
+  call sse_deliver(format(dst(0)), src(0), src(0), r, e | (((whole >> fp_inexact) & 1) << fp_inexact), dst(0))
+end instruction
+
+instruction PHADDBW, PHADDWD, PHADDDQ
+  dst(0) = widen_pairs_signed(src(0))
+end instruction
+
+instruction PHADDBD, PHADDWQ
+  dst(0) = widen_pairs_signed(widen_pairs_signed(src(0)))
+end instruction
+
+instruction PHADDBQ
+  dst(0) = widen_pairs_signed(widen_pairs_signed(widen_pairs_signed(src(0))))
+end instruction
+
+instruction PHADDUBW, PHADDUWD, PHADDUDQ
+  dst(0) = widen_pairs_unsigned(src(0))
+end instruction
+
+instruction PHADDUBD, PHADDUWQ
+  dst(0) = widen_pairs_unsigned(widen_pairs_unsigned(src(0)))
+end instruction
+
+instruction PHADDUBQ
+  dst(0) = widen_pairs_unsigned(widen_pairs_unsigned(widen_pairs_unsigned(src(0))))
+end instruction
+
+instruction PHSUBBW, PHSUBWD, PHSUBDQ
+  dst(0) = narrow_pairs_signed(src(0))
+end instruction

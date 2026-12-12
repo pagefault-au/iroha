@@ -1,0 +1,124 @@
+subroutine data_segment_values(selector, base, limit, attributes, whole, null)
+  bits(16), intent(in)  :: selector
+  bits(64), intent(out) :: base
+  bits(32), intent(out) :: limit, attributes
+  bits(1), intent(out)  :: whole, null
+  bits(1)  :: found
+  bits(64) :: address, d
+  base = 0
+  limit = 0
+  attributes = 0
+  whole = 0
+  null = 0
+  if (real_address()) then
+    base = zext(selector, 64) << 4
+  else if (virtual_8086()) then
+    base = zext(selector, 64) << 4
+    limit = 0xFFFF
+    attributes = 0xF3
+    whole = 1
+  else if (selector_null(selector)) then
+    null = 1
+  else
+    call descriptor_fetch(selector, found, address, d)
+    if (~found | ~descriptor_readable(d)) fault (general_protection, code = selector_error_code(selector))
+    if (~descriptor_conforming(d) & ~descriptor_visible(d, selector)) fault (general_protection, code = selector_error_code(selector))
+    if (d[47] == 0) fault (segment_not_present, code = selector_error_code(selector))
+    call descriptor_accessed(address, d)
+    base = descriptor_base(d)
+    limit = descriptor_limit(d)
+    attributes = descriptor_attributes(d) | 1
+    whole = 1
+  end if
+end subroutine
+
+subroutine stack_segment_values(selector, base, limit, attributes, whole, null)
+  bits(16), intent(in)  :: selector
+  bits(64), intent(out) :: base
+  bits(32), intent(out) :: limit, attributes
+  bits(1), intent(out)  :: whole, null
+  bits(1)  :: found
+  bits(64) :: address, d
+  base = 0
+  limit = 0
+  attributes = 0
+  whole = 0
+  null = 0
+  if (real_address()) then
+    base = zext(selector, 64) << 4
+  else if (virtual_8086()) then
+    base = zext(selector, 64) << 4
+    limit = 0xFFFF
+    attributes = 0xF3
+    whole = 1
+  else if (selector_null(selector)) then
+    if (~(code64() & (CPL != 3) & (selector[1:0] == CPL))) fault (general_protection, code = 0)
+    null = 1
+  else
+    call descriptor_fetch(selector, found, address, d)
+    if (~found | (selector[1:0] != CPL) | ~descriptor_writable(d) | (d[46:45] != CPL)) fault (general_protection, code = selector_error_code(selector))
+    if (d[47] == 0) fault (stack_fault, code = selector_error_code(selector))
+    call descriptor_accessed(address, d)
+    base = descriptor_base(d)
+    limit = descriptor_limit(d)
+    attributes = descriptor_attributes(d) | 1
+    whole = 1
+  end if
+end subroutine
+
+subroutine store_segment(old_base, old_limit, base, limit, attributes, whole, null, fs_gs, to_base, to_limit, to_attributes)
+  bits(64), intent(in)  :: old_base, base
+  bits(32), intent(in)  :: old_limit, limit, attributes
+  bits(1), intent(in)   :: whole, null, fs_gs
+  bits(64), intent(out) :: to_base
+  bits(32), intent(out) :: to_limit, to_attributes
+  if (null) then
+    to_attributes = 0x10000
+    if (fs_gs) then
+      to_base = null_fs_gs_base(old_base)
+      to_limit = null_fs_gs_limit(old_limit)
+    else
+      to_base = null_segment_base()
+      to_limit = null_segment_limit()
+    end if
+  else
+    to_base = base
+    if (whole) then
+      to_limit = limit
+      to_attributes = attributes
+    end if
+  end if
+end subroutine
+
+subroutine write_segment(number, base, limit, attributes, whole, null)
+  integer, intent(in)  :: number
+  bits(64), intent(in) :: base
+  bits(32), intent(in) :: limit, attributes
+  bits(1), intent(in)  :: whole, null
+  select case (number)
+  case (0)
+    call store_segment(ES.BASE, ES.LIMIT, base, limit, attributes, whole, null, 0, ES.BASE, ES.LIMIT, ES.ATTR)
+  case (2)
+    call store_segment(SS.BASE, SS.LIMIT, base, limit, attributes, whole, null, 0, SS.BASE, SS.LIMIT, SS.ATTR)
+  case (3)
+    call store_segment(DS.BASE, DS.LIMIT, base, limit, attributes, whole, null, 0, DS.BASE, DS.LIMIT, DS.ATTR)
+  case (4)
+    call store_segment(FS.BASE, FS.LIMIT, base, limit, attributes, whole, null, 1, FS.BASE, FS.LIMIT, FS.ATTR)
+  case (5)
+    call store_segment(GS.BASE, GS.LIMIT, base, limit, attributes, whole, null, 1, GS.BASE, GS.LIMIT, GS.ATTR)
+  end select
+end subroutine
+
+subroutine load_segment(number, selector)
+  integer, intent(in)  :: number
+  bits(16), intent(in) :: selector
+  bits(64) :: base
+  bits(32) :: limit, attributes
+  bits(1)  :: whole, null
+  if (number == 2) then
+    call stack_segment_values(selector, base, limit, attributes, whole, null)
+  else
+    call data_segment_values(selector, base, limit, attributes, whole, null)
+  end if
+  call write_segment(number, base, limit, attributes, whole, null)
+end subroutine

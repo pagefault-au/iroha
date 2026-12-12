@@ -1,0 +1,67 @@
+behaviour control_move_flag(old) result(flag)
+  bits(1), intent(in) :: old
+  bits(1) :: flag
+  select chip
+  case (amd)
+    flag = old
+  case default
+    flag = undefined
+  end select
+end behaviour
+
+behaviour doitm_middle_level() result(level)
+  bits(2) :: level
+  select chip
+  case default
+    level = undefined
+  end select
+end behaviour
+
+behaviour xsave_tracking() result(tracked)
+  bits(64) :: tracked
+  select chip
+  case default
+    tracked = undefined
+  end select
+end behaviour
+
+behaviour xgetbv_in_use() result(supported)
+  bits(1) :: supported
+  select chip
+  case (xgetbv1)
+    supported = 1
+  case default
+    supported = 0
+  end select
+end behaviour
+
+behaviour smram_format() result(amd64)
+  bits(1) :: amd64
+  select chip
+  case (amd)
+    amd64 = 1
+  case default
+    amd64 = 0
+  end select
+end behaviour
+
+behaviour smbase_alignment() result(required)
+  bits(1) :: required
+  select chip
+  case (intel & (i486 | pentium) & !pentiumpro)
+    required = 1
+  case default
+    required = 0
+  end select
+end behaviour
+
+behaviour cyrix_header_fields(header) result(fields)
+  bits(384), intent(in) :: header
+  bits(4) :: fields
+  select chip
+  case (cyrix_6x86mx | cyrix_m2_pre_1_3 | cyrix_m2_from_1_3)
+    fields = cat(header[118:117], header[98], header[97])
+  case default
+    fields = cat(header[214:213], header[97], header[96])
+  end select
+end behaviour

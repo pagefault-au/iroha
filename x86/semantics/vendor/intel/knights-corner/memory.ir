@@ -1,0 +1,288 @@
+instruction CLEVICT0, CLEVICT1
+  cache(evict, mem0)
+end instruction
+
+instruction VPREFETCH0
+  prefetch({r}, mem0, locality = t0)
+end instruction
+
+instruction VPREFETCH1
+  prefetch({r}, mem0, locality = t1)
+end instruction
+
+instruction VPREFETCH2
+  prefetch({r}, mem0, locality = t2)
+end instruction
+
+instruction VPREFETCHNTA
+  prefetch({r}, mem0, locality = nta)
+end instruction
+
+instruction VPREFETCHE0
+  prefetch({w}, mem0, locality = t0)
+end instruction
+
+instruction VPREFETCHE1
+  prefetch({w}, mem0, locality = t1)
+end instruction
+
+instruction VPREFETCHE2
+  prefetch({w}, mem0, locality = t2)
+end instruction
+
+instruction VPREFETCHENTA
+  prefetch({w}, mem0, locality = nta)
+end instruction
+
+instruction VGATHERPF0HINTDPS
+  integer :: i
+  do i = 0, 15
+    if (operand.aaa[i]) prefetch({r}, mem0(i), locality = t0)
+  end do
+end instruction
+
+instruction VGATHERPF0HINTDPD
+  integer :: i
+  do i = 0, 7
+    if (operand.aaa[i]) prefetch({r}, mem0(i), locality = t0)
+  end do
+end instruction
+
+instruction VSCATTERPF0HINTDPS
+  integer :: i
+  do i = 0, 15
+    if (operand.aaa[i]) prefetch({w}, mem0(i), locality = t0)
+  end do
+end instruction
+
+instruction VSCATTERPF0HINTDPD
+  integer :: i
+  do i = 0, 7
+    if (operand.aaa[i]) prefetch({w}, mem0(i), locality = t0)
+  end do
+end instruction
+
+instruction VLOADUNPACKLD
+  bits(width(mem0%address)) :: address
+  bits(1) :: going
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address
+  going = 1
+  do i = 0, 15
+    if (going & enabled[i:i]) then
+      operand.reg(i) = knc_i32(mem(mem0%segment, address, width(mem0) >> 3), 1)
+      address = address + (width(mem0) >> 3)
+      going = (address & 63) != 0
+    end if
+  end do
+end instruction
+
+instruction VLOADUNPACKLPS
+  bits(width(mem0%address)) :: address
+  bits(1) :: going, invalid, seen
+  bits(32) :: v
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address
+  going = 1
+  seen = 0
+  do i = 0, 15
+    if (going & enabled[i:i]) then
+      call knc_f32(mem(mem0%segment, address, width(mem0) >> 3), 1, v, invalid)
+      operand.reg(i) = v
+      seen = seen | invalid
+      address = address + (width(mem0) >> 3)
+      going = (address & 63) != 0
+    end if
+  end do
+  call knc_report_half(mem0, zext(seen, 8))
+end instruction
+
+instruction VLOADUNPACKLQ, VLOADUNPACKLPD
+  bits(width(mem0%address)) :: address
+  bits(1) :: going
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address
+  going = 1
+  do i = 0, 7
+    if (going & enabled[i:i]) then
+      operand.reg(i) = mem(mem0%segment, address, 8)
+      address = address + 8
+      going = (address & 63) != 0
+    end if
+  end do
+end instruction
+
+instruction VLOADUNPACKHD
+  bits(width(mem0%address)) :: address, boundary
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address - 64
+  boundary = mem0%address & ~63
+  do i = 0, 15
+    if (enabled[i:i]) then
+      if (address uge boundary) operand.reg(i) = knc_i32(mem(mem0%segment, address, width(mem0) >> 3), 1)
+      address = address + (width(mem0) >> 3)
+    end if
+  end do
+end instruction
+
+instruction VLOADUNPACKHPS
+  bits(width(mem0%address)) :: address, boundary
+  bits(1) :: invalid, seen
+  bits(32) :: v
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address - 64
+  boundary = mem0%address & ~63
+  seen = 0
+  do i = 0, 15
+    if (enabled[i:i]) then
+      if (address uge boundary) then
+        call knc_f32(mem(mem0%segment, address, width(mem0) >> 3), 1, v, invalid)
+        operand.reg(i) = v
+        seen = seen | invalid
+      end if
+      address = address + (width(mem0) >> 3)
+    end if
+  end do
+  call knc_report_half(mem0, zext(seen, 8))
+end instruction
+
+instruction VLOADUNPACKHQ, VLOADUNPACKHPD
+  bits(width(mem0%address)) :: address, boundary
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address - 64
+  boundary = mem0%address & ~63
+  do i = 0, 7
+    if (enabled[i:i]) then
+      if (address uge boundary) operand.reg(i) = mem(mem0%segment, address, 8)
+      address = address + 8
+    end if
+  end do
+end instruction
+
+instruction VPACKSTORELD
+  bits(width(mem0%address)) :: address
+  bits(width(mem0)) :: element
+  bits(1) :: going
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address
+  going = 1
+  do i = 0, 15
+    if (going & enabled[i:i]) then
+      call knc_store_i32(operand.reg(i), element)
+      mem(mem0%segment, address, width(mem0) >> 3) = element
+      address = address + (width(mem0) >> 3)
+      going = (address & 63) != 0
+    end if
+  end do
+end instruction
+
+instruction VPACKSTORELPS
+  bits(width(mem0%address)) :: address
+  bits(width(mem0)) :: element
+  bits(8) :: raised, seen
+  bits(1) :: going
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address
+  going = 1
+  seen = 0
+  do i = 0, 15
+    if (going & enabled[i:i]) then
+      call knc_store_f32(operand.reg(i), element, raised)
+      mem(mem0%segment, address, width(mem0) >> 3) = element
+      seen = seen | raised
+      address = address + (width(mem0) >> 3)
+      going = (address & 63) != 0
+    end if
+  end do
+  if (width(mem0) != 32) call knc_report(seen)
+end instruction
+
+instruction VPACKSTORELQ, VPACKSTORELPD
+  bits(width(mem0%address)) :: address
+  bits(1) :: going
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address
+  going = 1
+  do i = 0, 7
+    if (going & enabled[i:i]) then
+      mem(mem0%segment, address, 8) = operand.reg(i)
+      address = address + 8
+      going = (address & 63) != 0
+    end if
+  end do
+end instruction
+
+instruction VPACKSTOREHD
+  bits(width(mem0%address)) :: address, boundary
+  bits(width(mem0)) :: element
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address - 64
+  boundary = mem0%address & ~63
+  do i = 0, 15
+    if (enabled[i:i]) then
+      if (address uge boundary) then
+        call knc_store_i32(operand.reg(i), element)
+        mem(mem0%segment, address, width(mem0) >> 3) = element
+      end if
+      address = address + (width(mem0) >> 3)
+    end if
+  end do
+end instruction
+
+instruction VPACKSTOREHPS
+  bits(width(mem0%address)) :: address, boundary
+  bits(width(mem0)) :: element
+  bits(8) :: raised, seen
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address - 64
+  boundary = mem0%address & ~63
+  seen = 0
+  do i = 0, 15
+    if (enabled[i:i]) then
+      if (address uge boundary) then
+        call knc_store_f32(operand.reg(i), element, raised)
+        mem(mem0%segment, address, width(mem0) >> 3) = element
+        seen = seen | raised
+      end if
+      address = address + (width(mem0) >> 3)
+    end if
+  end do
+  if (width(mem0) != 32) call knc_report(seen)
+end instruction
+
+instruction VPACKSTOREHQ, VPACKSTOREHPD
+  bits(width(mem0%address)) :: address, boundary
+  bits(16) :: enabled
+  integer :: i
+  enabled = knc_write_mask()
+  address = mem0%address - 64
+  boundary = mem0%address & ~63
+  do i = 0, 7
+    if (enabled[i:i]) then
+      if (address uge boundary) mem(mem0%segment, address, 8) = operand.reg(i)
+      address = address + 8
+    end if
+  end do
+end instruction

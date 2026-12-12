@@ -1,0 +1,75 @@
+function shangmi_word(x, index) result(w)
+  bits(*), intent(in) :: x
+  bits(8), intent(in) :: index
+  bits(32) :: w
+  w = trunc(flat(x) >> zext(cat(index[1:0], bits(0, 5)), width(flat(x))), 32)
+end function
+
+instruction SM4RND, VSM4RND
+  bits(32) :: x(4), r(4)
+  x = src(0)
+  r(0) = x(1)
+  r(1) = x(2)
+  r(2) = x(3)
+  r(3) = sm4_round(x(0), x(1), x(2), x(3), shangmi_word(src(1), src(2)))
+  dst(0) = r
+end instruction
+
+instruction SM4RK, VSM4RK
+  bits(32) :: x(4), r(4)
+  x = src(0)
+  r(0) = x(1)
+  r(1) = x(2)
+  r(2) = x(3)
+  r(3) = sm4_key_round(x(0), x(1), x(2), x(3), shangmi_word(src(1), src(2)))
+  dst(0) = r
+end instruction
+
+instruction VSM3RNDA
+  bits(32) :: v(4), u(4), r(4), ss1, ss2
+  bits(1) :: late
+  v = src(0)
+  u = src(1)
+  late = src(2)[5:0] uge 16
+  ss1 = rol(rol(u(0), 12) + u(2) + rol(sm3_constant(late), src(2)[5:0]), 7)
+  ss2 = ss1 ^ rol(u(0), 12)
+  r(0) = sm3_ff(u(0), v(0), u(1), late) + v(1) + ss2
+  r(1) = rol(v(0), 9)
+  r(2) = sm3_gg(u(2), v(2), u(3), late) + v(3) + ss1
+  r(3) = rol(v(2), 19)
+  dst(0) = r
+end instruction
+
+instruction VSM3RNDB
+  bits(32) :: x(4), w(4), r(4)
+  x = src(0)
+  w = src(1)
+  r(0) = x(0) + w(1)
+  r(1) = x(1)
+  r(2) = sm3_p0(x(2) + w(0))
+  r(3) = x(3)
+  dst(0) = r
+end instruction
+
+instruction VSM3MSGA
+  bits(32) :: v(4), q(4), p(4), r(4)
+  v = src(0)
+  q = src(1)
+  p = src(2)
+  r(0) = sm3_p1(v(0) ^ q(3)) ^ rol(v(3), 7) ^ p(2)
+  r(1) = sm3_p1(v(1) ^ p(0)) ^ rol(q(0), 7) ^ p(3)
+  r(2) = sm3_p1(v(2) ^ p(1)) ^ rol(q(1), 7)
+  r(3) = sm3_p1(v(3) ^ p(2)) ^ rol(q(2), 7)
+  dst(0) = r
+end instruction
+
+instruction VSM3MSGB
+  bits(32) :: m(4), q(4), r(4)
+  m = src(0)
+  q = src(1)
+  r(0) = m(0) ^ sm3_p1(rol(q(1), 15))
+  r(1) = m(1) ^ sm3_p1(rol(q(2), 15))
+  r(2) = m(2) ^ sm3_p1(rol(q(3), 15)) ^ q(0)
+  r(3) = m(3) ^ sm3_p1(rol(r(0), 15)) ^ q(1)
+  dst(0) = r
+end instruction

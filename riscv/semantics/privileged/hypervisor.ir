@@ -1,4 +1,13 @@
-instruction HFENCE.VVMA, HFENCE.GVMA
+instruction HFENCE.VVMA
+  fence({w}, {t})
+  translation(invalidate, address = src(0), asid = src(1), vmid = hgatp.VMID)
+  fence({t}, {p})
+end instruction
+
+instruction HFENCE.GVMA
+  fence({w}, {t})
+  translation(invalidate, address = guest_address(src(0)), vmid = src(1))
+  fence({t}, {p})
 end instruction
 
 instruction HLV.B, HLV.H, HLV.W, HLV.D

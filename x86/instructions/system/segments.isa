@@ -65,7 +65,9 @@ instruction LFS  category=load  requires=i386  group=descriptor_read,enclave_ill
     encoding  0F B4 /r
 
 
-instruction LGDT  category=system_register  requires=i286real
+instruction LGDT  category=system_register  requires=i286real  group=ring0,lgdt_intercepts
+  event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
+  event  fence  context
   syntax mem=-
   state     w  gdtr
 
@@ -92,7 +94,9 @@ instruction LGS  category=load  requires=i386  group=descriptor_read,enclave_ill
     encoding  0F B5 /r
 
 
-instruction LIDT  category=system_register  requires=i286real
+instruction LIDT  category=system_register  requires=i286real  group=ring0,lidt_intercepts
+  event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
+  event  fence  context
   syntax mem=-
   state     w  idtr
 
@@ -120,7 +124,9 @@ instruction LKGS  category=system_register  requires=lkgs  tags=notsx
     encoding  F2 0F 00 /6
 
 
-instruction LLDT  category=system_register  requires=i286protected  group=ring0,descriptor_table_exiting  tags=notsx
+instruction LLDT  category=system_register  requires=i286protected  group=ring0,lldt_intercepts  tags=notsx
+  event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
+  event  fence  context
   syntax att=lldtw
   state     w   ldtr LDTR.ATTR
   state     r   gdtr
@@ -135,9 +141,11 @@ instruction LLDT  category=system_register  requires=i286protected  group=ring0,
     encoding  0F 00 /2
 
 
-instruction LMSW  category=system_register  requires=i286real  group=ring0  tags=notsx
+instruction LMSW  category=system_register  requires=i286real  tags=notsx
+  event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
+  event  fence  context
   syntax att=lmsww
-  state     r  VMCS.CR0_GUEST_HOST_MASK
+  state     r?  VMCS.CR0_GUEST_HOST_MASK
   context   r  MSR.VMX_CR0_FIXED0 MSR.VMX_CR0_FIXED1 SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_0 VMCB.INTERCEPT_VECTOR_3
   context   r  VMCS.CR0_READ_SHADOW VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
   context   r  VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT VMX.OPERATION
@@ -181,7 +189,9 @@ instruction LSS  category=load  requires=i386  group=descriptor_read,enclave_ill
     encoding  0F B2 /r
 
 
-instruction LTR  category=system_register  requires=i286protected  group=ring0,descriptor_table_exiting  tags=notsx
+instruction LTR  category=system_register  requires=i286protected  group=ring0,ltr_intercepts  tags=notsx
+  event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
+  event  fence  context
   syntax att=ltrw
   state     w  tr TR.ATTR TR.BASE TR.LIMIT
   state     r  gdtr
@@ -211,7 +221,7 @@ instruction RDGSBASE  category=system_register  requires=rdwrfsgs  tags=scalable
     encoding  F3 0F AE /1
 
 
-instruction SGDT  category=system_register  requires=i286real  group=umip,descriptor_table_exiting,enclave_illegal
+instruction SGDT  category=system_register  requires=i286real  group=umip,sgdt_intercepts,enclave_illegal
   syntax mem=-
   state     r  gdtr
 
@@ -225,7 +235,7 @@ instruction SGDT  category=system_register  requires=i286real  group=umip,descri
     encoding  0F 01 /0  default_size=f64  when mode64
 
 
-instruction SIDT  category=system_register  requires=i286real  group=umip,descriptor_table_exiting,enclave_illegal
+instruction SIDT  category=system_register  requires=i286real  group=umip,sidt_intercepts,enclave_illegal
   syntax mem=-
   state     r  idtr
 
@@ -239,7 +249,7 @@ instruction SIDT  category=system_register  requires=i286real  group=umip,descri
     encoding  0F 01 /1  default_size=f64  when mode64
 
 
-instruction SLDT  category=system_register  requires=i286protected  group=umip,descriptor_table_exiting,enclave_illegal
+instruction SLDT  category=system_register  requires=i286protected  group=umip,sldt_intercepts,enclave_illegal
   syntax att=sldt{size}
   state     r  ldtr
 
@@ -270,7 +280,7 @@ instruction SMSW  category=system_register  requires=i286real  group=umip,enclav
     syntax att=smsww
 
 
-instruction STR  category=system_register  requires=i286protected  group=umip,descriptor_table_exiting,enclave_illegal
+instruction STR  category=system_register  requires=i286protected  group=umip,str_intercepts,enclave_illegal
   syntax att=str{size}
   state     r  tr
 

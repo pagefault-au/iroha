@@ -349,13 +349,21 @@ instruction AND  category=logic  requires=i
 
 
 instruction FENCE  category=fence  requires=i
+  event  fence  before=pred  after=succ
 
   form
     operand   r  imm:u4  pred
     operand   r  imm:u4  succ
     encoding  fm pred succ rs1 000 rd 0001111  otherwise
-    alias fence.tso  when succ == 3 & pred == 3 & fm == 8
     hint standard  when fm == 0 & (pred == 0 | succ == 0) & (rd == 0 | rs1 == 0)
+
+
+instruction FENCE.TSO  category=fence  requires=i
+  event  fence  before=r  after=r,w
+  event  fence  before=w  after=w
+
+  form
+    encoding  1000 0011 0011 rs1 000 rd 0001111
 
 
 instruction ECALL  category=system  requires=i  group=ecall

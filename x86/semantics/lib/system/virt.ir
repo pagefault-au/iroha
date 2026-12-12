@@ -1,0 +1,474 @@
+subroutine vm_flags(cf, zf)
+  bits(1), intent(in) :: cf, zf
+  CF = cf
+  ZF = zf
+  PF = 0
+  AF = 0
+  SF = 0
+  OF = 0
+end subroutine
+
+subroutine vm_succeed()
+  call vm_flags(0, 0)
+end subroutine
+
+subroutine vm_fail_invalid()
+  call vm_flags(1, 0)
+end subroutine
+
+subroutine vm_fail_valid(error)
+  bits(32), intent(in) :: error
+  call vm_flags(0, 1)
+  VMCS.VM_INSTRUCTION_ERROR = error
+end subroutine
+
+function vmcs_valid() result(valid)
+  bits(1) :: valid
+  valid = VMX.CURRENT_VMCS != 0xFFFF_FFFF_FFFF_FFFF
+end function
+
+subroutine vm_fail(error)
+  bits(32), intent(in) :: error
+  if (vmcs_valid()) then
+    call vm_fail_valid(error)
+  else
+    call vm_fail_invalid()
+  end if
+end subroutine
+
+function vmx_refused() result(refused)
+  bits(1) :: refused
+  refused = ~VMX.OPERATION
+end function
+
+function vmx_address_refused(address) result(refused)
+  bits(64), intent(in) :: address
+  bits(1) :: refused
+  refused = (address[11:0] != 0) | ((address >> uint(CPUID.MAXPHYADDR)) != 0) | (MSR.VMX_BASIC.PHYADDR32 & (address[63:32] != 0))
+end function
+
+function eptp_refused(eptp) result(refused)
+  bits(64), intent(in) :: eptp
+  bits(1) :: refused
+  bits(1) :: kind, walk
+  kind = (eptp[2:0] == 0 & MSR.VMX_EPT_VPID_CAP[8]) | (eptp[2:0] == 6 & MSR.VMX_EPT_VPID_CAP[14])
+  walk = (eptp[5:3] == 3 & MSR.VMX_EPT_VPID_CAP[6]) | (eptp[5:3] == 4 & MSR.VMX_EPT_VPID_CAP[7])
+  refused = ~kind | ~walk | (eptp[6] & ~MSR.VMX_EPT_VPID_CAP[21]) | (eptp[11:7] != 0) | ((eptp >> uint(CPUID.MAXPHYADDR)) != 0)
+end function
+
+function vpid_canonical(address) result(holds)
+  bits(64), intent(in) :: address
+  bits(1) :: holds
+  if (CPUID.7.0.ECX[16]) then
+    holds = sext(address[56:0], 64) == address
+  else
+    holds = sext(address[47:0], 64) == address
+  end if
+end function
+
+function vmcs_field_refused(field) result(refused)
+  bits(64), intent(in) :: field
+  bits(1) :: refused
+  refused = (field[63:15] != 0) | field[12] | (field[0] & (field[14:13] != 1)) | (field[9:1] ugt msr(0x48A)[9:1])
+end function
+
+function vmcs_value(field, whole) result(value)
+  bits(64), intent(in) :: field, whole
+  bits(64) :: value
+  select case (uint(field[14:13]))
+  case (0)
+    value = zext(whole[15:0], 64)
+  case (2)
+    value = zext(whole[31:0], 64)
+  case default
+    if (field[0]) then
+      value = zext(whole[63:32], 64)
+    else
+      value = whole
+    end if
+  end select
+end function
+
+function vmcs_merged(field, whole, source) result(value)
+  bits(64), intent(in) :: field, whole, source
+  bits(64) :: value
+  select case (uint(field[14:13]))
+  case (0)
+    value = zext(source[15:0], 64)
+  case (2)
+    value = zext(source[31:0], 64)
+  case default
+    if (field[0]) then
+      value = cat(source[31:0], whole[31:0])
+    else
+      value = source
+    end if
+  end select
+end function
+
+function vmcs_shadowed(field, bitmap) result(shadowed)
+  bits(64), intent(in) :: field, bitmap
+  bits(1) :: shadowed
+  bits(8) :: byte
+  shadowed = 0
+  if (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[14] & field[63:15] == 0) then
+    byte = physical(bitmap | zext(field[14:3], 64), 1)
+    shadowed = ~byte[uint(field[2:0])]
+  end if
+end function
+
+function svm_refused() result(refused)
+  bits(1) :: refused
+  refused = ~EFER.SVME
+end function
+
+function skinit_refused() result(refused)
+  bits(1) :: refused
+  refused = ~EFER.SVME & ~CPUID.8000000A.0.EDX[2] & ~CPUID.80000001.0.ECX[12]
+end function
+
+function svm_address_refused(address) result(refused)
+  bits(64), intent(in) :: address
+  bits(1) :: refused
+  refused = (address[11:0] != 0) | ((address >> uint(CPUID.MAXPHYADDR)) != 0)
+end function
+
+function vmrun_refused() result(refused)
+  bits(1) :: refused
+  bits(1) :: paging
+  paging = VMCB.EFER[8] & VMCB.CR0[31]
+  refused = (~VMCB.EFER[12]
+    | (~VMCB.CR0[30] & VMCB.CR0[29])
+    | (VMCB.CR0[63:32] != 0)
+    | (VMCB.EFER[8] & ((VMCB.CR3 >> uint(CPUID.MAXPHYADDR)) != 0))
+    | ((VMCB.CR4 & ~CR4.SUPPORTED) != 0)
+    | (VMCB.DR6[63:32] != 0)
+    | (VMCB.DR7[63:32] != 0)
+    | ((VMCB.EFER[8] | VMCB.EFER[10]) & ~CPUID.80000001.0.EDX[29])
+    | (paging & ~VMCB.CR4[5])
+    | (paging & ~VMCB.CR0[0])
+    | (paging & VMCB.CR4[5] & VMCB.CS.ATTR[9] & VMCB.CS.ATTR[10])
+    | ~VMCB.INTERCEPT_VECTOR_4[0]
+    | (VMCB.GUEST_ASID == 0)
+    | ((((VMCB.MSRPM_BASE_PA & 0xFFFF_FFFF_FFFF_F000) + 0x1FFF) >> uint(CPUID.MAXPHYADDR)) != 0)
+    | ((((VMCB.IOPM_BASE_PA & 0xFFFF_FFFF_FFFF_F000) + 0x2FFF) >> uint(CPUID.MAXPHYADDR)) != 0))
+end function
+
+space rmp(address) bits(128)
+
+function rmp_entry_address(page) result(found)
+  bits(64), intent(in) :: page
+  bits(65) :: found
+  bits(64) :: entry, place, low, segment
+  bits(128) :: limits
+  bits(6) :: size
+  bits(10) :: count
+  found = 0
+  if (MSR.RMP_CFG.SEG_RMP_EN) then
+    size = MSR.RMP_CFG.RMP_SEG_SIZE
+    limits = cpuid(0x8000_0025, 0)
+    if (limits[42]) then
+      count = limits[41:32]
+    else
+      count = 512
+    end if
+    segment = page >> size
+    if (segment ult zext(count, 64)) then
+      place = MSR.RMP_BASE + 0x4000 + ((segment & 0x1FF) << 3)
+      entry = physical(place, 8)
+      low = page - (segment << size)
+      if ((low >> 30) ult zext(entry[19:0], 64)) found = cat(bits(1, 1), (zext(entry[51:20], 64) << 20) + ((low >> 12) << 4))
+    end if
+  else
+    place = MSR.RMP_BASE + 0x4000 + ((page >> 12) << 4)
+    if (place ule MSR.RMP_END) found = cat(bits(1, 1), place)
+  end if
+end function
+
+function rmp_asid() result(asid)
+  bits(32) :: asid
+  asid = merge(VMCB.GUEST_ASID, 0, SVM.GUEST_MODE)
+end function
+
+behaviour rmp_status_flag() result(flag)
+  bits(1) :: flag
+  select chip
+  case default
+    flag = undefined
+  end select
+end behaviour
+
+subroutine rmp_flags()
+  OF = rmp_status_flag()
+  SF = rmp_status_flag()
+  ZF = rmp_status_flag()
+  AF = rmp_status_flag()
+  PF = rmp_status_flag()
+end subroutine
+
+behaviour rmpchkd_flag() result(flag)
+  bits(1) :: flag
+  select chip
+  case default
+    flag = undefined
+  end select
+end behaviour
+
+subroutine rmpchkd_flags()
+  OF = rmpchkd_flag()
+  SF = rmpchkd_flag()
+  AF = rmpchkd_flag()
+  PF = rmpchkd_flag()
+end subroutine
+
+function rmp_owner_refused(entry, gpa, size) result(refused)
+  bits(128), intent(in) :: entry
+  bits(64), intent(in) :: gpa
+  bits(2), intent(in) :: size
+  bits(1) :: refused
+  refused = entry[54] | ~entry[52] | (entry[51:12] != gpa[51:12]) | (entry[95:64] != rmp_asid()) | (zext(entry[53], 2) != size)
+end function
+
+function rmp_permissions(entry, vmpl) result(mask)
+  bits(128), intent(in) :: entry
+  bits(8), intent(in) :: vmpl
+  bits(8) :: mask
+  select case (uint(vmpl))
+  case (0)
+    mask = entry[103:96]
+  case (1)
+    mask = entry[111:104]
+  case (2)
+    mask = entry[119:112]
+  case (3)
+    mask = entry[127:120]
+  case default
+    mask = 0
+  end select
+end function
+
+function rmp_adjusted(entry, target, mask, extra) result(adjusted)
+  bits(128), intent(in) :: entry
+  bits(8), intent(in) :: target, mask
+  bits(2), intent(in) :: extra
+  bits(128) :: adjusted
+  bits(128) :: marked
+  if (SNP.VMPL == 0) then
+    marked = cat(entry[127:58], extra[1], extra[0], entry[55:0])
+  else
+    marked = cat(entry[127:58], bits(0, 1), entry[56:0])
+  end if
+  select case (uint(target))
+  case (1)
+    adjusted = cat(marked[127:112], mask, marked[103:0])
+  case (2)
+    adjusted = cat(marked[127:120], mask, marked[111:0])
+  case (3)
+    adjusted = cat(mask, marked[119:0])
+  case default
+    adjusted = marked
+  end select
+end function
+
+function rmp_updated(old, request) result(made)
+  bits(128), intent(in) :: old, request
+  bits(128) :: made
+  bits(52) :: gpa
+  gpa = request[51:0]
+  if (request[127:96] == 0) gpa = 0
+  if ((old[95:64] != request[127:96]) | (old[51:0] != request[51:0]) | (old[53] != request[72]) | ~old[52]) then
+    made = cat(bits(0xF, 32), request[127:96], bits(0, 9), request[80], request[72], bits(1, 1), gpa)
+  else
+    made = cat(old[127:96], request[127:96], bits(0, 6), old[57:55], request[80], request[72], bits(1, 1), gpa)
+  end if
+end function
+
+behaviour vm_entry_controls_first() result(first)
+  bits(1) :: first
+  select chip
+  case default
+    first = undefined
+  end select
+end behaviour
+
+subroutine vm_launch(launch)
+  bits(1), intent(in) :: launch
+  bits(64) :: outcome
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT) then
+    if (launch) then
+      call vm_exit(20, 0)
+    else
+      call vm_exit(24, 0)
+    end if
+  else if (~vmcs_valid() | VMCS.SHADOW) then
+    call vm_fail_invalid()
+  else if (VMX.BLOCKED_BY_MOV_SS) then
+    call vm_fail_valid(26)
+  else if (launch & VMCS.LAUNCHED) then
+    call vm_fail_valid(4)
+  else if (~launch & ~VMCS.LAUNCHED) then
+    call vm_fail_valid(5)
+  else if (~VMCS.CONTROLS_VALID & (VMCS.HOST_STATE_VALID | vm_entry_controls_first())) then
+    call vm_fail_valid(7)
+  else if (~VMCS.HOST_STATE_VALID) then
+    call vm_fail_valid(8)
+  else
+    MONITOR.ARMED = 0
+    outcome = vm_entry_check(launch)
+    if (outcome[15:0] != 0) then
+      call vm_exit(zext(outcome[15:0], 32) | 0x8000_0000, zext(outcome[63:32], 64))
+    else
+      call vm_entry_load(launch)
+      if (launch) VMCS.LAUNCHED = 1
+      VMX.NONROOT = 1
+      ip = VMCS.GUEST_RIP
+      rsp = VMCS.GUEST_RSP
+      flags = VMCS.GUEST_RFLAGS
+    end if
+  end if
+end subroutine
+
+function sgx_exiting(bitmap, leaf) result(exits)
+  bits(64), intent(in) :: bitmap
+  bits(32), intent(in) :: leaf
+  bits(1) :: exits
+  if (leaf ult 63) then
+    exits = bitmap[uint(leaf[5:0])]
+  else
+    exits = bitmap[63]
+  end if
+end function
+
+function sgx_linear(register) result(address)
+  bits(64), intent(in) :: register
+  bits(64) :: address
+  if (code64()) then
+    address = register
+  else
+    address = zext(DS.BASE[31:0] + register[31:0], 64)
+  end if
+end function
+
+function sgx_off(register, size) result(off)
+  bits(64), intent(in) :: register
+  integer, intent(in) :: size
+  bits(1) :: off
+  off = (sgx_linear(register) & bits(size - 1, 64)) != 0
+end function
+
+function sgx_outside(register) result(outside)
+  bits(64), intent(in) :: register
+  bits(1) :: outside
+  outside = ~((sgx_linear(register) - SGX.ELRANGE_BASE) ult SGX.ELRANGE_SIZE)
+end function
+
+function encls_supported(leaf) result(ok)
+  bits(32), intent(in) :: leaf
+  bits(1) :: ok
+  bits(32) :: caps
+  caps = CPUID.12.0.EAX
+  ok = ((leaf ule 0xC) & caps[0]) | ((leaf uge 0xD) & (leaf ule 0xF) & caps[1]) | ((leaf uge 0x10) & (leaf ule 0x13) & caps[6]) | ((leaf == 0x18) & caps[10])
+end function
+
+function enclu_supported(leaf) result(ok)
+  bits(32), intent(in) :: leaf
+  bits(1) :: ok
+  bits(32) :: caps
+  caps = CPUID.12.0.EAX
+  ok = ((leaf ule 4) & caps[0]) | ((leaf uge 5) & (leaf ule 7) & caps[1]) | ((leaf == 8) & caps[7]) | ((leaf == 9) & caps[11])
+end function
+
+function encls_misaligned(leaf, first, second, third) result(off)
+  bits(32), intent(in) :: leaf
+  bits(64), intent(in) :: first, second, third
+  bits(1) :: off
+  select case (uint(leaf))
+  case (0, 1, 13, 16)
+    off = sgx_off(first, 32) | sgx_off(second, 4096)
+  case (2)
+    off = sgx_off(first, 4096) | sgx_off(second, 4096) | sgx_off(third, 512)
+  case (3, 9, 12, 17)
+    off = sgx_off(second, 4096)
+  case (4, 5)
+    off = merge(sgx_off(second, 8), sgx_off(second, 4), code64())
+  case (6)
+    off = sgx_off(first, 4096) | sgx_off(second, 256)
+  case (7, 8, 11, 18, 19)
+    off = sgx_off(first, 32) | sgx_off(second, 4096) | sgx_off(third, 8)
+  case (10)
+    off = (first != 1) | sgx_off(second, 4096)
+  case (14, 15)
+    off = sgx_off(first, 64) | sgx_off(second, 4096)
+  case default
+    off = 0
+  end select
+end function
+
+function enclu_misaligned(leaf, first, second, third) result(off)
+  bits(32), intent(in) :: leaf
+  bits(64), intent(in) :: first, second, third
+  bits(1) :: off
+  select case (uint(leaf))
+  case (0)
+    off = sgx_off(first, 512) | sgx_outside(first) | sgx_off(second, 128) | sgx_outside(second) | sgx_off(third, 512) | sgx_outside(third)
+  case (1)
+    off = sgx_off(first, 512) | sgx_outside(first) | sgx_off(second, 16) | sgx_outside(second)
+  case (2, 3)
+    off = sgx_off(first, 4096)
+  case (4)
+    off = merge(~canonical(first), first[63:32] != 0 | (first[31:0] ugt CS.LIMIT), code64())
+  case (5, 6)
+    off = sgx_off(first, 64) | sgx_off(second, 4096)
+  case (7)
+    off = sgx_off(first, 64) | sgx_off(second, 4096) | sgx_off(third, 4096)
+  case (8)
+    off = sgx_off(first, 4096) | sgx_outside(first)
+  case default
+    off = 0
+  end select
+end function
+
+function enclv_misaligned(leaf, first, second, third) result(off)
+  bits(32), intent(in) :: leaf
+  bits(64), intent(in) :: first, second, third
+  bits(1) :: off
+  if (leaf == 2) then
+    off = sgx_off(second, 4096) | sgx_off(third, 8)
+  else
+    off = sgx_off(first, 4096)
+  end if
+end function
+
+subroutine enclave_outcome(outcome)
+  bits(320), intent(in) :: outcome
+  if (outcome[292:291] == 1) then
+    fault (general_protection, code = 0)
+  else if (outcome[292:291] == 2) then
+    fault (page_fault, code = outcome[287:256], address = outcome[255:192])
+  else
+    if (outcome[288]) reg4 = trunc(outcome[63:0], width(reg4))
+    if (outcome[289]) reg1 = trunc(outcome[127:64], width(reg1))
+    if (outcome[290]) reg2 = trunc(outcome[191:128], width(reg2))
+  end if
+end subroutine
+
+function seamops_refused(leaf) result(refused)
+  bits(64), intent(in) :: leaf
+  bits(1) :: refused
+  select case (uint(leaf[5:0]))
+  case (1, 5)
+    refused = (rcx[9:0] != 0) | (r8[5:0] != 0) | (r9[5:0] != 0)
+  case (2, 3)
+    refused = ~TDX.LOADER_MODE
+  case (6)
+    refused = rbx[7:0] != 0
+  case (8, 9)
+    refused = rcx[2:0] != 0
+  case (11)
+    refused = (rcx[6:0] != 0) | (rdx[4:0] != 0)
+  case default
+    refused = 0
+  end select
+end function
