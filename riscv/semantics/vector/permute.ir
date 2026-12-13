@@ -1,0 +1,157 @@
+instruction VSLIDEUP.VX, VSLIDEUP.VI
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: a(lanes(src(0)))
+  bits(1) :: w(lanes(dst(0)))
+  integer :: i, offset
+  a = src(0)
+  offset = uint(src(1))
+  do i = 0, lanes(dst(0)) - 1
+    w(i) = i >= offset
+    if (i >= offset) then
+      r(i) = a(i - offset)
+    else
+      r(i) = 0
+    end if
+  end do
+  call store_chosen_elements(dst(0), r, w, operand.implicit)
+end instruction
+
+instruction VSLIDEDOWN.VX, VSLIDEDOWN.VI
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: a(lanes(src(0)))
+  integer :: i, offset
+  a = src(0)
+  offset = uint(src(1))
+  do i = 0, lanes(dst(0)) - 1
+    if (i + offset < lanes(src(0))) then
+      r(i) = a(i + offset)
+    else
+      r(i) = 0
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VSLIDE1UP.VX
+  bits(width(dst(0))) :: r(lanes(dst(0))), a(lanes(src(0)))
+  bits(width(dst(0))) :: x
+  integer :: i
+  a = src(0)
+  x = element_of(src(1), width(dst(0)))
+  do i = 0, lanes(dst(0)) - 1
+    if (i == 0) then
+      r(i) = x
+    else
+      r(i) = a(i - 1)
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VSLIDE1DOWN.VX
+  bits(width(dst(0))) :: r(lanes(dst(0))), a(lanes(src(0)))
+  bits(width(dst(0))) :: x
+  integer :: i, count
+  a = src(0)
+  x = element_of(src(1), width(dst(0)))
+  count = uint(vl)
+  do i = 0, lanes(dst(0)) - 1
+    if (i + 1 == count) then
+      r(i) = x
+    else if (i + 1 < lanes(src(0))) then
+      r(i) = a(i + 1)
+    else
+      r(i) = 0
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFSLIDE1UP.VF
+  bits(width(dst(0))) :: r(lanes(dst(0))), a(lanes(src(0)))
+  bits(width(dst(0))) :: b
+  integer :: i
+  a = src(0)
+  b = scalar_element(src(1), src(1)%register)
+  do i = 0, lanes(dst(0)) - 1
+    if (i == 0) then
+      r(i) = b
+    else
+      r(i) = a(i - 1)
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFSLIDE1DOWN.VF
+  bits(width(dst(0))) :: r(lanes(dst(0))), a(lanes(src(0)))
+  bits(width(dst(0))) :: b
+  integer :: i, count
+  a = src(0)
+  count = uint(vl)
+  b = scalar_element(src(1), src(1)%register)
+  do i = 0, lanes(dst(0)) - 1
+    if (i + 1 == count) then
+      r(i) = b
+    else if (i + 1 < lanes(src(0))) then
+      r(i) = a(i + 1)
+    else
+      r(i) = 0
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VRGATHER.VV, VRGATHEREI16.VV
+  bits(width(dst(0))) :: r(lanes(dst(0))), a(lanes(src(0)))
+  integer :: i, index
+  a = src(0)
+  do i = 0, lanes(dst(0)) - 1
+    index = uint(src(1)(i))
+    if (index < lanes(src(0))) then
+      r(i) = a(index)
+    else
+      r(i) = 0
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VRGATHER.VX, VRGATHER.VI
+  bits(width(dst(0))) :: r(lanes(dst(0))), a(lanes(src(0)))
+  integer :: i, index
+  a = src(0)
+  index = uint(src(1))
+  do i = 0, lanes(dst(0)) - 1
+    if (index < lanes(src(0))) then
+      r(i) = a(index)
+    else
+      r(i) = 0
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VCOMPRESS.VM
+  bits(width(dst(0))) :: a(lanes(src(0)))
+  bits(width(src(1))) :: m
+  integer :: i, placed, count
+  a = src(0)
+  m = src(1)
+  count = uint(vl)
+  placed = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (i < count & m[i] == 1) then
+      dst(0)(placed) = a(i)
+      placed = placed + 1
+    end if
+  end do
+  if (vtype.vta == 1) then
+    do i = 0, lanes(dst(0)) - 1
+      if (i >= placed) then
+        if (tail_fills() == 1) dst(0)(i) = ~bits(0, width(dst(0)))
+      end if
+    end do
+  end if
+  call vector_done()
+end instruction

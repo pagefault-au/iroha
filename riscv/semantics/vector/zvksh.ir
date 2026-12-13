@@ -1,0 +1,39 @@
+instruction VSM3ME.VV
+  bits(32) :: r(lanes(dst(0)))
+  bits(32) :: w(24)
+  integer :: g, i
+  do g = 0, (lanes(dst(0)) >> 3) - 1
+    do i = 0, 7
+      w(i) = reverse_bytes(src(1)(8 * g + i))
+      w(i + 8) = reverse_bytes(src(0)(8 * g + i))
+    end do
+    do i = 16, 23
+      w(i) = sm3_p1(w(i - 16) ^ w(i - 9) ^ rol(w(i - 3), 15)) ^ rol(w(i - 13), 7) ^ w(i - 6)
+    end do
+    do i = 0, 7
+      r(8 * g + i) = reverse_bytes(w(i + 16))
+    end do
+  end do
+  call store_all_elements(dst(0), r)
+end instruction
+
+instruction VSM3C.VI
+  bits(32) :: r(lanes(dst(0)))
+  bits(32) :: v(8)
+  bits(1) :: late
+  bits(32) :: turn
+  integer :: g, i
+  late = src(2) uge 8
+  turn = zext(src(2), 32) << 1
+  do g = 0, (lanes(dst(0)) >> 3) - 1
+    do i = 0, 7
+      v(i) = reverse_bytes(src(0)(8 * g + i))
+    end do
+    v = sm3_round(v, late, rol(sm3_constant(late), turn), reverse_bytes(src(1)(8 * g)), reverse_bytes(src(1)(8 * g + 4)))
+    v = sm3_round(v, late, rol(sm3_constant(late), turn + 1), reverse_bytes(src(1)(8 * g + 1)), reverse_bytes(src(1)(8 * g + 5)))
+    do i = 0, 7
+      r(8 * g + i) = reverse_bytes(v(i))
+    end do
+  end do
+  call store_all_elements(dst(0), r)
+end instruction

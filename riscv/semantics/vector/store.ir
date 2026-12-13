@@ -1,0 +1,41 @@
+instruction VSE8.V, VSE16.V, VSE32.V, VSE64.V
+  integer :: i, first, count
+  first = uint(vstart)
+  count = uint(vl)
+  do i = 0, lanes(reg0) - 1
+    call store_element(reg0(i), i, mem0%address + bits(i * (width(reg0) >> 3), width(mem0%address)), operand.implicit, first, count)
+  end do
+  call vector_done()
+end instruction
+
+instruction VSSE8.V, VSSE16.V, VSSE32.V, VSSE64.V
+  bits(width(mem0%address)) :: stride
+  integer :: i, first, count
+  stride = trunc(reg1, width(mem0%address))
+  first = uint(vstart)
+  count = uint(vl)
+  do i = 0, lanes(reg0) - 1
+    call store_element(reg0(i), i, mem0%address + bits(i, width(mem0%address)) * stride, operand.implicit, first, count)
+  end do
+  call vector_done()
+end instruction
+
+instruction VSUXEI8.V, VSUXEI16.V, VSUXEI32.V, VSUXEI64.V, VSOXEI8.V, VSOXEI16.V, VSOXEI32.V, VSOXEI64.V
+  integer :: i, first, count
+  first = uint(vstart)
+  count = uint(vl)
+  do i = 0, lanes(reg0) - 1
+    call store_element(reg0(i), i, mem0%base + element_of_unsigned(reg1(i), width(mem0%base)), operand.implicit, first, count)
+  end do
+  call vector_done()
+end instruction
+
+instruction VSM.V
+  call store_pieces(reg0, mem0%address, 1, uint(vstart), (uint(vl) + 7) >> 3, width(reg0) >> 3)
+  call vector_done()
+end instruction
+
+instruction VS1R.V, VS2R.V, VS4R.V, VS8R.V
+  call store_whole(reg0, mem0%address, uint(vstart))
+  call vector_done()
+end instruction

@@ -1,0 +1,167 @@
+instruction VMSEQ.VV
+  call store_mask(dst(0), zext(flat(src(0) == src(1)), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSEQ.VX, VMSEQ.VI
+  call store_mask(dst(0), zext(flat(src(0) == element_of(src(1), width(src(0)))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSNE.VV
+  call store_mask(dst(0), zext(flat(src(0) != src(1)), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSNE.VX, VMSNE.VI
+  call store_mask(dst(0), zext(flat(src(0) != element_of(src(1), width(src(0)))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSLTU.VV
+  call store_mask(dst(0), zext(flat(src(0) ult src(1)), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSLTU.VX
+  call store_mask(dst(0), zext(flat(src(0) ult element_of(src(1), width(src(0)))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSLT.VV
+  call store_mask(dst(0), zext(flat(src(0) slt src(1)), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSLT.VX
+  call store_mask(dst(0), zext(flat(src(0) slt element_of(src(1), width(src(0)))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSLEU.VV
+  call store_mask(dst(0), zext(flat(src(0) ule src(1)), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSLEU.VX, VMSLEU.VI
+  call store_mask(dst(0), zext(flat(src(0) ule element_of(src(1), width(src(0)))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSLE.VV
+  call store_mask(dst(0), zext(flat(src(0) sle src(1)), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSLE.VX, VMSLE.VI
+  call store_mask(dst(0), zext(flat(src(0) sle element_of(src(1), width(src(0)))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSGTU.VX, VMSGTU.VI
+  call store_mask(dst(0), zext(flat(src(0) ugt element_of(src(1), width(src(0)))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMSGT.VX, VMSGT.VI
+  call store_mask(dst(0), zext(flat(src(0) sgt element_of(src(1), width(src(0)))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMADC.VV
+  bits(width(dst(0))) :: r
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    r[i] = (zext(src(0)(i), width(src(0)) + 1) + zext(src(1)(i), width(src(0)) + 1))[width(src(0))]
+  end do
+  call store_all_mask(dst(0), r)
+end instruction
+
+instruction VMADC.VX, VMADC.VI
+  bits(width(dst(0))) :: r
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    r[i] = (zext(src(0)(i), width(src(0)) + 1) + zext(element_of(src(1), width(src(0))), width(src(0)) + 1))[width(src(0))]
+  end do
+  call store_all_mask(dst(0), r)
+end instruction
+
+instruction VMADC.VVM
+  bits(width(dst(0))) :: r
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    r[i] = (zext(src(0)(i), width(src(0)) + 1) + zext(src(1)(i), width(src(0)) + 1) + zext(src(2)[i], width(src(0)) + 1))[width(src(0))]
+  end do
+  call store_all_mask(dst(0), r)
+end instruction
+
+instruction VMADC.VXM, VMADC.VIM
+  bits(width(dst(0))) :: r
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    r[i] = (zext(src(0)(i), width(src(0)) + 1) + zext(element_of(src(1), width(src(0))), width(src(0)) + 1) + zext(src(2)[i], width(src(0)) + 1))[width(src(0))]
+  end do
+  call store_all_mask(dst(0), r)
+end instruction
+
+instruction VMSBC.VV
+  bits(width(dst(0))) :: r
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    r[i] = (zext(src(0)(i), width(src(0)) + 1) - zext(src(1)(i), width(src(0)) + 1))[width(src(0))]
+  end do
+  call store_all_mask(dst(0), r)
+end instruction
+
+instruction VMSBC.VX
+  bits(width(dst(0))) :: r
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    r[i] = (zext(src(0)(i), width(src(0)) + 1) - zext(element_of(src(1), width(src(0))), width(src(0)) + 1))[width(src(0))]
+  end do
+  call store_all_mask(dst(0), r)
+end instruction
+
+instruction VMSBC.VVM
+  bits(width(dst(0))) :: r
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    r[i] = (zext(src(0)(i), width(src(0)) + 1) - zext(src(1)(i), width(src(0)) + 1) - zext(src(2)[i], width(src(0)) + 1))[width(src(0))]
+  end do
+  call store_all_mask(dst(0), r)
+end instruction
+
+instruction VMSBC.VXM
+  bits(width(dst(0))) :: r
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    r[i] = (zext(src(0)(i), width(src(0)) + 1) - zext(element_of(src(1), width(src(0))), width(src(0)) + 1) - zext(src(2)[i], width(src(0)) + 1))[width(src(0))]
+  end do
+  call store_all_mask(dst(0), r)
+end instruction
+
+instruction VMINU.VV
+  call store_elements(dst(0), merge(src(0), src(1), src(0) ult src(1)), operand.implicit)
+end instruction
+
+instruction VMINU.VX
+  bits(width(dst(0))) :: x
+  x = element_of(src(1), width(dst(0)))
+  call store_elements(dst(0), merge(src(0), x, src(0) ult x), operand.implicit)
+end instruction
+
+instruction VMIN.VV
+  call store_elements(dst(0), merge(src(0), src(1), src(0) slt src(1)), operand.implicit)
+end instruction
+
+instruction VMIN.VX
+  bits(width(dst(0))) :: x
+  x = element_of(src(1), width(dst(0)))
+  call store_elements(dst(0), merge(src(0), x, src(0) slt x), operand.implicit)
+end instruction
+
+instruction VMAXU.VV
+  call store_elements(dst(0), merge(src(0), src(1), src(0) ugt src(1)), operand.implicit)
+end instruction
+
+instruction VMAXU.VX
+  bits(width(dst(0))) :: x
+  x = element_of(src(1), width(dst(0)))
+  call store_elements(dst(0), merge(src(0), x, src(0) ugt x), operand.implicit)
+end instruction
+
+instruction VMAX.VV
+  call store_elements(dst(0), merge(src(0), src(1), src(0) sgt src(1)), operand.implicit)
+end instruction
+
+instruction VMAX.VX
+  bits(width(dst(0))) :: x
+  x = element_of(src(1), width(dst(0)))
+  call store_elements(dst(0), merge(src(0), x, src(0) sgt x), operand.implicit)
+end instruction

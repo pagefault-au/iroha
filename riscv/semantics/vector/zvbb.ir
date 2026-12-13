@@ -1,0 +1,70 @@
+instruction VANDN.VV
+  call store_elements(dst(0), src(0) & ~src(1), operand.implicit)
+end instruction
+
+instruction VANDN.VX
+  call store_elements(dst(0), src(0) & ~element_of(src(1), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VROL.VV
+  call store_elements(dst(0), rol(src(0), src(1)), operand.implicit)
+end instruction
+
+instruction VROL.VX
+  call store_elements(dst(0), rol(src(0), element_of_unsigned(src(1), width(dst(0)))), operand.implicit)
+end instruction
+
+instruction VROR.VV
+  call store_elements(dst(0), ror(src(0), src(1)), operand.implicit)
+end instruction
+
+instruction VROR.VX, VROR.VI
+  call store_elements(dst(0), ror(src(0), element_of_unsigned(src(1), width(dst(0)))), operand.implicit)
+end instruction
+
+instruction VCLZ.V
+  call store_elements(dst(0), leadz(src(0)), operand.implicit)
+end instruction
+
+instruction VCTZ.V
+  call store_elements(dst(0), trailz(src(0)), operand.implicit)
+end instruction
+
+instruction VCPOP.V
+  call store_elements(dst(0), popcnt(src(0)), operand.implicit)
+end instruction
+
+instruction VBREV.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = reverse_bits(src(0)(i))
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VBREV8.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = reverse_bits_in_bytes(src(0)(i))
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VREV8.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = reverse_bytes(src(0)(i))
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VWSLL.VV
+  call store_elements(dst(0), zext(src(0), width(dst(0))) << (zext(src(1), width(dst(0))) & bits(width(dst(0)) - 1, width(dst(0)))), operand.implicit)
+end instruction
+
+instruction VWSLL.VX, VWSLL.VI
+  call store_elements(dst(0), zext(src(0), width(dst(0))) << (element_of_unsigned(src(1), width(dst(0))) & bits(width(dst(0)) - 1, width(dst(0)))), operand.implicit)
+end instruction

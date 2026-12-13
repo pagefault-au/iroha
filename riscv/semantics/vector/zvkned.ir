@@ -1,0 +1,152 @@
+instruction VAESEM.VV
+  bits(32 * lanes(dst(0))) :: state, key, r
+  integer :: g
+  state = flat(src(0))
+  key = flat(src(1))
+  do g = 0, (lanes(dst(0)) >> 2) - 1
+    r[128 * g + 127 : 128 * g] = aes_encrypt_round(state[128 * g + 127 : 128 * g], key[128 * g + 127 : 128 * g])
+  end do
+  call store_all_elements(dst(0), split(r, 32))
+end instruction
+
+instruction VAESEM.VS
+  bits(32 * lanes(dst(0))) :: state, r
+  bits(128) :: key
+  integer :: g
+  state = flat(src(0))
+  key = flat(src(1))
+  do g = 0, (lanes(dst(0)) >> 2) - 1
+    r[128 * g + 127 : 128 * g] = aes_encrypt_round(state[128 * g + 127 : 128 * g], key)
+  end do
+  call store_all_elements(dst(0), split(r, 32))
+end instruction
+
+instruction VAESEF.VV
+  bits(32 * lanes(dst(0))) :: state, key, r
+  integer :: g
+  state = flat(src(0))
+  key = flat(src(1))
+  do g = 0, (lanes(dst(0)) >> 2) - 1
+    r[128 * g + 127 : 128 * g] = aes_encrypt_last_round(state[128 * g + 127 : 128 * g], key[128 * g + 127 : 128 * g])
+  end do
+  call store_all_elements(dst(0), split(r, 32))
+end instruction
+
+instruction VAESEF.VS
+  bits(32 * lanes(dst(0))) :: state, r
+  bits(128) :: key
+  integer :: g
+  state = flat(src(0))
+  key = flat(src(1))
+  do g = 0, (lanes(dst(0)) >> 2) - 1
+    r[128 * g + 127 : 128 * g] = aes_encrypt_last_round(state[128 * g + 127 : 128 * g], key)
+  end do
+  call store_all_elements(dst(0), split(r, 32))
+end instruction
+
+instruction VAESDM.VV
+  bits(32 * lanes(dst(0))) :: state, key, r
+  integer :: g
+  state = flat(src(0))
+  key = flat(src(1))
+  do g = 0, (lanes(dst(0)) >> 2) - 1
+    r[128 * g + 127 : 128 * g] = aes_inverse_mix_columns(aes_inverse_substitute(aes_inverse_shift_rows(state[128 * g + 127 : 128 * g])) ^ key[128 * g + 127 : 128 * g])
+  end do
+  call store_all_elements(dst(0), split(r, 32))
+end instruction
+
+instruction VAESDM.VS
+  bits(32 * lanes(dst(0))) :: state, r
+  bits(128) :: key
+  integer :: g
+  state = flat(src(0))
+  key = flat(src(1))
+  do g = 0, (lanes(dst(0)) >> 2) - 1
+    r[128 * g + 127 : 128 * g] = aes_inverse_mix_columns(aes_inverse_substitute(aes_inverse_shift_rows(state[128 * g + 127 : 128 * g])) ^ key)
+  end do
+  call store_all_elements(dst(0), split(r, 32))
+end instruction
+
+instruction VAESDF.VV
+  bits(32 * lanes(dst(0))) :: state, key, r
+  integer :: g
+  state = flat(src(0))
+  key = flat(src(1))
+  do g = 0, (lanes(dst(0)) >> 2) - 1
+    r[128 * g + 127 : 128 * g] = aes_decrypt_last_round(state[128 * g + 127 : 128 * g], key[128 * g + 127 : 128 * g])
+  end do
+  call store_all_elements(dst(0), split(r, 32))
+end instruction
+
+instruction VAESDF.VS
+  bits(32 * lanes(dst(0))) :: state, r
+  bits(128) :: key
+  integer :: g
+  state = flat(src(0))
+  key = flat(src(1))
+  do g = 0, (lanes(dst(0)) >> 2) - 1
+    r[128 * g + 127 : 128 * g] = aes_decrypt_last_round(state[128 * g + 127 : 128 * g], key)
+  end do
+  call store_all_elements(dst(0), split(r, 32))
+end instruction
+
+instruction VAESZ.VS
+  bits(32 * lanes(dst(0))) :: state, r
+  bits(128) :: key
+  integer :: g
+  state = flat(src(0))
+  key = flat(src(1))
+  do g = 0, (lanes(dst(0)) >> 2) - 1
+    r[128 * g + 127 : 128 * g] = state[128 * g + 127 : 128 * g] ^ key
+  end do
+  call store_all_elements(dst(0), split(r, 32))
+end instruction
+
+bits(32), parameter :: round_constant(11) = [0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36]
+
+instruction VAESKF1.VI
+  bits(32 * lanes(dst(0))) :: current, r
+  bits(4) :: round
+  bits(32) :: w0, w1, w2, w3
+  integer :: g
+  round = src(1)[3:0]
+  if (round ugt 10 | round == 0) round = round ^ 8
+  current = flat(src(0))
+  do g = 0, (lanes(dst(0)) >> 2) - 1
+    w0 = aes_substitute(aes_rotate_word(current[128 * g + 127 : 128 * g + 96])) ^ round_constant(uint(round)) ^ current[128 * g + 31 : 128 * g]
+    w1 = w0 ^ current[128 * g + 63 : 128 * g + 32]
+    w2 = w1 ^ current[128 * g + 95 : 128 * g + 64]
+    w3 = w2 ^ current[128 * g + 127 : 128 * g + 96]
+    r[128 * g + 31 : 128 * g] = w0
+    r[128 * g + 63 : 128 * g + 32] = w1
+    r[128 * g + 95 : 128 * g + 64] = w2
+    r[128 * g + 127 : 128 * g + 96] = w3
+  end do
+  call store_all_elements(dst(0), split(r, 32))
+end instruction
+
+instruction VAESKF2.VI
+  bits(32 * lanes(dst(0))) :: current, before, r
+  bits(4) :: round
+  bits(32) :: w0, w1, w2, w3
+  integer :: g
+  round = src(2)[3:0]
+  if (round ult 2 | round ugt 14) round = round ^ 8
+  before = flat(src(0))
+  current = flat(src(1))
+  do g = 0, (lanes(dst(0)) >> 2) - 1
+    if (round[0] == 1) then
+      w0 = aes_substitute(current[128 * g + 127 : 128 * g + 96]) ^ before[128 * g + 31 : 128 * g]
+    else
+      w0 = aes_substitute(aes_rotate_word(current[128 * g + 127 : 128 * g + 96])) ^ round_constant(uint(round) >> 1) ^ before[128 * g + 31 : 128 * g]
+    end if
+    w1 = w0 ^ before[128 * g + 63 : 128 * g + 32]
+    w2 = w1 ^ before[128 * g + 95 : 128 * g + 64]
+    w3 = w2 ^ before[128 * g + 127 : 128 * g + 96]
+    r[128 * g + 31 : 128 * g] = w0
+    r[128 * g + 63 : 128 * g + 32] = w1
+    r[128 * g + 95 : 128 * g + 64] = w2
+    r[128 * g + 127 : 128 * g + 96] = w3
+  end do
+  call store_all_elements(dst(0), split(r, 32))
+end instruction

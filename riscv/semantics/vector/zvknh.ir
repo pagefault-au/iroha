@@ -1,0 +1,66 @@
+instruction VSHA2MS.VV
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: w16, w17
+  integer :: g
+  if (width(dst(0)) >= 32) then
+    do g = 0, (lanes(dst(0)) >> 2) - 1
+      w16 = sha2_sigma1(src(2)(4 * g + 2)) + src(1)(4 * g + 1) + sha2_sigma0(src(0)(4 * g + 1)) + src(0)(4 * g)
+      w17 = sha2_sigma1(src(2)(4 * g + 3)) + src(1)(4 * g + 2) + sha2_sigma0(src(0)(4 * g + 2)) + src(0)(4 * g + 1)
+      r(4 * g) = w16
+      r(4 * g + 1) = w17
+      r(4 * g + 2) = sha2_sigma1(w16) + src(1)(4 * g + 3) + sha2_sigma0(src(0)(4 * g + 3)) + src(0)(4 * g + 2)
+      r(4 * g + 3) = sha2_sigma1(w17) + src(2)(4 * g) + sha2_sigma0(src(1)(4 * g)) + src(0)(4 * g + 3)
+    end do
+    call store_all_elements(dst(0), r)
+  end if
+end instruction
+
+instruction VSHA2CL.VV
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: v(8)
+  integer :: g
+  if (width(dst(0)) >= 32) then
+    do g = 0, (lanes(dst(0)) >> 2) - 1
+      v(0) = src(1)(4 * g + 3)
+      v(1) = src(1)(4 * g + 2)
+      v(2) = src(0)(4 * g + 3)
+      v(3) = src(0)(4 * g + 2)
+      v(4) = src(1)(4 * g + 1)
+      v(5) = src(1)(4 * g)
+      v(6) = src(0)(4 * g + 1)
+      v(7) = src(0)(4 * g)
+      v = sha2_round(v, src(2)(4 * g))
+      v = sha2_round(v, src(2)(4 * g + 1))
+      r(4 * g + 3) = v(0)
+      r(4 * g + 2) = v(1)
+      r(4 * g + 1) = v(4)
+      r(4 * g) = v(5)
+    end do
+    call store_all_elements(dst(0), r)
+  end if
+end instruction
+
+instruction VSHA2CH.VV
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: v(8)
+  integer :: g
+  if (width(dst(0)) >= 32) then
+    do g = 0, (lanes(dst(0)) >> 2) - 1
+      v(0) = src(1)(4 * g + 3)
+      v(1) = src(1)(4 * g + 2)
+      v(2) = src(0)(4 * g + 3)
+      v(3) = src(0)(4 * g + 2)
+      v(4) = src(1)(4 * g + 1)
+      v(5) = src(1)(4 * g)
+      v(6) = src(0)(4 * g + 1)
+      v(7) = src(0)(4 * g)
+      v = sha2_round(v, src(2)(4 * g + 2))
+      v = sha2_round(v, src(2)(4 * g + 3))
+      r(4 * g + 3) = v(0)
+      r(4 * g + 2) = v(1)
+      r(4 * g + 1) = v(4)
+      r(4 * g) = v(5)
+    end do
+    call store_all_elements(dst(0), r)
+  end if
+end instruction

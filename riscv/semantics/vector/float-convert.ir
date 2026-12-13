@@ -1,0 +1,277 @@
+instruction VFCVT.XU.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 0, mode, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFCVT.X.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 1, mode, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFCVT.RTZ.XU.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 0, ieee_to_zero, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFCVT.RTZ.X.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 1, ieee_to_zero, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFCVT.F.XU.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_from_integer(src(0)(i), 0, mode, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_overflow(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFCVT.F.X.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_from_integer(src(0)(i), 1, mode, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_inexact(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFWCVT.XU.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 0, mode, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFWCVT.X.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 1, mode, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFWCVT.RTZ.XU.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 0, ieee_to_zero, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFWCVT.RTZ.X.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 1, ieee_to_zero, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFWCVT.F.XU.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    call element_from_integer(src(0)(i), 0, ieee_nearest, r(i), raised)
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFWCVT.F.X.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    call element_from_integer(src(0)(i), 1, ieee_nearest, r(i), raised)
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFWCVT.F.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_widen(src(0)(i), r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_invalid(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFNCVT.XU.F.W
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 0, mode, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFNCVT.X.F.W
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 1, mode, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFNCVT.RTZ.XU.F.W
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 0, ieee_to_zero, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFNCVT.RTZ.X.F.W
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 1, ieee_to_zero, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_to_integer(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFNCVT.F.XU.W
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_from_integer(src(0)(i), 0, mode, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_overflow(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFNCVT.F.X.W
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_from_integer(src(0)(i), 1, mode, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_overflow(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFNCVT.F.F.W
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_narrow(src(0)(i), mode, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_arithmetic(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFNCVT.ROD.F.F.W
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_narrow(src(0)(i), ieee_to_odd, r(i), raised)
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call flags_arithmetic(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction

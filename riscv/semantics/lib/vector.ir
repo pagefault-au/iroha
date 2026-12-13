@@ -1,0 +1,809 @@
+integer, parameter :: element_format(3) = [binary16, binary32, binary64]
+
+integer, parameter :: arithmetic_flags = 0b10111
+integer, parameter :: divide_flags     = 0b11111
+integer, parameter :: root_flags       = 0b10001
+integer, parameter :: invalid_flags    = 0b10000
+integer, parameter :: to_integer_flags = 0b10001
+integer, parameter :: inexact_flags    = 0b00001
+integer, parameter :: overflow_flags   = 0b00101
+integer, parameter :: estimate_flags   = 0b11101
+
+integer, parameter :: root_estimate(128) = [
+  52, 51, 50, 48, 47, 46, 44, 43, 42, 41, 40, 39, 38, 36, 35, 34,
+  33, 32, 31, 30, 30, 29, 28, 27, 26, 25, 24, 23, 23, 22, 21, 20,
+  19, 19, 18, 17, 16, 16, 15, 14, 14, 13, 12, 12, 11, 10, 10, 9,
+  9, 8, 7, 7, 6, 6, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0,
+  127, 125, 123, 121, 119, 118, 116, 114, 113, 111, 109, 108, 106, 105, 103, 102,
+  100, 99, 97, 96, 95, 93, 92, 91, 90, 88, 87, 86, 85, 84, 83, 82,
+  80, 79, 78, 77, 76, 75, 74, 73, 72, 71, 70, 70, 69, 68, 67, 66,
+  65, 64, 63, 63, 62, 61, 60, 59, 59, 58, 57, 56, 56, 55, 54, 53]
+
+integer, parameter :: reciprocal_estimate(128) = [
+  127, 125, 123, 121, 119, 117, 116, 114, 112, 110, 109, 107, 105, 104, 102, 100,
+  99, 97, 96, 94, 93, 91, 90, 88, 87, 85, 84, 83, 81, 80, 79, 77,
+  76, 75, 74, 72, 71, 70, 69, 68, 66, 65, 64, 63, 62, 61, 60, 59,
+  58, 57, 56, 55, 54, 53, 52, 51, 50, 49, 48, 47, 46, 45, 44, 43,
+  42, 41, 40, 40, 39, 38, 37, 36, 35, 35, 34, 33, 32, 31, 31, 30,
+  29, 28, 28, 27, 26, 25, 25, 24, 23, 23, 22, 21, 21, 20, 19, 19,
+  18, 17, 17, 16, 15, 15, 14, 14, 13, 12, 12, 11, 11, 10, 9, 9,
+  8, 8, 7, 7, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0]
+
+function element_of(x, size) result(e)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: size
+  bits(size) :: e
+  if (width(x) >= size) then
+    e = trunc(x, size)
+  else
+    e = sext(x, size)
+  end if
+end function
+
+function element_of_unsigned(x, size) result(e)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: size
+  bits(size) :: e
+  if (width(x) >= size) then
+    e = trunc(x, size)
+  else
+    e = zext(x, size)
+  end if
+end function
+
+function element_at(x, i) result(e)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: i
+  bits(width(x)) :: e
+  if (lanes(x) > 1) then
+    e = x(i)
+  else
+    e = x
+  end if
+end function
+
+function in_body(i) result(a)
+  integer, intent(in) :: i
+  bits(1) :: a
+  a = i >= uint(vstart) & i < uint(vl)
+end function
+
+function active(i, m) result(a)
+  use decode, only: vm
+  integer, intent(in) :: i
+  bits(*), intent(in) :: m
+  bits(1) :: a
+  a = in_body(i)
+  if (vm == 0) a = a & m[i]
+end function
+
+integer, parameter :: context_dirty = 3
+
+subroutine vector_done()
+  vstart = 0
+  mstatus.VS = context_dirty
+  if (V == 1) vsstatus.VS = context_dirty
+end subroutine
+
+subroutine store_elements(d, r, m)
+  use decode, only: vm
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: r, m
+  integer :: i, first, count
+  first = uint(vstart)
+  count = uint(vl)
+  do i = 0, lanes(d) - 1
+    if (i >= first & i < count) then
+      if (vm == 1) then
+        d(i) = element_at(r, i)
+      else if (m[i] == 1) then
+        d(i) = element_at(r, i)
+      else if (vtype.vma == 1) then
+        if (mask_fills() == 1) d(i) = ~bits(0, width(d))
+      end if
+    else if (i >= count & first < count & vtype.vta == 1) then
+      if (tail_fills() == 1) d(i) = ~bits(0, width(d))
+    end if
+  end do
+  call vector_done()
+end subroutine
+
+subroutine store_chosen_elements(d, r, w, m)
+  use decode, only: vm
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: r, w, m
+  integer :: i, first, count
+  first = uint(vstart)
+  count = uint(vl)
+  do i = 0, lanes(d) - 1
+    if (i >= first & i < count) then
+      if (element_at(w, i) == 1) then
+        if (vm == 1) then
+          d(i) = element_at(r, i)
+        else if (m[i] == 1) then
+          d(i) = element_at(r, i)
+        else if (vtype.vma == 1) then
+          if (mask_fills() == 1) d(i) = ~bits(0, width(d))
+        end if
+      end if
+    else if (i >= count & first < count & vtype.vta == 1) then
+      if (tail_fills() == 1) d(i) = ~bits(0, width(d))
+    end if
+  end do
+  call vector_done()
+end subroutine
+
+subroutine store_all_elements(d, r)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: r
+  integer :: i, first, count
+  first = uint(vstart)
+  count = uint(vl)
+  do i = 0, lanes(d) - 1
+    if (i >= first & i < count) then
+      d(i) = element_at(r, i)
+    else if (i >= count & first < count & vtype.vta == 1) then
+      if (tail_fills() == 1) d(i) = ~bits(0, width(d))
+    end if
+  end do
+  call vector_done()
+end subroutine
+
+subroutine store_mask(d, r, m)
+  use decode, only: vm
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: r, m
+  integer :: i, first, count
+  first = uint(vstart)
+  count = uint(vl)
+  do i = 0, width(d) - 1
+    if (i >= first & i < count) then
+      if (vm == 1) then
+        d[i] = r[i]
+      else if (m[i] == 1) then
+        d[i] = r[i]
+      else if (vtype.vma == 1) then
+        if (mask_fills() == 1) d[i] = 1
+      end if
+    else if (i >= count & first < count) then
+      if (mask_tail_fills() == 1) d[i] = 1
+    end if
+  end do
+  call vector_done()
+end subroutine
+
+subroutine store_all_mask(d, r)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: r
+  integer :: i, first, count
+  first = uint(vstart)
+  count = uint(vl)
+  do i = 0, width(d) - 1
+    if (i >= first & i < count) then
+      d[i] = r[i]
+    else if (i >= count & first < count) then
+      if (mask_tail_fills() == 1) d[i] = 1
+    end if
+  end do
+  call vector_done()
+end subroutine
+
+function rounding_increment(v, d) result(r)
+  bits(*), intent(in) :: v, d
+  bits(width(v)) :: r
+  bits(width(v)) :: half, below, odd
+  bits(2) :: mode
+  bits(1) :: lost
+  mode = vxrm
+  r = 0
+  if (d != 0) then
+    half = (v >> (d - 1)) & 1
+    below = v & ~(~bits(0, width(v)) << (d - 1))
+    odd = (v >> d) & 1
+    lost = (v & ~(~bits(0, width(v)) << d)) != 0
+    if (mode == 0) then
+      r = half
+    else if (mode == 1) then
+      if (half == 1 & (below != 0 | odd == 1)) r = 1
+    else if (mode == 3) then
+      if (odd == 0 & lost == 1) r = 1
+    end if
+  end if
+end function
+
+function rounded_shift(v, d) result(r)
+  bits(*), intent(in) :: v, d
+  bits(width(v)) :: r
+  r = (v >> d) + rounding_increment(v, d)
+end function
+
+function rounded_arithmetic_shift(v, d) result(r)
+  bits(*), intent(in) :: v, d
+  bits(width(v)) :: r
+  r = sar(v, d) + rounding_increment(v, d)
+end function
+
+function largest_signed(size) result(x)
+  integer, intent(in) :: size
+  bits(size) :: x
+  x = ~bits(0, size) >> 1
+end function
+
+function smallest_signed(size) result(x)
+  integer, intent(in) :: size
+  bits(size) :: x
+  x = ~(~bits(0, size) >> 1)
+end function
+
+subroutine clip_signed(t, size, r, clipped)
+  bits(*), intent(in) :: t
+  integer, intent(in) :: size
+  bits(size), intent(out) :: r
+  bits(1), intent(out) :: clipped
+  bits(size) :: low
+  bits(1) :: over
+  low = trunc(t, size)
+  over = sext(low, width(t)) != t
+  clipped = over
+  if (over == 1) then
+    if (t[width(t) - 1] == 1) then
+      r = smallest_signed(size)
+    else
+      r = largest_signed(size)
+    end if
+  else
+    r = low
+  end if
+end subroutine
+
+subroutine clip_unsigned(t, size, r, clipped)
+  bits(*), intent(in) :: t
+  integer, intent(in) :: size
+  bits(size), intent(out) :: r
+  bits(1), intent(out) :: clipped
+  bits(size) :: low
+  bits(1) :: over
+  low = trunc(t, size)
+  over = zext(low, width(t)) != t
+  clipped = over
+  if (over == 1) then
+    r = ~bits(0, size)
+  else
+    r = low
+  end if
+end subroutine
+
+subroutine load_element(d, i, address, m, first, count)
+  use decode, only: vm
+  bits(*), intent(out) :: d
+  integer, intent(in) :: i, first, count
+  bits(*), intent(in) :: address, m
+  bits(1) :: taken
+  if (i >= first & i < count) then
+    taken = 1
+    if (vm == 0) taken = m[i]
+    vstart = bits(i, width(vstart))
+    commit
+    if (taken == 1) then
+      d(i) = mem(address, width(d) >> 3)
+    else if (vtype.vma == 1) then
+      if (mask_fills() == 1) d(i) = ~bits(0, width(d))
+    end if
+    commit
+  end if
+end subroutine
+
+subroutine store_element(x, i, address, m, first, count)
+  use decode, only: vm
+  bits(*), intent(in) :: x, address, m
+  integer, intent(in) :: i, first, count
+  bits(1) :: taken
+  if (i >= first & i < count) then
+    taken = 1
+    if (vm == 0) taken = m[i]
+    vstart = bits(i, width(vstart))
+    commit
+    if (taken == 1) mem(address, width(x) >> 3) = x
+    commit
+  end if
+end subroutine
+
+subroutine finish_load(d, first, count)
+  bits(*), intent(out) :: d
+  integer, intent(in) :: first, count
+  integer :: i
+  if (first < count & vtype.vta == 1) then
+    do i = 0, lanes(d) - 1
+      if (i >= count) then
+        if (tail_fills() == 1) d(i) = ~bits(0, width(d))
+      end if
+    end do
+  end if
+  call vector_done()
+end subroutine
+
+function reverse_bits(x) result(y)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: y
+  integer :: i
+  do i = 0, width(x) - 1
+    y[i] = x[width(x) - 1 - i]
+  end do
+end function
+
+function reverse_bits_in_bytes(x) result(y)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: y
+  integer :: i
+  do i = 0, width(x) - 1
+    y[i] = x[(i >> 3 << 3) + 7 - (i % 8)]
+  end do
+end function
+
+subroutine load_pieces(d, address, size, first, count, pieces)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: address
+  integer, intent(in) :: size, first, count, pieces
+  integer :: i
+  do i = 0, pieces - 1
+    if (i >= first & i < count) then
+      vstart = bits(i, width(vstart))
+      commit
+      d[8 * size * i + 8 * size - 1 : 8 * size * i] = mem(address + bits(i * size, width(address)), size)
+      commit
+    end if
+  end do
+end subroutine
+
+subroutine store_pieces(x, address, size, first, count, pieces)
+  bits(*), intent(in) :: x, address
+  integer, intent(in) :: size, first, count, pieces
+  integer :: i
+  do i = 0, pieces - 1
+    if (i >= first & i < count) then
+      vstart = bits(i, width(vstart))
+      commit
+      mem(address + bits(i * size, width(address)), size) = x[8 * size * i + 8 * size - 1 : 8 * size * i]
+      commit
+    end if
+  end do
+end subroutine
+
+subroutine load_whole(d, address, first)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: address
+  integer, intent(in) :: first
+  integer :: i
+  do i = 0, lanes(d) - 1
+    if (i >= first) then
+      vstart = bits(i, width(vstart))
+      commit
+      d(i) = mem(address + bits(i * (width(d) >> 3), width(address)), width(d) >> 3)
+      commit
+    end if
+  end do
+end subroutine
+
+subroutine store_whole(x, address, first)
+  bits(*), intent(in) :: x, address
+  integer, intent(in) :: first
+  integer :: i
+  do i = 0, lanes(x) - 1
+    if (i >= first) then
+      vstart = bits(i, width(vstart))
+      commit
+      mem(address + bits(i * (width(x) >> 3), width(address)), width(x) >> 3) = x(i)
+      commit
+    end if
+  end do
+end subroutine
+
+function length_limit(setting, length) result(limit)
+  bits(*), intent(in) :: setting
+  integer, intent(in) :: length
+  bits(width(vl)) :: limit
+  bits(width(vl)) :: per
+  per = bits(length, width(vl)) >> (zext(setting[5:3], width(vl)) + 3)
+  if (setting[2] == 0) then
+    limit = per << zext(setting[2:0], width(vl))
+  else
+    limit = per >> (8 - zext(setting[2:0], width(vl)))
+  end if
+end function
+
+function setting_refused(setting, limit) result(bad)
+  bits(*), intent(in) :: setting
+  integer, intent(in) :: limit
+  bits(1) :: bad
+  bits(64) :: sew, elen, fraction
+  sew = bits(8, 64) << zext(setting[5:3], 64)
+  elen = bits(limit, 64)
+  fraction = elen >> (8 - zext(setting[2:0], 64))
+  bad = 0
+  if (setting[width(setting) - 1 : 8] != 0) bad = 1
+  if (setting[2:0] == 4) bad = 1
+  if (sew ugt elen) bad = 1
+  if (setting[2] == 1 & setting[1:0] != 0) then
+    if (fraction ult 8) bad = 1
+    if (sew ugt fraction) bad = bad | narrow_group_refused()
+  end if
+end function
+
+subroutine configure(setting, avl, top, keep, d)
+  use processor, only: vlen
+  bits(*), intent(in) :: setting, avl
+  bits(1), intent(in) :: top, keep
+  bits(*), intent(out) :: d
+  bits(width(vl)) :: limit, wanted, length
+  wanted = zext(avl, width(vl))
+  if (keep == 1) wanted = vl
+  if (setting_refused(setting, element_limit()) == 1) then
+    vtype.vill = 1
+    vtype.vma = 0
+    vtype.vta = 0
+    vtype.vsew = 0
+    vtype.vlmul = 0
+    vl = 0
+    d = 0
+  else
+    limit = length_limit(setting, vlen)
+    if (top == 1) then
+      length = limit
+    else if (wanted ule limit) then
+      length = wanted
+    else if (wanted uge (limit << 1)) then
+      length = limit
+    else
+      length = split_length(wanted, limit)
+    end if
+    vtype.vill = 0
+    vtype.vma = setting[7]
+    vtype.vta = setting[6]
+    vtype.vsew = setting[5:3]
+    vtype.vlmul = setting[2:0]
+    vl = length
+    d = trunc(length, width(d))
+  end if
+  call vector_done()
+end subroutine
+
+function ghash_product(a, b) result(z)
+  bits(128), intent(in) :: a, b
+  bits(128) :: z
+  bits(128) :: power
+  integer :: i
+  z = 0
+  power = b
+  do i = 0, 127
+    if (a[i] == 1) z = z ^ power
+    power = merge((power << 1) ^ 0x87, power << 1, power[127])
+  end do
+end function
+
+function vector_rounding() result(mode)
+  integer :: mode
+  if (frm ugt 4) fault (illegal_instruction)
+  mode = ieee_nearest
+  if (frm == 1) mode = ieee_to_zero
+  if (frm == 2) mode = ieee_down
+  if (frm == 3) mode = ieee_up
+  if (frm == 4) mode = ieee_away
+end function
+
+function when_active(raised, i, m) result(x)
+  bits(5), intent(in) :: raised
+  integer, intent(in) :: i
+  bits(*), intent(in) :: m
+  bits(5) :: x
+  x = raised & sext(active(i, m), 5)
+end function
+
+function scalar_element(x, whole) result(v)
+  bits(*), intent(in) :: x, whole
+  bits(width(x)) :: v
+  v = unboxed(element_format(width(x) >> 5), x, whole)
+end function
+
+function canonical_element(x) result(v)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v
+  integer, parameter :: fmt = element_format(width(x) >> 5)
+  v = merge(canonical_nan(fmt, width(x)), x, is_nan(fmt, x))
+end function
+
+subroutine flags_arithmetic(raised)
+  bits(5), intent(in) :: raised
+  call report(raised, 0, arithmetic_flags)
+end subroutine
+
+subroutine flags_divide(raised)
+  bits(5), intent(in) :: raised
+  call report(raised, 0, divide_flags)
+end subroutine
+
+subroutine flags_root(raised)
+  bits(5), intent(in) :: raised
+  call report(raised, 0, root_flags)
+end subroutine
+
+subroutine flags_invalid(raised)
+  bits(5), intent(in) :: raised
+  call report(raised, 0, invalid_flags)
+end subroutine
+
+subroutine flags_to_integer(raised)
+  bits(5), intent(in) :: raised
+  call report(raised, 0, to_integer_flags)
+end subroutine
+
+subroutine flags_inexact(raised)
+  bits(5), intent(in) :: raised
+  call report(raised, 0, inexact_flags)
+end subroutine
+
+subroutine flags_overflow(raised)
+  bits(5), intent(in) :: raised
+  call report(raised, 0, overflow_flags)
+end subroutine
+
+subroutine flags_estimate(raised)
+  bits(5), intent(in) :: raised
+  call report(raised, 0, estimate_flags)
+end subroutine
+
+subroutine element_add(a, b, mode, r, raised)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: mode
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  bits(width(a)) :: t
+  bits(8) :: e
+  call fp_add(element_format(width(a) >> 5), a, b, mode, t, e)
+  r = canonical_element(t)
+  raised = raised_flags(e)
+end subroutine
+
+subroutine element_subtract(a, b, mode, r, raised)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: mode
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  bits(width(a)) :: t
+  bits(8) :: e
+  call fp_sub(element_format(width(a) >> 5), a, b, mode, t, e)
+  r = canonical_element(t)
+  raised = raised_flags(e)
+end subroutine
+
+subroutine element_multiply(a, b, mode, r, raised)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: mode
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  bits(width(a)) :: t
+  bits(8) :: e
+  call fp_mul(element_format(width(a) >> 5), a, b, mode, t, e)
+  r = canonical_element(t)
+  raised = raised_flags(e)
+end subroutine
+
+subroutine element_divide(a, b, mode, r, raised)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: mode
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  bits(width(a)) :: t
+  bits(8) :: e
+  call fp_div(element_format(width(a) >> 5), a, b, mode, t, e)
+  r = canonical_element(t)
+  raised = raised_flags(e)
+end subroutine
+
+subroutine element_root(a, mode, r, raised)
+  bits(*), intent(in) :: a
+  integer, intent(in) :: mode
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  bits(width(a)) :: t
+  bits(8) :: e
+  call fp_sqrt(element_format(width(a) >> 5), a, mode, t, e)
+  r = canonical_element(t)
+  raised = raised_flags(e)
+end subroutine
+
+subroutine element_fused(a, b, c, mode, r, raised)
+  bits(*), intent(in) :: a, b, c
+  integer, intent(in) :: mode
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  integer, parameter :: fmt = element_format(width(a) >> 5)
+  bits(width(a)) :: t
+  bits(8) :: e
+  bits(1) :: lost
+  call fp_fma(fmt, a, b, c, mode, t, e)
+  lost = (is_infinite(fmt, a) & is_zero(b)) | (is_zero(a) & is_infinite(fmt, b))
+  r = canonical_element(t)
+  raised = raised_flags(e | (zext(lost, 8) << fp_invalid))
+end subroutine
+
+subroutine element_widen(a, r, raised)
+  bits(*), intent(in) :: a
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  bits(2 * width(a)) :: t
+  bits(8) :: e
+  call fp_convert(element_format(width(a) >> 5), element_format(width(a) >> 4), a, ieee_nearest, t, e)
+  r = canonical_element(t)
+  raised = raised_flags(e)
+end subroutine
+
+subroutine element_narrow(a, mode, r, raised)
+  bits(*), intent(in) :: a
+  integer, intent(in) :: mode
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  bits(width(a) >> 1) :: t
+  bits(8) :: e
+  call fp_convert(element_format(width(a) >> 5), element_format(width(a) >> 6), a, mode, t, e)
+  r = canonical_element(t)
+  raised = raised_flags(e)
+end subroutine
+
+subroutine element_to_integer(a, signed, mode, r, raised)
+  bits(*), intent(in) :: a
+  integer, intent(in) :: signed, mode
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  integer, parameter :: fmt = element_format(width(a) >> 5)
+  bits(width(r)) :: t
+  bits(8) :: e
+  if (signed == 1) then
+    call fp_to_int(fmt, a, width(r), 1, mode, t, e)
+  else
+    call fp_to_int(fmt, a, width(r), 0, mode, t, e)
+  end if
+  r = merge(largest_integer(width(r), signed), t, is_nan(fmt, a))
+  raised = raised_flags(e)
+end subroutine
+
+subroutine element_from_integer(x, signed, mode, r, raised)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: signed, mode
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  integer, parameter :: fmt = element_format(width(r) >> 5)
+  bits(8) :: e
+  if (signed == 1) then
+    call fp_from_int(fmt, x, 1, mode, r, e)
+  else
+    call fp_from_int(fmt, x, 0, mode, r, e)
+  end if
+  raised = raised_flags(e)
+end subroutine
+
+subroutine element_extreme(a, b, want, r, raised)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: want
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  integer, parameter :: fmt = element_format(width(a) >> 5)
+  bits(1) :: less, equal, greater, unordered, first
+  bits(8) :: e
+  bits(width(a)) :: zeros, value
+  call fp_compare(fmt, a, b, less, equal, greater, unordered, e)
+  first = less
+  zeros = a | b
+  if (want == 1) then
+    first = greater
+    zeros = a & b
+  end if
+  value = merge(a, b, first)
+  value = merge(zeros, value, equal)
+  value = merge(b, value, is_nan(fmt, a))
+  value = merge(a, value, is_nan(fmt, b))
+  r = merge(canonical_nan(fmt, width(a)), value, is_nan(fmt, a) & is_nan(fmt, b))
+  raised = raised_flags(e)
+end subroutine
+
+subroutine element_compare(a, b, loud, less, equal, raised)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: loud
+  bits(1), intent(out) :: less, equal
+  bits(5), intent(out) :: raised
+  call compare(element_format(width(a) >> 5), a, b, loud, less, equal, raised)
+end subroutine
+
+function element_class(x) result(m)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: m
+  m = zext(class_mask(element_format(width(x) >> 5), x), width(x))
+end function
+
+subroutine normalised(x, fraction, exponent, significand)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: fraction
+  integer, intent(out) :: exponent
+  bits(*), intent(out) :: significand
+  bits(width(x)) :: field, mask
+  integer :: zeros
+  mask = ~(~bits(0, width(x)) << fraction)
+  field = x & mask
+  exponent = uint((x << 1) >> (fraction + 1))
+  significand = field
+  if (exponent == 0) then
+    zeros = uint(leadz(field)) - (width(x) - fraction)
+    exponent = 0 - zeros
+    significand = (field << (zeros + 1)) & mask
+  end if
+end subroutine
+
+subroutine element_reciprocal_root(a, r, raised)
+  bits(*), intent(in) :: a
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  integer, parameter :: fmt = element_format(width(a) >> 5)
+  integer :: fraction, bias, exponent, index, low
+  bits(width(a)) :: significand
+  fraction = ieee_digits(fmt) - 1
+  bias = ieee_bias(fmt)
+  call normalised(a, fraction, exponent, significand)
+  low = exponent % 2
+  if (exponent < 0) low = (0 - exponent) % 2
+  index = low * 64 + uint(significand >> (fraction - 6))
+  r = bits((3 * bias - 1 - exponent) >> 1, width(a)) << fraction | bits(root_estimate(index), width(a)) << (fraction - 7)
+  raised = 0
+  if (is_nan(fmt, a) == 1) then
+    r = canonical_nan(fmt, width(a))
+    raised = cat(is_signalling(fmt, a), bits(0, 4))
+  else if (is_zero(a) == 1) then
+    r = sign_of(a) | ieee_infinity(fmt, width(a))
+    raised = 0b01000
+  else if (a[width(a) - 1] == 1) then
+    r = canonical_nan(fmt, width(a))
+    raised = 0b10000
+  else if (is_infinite(fmt, a) == 1) then
+    r = 0
+  end if
+end subroutine
+
+subroutine element_reciprocal(a, mode, r, raised)
+  bits(*), intent(in) :: a
+  integer, intent(in) :: mode
+  bits(*), intent(out) :: r
+  bits(5), intent(out) :: raised
+  integer, parameter :: fmt = element_format(width(a) >> 5)
+  integer :: fraction, bias, exponent, result_exponent
+  bits(width(a)) :: significand, estimate, sign, largest
+  bits(1) :: infinite
+  fraction = ieee_digits(fmt) - 1
+  bias = ieee_bias(fmt)
+  call normalised(a, fraction, exponent, significand)
+  sign = sign_of(a)
+  result_exponent = 2 * bias - 1 - exponent
+  estimate = bits(reciprocal_estimate(uint(significand >> (fraction - 7))), width(a)) << (fraction - 7)
+  largest = ieee_infinity(fmt, width(a)) - 1
+  infinite = mode == ieee_nearest | mode == ieee_away
+  if (a[width(a) - 1] == 1) then
+    infinite = infinite | mode == ieee_down
+  else
+    infinite = infinite | mode == ieee_up
+  end if
+  raised = 0
+  if (result_exponent < 1) then
+    r = sign | (((bits(1, width(a)) << fraction) | estimate) >> (1 - result_exponent))
+  else
+    r = sign | bits(result_exponent, width(a)) << fraction | estimate
+  end if
+  if (is_nan(fmt, a) == 1) then
+    r = canonical_nan(fmt, width(a))
+    raised = cat(is_signalling(fmt, a), bits(0, 4))
+  else if (is_infinite(fmt, a) == 1) then
+    r = sign
+  else if (is_zero(a) == 1) then
+    r = sign | ieee_infinity(fmt, width(a))
+    raised = 0b01000
+  else if (result_exponent > 2 * bias) then
+    r = sign | merge(ieee_infinity(fmt, width(a)), largest, infinite)
+    raised = 0b00101
+  end if
+end subroutine

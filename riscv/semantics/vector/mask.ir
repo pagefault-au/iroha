@@ -1,0 +1,130 @@
+instruction VMAND.MM
+  call store_all_mask(dst(0), src(0) & src(1))
+end instruction
+
+instruction VMNAND.MM
+  call store_all_mask(dst(0), ~(src(0) & src(1)))
+end instruction
+
+instruction VMANDN.MM
+  call store_all_mask(dst(0), src(0) & ~src(1))
+end instruction
+
+instruction VMXOR.MM
+  call store_all_mask(dst(0), src(0) ^ src(1))
+end instruction
+
+instruction VMOR.MM
+  call store_all_mask(dst(0), src(0) | src(1))
+end instruction
+
+instruction VMNOR.MM
+  call store_all_mask(dst(0), ~(src(0) | src(1)))
+end instruction
+
+instruction VMORN.MM
+  call store_all_mask(dst(0), src(0) | ~src(1))
+end instruction
+
+instruction VMXNOR.MM
+  call store_all_mask(dst(0), ~(src(0) ^ src(1)))
+end instruction
+
+instruction VCPOP.M
+  bits(width(dst(0))) :: n
+  integer :: i
+  n = 0
+  do i = 0, width(src(0)) - 1
+    if ((active(i, operand.implicit) & src(0)[i]) == 1) n = n + 1
+  end do
+  dst(0) = n
+  call vector_done()
+end instruction
+
+instruction VFIRST.M
+  bits(width(dst(0))) :: n
+  bits(1) :: found
+  integer :: i
+  n = ~bits(0, width(dst(0)))
+  found = 0
+  do i = 0, width(src(0)) - 1
+    if ((active(i, operand.implicit) & src(0)[i] & ~found) == 1) then
+      n = bits(i, width(dst(0)))
+      found = 1
+    end if
+  end do
+  dst(0) = n
+  call vector_done()
+end instruction
+
+instruction VMSBF.M
+  bits(width(dst(0))) :: r
+  bits(width(src(0))) :: a
+  bits(1) :: found
+  integer :: i
+  a = src(0)
+  r = 0
+  found = 0
+  do i = 0, width(dst(0)) - 1
+    if (active(i, operand.implicit) == 1) then
+      if (a[i] == 1) found = 1
+      r[i] = ~found
+    end if
+  end do
+  call store_mask(dst(0), r, operand.implicit)
+end instruction
+
+instruction VMSIF.M
+  bits(width(dst(0))) :: r
+  bits(width(src(0))) :: a
+  bits(1) :: found
+  integer :: i
+  a = src(0)
+  r = 0
+  found = 0
+  do i = 0, width(dst(0)) - 1
+    if (active(i, operand.implicit) == 1) then
+      r[i] = ~found
+      if (a[i] == 1) found = 1
+    end if
+  end do
+  call store_mask(dst(0), r, operand.implicit)
+end instruction
+
+instruction VMSOF.M
+  bits(width(dst(0))) :: r
+  bits(width(src(0))) :: a
+  bits(1) :: found
+  integer :: i
+  a = src(0)
+  r = 0
+  found = 0
+  do i = 0, width(dst(0)) - 1
+    if (active(i, operand.implicit) == 1) then
+      r[i] = a[i] & ~found
+      if (a[i] == 1) found = 1
+    end if
+  end do
+  call store_mask(dst(0), r, operand.implicit)
+end instruction
+
+instruction VIOTA.M
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: n
+  integer :: i
+  n = 0
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = n
+    if ((active(i, operand.implicit) & src(0)[i]) == 1) n = n + 1
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VID.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = bits(i, width(dst(0)))
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction

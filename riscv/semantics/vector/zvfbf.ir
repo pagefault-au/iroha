@@ -1,0 +1,68 @@
+instruction VFNCVTBF16.F.F.W
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: t
+  bits(8) :: e
+  bits(5) :: flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call fp_convert(format(src(0)), format(dst(0)), src(0)(i), mode, t, e)
+    r(i) = merge(canonical_nan(format(dst(0)), width(dst(0))), t, is_nan(format(dst(0)), t))
+    flags = flags | when_active(raised_flags(e), i, operand.implicit)
+  end do
+  call flags_arithmetic(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFWCVTBF16.F.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: t
+  bits(8) :: e
+  bits(5) :: flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call fp_convert(format(src(0)), format(dst(0)), src(0)(i), ieee_nearest, t, e)
+    r(i) = canonical_element(t)
+    flags = flags | when_active(raised_flags(e), i, operand.implicit)
+  end do
+  call flags_invalid(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFWMACCBF16.VV
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: a, b
+  bits(8) :: ea, eb
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call fp_convert(format(src(1)), format(dst(0)), src(1)(i), ieee_nearest, a, ea)
+    call fp_convert(format(src(2)), format(dst(0)), src(2)(i), ieee_nearest, b, eb)
+    call element_fused(a, b, src(0)(i), mode, r(i), raised)
+    flags = flags | when_active(raised_flags(ea | eb) | raised, i, operand.implicit)
+  end do
+  call flags_arithmetic(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VFWMACCBF16.VF
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: a, b
+  bits(8) :: ea, eb
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  call fp_convert(format(src(1)), format(dst(0)), unboxed(format(src(1)), src(1), src(1)%register), ieee_nearest, a, ea)
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call fp_convert(format(src(2)), format(dst(0)), src(2)(i), ieee_nearest, b, eb)
+    call element_fused(a, b, src(0)(i), mode, r(i), raised)
+    flags = flags | when_active(raised_flags(ea | eb) | raised, i, operand.implicit)
+  end do
+  call flags_arithmetic(flags)
+  call store_elements(dst(0), r, operand.implicit)
+end instruction

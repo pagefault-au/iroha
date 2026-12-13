@@ -1,0 +1,72 @@
+instruction VZEXT.VF2, VZEXT.VF4, VZEXT.VF8
+  call store_elements(dst(0), zext(src(0), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VSEXT.VF2, VSEXT.VF4, VSEXT.VF8
+  call store_elements(dst(0), sext(src(0), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMERGE.VVM
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = merge(src(1)(i), src(0)(i), src(2)[i])
+  end do
+  call store_all_elements(dst(0), r)
+end instruction
+
+instruction VMERGE.VXM, VMERGE.VIM
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = merge(element_of(src(1), width(dst(0))), src(0)(i), src(2)[i])
+  end do
+  call store_all_elements(dst(0), r)
+end instruction
+
+instruction VFMERGE.VFM
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: b
+  integer :: i
+  b = scalar_element(src(1), src(1)%register)
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = merge(b, src(0)(i), src(2)[i])
+  end do
+  call store_all_elements(dst(0), r)
+end instruction
+
+instruction VMV.V.V
+  call store_all_elements(dst(0), src(0))
+end instruction
+
+instruction VMV.V.X, VMV.V.I
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = element_of(src(0), width(dst(0)))
+  end do
+  call store_all_elements(dst(0), r)
+end instruction
+
+instruction VMV.X.S
+  dst(0) = element_of(src(0), width(dst(0)))
+  call vector_done()
+end instruction
+
+instruction VMV.S.X
+  bits(width(dst(0))) :: x
+  x = element_of(src(0), width(dst(0)))
+  if (uint(vstart) < uint(vl)) dst(0) = x
+  call vector_done()
+end instruction
+
+instruction VMV1R.V, VMV2R.V, VMV4R.V, VMV8R.V
+  bits(width(dst(0))) :: a(lanes(src(0)))
+  integer :: i, first
+  a = src(0)
+  first = uint(vstart << zext(vtype.vsew, width(vstart)))
+  do i = 0, lanes(dst(0)) - 1
+    if (i >= first) dst(0)(i) = a(i)
+  end do
+  call vector_done()
+end instruction

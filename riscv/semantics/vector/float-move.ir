@@ -1,0 +1,22 @@
+instruction VFMV.V.F
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: b
+  integer :: i
+  b = scalar_element(src(0), src(0)%register)
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = b
+  end do
+  call store_all_elements(dst(0), r)
+end instruction
+
+instruction VFMV.S.F
+  bits(width(dst(0))) :: b
+  b = scalar_element(src(0), src(0)%register)
+  if (uint(vstart) < uint(vl)) dst(0) = b
+  call vector_done()
+end instruction
+
+instruction VFMV.F.S
+  call write_float(dst(0), src(0))
+  call vector_done()
+end instruction

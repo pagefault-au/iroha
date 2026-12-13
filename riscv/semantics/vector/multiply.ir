@@ -1,0 +1,231 @@
+instruction VMUL.VV
+  call store_elements(dst(0), src(0) * src(1), operand.implicit)
+end instruction
+
+instruction VMUL.VX
+  call store_elements(dst(0), src(0) * element_of(src(1), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMULH.VV
+  call store_elements(dst(0), trunc((sext(src(0), 2 * width(dst(0))) * sext(src(1), 2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMULH.VX
+  call store_elements(dst(0), trunc((sext(src(0), 2 * width(dst(0))) * sext(element_of(src(1), width(dst(0))), 2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMULHU.VV
+  call store_elements(dst(0), trunc((zext(src(0), 2 * width(dst(0))) * zext(src(1), 2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMULHU.VX
+  call store_elements(dst(0), trunc((zext(src(0), 2 * width(dst(0))) * zext(element_of(src(1), width(dst(0))), 2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMULHSU.VV
+  call store_elements(dst(0), trunc((sext(src(0), 2 * width(dst(0))) * zext(src(1), 2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMULHSU.VX
+  call store_elements(dst(0), trunc((sext(src(0), 2 * width(dst(0))) * zext(element_of(src(1), width(dst(0))), 2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VDIVU.VV
+  bits(width(dst(0))) :: r(lanes(dst(0))), a(lanes(dst(0)))
+  integer :: i
+  a = src(0)
+  do i = 0, lanes(dst(0)) - 1
+    if (src(1)(i) == 0) then
+      r(i) = ~bits(0, width(dst(0)))
+    else
+      r(i) = udiv(a(i), src(1)(i))
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VDIVU.VX
+  bits(width(dst(0))) :: r(lanes(dst(0))), a(lanes(dst(0)))
+  bits(width(dst(0))) :: x
+  integer :: i
+  a = src(0)
+  x = element_of(src(1), width(dst(0)))
+  do i = 0, lanes(dst(0)) - 1
+    if (x == 0) then
+      r(i) = ~bits(0, width(dst(0)))
+    else
+      r(i) = udiv(a(i), x)
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VDIV.VV
+  bits(width(dst(0))) :: r(lanes(dst(0))), a(lanes(dst(0)))
+  integer :: i
+  a = src(0)
+  do i = 0, lanes(dst(0)) - 1
+    if (src(1)(i) == 0) then
+      r(i) = ~bits(0, width(dst(0)))
+    else
+      r(i) = sdiv(a(i), src(1)(i))
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VDIV.VX
+  bits(width(dst(0))) :: r(lanes(dst(0))), a(lanes(dst(0)))
+  bits(width(dst(0))) :: x
+  integer :: i
+  a = src(0)
+  x = element_of(src(1), width(dst(0)))
+  do i = 0, lanes(dst(0)) - 1
+    if (x == 0) then
+      r(i) = ~bits(0, width(dst(0)))
+    else
+      r(i) = sdiv(a(i), x)
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VREMU.VV
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    if (src(1)(i) == 0) then
+      r(i) = src(0)(i)
+    else
+      r(i) = urem(src(0)(i), src(1)(i))
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VREMU.VX
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: x
+  integer :: i
+  x = element_of(src(1), width(dst(0)))
+  do i = 0, lanes(dst(0)) - 1
+    if (x == 0) then
+      r(i) = src(0)(i)
+    else
+      r(i) = urem(src(0)(i), x)
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VREM.VV
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    if (src(1)(i) == 0) then
+      r(i) = src(0)(i)
+    else
+      r(i) = srem(src(0)(i), src(1)(i))
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VREM.VX
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(width(dst(0))) :: x
+  integer :: i
+  x = element_of(src(1), width(dst(0)))
+  do i = 0, lanes(dst(0)) - 1
+    if (x == 0) then
+      r(i) = src(0)(i)
+    else
+      r(i) = srem(src(0)(i), x)
+    end if
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VWMUL.VV
+  call store_elements(dst(0), sext(src(0), width(dst(0))) * sext(src(1), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VWMUL.VX
+  call store_elements(dst(0), sext(src(0), width(dst(0))) * sext(element_of(src(1), width(src(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VWMULU.VV
+  call store_elements(dst(0), zext(src(0), width(dst(0))) * zext(src(1), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VWMULU.VX
+  call store_elements(dst(0), zext(src(0), width(dst(0))) * zext(element_of(src(1), width(src(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VWMULSU.VV
+  call store_elements(dst(0), sext(src(0), width(dst(0))) * zext(src(1), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VWMULSU.VX
+  call store_elements(dst(0), sext(src(0), width(dst(0))) * zext(element_of(src(1), width(src(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMACC.VV
+  call store_elements(dst(0), src(1) * src(2) + src(0), operand.implicit)
+end instruction
+
+instruction VMACC.VX
+  call store_elements(dst(0), src(2) * element_of(src(1), width(dst(0))) + src(0), operand.implicit)
+end instruction
+
+instruction VNMSAC.VV
+  call store_elements(dst(0), src(0) - src(1) * src(2), operand.implicit)
+end instruction
+
+instruction VNMSAC.VX
+  call store_elements(dst(0), src(0) - src(2) * element_of(src(1), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VMADD.VV
+  call store_elements(dst(0), src(1) * src(0) + src(2), operand.implicit)
+end instruction
+
+instruction VMADD.VX
+  call store_elements(dst(0), src(0) * element_of(src(1), width(dst(0))) + src(2), operand.implicit)
+end instruction
+
+instruction VNMSUB.VV
+  call store_elements(dst(0), src(2) - src(1) * src(0), operand.implicit)
+end instruction
+
+instruction VNMSUB.VX
+  call store_elements(dst(0), src(2) - src(0) * element_of(src(1), width(dst(0))), operand.implicit)
+end instruction
+
+instruction VWMACCU.VV
+  call store_elements(dst(0), zext(src(1), width(dst(0))) * zext(src(2), width(dst(0))) + src(0), operand.implicit)
+end instruction
+
+instruction VWMACCU.VX
+  call store_elements(dst(0), zext(src(2), width(dst(0))) * zext(element_of(src(1), width(src(2))), width(dst(0))) + src(0), operand.implicit)
+end instruction
+
+instruction VWMACC.VV
+  call store_elements(dst(0), sext(src(1), width(dst(0))) * sext(src(2), width(dst(0))) + src(0), operand.implicit)
+end instruction
+
+instruction VWMACC.VX
+  call store_elements(dst(0), sext(src(2), width(dst(0))) * sext(element_of(src(1), width(src(2))), width(dst(0))) + src(0), operand.implicit)
+end instruction
+
+instruction VWMACCSU.VV
+  call store_elements(dst(0), sext(src(1), width(dst(0))) * zext(src(2), width(dst(0))) + src(0), operand.implicit)
+end instruction
+
+instruction VWMACCSU.VX
+  call store_elements(dst(0), zext(src(2), width(dst(0))) * sext(element_of(src(1), width(src(2))), width(dst(0))) + src(0), operand.implicit)
+end instruction
+
+instruction VWMACCUS.VX
+  call store_elements(dst(0), sext(src(2), width(dst(0))) * zext(element_of(src(1), width(src(2))), width(dst(0))) + src(0), operand.implicit)
+end instruction

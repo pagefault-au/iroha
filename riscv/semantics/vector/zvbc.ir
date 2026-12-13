@@ -1,0 +1,35 @@
+instruction VCLMUL.VV
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = trunc(carryless_multiply(zext(src(0)(i), 2 * width(dst(0))), zext(src(1)(i), 2 * width(dst(0)))), width(dst(0)))
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VCLMUL.VX
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = trunc(carryless_multiply(zext(src(0)(i), 2 * width(dst(0))), zext(element_of(src(1), width(dst(0))), 2 * width(dst(0)))), width(dst(0)))
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VCLMULH.VV
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = carryless_multiply(zext(src(0)(i), 2 * width(dst(0))), zext(src(1)(i), 2 * width(dst(0))))[2 * width(dst(0)) - 1 : width(dst(0))]
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
+
+instruction VCLMULH.VX
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = carryless_multiply(zext(src(0)(i), 2 * width(dst(0))), zext(element_of(src(1), width(dst(0))), 2 * width(dst(0))))[2 * width(dst(0)) - 1 : width(dst(0))]
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end instruction
