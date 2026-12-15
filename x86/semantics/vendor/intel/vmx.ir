@@ -95,7 +95,8 @@ end instruction
 instruction VMFUNC
   bits(64) :: entry, index
   index = zext(rcx, 64)
-  if (~VMX.NONROOT | ~VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] | ~VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[13] | (src(0) uge 64)) then
+  if (~VMX.NONROOT | ~VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31]
+    | ~VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[13] | (src(0) uge 64)) then
     fault (invalid_opcode)
   else if (~VMCS.VM_FUNCTION_CONTROLS[uint(src(0)[5:0])]) then
     call vm_exit(59, 0)

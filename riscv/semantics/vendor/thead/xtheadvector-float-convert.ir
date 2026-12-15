@@ -1,0 +1,118 @@
+instruction TH.VFCVT.XU.F.V, TH.VFWCVT.XU.F.V, TH.VFNCVT.XU.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (thv_active(i, operand.implicit) == 1) then
+      call element_to_integer(src(0)(i), 0, mode, r(i), raised)
+      flags = flags | raised
+    end if
+  end do
+  call flags_to_integer(flags)
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VFCVT.X.F.V, TH.VFWCVT.X.F.V, TH.VFNCVT.X.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (thv_active(i, operand.implicit) == 1) then
+      call element_to_integer(src(0)(i), 1, mode, r(i), raised)
+      flags = flags | raised
+    end if
+  end do
+  call flags_to_integer(flags)
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VFCVT.F.XU.V, TH.VFNCVT.F.XU.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (thv_active(i, operand.implicit) == 1) then
+      call element_from_integer(src(0)(i), 0, mode, r(i), raised)
+      flags = flags | raised
+    end if
+  end do
+  call flags_overflow(flags)
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VFCVT.F.X.V, TH.VFNCVT.F.X.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (thv_active(i, operand.implicit) == 1) then
+      call element_from_integer(src(0)(i), 1, mode, r(i), raised)
+      flags = flags | raised
+    end if
+  end do
+  call flags_overflow(flags)
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VFWCVT.F.XU.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    if (thv_active(i, operand.implicit) == 1) then
+      call element_from_integer(src(0)(i), 0, ieee_nearest, r(i), raised)
+    end if
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VFWCVT.F.X.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    if (thv_active(i, operand.implicit) == 1) then
+      call element_from_integer(src(0)(i), 1, ieee_nearest, r(i), raised)
+    end if
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VFWCVT.F.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (thv_active(i, operand.implicit) == 1) then
+      call element_widen(src(0)(i), r(i), raised)
+      flags = flags | raised
+    end if
+  end do
+  call flags_invalid(flags)
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VFNCVT.F.F.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (thv_active(i, operand.implicit) == 1) then
+      call element_narrow(src(0)(i), mode, r(i), raised)
+      flags = flags | raised
+    end if
+  end do
+  call flags_arithmetic(flags)
+  call thv_store(dst(0), r, operand.implicit)
+end instruction

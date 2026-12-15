@@ -1,0 +1,182 @@
+function ascalar_extend(x, n, signed) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: signed
+  bits(n) :: y(lanes(x))
+  if (signed) then
+    y = sext(x, n)
+  else
+    y = zext(x, n)
+  end if
+end function
+
+function ascalar_sat(x, n, signed) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: signed
+  bits(n) :: y(lanes(x))
+  bits(1) :: clipped
+  integer :: i
+  do i = 0, lanes(x) - 1
+    if (signed) then
+      call saturate_signed(x(i), n, y(i), clipped)
+    else
+      call saturate_unsigned(x(i), n, y(i), clipped)
+    end if
+    if (clipped) FPSR.QC = 1
+  end do
+end function
+
+function ascalar_right(x, count, signed, rounding) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: count
+  bits(1), intent(in) :: signed, rounding
+  bits(width(x) + 1) :: a(lanes(x)), y(lanes(x))
+  a = ascalar_extend(x, width(x) + 1, signed)
+  y = sar(a, count)
+  if (rounding) y = y + ((a >> (count - 1)) & 1)
+end function
+
+function ascalar_left(x, count, signed, signed_result) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: count
+  bits(1), intent(in) :: signed, signed_result
+  bits(width(x)) :: y(lanes(x))
+  bits(2 * width(x) + 1) :: a(lanes(x))
+  a = ascalar_extend(x, 2 * width(x) + 1, signed)
+  y = ascalar_sat(a << count, width(x), signed_result)
+end function
+
+subroutine ascalar_pack(x, d, elements)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: d, elements
+  if (elements > lanes(x)) then
+    v(d) = cat(flat(x), v(d)[63:0])
+  else
+    v(d) = zext(flat(x), 128)
+  end if
+end subroutine
+
+function ascalar_narrow(x, count, signed, signed_result, rounding) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: count
+  bits(1), intent(in) :: signed, signed_result, rounding
+  bits(width(x) / 2) :: y(lanes(x))
+  y = ascalar_sat(ascalar_right(x, count, signed, rounding), width(x) / 2, signed_result)
+end function
+
+instruction SSHR_ADVSIMD
+  dst(0) = sar(src(0), uint(src(1)))
+end instruction
+
+instruction USHR_ADVSIMD
+  dst(0) = src(0) >> uint(src(1))
+end instruction
+
+instruction SSRA_ADVSIMD
+  dst(0) = src(0) + sar(src(1), uint(src(2)))
+end instruction
+
+instruction USRA_ADVSIMD
+  dst(0) = src(0) + (src(1) >> uint(src(2)))
+end instruction
+
+instruction SRSHR_ADVSIMD
+  dst(0) = trunc(ascalar_right(src(0), uint(src(1)), 1, 1), width(dst(0)))
+end instruction
+
+instruction URSHR_ADVSIMD
+  dst(0) = trunc(ascalar_right(src(0), uint(src(1)), 0, 1), width(dst(0)))
+end instruction
+
+instruction SRSRA_ADVSIMD
+  dst(0) = src(0) + trunc(ascalar_right(src(1), uint(src(2)), 1, 1), width(dst(0)))
+end instruction
+
+instruction URSRA_ADVSIMD
+  dst(0) = src(0) + trunc(ascalar_right(src(1), uint(src(2)), 0, 1), width(dst(0)))
+end instruction
+
+instruction SHL_ADVSIMD
+  dst(0) = src(0) << uint(src(1))
+end instruction
+
+instruction SLI_ADVSIMD
+  integer :: amount
+  amount = uint(src(2))
+  dst(0) = (src(0) & ~(~bits(0, width(dst(0))) << amount)) | (src(1) << amount)
+end instruction
+
+instruction SRI_ADVSIMD
+  integer :: amount
+  amount = uint(src(2))
+  dst(0) = (src(0) & ~(~bits(0, width(dst(0))) >> amount)) | (src(1) >> amount)
+end instruction
+
+instruction SQSHL_ADVSIMD_IMM
+  dst(0) = ascalar_left(src(0), uint(src(1)), 1, 1)
+end instruction
+
+instruction UQSHL_ADVSIMD_IMM
+  dst(0) = ascalar_left(src(0), uint(src(1)), 0, 0)
+end instruction
+
+instruction SQSHLU_ADVSIMD
+  dst(0) = ascalar_left(src(0), uint(src(1)), 1, 0)
+end instruction
+
+instruction SQSHRN_ADVSIMD
+  call ascalar_pack(ascalar_narrow(operand.Rn, uint(imm0), 1, 1, 0), operand.Rd%number, lanes(dst(0)))
+end instruction
+
+instruction SQRSHRN_ADVSIMD
+  call ascalar_pack(ascalar_narrow(operand.Rn, uint(imm0), 1, 1, 1), operand.Rd%number, lanes(dst(0)))
+end instruction
+
+instruction UQSHRN_ADVSIMD
+  call ascalar_pack(ascalar_narrow(operand.Rn, uint(imm0), 0, 0, 0), operand.Rd%number, lanes(dst(0)))
+end instruction
+
+instruction UQRSHRN_ADVSIMD
+  call ascalar_pack(ascalar_narrow(operand.Rn, uint(imm0), 0, 0, 1), operand.Rd%number, lanes(dst(0)))
+end instruction
+
+instruction SQSHRUN_ADVSIMD
+  call ascalar_pack(ascalar_narrow(operand.Rn, uint(imm0), 1, 0, 0), operand.Rd%number, lanes(dst(0)))
+end instruction
+
+instruction SQRSHRUN_ADVSIMD
+  call ascalar_pack(ascalar_narrow(operand.Rn, uint(imm0), 1, 0, 1), operand.Rd%number, lanes(dst(0)))
+end instruction
+
+instruction SCVTF_ADVSIMD_FIX forms *_asisdshf_C
+  call ascalar_merge(ascalar_from_fixed(src(1), 1, uint(src(2))), operand.Rd%number, operand.Rd%number)
+end instruction
+
+instruction SCVTF_ADVSIMD_FIX forms *_asimdshf_C
+  dst(0) = ascalar_from_fixed(src(0), 1, uint(src(1)))
+end instruction
+
+instruction UCVTF_ADVSIMD_FIX forms *_asisdshf_C
+  call ascalar_merge(ascalar_from_fixed(src(1), 0, uint(src(2))), operand.Rd%number, operand.Rd%number)
+end instruction
+
+instruction UCVTF_ADVSIMD_FIX forms *_asimdshf_C
+  dst(0) = ascalar_from_fixed(src(0), 0, uint(src(1)))
+end instruction
+
+instruction FCVTZS_ADVSIMD_FIX forms *_asisdshf_C
+  call ascalar_merge(ascalar_to_fixed(src(1), 1, uint(src(2)), ieee_to_zero), operand.Rd%number, operand.Rd%number)
+end instruction
+
+instruction FCVTZS_ADVSIMD_FIX forms *_asimdshf_C
+  dst(0) = ascalar_to_fixed(src(0), 1, uint(src(1)), ieee_to_zero)
+end instruction
+
+instruction FCVTZU_ADVSIMD_FIX forms *_asisdshf_C
+  call ascalar_merge(ascalar_to_fixed(src(1), 0, uint(src(2)), ieee_to_zero), operand.Rd%number, operand.Rd%number)
+end instruction
+
+instruction FCVTZU_ADVSIMD_FIX forms *_asimdshf_C
+  dst(0) = ascalar_to_fixed(src(0), 0, uint(src(1)), ieee_to_zero)
+end instruction

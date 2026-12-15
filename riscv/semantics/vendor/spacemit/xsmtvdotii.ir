@@ -1,0 +1,272 @@
+subroutine spacemit_sparse(d, a, b, masks, segment, size, sa, sb)
+  use processor, only: vlen
+  integer, intent(in) :: d, a, b, segment, size
+  bits(*), intent(in) :: masks
+  bits(1), intent(in) :: sa, sb
+  integer :: groups, p, q, i, j, m, first, second
+  bits(4) :: pick
+  bits(32) :: sum
+  groups = vlen / (8 * 2 * size)
+  do p = 0, 63
+    sum = 0
+    do q = 0, groups - 1
+      i = (p / 8 * groups + q) * 4
+      j = (p % 8 * groups + q) * 2
+      m = segment * 8 * groups * 4 + j * 2
+      pick = masks[m + 3:m]
+      if (popcnt(pick) == 2) then
+        first = i + uint(trailz(pick))
+        second = i + 3 - uint(leadz(pick))
+        sum = sum + spacemit_integer(a, first, size, sa) * spacemit_integer(b, j, size, sb)
+        sum = sum + spacemit_integer(a, second, size, sa) * spacemit_integer(b, j + 1, size, sb)
+      end if
+    end do
+    call spacemit_accumulate(d, p, sum)
+  end do
+  call vector_done()
+end subroutine
+
+instruction SMT.VMADOT.SP forms SMT.VMADOT.SP
+  call spacemit_sparse(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 8, 1, 1)
+end instruction
+
+instruction SMT.VMADOT.SP forms *_I4
+  call spacemit_sparse(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 4, 1, 1)
+end instruction
+
+instruction SMT.VMADOTU.SP forms SMT.VMADOTU.SP
+  call spacemit_sparse(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 8, 0, 0)
+end instruction
+
+instruction SMT.VMADOTU.SP forms *_I4
+  call spacemit_sparse(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 4, 0, 0)
+end instruction
+
+instruction SMT.VMADOTSU.SP forms SMT.VMADOTSU.SP
+  call spacemit_sparse(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 8, 1, 0)
+end instruction
+
+instruction SMT.VMADOTSU.SP forms *_I4
+  call spacemit_sparse(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 4, 1, 0)
+end instruction
+
+instruction SMT.VMADOTUS.SP forms SMT.VMADOTUS.SP
+  call spacemit_sparse(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 8, 0, 1)
+end instruction
+
+instruction SMT.VMADOTUS.SP forms *_I4
+  call spacemit_sparse(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 4, 0, 1)
+end instruction
+
+function spacemit_format() result(fmt)
+  integer :: fmt
+  fmt = binary16
+  if (mcpm.BF16 == 1) fmt = bfloat16
+end function
+
+subroutine spacemit_scaled(d, a, b, scales, group, size, sa, sb)
+  use processor, only: vlen
+  integer, intent(in) :: d, a, b, group, size
+  bits(*), intent(in) :: scales
+  bits(1), intent(in) :: sa, sb
+  integer :: fmt, mode, p, pos, s, depth
+  bits(16) :: x, scale, value
+  bits(32) :: dot
+  bits(8) :: conv, exc
+  bits(5) :: flags
+  fmt = spacemit_format()
+  mode = vector_rounding()
+  flags = 0
+  depth = vlen / (8 * size)
+  do p = 0, 63
+    dot = spacemit_dot(a, b, p / 8, p % 8, depth, size, sa, sb)
+    pos = p * 16
+    s = (8 * group + p % 8) * 16
+    scale = scales[s + 15:s]
+    call fp_from_int(fmt, dot, 1, mode, x, conv)
+    call fp_fma(fmt, x, scale, v(d)[pos + 15:pos], mode, value, exc)
+    v(d)[pos + 15:pos] = merge(canonical_nan(fmt, 16), value, is_nan(fmt, value))
+    flags = flags | raised_flags(conv) | raised_flags(exc)
+  end do
+  call flags_arithmetic(flags)
+  call vector_done()
+end subroutine
+
+instruction SMT.VMADOT.HP forms SMT.VMADOT.HP
+  call spacemit_scaled(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 8, 1, 1)
+end instruction
+
+instruction SMT.VMADOT.HP forms *_I4
+  call spacemit_scaled(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 4, 1, 1)
+end instruction
+
+instruction SMT.VMADOTU.HP forms SMT.VMADOTU.HP
+  call spacemit_scaled(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 8, 0, 0)
+end instruction
+
+instruction SMT.VMADOTU.HP forms *_I4
+  call spacemit_scaled(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 4, 0, 0)
+end instruction
+
+instruction SMT.VMADOTSU.HP forms SMT.VMADOTSU.HP
+  call spacemit_scaled(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 8, 1, 0)
+end instruction
+
+instruction SMT.VMADOTSU.HP forms *_I4
+  call spacemit_scaled(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 4, 1, 0)
+end instruction
+
+instruction SMT.VMADOTUS.HP forms SMT.VMADOTUS.HP
+  call spacemit_scaled(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 8, 0, 1)
+end instruction
+
+instruction SMT.VMADOTUS.HP forms *_I4
+  call spacemit_scaled(src(0)%number, src(1)%number, src(2)%number, src(3), uint(src(4)), 4, 0, 1)
+end instruction
+
+subroutine spacemit_float_matrix(d, a, b, slide)
+  use processor, only: vlen
+  integer, intent(in) :: d, a, b, slide
+  bits(32) :: x, y, sum, next
+  bits(8) :: cx, cy
+  bits(5) :: flags, raised
+  integer :: p, k, fmt, mode, bank, offset
+  fmt = spacemit_format()
+  mode = vector_rounding()
+  flags = 0
+  do p = 0, 63
+    bank = d + p * 32 / vlen
+    offset = p * 32 % vlen
+    sum = v(bank)[offset + 31:offset]
+    do k = 0, 7
+      call fp_convert(fmt, binary32, spacemit_element(a, (p / 8 + slide) * 8 + k, 16), ieee_nearest, x, cx)
+      call fp_convert(fmt, binary32, spacemit_element(b, p % 8 * 8 + k, 16), ieee_nearest, y, cy)
+      call element_fused(x, y, sum, mode, next, raised)
+      flags = flags | raised_flags(cx) | raised_flags(cy) | raised
+      sum = next
+    end do
+    v(bank)[offset + 31:offset] = sum
+  end do
+  call flags_arithmetic(flags)
+  call vector_done()
+end subroutine
+
+instruction SMT.VFWMADOT
+  call spacemit_float_matrix(src(0)%number, src(1)%number, src(2)%number, 0)
+end instruction
+
+instruction SMT.VFWMADOT1
+  call spacemit_float_matrix(src(0)%number, src(1)%number, src(2)%number, 1)
+end instruction
+
+instruction SMT.VFWMADOT2
+  call spacemit_float_matrix(src(0)%number, src(1)%number, src(2)%number, 2)
+end instruction
+
+instruction SMT.VFWMADOT3
+  call spacemit_float_matrix(src(0)%number, src(1)%number, src(2)%number, 3)
+end instruction
+
+function spacemit_group_size() result(n)
+  use processor, only: vlen
+  integer :: n
+  n = uint(length_limit(vtype, vlen)) << (3 + uint(vtype.vsew))
+end function
+
+subroutine spacemit_write_group(d, value)
+  use processor, only: vlen
+  integer, intent(in) :: d
+  bits(*), intent(in) :: value
+  integer :: i
+  if (width(value) < vlen) then
+    v(d)[width(value) - 1:0] = value
+  else
+    do i = 0, width(value) / vlen - 1
+      v(d + i)[vlen - 1:0] = value[(i + 1) * vlen - 1:i * vlen]
+    end do
+  end if
+end subroutine
+
+subroutine spacemit_pack(d, a, b, imm, n, inverse)
+  use processor, only: vlen
+  integer, intent(in) :: d, a, b, imm, n
+  bits(1), intent(in) :: inverse
+  bits(2 * n) :: out
+  integer :: block, p, pos, x, y, step
+  block = 8 << uint(vtype.vsew)
+  if (imm != 0) block = 64 << imm
+  if (block > n) fault (illegal_instruction)
+  do p = 0, n / block - 1
+    pos = 2 * p * block
+    if (inverse & block < n) then
+      x = p / 2 * block + (p % 2) * n
+      y = x + n / 2
+    else
+      x = pos
+      y = pos + block
+    end if
+    out[x + block - 1:x] = spacemit_element(a, p, block)
+    out[y + block - 1:y] = spacemit_element(b, p, block)
+  end do
+  step = (n + vlen - 1) / vlen
+  call spacemit_write_group(d, out[n - 1:0])
+  call spacemit_write_group(d + step, out[2 * n - 1:n])
+  call vector_done()
+end subroutine
+
+instruction SMT.VPACK.VV
+  call spacemit_pack(dst(0)%number, src(0)%number, src(1)%number, uint(src(2)), spacemit_group_size(), 0)
+end instruction
+
+instruction SMT.VUPACK.VV
+  call spacemit_pack(dst(0)%number, src(0)%number, src(1)%number, uint(src(2)), spacemit_group_size(), 1)
+end instruction
+
+subroutine spacemit_narrow(d, a, b, imm, n, size, saturate)
+  integer, intent(in) :: d, a, b, imm, n, size
+  bits(1), intent(in) :: saturate
+  bits(n) :: out
+  bits(2 * size) :: x
+  bits(size) :: y
+  bits(1) :: clipped, sat
+  integer :: block, count, p, pos, reg, index
+  block = 32 << imm
+  if (block > n | block < 2 * size) fault (illegal_instruction)
+  count = block / (2 * size)
+  sat = 0
+  do p = 0, n / size - 1
+    index = p / (2 * count) * count + p % count
+    reg = a
+    if (p / count % 2 == 1) reg = b
+    x = spacemit_element(reg, index, 2 * size)
+    if (saturate) then
+      call clip_signed(x, size, y, clipped)
+      sat = sat | clipped
+    else
+      y = trunc(x, size)
+    end if
+    pos = p * size
+    out[pos + size - 1:pos] = y
+  end do
+  if (sat) vxsat = 1
+  call spacemit_write_group(d, out)
+  call vector_done()
+end subroutine
+
+instruction SMT.VNPACK.VV
+  call spacemit_narrow(dst(0)%number, src(0)%number, src(1)%number, uint(src(2)), spacemit_group_size(),
+    8 << uint(vtype.vsew), 0)
+end instruction
+
+instruction SMT.VNSPACK.VV
+  call spacemit_narrow(dst(0)%number, src(0)%number, src(1)%number, uint(src(2)), spacemit_group_size(),
+    8 << uint(vtype.vsew), 1)
+end instruction
+
+instruction SMT.VNPACK4.VV
+  call spacemit_narrow(dst(0)%number, src(0)%number, src(1)%number, uint(src(2)), spacemit_group_size(), 4, 0)
+end instruction
+
+instruction SMT.VNSPACK4.VV
+  call spacemit_narrow(dst(0)%number, src(0)%number, src(1)%number, uint(src(2)), spacemit_group_size(), 4, 1)
+end instruction

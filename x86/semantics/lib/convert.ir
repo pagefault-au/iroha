@@ -159,7 +159,8 @@ function hf8_biased(x, b, saturate) result(v)
   d = ((m | 0x0400) + (bias << (8 - e))) >> (9 - e)
   v = merge(trunc(((d >> 10) << 3) | ((d >> 7) & 7), 8), v, ((y & 0x7C00) >> 10) ule 8)
   v = merge(trunc((m + (bias << 7)) >> 15, 8), v, e == 0)
-  v = merge((v & 0) | hf8_top(saturate), v, (((y & 0x7C00) >> 10) ugt 23) | ((((y & 0x7C00) >> 10) == 23) & ((y & 0x03FF) uge 0x380)))
+  v = merge((v & 0) | hf8_top(saturate), v,
+    (((y & 0x7C00) >> 10) ugt 23) | ((((y & 0x7C00) >> 10) == 23) & ((y & 0x03FF) uge 0x380)))
   v = merge((v & 0) | 0x7F, v, ieee_is_nan(binary16, x))
   v = merge((v & 0) | hf8_top(saturate), v, ieee_is_infinite(binary16, x))
   v = v | trunc((x & 0x8000) >> 8, 8)
@@ -202,7 +203,8 @@ function bf8_of_single(x, saturate, mode, bias) result(v)
   if (mode == 0) then
     q = q + (((m >> 20) & 1) & (zext((m & 0xFFFFF) != 0, 32) | (q & 1)))
     if (saturate == 1) q = merge(q & 0 | 0x7B, q, q == 0x7C)
-    d = d + zext(((full & ((one << (22 - n)) - 1)) ugt (one << (21 - n))) | (((full & ((one << (22 - n)) - 1)) == (one << (21 - n))) & ((d & 1) != 0)), 32)
+    d = d + zext(((full & ((one << (22 - n)) - 1)) ugt (one << (21 - n)))
+      | (((full & ((one << (22 - n)) - 1)) == (one << (21 - n))) & ((d & 1) != 0)), 32)
   end if
   v = trunc(q, 8)
   v = merge(trunc(d, 8), v, n sle 0)
@@ -217,7 +219,8 @@ function hf8_of_single(x, saturate, mode, bias) result(v)
   bits(*), intent(in) :: x, bias
   integer, intent(in) :: saturate, mode
   bits(8) :: v(lanes(x))
-  bits(32) :: e(lanes(x)), m(lanes(x)), n(lanes(x)), q(lanes(x)), d(lanes(x)), full(lanes(x)), one(lanes(x)), low(lanes(x))
+  bits(32) :: e(lanes(x)), m(lanes(x)), n(lanes(x)), q(lanes(x)), d(lanes(x)), full(lanes(x)), one(lanes(x)),
+    low(lanes(x))
   integer :: top
   top = 0x7F
   if (saturate == 1) top = 0x7E

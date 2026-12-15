@@ -1,4 +1,7 @@
-integer, parameter :: knc_swizzle_lane(32) = [0, 1, 2, 3, 1, 0, 3, 2, 2, 3, 0, 1, 1, 2, 0, 3, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]
+integer, parameter :: knc_swizzle_lane(32) = [
+  0, 1, 2, 3, 1, 0, 3, 2, 2, 3, 0, 1, 1, 2, 0, 3,
+  0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]
+
 integer, parameter :: knc_exponent_adjust(8) = [0, 4, 5, 8, 16, 24, 31, 32]
 
 function knc_swizzle(x) result(r)
@@ -232,7 +235,8 @@ subroutine knc_extreme(f, x, y, want, invalid, to)
   v = merge(a, v, nb)
   v = merge(b, v, na)
   v = merge(a, v, na & nb)
-  call knc_report(sse_seen(zext(ieee_is_signalling(f, x) | ieee_is_signalling(f, y) | invalid, 8) | (zext(sse_denormal(f, x, y), 8) << 1)))
+  call knc_report(sse_seen(zext(ieee_is_signalling(f, x) | ieee_is_signalling(f, y) | invalid, 8)
+    | (zext(sse_denormal(f, x, y), 8) << 1)))
   to = v
 end subroutine
 

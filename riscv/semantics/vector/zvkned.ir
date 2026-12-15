@@ -4,7 +4,7 @@ instruction VAESEM.VV
   state = flat(src(0))
   key = flat(src(1))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    r[128 * g + 127 : 128 * g] = aes_encrypt_round(state[128 * g + 127 : 128 * g], key[128 * g + 127 : 128 * g])
+    r[128 * g + 127:128 * g] = aes_encrypt_round(state[128 * g + 127:128 * g], key[128 * g + 127:128 * g])
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction
@@ -16,7 +16,7 @@ instruction VAESEM.VS
   state = flat(src(0))
   key = flat(src(1))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    r[128 * g + 127 : 128 * g] = aes_encrypt_round(state[128 * g + 127 : 128 * g], key)
+    r[128 * g + 127:128 * g] = aes_encrypt_round(state[128 * g + 127:128 * g], key)
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction
@@ -27,7 +27,7 @@ instruction VAESEF.VV
   state = flat(src(0))
   key = flat(src(1))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    r[128 * g + 127 : 128 * g] = aes_encrypt_last_round(state[128 * g + 127 : 128 * g], key[128 * g + 127 : 128 * g])
+    r[128 * g + 127:128 * g] = aes_encrypt_last_round(state[128 * g + 127:128 * g], key[128 * g + 127:128 * g])
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction
@@ -39,7 +39,7 @@ instruction VAESEF.VS
   state = flat(src(0))
   key = flat(src(1))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    r[128 * g + 127 : 128 * g] = aes_encrypt_last_round(state[128 * g + 127 : 128 * g], key)
+    r[128 * g + 127:128 * g] = aes_encrypt_last_round(state[128 * g + 127:128 * g], key)
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction
@@ -50,7 +50,9 @@ instruction VAESDM.VV
   state = flat(src(0))
   key = flat(src(1))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    r[128 * g + 127 : 128 * g] = aes_inverse_mix_columns(aes_inverse_substitute(aes_inverse_shift_rows(state[128 * g + 127 : 128 * g])) ^ key[128 * g + 127 : 128 * g])
+    r[128 * g
+      + 127:128 * g] = aes_inverse_mix_columns(aes_inverse_substitute(aes_inverse_shift_rows(state[128 * g
+      + 127:128 * g])) ^ key[128 * g + 127:128 * g])
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction
@@ -62,7 +64,9 @@ instruction VAESDM.VS
   state = flat(src(0))
   key = flat(src(1))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    r[128 * g + 127 : 128 * g] = aes_inverse_mix_columns(aes_inverse_substitute(aes_inverse_shift_rows(state[128 * g + 127 : 128 * g])) ^ key)
+    r[128 * g
+      + 127:128 * g] = aes_inverse_mix_columns(aes_inverse_substitute(aes_inverse_shift_rows(state[128 * g
+      + 127:128 * g])) ^ key)
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction
@@ -73,7 +77,7 @@ instruction VAESDF.VV
   state = flat(src(0))
   key = flat(src(1))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    r[128 * g + 127 : 128 * g] = aes_decrypt_last_round(state[128 * g + 127 : 128 * g], key[128 * g + 127 : 128 * g])
+    r[128 * g + 127:128 * g] = aes_decrypt_last_round(state[128 * g + 127:128 * g], key[128 * g + 127:128 * g])
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction
@@ -85,7 +89,7 @@ instruction VAESDF.VS
   state = flat(src(0))
   key = flat(src(1))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    r[128 * g + 127 : 128 * g] = aes_decrypt_last_round(state[128 * g + 127 : 128 * g], key)
+    r[128 * g + 127:128 * g] = aes_decrypt_last_round(state[128 * g + 127:128 * g], key)
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction
@@ -97,7 +101,7 @@ instruction VAESZ.VS
   state = flat(src(0))
   key = flat(src(1))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    r[128 * g + 127 : 128 * g] = state[128 * g + 127 : 128 * g] ^ key
+    r[128 * g + 127:128 * g] = state[128 * g + 127:128 * g] ^ key
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction
@@ -113,14 +117,15 @@ instruction VAESKF1.VI
   if (round ugt 10 | round == 0) round = round ^ 8
   current = flat(src(0))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    w0 = aes_substitute(aes_rotate_word(current[128 * g + 127 : 128 * g + 96])) ^ round_constant(uint(round)) ^ current[128 * g + 31 : 128 * g]
-    w1 = w0 ^ current[128 * g + 63 : 128 * g + 32]
-    w2 = w1 ^ current[128 * g + 95 : 128 * g + 64]
-    w3 = w2 ^ current[128 * g + 127 : 128 * g + 96]
-    r[128 * g + 31 : 128 * g] = w0
-    r[128 * g + 63 : 128 * g + 32] = w1
-    r[128 * g + 95 : 128 * g + 64] = w2
-    r[128 * g + 127 : 128 * g + 96] = w3
+    w0 = aes_substitute(aes_rotate_word(current[128 * g + 127:128 * g
+      + 96])) ^ round_constant(uint(round)) ^ current[128 * g + 31:128 * g]
+    w1 = w0 ^ current[128 * g + 63:128 * g + 32]
+    w2 = w1 ^ current[128 * g + 95:128 * g + 64]
+    w3 = w2 ^ current[128 * g + 127:128 * g + 96]
+    r[128 * g + 31:128 * g] = w0
+    r[128 * g + 63:128 * g + 32] = w1
+    r[128 * g + 95:128 * g + 64] = w2
+    r[128 * g + 127:128 * g + 96] = w3
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction
@@ -136,17 +141,18 @@ instruction VAESKF2.VI
   current = flat(src(1))
   do g = 0, (lanes(dst(0)) >> 2) - 1
     if (round[0] == 1) then
-      w0 = aes_substitute(current[128 * g + 127 : 128 * g + 96]) ^ before[128 * g + 31 : 128 * g]
+      w0 = aes_substitute(current[128 * g + 127:128 * g + 96]) ^ before[128 * g + 31:128 * g]
     else
-      w0 = aes_substitute(aes_rotate_word(current[128 * g + 127 : 128 * g + 96])) ^ round_constant(uint(round) >> 1) ^ before[128 * g + 31 : 128 * g]
+      w0 = aes_substitute(aes_rotate_word(current[128 * g + 127:128 * g
+        + 96])) ^ round_constant(uint(round) >> 1) ^ before[128 * g + 31:128 * g]
     end if
-    w1 = w0 ^ before[128 * g + 63 : 128 * g + 32]
-    w2 = w1 ^ before[128 * g + 95 : 128 * g + 64]
-    w3 = w2 ^ before[128 * g + 127 : 128 * g + 96]
-    r[128 * g + 31 : 128 * g] = w0
-    r[128 * g + 63 : 128 * g + 32] = w1
-    r[128 * g + 95 : 128 * g + 64] = w2
-    r[128 * g + 127 : 128 * g + 96] = w3
+    w1 = w0 ^ before[128 * g + 63:128 * g + 32]
+    w2 = w1 ^ before[128 * g + 95:128 * g + 64]
+    w3 = w2 ^ before[128 * g + 127:128 * g + 96]
+    r[128 * g + 31:128 * g] = w0
+    r[128 * g + 63:128 * g + 32] = w1
+    r[128 * g + 95:128 * g + 64] = w2
+    r[128 * g + 127:128 * g + 96] = w3
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction

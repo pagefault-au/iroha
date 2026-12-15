@@ -34,7 +34,7 @@ end instruction
 
 instruction ERETS
   bits(64) :: landing, code, image, pointer, stack, restored
-  bits(2)  :: current, level
+  bits(2) :: current, level
   landing = mem0(1)
   code = mem0(2)
   image = mem0(3)
@@ -42,13 +42,15 @@ instruction ERETS
   stack = mem0(5)
   current = MSR.FRED_CONFIG.CSL
   if (~canonical(landing) | ((code & 0xFFFF_FFFF_FFF8_FFFF) != zext(cs, 64))) fault (general_protection, code = 0)
-  if (((image & 0xFFFF_FFFF_FFC2_802A) != 2) | ((stack[31:0] & 0xFFF8_FFFF) != zext(ss, 32))) fault (general_protection, code = 0)
+  if (((image & 0xFFFF_FFFF_FFC2_802A) != 2) | ((stack[31:0] & 0xFFF8_FFFF) != zext(ss, 32))) fault (general_protection,
+    code = 0)
   level = current
   if (code[17:16] ult current) level = code[17:16]
   if (cr4.CET & MSR.S_CET.SH_STK_EN) then
     if (ssp[2:0] != 0) fault (control_protection, code = 2)
     restored = linear(ssp, 8)
-    if ((linear(ssp + 16, 8) != code) | (linear(ssp + 8, 8) != landing) | (restored[1:0] != 0)) fault (control_protection, code = 2)
+    if ((linear(ssp + 16, 8) != code) | (linear(ssp + 8, 8) != landing)
+      | (restored[1:0] != 0)) fault (control_protection, code = 2)
     if (linear_adjusted(restored) != restored) fault (general_protection, code = 0)
     if ((level ult current) & (MSR.FRED_SSP(uint(current)) != ssp)) fault (control_protection, code = 2)
     ssp = restored
@@ -67,7 +69,7 @@ end instruction
 instruction ERETU
   bits(64) :: landing, code, image, pointer, stack, address, d, place, stack_d, kernel, user
   bits(16) :: selector, outer
-  bits(1)  :: null, wide, standard, compatible
+  bits(1) :: null, wide, standard, compatible
   landing = mem0(1)
   code = mem0(2)
   image = mem0(3)
@@ -76,7 +78,8 @@ instruction ERETU
   kernel = reg6
   user = reg5
   if (CS.ATTR[13] == 0) fault (invalid_opcode)
-  if (((code & 0xFFFF_FFFF_FFFF_0003) != 3) | ((image & 0xFFFF_FFFF_FFC2_B02A) != 2)) fault (general_protection, code = 0)
+  if (((code & 0xFFFF_FFFF_FFFF_0003) != 3) | ((image & 0xFFFF_FFFF_FFC2_B02A) != 2)) fault (general_protection,
+    code = 0)
   if ((stack[31:0] & 0xFFF8_0003) != 3) fault (general_protection, code = 0)
   selector = code[15:0]
   outer = stack[15:0]
@@ -120,7 +123,8 @@ instruction ERETU
     CS.ATTR = descriptor_attributes(d) | 1
     if (~null) then
       call descriptor_accessed(place, stack_d)
-      call write_segment(2, descriptor_base(stack_d), descriptor_limit(stack_d), descriptor_attributes(stack_d) | 1, 1, 0)
+      call write_segment(2, descriptor_base(stack_d), descriptor_limit(stack_d), descriptor_attributes(stack_d) | 1, 1,
+        0)
     end if
     CPL = 3
   end if
@@ -193,7 +197,8 @@ instruction SENDUIPI
   table = (MSR.UINTR_TT & ~bits(0xF, 64)) + (src(0) << 4)
   if (~canonical(table)) fault (general_protection, code = 0)
   entry = linear(table, 16)
-  if (~entry[0] | entry[7:1] != 0 | entry[15:14] != 0 | entry[63:16] != 0 | entry[69:64] != 0) fault (general_protection, code = 0)
+  if (~entry[0] | entry[7:1] != 0 | entry[15:14] != 0 | entry[63:16] != 0
+    | entry[69:64] != 0) fault (general_protection, code = 0)
   place = entry[127:64]
   if (~canonical(place)) fault (general_protection, code = 0)
   upid = linear(place, 16)

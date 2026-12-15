@@ -1,0 +1,38 @@
+integer, parameter :: thead_interrupt_regs(16) = [1, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31]
+
+instruction TH.IPUSH
+  integer :: i
+  mem(src(0) - 4, 4) = mcause[31:0]
+  mem(src(0) - 8, 4) = mepc[31:0]
+  do i = 0, 15
+    mem(src(0) - bits(12 + 4 * i, width(src(0))), 4) = x(thead_interrupt_regs(i))[31:0]
+  end do
+  dst(1) = src(0) - 72
+end instruction
+
+instruction TH.IPOP
+  bits(64) :: target
+  bits(2) :: mode
+  bits(1) :: virtual, expected
+  integer :: i
+  mcause = zext(mem(src(1) + 68, 4), 64)
+  target = zext(mem(src(1) + 64, 4), 64)
+  mepc = target
+  do i = 0, 15
+    x(thead_interrupt_regs(i)) = sext(mem(src(1) + bits(60 - 4 * i, width(src(1))), 4), 64)
+  end do
+  dst(0) = src(1) + 72
+  mode = mstatus.MPP
+  virtual = mstatus.MPV & (mode != machine)
+  expected = mstatus.MPELP
+  mstatus.MIE = mstatus.MPIE
+  mstatus.MPIE = 1
+  mstatus.MPP = least_privileged_mode()
+  mstatus.MPV = 0
+  mstatus.MPELP = 0
+  mstatus.MDT = 0
+  call clear_lower_double_trap(mode, virtual)
+  call resume(mode, virtual, expected)
+  if (mode != machine) V = virtual
+  call return_to(target, dst(1))
+end instruction

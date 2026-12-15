@@ -1,0 +1,65 @@
+function neon2_fp_imm(byte, n) result(value)
+  bits(8), intent(in) :: byte
+  integer, intent(in) :: n
+  bits(n) :: value
+  integer :: e
+  e = ieee_exponent_bits(arm_fmt(n))
+  value = cat(byte[7], ~byte[6], sext(byte[6], e - 3), byte[5:0], bits(0, n - e - 5))
+end function
+
+function neon2_imm(code, n) result(value)
+  bits(64), intent(in) :: code
+  integer, intent(in) :: n
+  bits(n) :: value
+  bits(8) :: byte
+  bits(16) :: half
+  bits(32) :: word
+  bits(64) :: pattern
+  integer :: i
+  byte = code[7:0]
+  if (code[11] == 0) then
+    word = zext(byte, 32) << (8 * uint(code[10:9]))
+  else if (code[10] == 0) then
+    half = zext(byte, 16) << (8 * uint(code[9]))
+    word = cat(half, half)
+  else if (code[9] == 0) then
+    word = merge(cat(bits(0, 8), byte, bits(0xffff, 16)), cat(bits(0, 16), byte, bits(0xff, 8)), code[8])
+  else
+    word = merge(neon2_fp_imm(byte, 32), cat(byte, byte, byte, byte), code[8])
+  end if
+  pattern = cat(word, word)
+  if (code[12]) then
+    do i = 0, 7
+      pattern[8 * i + 7:8 * i] = sext(byte[i], 8)
+    end do
+  end if
+  value = trunc(cat(pattern, pattern), n)
+end function
+
+instruction VMOV_I forms VMOV_i_A2_H
+  dst(0) = zext(neon2_fp_imm(src(0), 16), 32)
+end instruction
+
+instruction VMOV_I forms VMOV_i_A2_[SD]
+  dst(0) = neon2_fp_imm(src(0), width(dst(0)))
+end instruction
+
+instruction VMOV_I forms VMOV_i_[AT][135]_[DQ]
+  dst(0) = neon2_imm(src(0), width(dst(0)))
+end instruction
+
+instruction VMOV_I forms VMOV_i_[AT]4_[DQ]
+  dst(0) = split(neon2_imm(src(0), width(flat(dst(0)))), width(dst(0)))
+end instruction
+
+instruction VMVN_I
+  dst(0) = ~neon2_imm(src(0), width(dst(0)))
+end instruction
+
+instruction VORR_I
+  dst(0) = src(0) | neon2_imm(src(1), width(dst(0)))
+end instruction
+
+instruction VBIC_I
+  dst(0) = src(0) & ~neon2_imm(src(1), width(dst(0)))
+end instruction

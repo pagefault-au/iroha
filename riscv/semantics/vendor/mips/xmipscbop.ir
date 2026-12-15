@@ -1,0 +1,13 @@
+instruction MIPS.PREF
+  bits(2) :: level
+  bits(3) :: kind
+  level = src(0)[4:3]
+  kind = src(0)[2:0]
+  if (level == 0) then
+    if (kind == 0) prefetch({x}, mem0, level = 1)
+  else if (kind == 0) then
+    prefetch({r}, mem0, level = level)
+  else if (kind == 1 | kind == 7) then
+    prefetch({w}, mem0, level = level, discard = kind == 7)
+  end if
+end instruction

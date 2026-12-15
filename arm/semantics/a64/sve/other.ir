@@ -1,0 +1,27 @@
+instruction MLAPT_Z_ZZZ
+  dst(0) = sve_int_checked(src(0), sext(src(1), 128) * sext(src(2), 128))
+end instruction
+
+instruction MADPT_Z_ZZZ
+  dst(0) = sve_int_checked(src(2), sext(src(0), 128) * sext(src(1), 128))
+end instruction
+
+function sve_int_abal(acc, a, b, signed) result(r)
+  bits(*), intent(in) :: acc, a, b
+  bits(1), intent(in) :: signed
+  bits(width(acc)) :: r(lanes(acc))
+  bits(width(a)) :: differences(lanes(a))
+  integer :: i
+  differences = sve_int_absdiff(a, b, signed)
+  do i = 0, lanes(acc) - 1
+    r(i) = acc(i) + zext(differences(2 * i), width(acc)) + zext(differences(2 * i + 1), width(acc))
+  end do
+end function
+
+instruction SABAL_Z_ZZZ
+  dst(0) = sve_int_abal(src(0), src(1), src(2), 1)
+end instruction
+
+instruction UABAL_Z_ZZZ
+  dst(0) = sve_int_abal(src(0), src(1), src(2), 0)
+end instruction

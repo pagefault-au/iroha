@@ -78,7 +78,7 @@ instruction FXSAVE, FXSAVE64
   dst(0)[1231:1152] = st7
   if (~fast_fxsave()) then
     do i = 0, 15
-      if (i < 8 | bitness == 64) dst(0)[1280 + 128 * i + 127 : 1280 + 128 * i] = ZMM(i)[127:0]
+      if (i < 8 | bitness == 64) dst(0)[1280 + 128 * i + 127:1280 + 128 * i] = ZMM(i)[127:0]
     end do
   end if
 end instruction
@@ -92,11 +92,11 @@ instruction FXRSTOR, FXRSTOR64
   if ((src(0)[223:192] & ~MXCSR_MASK) != 0) fault (general_protection, code = 0)
   top = src(0)[29:27]
   do i = 0, 7
-    slot(i) = src(0)[256 + 128 * i + 79 : 256 + 128 * i]
+    slot(i) = src(0)[256 + 128 * i + 79:256 + 128 * i]
   end do
   tags = 0
   do j = 0, 7
-    tags[2 * j + 1 : 2 * j] = merge(x87_tag(slot(uint(bits(j, 3) - top))), bits(3, 2), src(0)[32 + j])
+    tags[2 * j + 1:2 * j] = merge(x87_tag(slot(uint(bits(j, 3) - top))), bits(3, 2), src(0)[32 + j])
   end do
   FCW = src(0)[15:0]
   FSW = src(0)[31:16]
@@ -117,7 +117,7 @@ instruction FXRSTOR, FXRSTOR64
   end do
   if (~fast_fxsave()) then
     do i = 0, 15
-      if (i < 8 | bitness == 64) ZMM(i)[127:0] = src(0)[1280 + 128 * i + 127 : 1280 + 128 * i]
+      if (i < 8 | bitness == 64) ZMM(i)[127:0] = src(0)[1280 + 128 * i + 127:1280 + 128 * i]
     end do
   end if
 end instruction
@@ -176,7 +176,7 @@ instruction XSAVE, XSAVE64, XSAVEOPT, XSAVEOPT64, XSAVEC, XSAVEC64, XSAVES, XSAV
   end if
   if (saved[1]) then
     do i = 0, 15
-      if (i < 8 | bitness == 64) mem0[1280 + 128 * i + 127 : 1280 + 128 * i] = zmm(i)[127:0]
+      if (i < 8 | bitness == 64) mem0[1280 + 128 * i + 127:1280 + 128 * i] = zmm(i)[127:0]
     end do
   end if
   call xsave_user(mem0%segment, mem0%address, compacted, requested, saved, armed)
@@ -229,11 +229,11 @@ instruction XRSTOR, XRSTOR64, XRSTORS, XRSTORS64
     if (present[0]) then
       top = mem0[29:27]
       do i = 0, 7
-        slot(i) = mem0[256 + 128 * i + 79 : 256 + 128 * i]
+        slot(i) = mem0[256 + 128 * i + 79:256 + 128 * i]
       end do
       tags = 0
       do j = 0, 7
-        tags[2 * j + 1 : 2 * j] = merge(x87_tag(slot(uint(bits(j, 3) - top))), bits(3, 2), mem0[32 + j])
+        tags[2 * j + 1:2 * j] = merge(x87_tag(slot(uint(bits(j, 3) - top))), bits(3, 2), mem0[32 + j])
       end do
       FCW = mem0[15:0]
       FSW = mem0[31:16]
@@ -273,7 +273,8 @@ instruction XRSTOR, XRSTOR64, XRSTORS, XRSTORS64
   end if
   if (requested[1]) then
     do i = 0, 15
-      if (i < 8 | bitness == 64) zmm(i)[127:0] = merge(mem0[1280 + 128 * i + 127 : 1280 + 128 * i], bits(0, 128), present[1])
+      if (i < 8 | bitness == 64) zmm(i)[127:0] = merge(mem0[1280 + 128 * i + 127:1280 + 128 * i], bits(0, 128),
+        present[1])
     end do
   end if
   call xrstor_user(mem0%segment, mem0%address, compacted, layout, requested, present)

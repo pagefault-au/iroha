@@ -1,0 +1,147 @@
+instruction VEXT
+  dst(0) = trunc(cat(src(1), src(0)) >> (8 * uint(src(2))), width(dst(0)))
+end instruction
+
+function neon3_table(base, first, indices, fallback) result(r)
+  use decode, only: len
+  integer, intent(in) :: base
+  bits(64), intent(in) :: first, indices, fallback
+  bits(64) :: table(4), r
+  integer :: i, reg, offset, index
+  table(0) = first
+  do i = 1, len
+    reg = base + i
+    offset = (reg % 2) * 64
+    table(i) = v(reg >> 1)[offset + 63:offset]
+  end do
+  r = fallback
+  do i = 0, 7
+    index = uint(indices[8 * i + 7:8 * i])
+    if (index < 8 * (len + 1)) then
+      offset = (index % 8) * 8
+      r[8 * i + 7:8 * i] = table(index >> 3)[offset + 7:offset]
+    end if
+  end do
+end function
+
+instruction VTBL forms VTBL_*
+  dst(0) = neon3_table(operand.Dn%number, src(0), src(1), 0)
+end instruction
+
+instruction VTBL forms VTBX_*
+  dst(0) = neon3_table(operand.Dn%number, src(1), src(2), src(0))
+end instruction
+
+instruction VADDL
+  dst(0) = neon3_extend(src(0), width(dst(0))) + neon3_extend(src(1), width(dst(0)))
+end instruction
+
+instruction VADDW
+  dst(0) = src(0) + neon3_extend(src(1), width(dst(0)))
+end instruction
+
+instruction VSUBL
+  dst(0) = neon3_extend(src(0), width(dst(0))) - neon3_extend(src(1), width(dst(0)))
+end instruction
+
+instruction VSUBW
+  dst(0) = src(0) - neon3_extend(src(1), width(dst(0)))
+end instruction
+
+function neon3_high_half(x, rounded) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: rounded
+  bits(width(x) / 2) :: r(lanes(x))
+  bits(width(x)) :: bias
+  bias = zext(rounded, width(x)) << (width(x) / 2 - 1)
+  r = trunc((x + bias) >> (width(x) / 2), width(x) / 2)
+end function
+
+instruction VADDHN
+  dst(0) = neon3_high_half(src(0) + src(1), 0)
+end instruction
+
+instruction VSUBHN
+  dst(0) = neon3_high_half(src(0) - src(1), 0)
+end instruction
+
+instruction VRADDHN
+  dst(0) = neon3_high_half(src(0) + src(1), 1)
+end instruction
+
+instruction VRSUBHN
+  dst(0) = neon3_high_half(src(0) - src(1), 1)
+end instruction
+
+instruction VABDL_I
+  dst(0) = neon3_difference(src(0), src(1))
+end instruction
+
+instruction VABAL
+  dst(0) = src(0) + neon3_difference(src(1), src(2))
+end instruction
+
+function neon3_long_product(x, y) result(r)
+  bits(*), intent(in) :: x, y
+  bits(2 * width(x)) :: r(lanes(x))
+  r = neon3_extend(x, 2 * width(x)) * neon3_extend(y, 2 * width(x))
+end function
+
+instruction VMULL_I
+  use decode, only: op
+  if (op == 1) then
+    dst(0) = neon3_polynomial(src(0), src(1), width(dst(0)))
+  else
+    dst(0) = neon3_long_product(src(0), src(1))
+  end if
+end instruction
+
+instruction VMLAL_I
+  dst(0) = src(0) + neon3_long_product(src(1), src(2))
+end instruction
+
+instruction VMLSL_I
+  dst(0) = src(0) - neon3_long_product(src(1), src(2))
+end instruction
+
+function neon3_doubled_product(x, y) result(r)
+  bits(*), intent(in) :: x, y
+  bits(2 * width(x)) :: r(lanes(x))
+  integer :: n
+  n = 2 * width(x)
+  r = neon3_saturate((sext(x, n + 1) * sext(y, n + 1)) << 1, n, 0)
+end function
+
+function neon3_accumulate(acc, product, subtract) result(r)
+  bits(*), intent(in) :: acc, product
+  bits(1), intent(in) :: subtract
+  bits(width(acc)) :: r(lanes(acc))
+  bits(width(acc) + 1) :: term(lanes(acc))
+  term = sext(product, width(acc) + 1)
+  if (subtract) term = -term
+  r = neon3_saturate(sext(acc, width(acc) + 1) + term, width(acc), 0)
+end function
+
+instruction VQDMULL forms *_[AT]1
+  dst(0) = neon3_doubled_product(src(0), src(1))
+end instruction
+
+instruction VQDMULL forms *_[AT]2
+  dst(0) = neon3_doubled_product(src(0), src(1)(uint(src(2))))
+end instruction
+
+instruction VQDMLAL forms *_[AT]1
+  dst(0) = neon3_accumulate(src(0), neon3_doubled_product(src(1), src(2)), 0)
+end instruction
+
+instruction VQDMLAL forms *_[AT]2
+  dst(0) = neon3_accumulate(src(0), neon3_doubled_product(src(1), src(2)(uint(src(3)))), 0)
+end instruction
+
+instruction VQDMLSL forms *_[AT]1
+  dst(0) = neon3_accumulate(src(0), neon3_doubled_product(src(1), src(2)), 1)
+end instruction
+
+instruction VQDMLSL forms *_[AT]2
+  dst(0) = neon3_accumulate(src(0), neon3_doubled_product(src(1), src(2)(uint(src(3)))), 1)
+end instruction

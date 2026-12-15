@@ -103,7 +103,8 @@ instruction PBNDKB
   if (input[2047:1288] != 0) fault (general_protection, code = 0)
   failed = PBNDKB.ENTROPY_ERROR
   if (~failed) then
-    linear(reg2, 256) = cat(bits(0, 760), input[1287:1280], bits(0, 256), PBNDKB.ENCRYPTED_DATA, bits(0, 224), PBNDKB.IV, bits(0, 64), PBNDKB.MAC)
+    linear(reg2, 256) = cat(bits(0, 760), input[1287:1280], bits(0, 256), PBNDKB.ENCRYPTED_DATA, bits(0, 224),
+      PBNDKB.IV, bits(0, 64), PBNDKB.MAC)
   end if
   ZF = failed
   reg0 = zext(failed, 64)
@@ -262,7 +263,8 @@ subroutine mpx_table_entry(pointer, entry)
   if (bitness == 64) then
     adjust = 0
     if (CPL == 3) adjust = CPUID.7.0.ECX[21:17]
-    directory = (((pointer >> 20) & ((bits(1, 64) << (28 + uint(adjust))) - 1)) << 3) + (configuration & 0xFFFF_FFFF_FFFF_F000)
+    directory = (((pointer >> 20) & ((bits(1, 64) << (28 + uint(adjust))) - 1)) << 3) + (configuration
+      & 0xFFFF_FFFF_FFFF_F000)
     table = mem(ds, directory, 8)
     if (~table[0]) then
       bndstatus = directory | 2

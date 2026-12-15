@@ -1,0 +1,459 @@
+function neon3_scalar_fma(acc, x, y) result(r)
+  bits(*), intent(in) :: acc, x, y
+  bits(width(x)) :: r
+  if ((aarch32.FPSCR.Len != 0) | (aarch32.FPSCR.Stride != 0)) fault (unknown_reason)
+  r = arm_fma(x, y, acc)
+end function
+
+instruction VFMA forms *_A2_H
+  dst(0) = zext(neon3_scalar_fma(src(0)[15:0], src(1)[15:0], src(2)[15:0]), 32)
+end instruction
+
+instruction VFMS forms *_A2_H
+  dst(0) = zext(neon3_scalar_fma(src(0)[15:0], ieee_negated(src(1)[15:0]), src(2)[15:0]), 32)
+end instruction
+
+instruction VFMA forms *_A2_[SD]
+  dst(0) = neon3_scalar_fma(src(0), src(1), src(2))
+end instruction
+
+instruction VFMS forms *_A2_[SD]
+  dst(0) = neon3_scalar_fma(src(0), ieee_negated(src(1)), src(2))
+end instruction
+
+function neon3_fma(acc, x, y) result(r)
+  bits(*), intent(in) :: acc, x, y
+  bits(width(x)) :: r(lanes(x))
+  integer :: i
+  do i = 0, lanes(x) - 1
+    r(i) = arm_fma(x(i), y(i), acc(i))
+  end do
+end function
+
+instruction VFMA forms *_[AT]1_*
+  dst(0) = neon3_fma(src(0), src(1), src(2))
+end instruction
+
+instruction VFMS forms *_[AT]1_*
+  dst(0) = neon3_fma(src(0), ieee_negated(src(1)), src(2))
+end instruction
+
+function neon3_step(x, y, root) result(r)
+  bits(*), intent(in) :: x, y
+  bits(1), intent(in) :: root
+  bits(width(x)) :: r(lanes(x)), a, b, product, half, half_three
+  integer :: i, f
+  f = arm_fmt(width(x))
+  half = ieee_power_of_two(f, -1, width(x))
+  half_three = ieee_one(f, width(x)) | (bits(1, width(x)) << (ieee_stored(f) - 1))
+  do i = 0, lanes(x) - 1
+    a = arm_fp_input(f, x(i))
+    b = arm_fp_input(f, y(i))
+    if ((ieee_is_infinite(f, a) & ieee_is_zero(f, b)) | (ieee_is_zero(f, a) & ieee_is_infinite(f, b))) then
+      product = 0
+    else
+      product = arm_fmul(a, b)
+    end if
+    if (root) then
+      r(i) = arm_fma(ieee_negated(product), half, half_three)
+    else
+      r(i) = arm_fsub(ieee_power_of_two(f, 1, width(x)), product)
+    end if
+  end do
+end function
+
+instruction VRECPS
+  dst(0) = neon3_step(src(0), src(1), 0)
+end instruction
+
+instruction VRSQRTS
+  dst(0) = neon3_step(src(0), src(1), 1)
+end instruction
+
+function neon3_fp_compare(x, y, accept_gt, accept_eq) result(r)
+  bits(*), intent(in) :: x, y
+  bits(1), intent(in) :: accept_gt, accept_eq
+  bits(width(x)) :: r(lanes(x))
+  bits(1) :: lt, eq, gt, unordered
+  bits(8) :: exc
+  integer :: i, f
+  f = arm_fmt(width(x))
+  do i = 0, lanes(x) - 1
+    call fp_compare(f, arm_fp_input(f, x(i)), arm_fp_input(f, y(i)), lt, eq, gt, unordered, exc)
+    if (accept_gt & unordered) exc[fp_invalid] = 1
+    call arm_fp_flags(exc)
+    r(i) = sext((accept_gt & gt) | (accept_eq & eq), width(x))
+  end do
+end function
+
+instruction VCEQ_R forms *_[AT]2_*
+  dst(0) = neon3_fp_compare(src(0), src(1), 0, 1)
+end instruction
+
+instruction VCGT_R forms *_[AT]2_*
+  dst(0) = neon3_fp_compare(src(0), src(1), 1, 0)
+end instruction
+
+instruction VCGE_R forms *_[AT]2_*
+  dst(0) = neon3_fp_compare(src(0), src(1), 1, 1)
+end instruction
+
+instruction VACGT
+  dst(0) = neon3_fp_compare(ieee_magnitude(src(0)), ieee_magnitude(src(1)), 1, 0)
+end instruction
+
+instruction VACGE
+  dst(0) = neon3_fp_compare(ieee_magnitude(src(0)), ieee_magnitude(src(1)), 1, 1)
+end instruction
+
+instruction VAND_R
+  dst(0) = src(0) & src(1)
+end instruction
+
+instruction VBIC_R
+  dst(0) = src(0) & ~src(1)
+end instruction
+
+instruction VORR_R
+  dst(0) = src(0) | src(1)
+end instruction
+
+instruction VORN_R
+  dst(0) = src(0) | ~src(1)
+end instruction
+
+instruction VEOR
+  dst(0) = src(0) ^ src(1)
+end instruction
+
+instruction VBSL
+  dst(0) = (src(0) & src(1)) | (~src(0) & src(2))
+end instruction
+
+instruction VBIT
+  dst(0) = (src(0) & ~src(2)) | (src(1) & src(2))
+end instruction
+
+instruction VBIF
+  dst(0) = (src(0) & src(2)) | (src(1) & ~src(2))
+end instruction
+
+instruction VTST
+  dst(0) = sext((src(0) & src(1)) != 0, width(dst(0)))
+end instruction
+
+function neon3_greater(x, y) result(gt)
+  use decode, only: U
+  bits(*), intent(in) :: x, y
+  bits(1) :: gt(lanes(x))
+  gt = merge(x ugt y, x sgt y, U == 1)
+end function
+
+instruction VCEQ_R forms *_[AT]1_*
+  dst(0) = sext(src(0) == src(1), width(dst(0)))
+end instruction
+
+instruction VCGT_R forms *_[AT]1_*
+  dst(0) = sext(neon3_greater(src(0), src(1)), width(dst(0)))
+end instruction
+
+instruction VCGE_R forms *_[AT]1_*
+  dst(0) = sext(~neon3_greater(src(1), src(0)), width(dst(0)))
+end instruction
+
+instruction VMAX_I
+  dst(0) = merge(src(0), src(1), neon3_greater(src(0), src(1)))
+end instruction
+
+instruction VMIN_I
+  dst(0) = merge(src(1), src(0), neon3_greater(src(0), src(1)))
+end instruction
+
+function neon3_pairs(x, y, odd) result(r)
+  bits(*), intent(in) :: x, y
+  integer, intent(in) :: odd
+  bits(2 * width(x)) :: pair(lanes(x))
+  bits(width(x)) :: r(lanes(x))
+  pair = split(cat(flat(y), flat(x)), 2 * width(x))
+  r = trunc(pair >> (odd * width(x)), width(x))
+end function
+
+instruction VPADD_I
+  dst(0) = neon3_pairs(src(0), src(1), 0) + neon3_pairs(src(0), src(1), 1)
+end instruction
+
+instruction VPMAX_I
+  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0)))
+  a = neon3_pairs(src(0), src(1), 0)
+  b = neon3_pairs(src(0), src(1), 1)
+  dst(0) = merge(a, b, neon3_greater(a, b))
+end instruction
+
+instruction VPMIN_I
+  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0)))
+  a = neon3_pairs(src(0), src(1), 0)
+  b = neon3_pairs(src(0), src(1), 1)
+  dst(0) = merge(b, a, neon3_greater(a, b))
+end instruction
+
+function neon3_extend(x, n) result(r)
+  use decode, only: U
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(n) :: r(lanes(x))
+  r = merge(zext(x, n), sext(x, n), U == 1)
+end function
+
+function neon3_difference(x, y) result(r)
+  bits(*), intent(in) :: x, y
+  bits(2 * width(x)) :: r(lanes(x)), delta(lanes(x))
+  delta = neon3_extend(x, 2 * width(x)) - neon3_extend(y, 2 * width(x))
+  r = merge(-delta, delta, delta slt 0)
+end function
+
+instruction VABD_I
+  dst(0) = trunc(neon3_difference(src(0), src(1)), width(dst(0)))
+end instruction
+
+instruction VABA
+  dst(0) = src(0) + trunc(neon3_difference(src(1), src(2)), width(dst(0)))
+end instruction
+
+instruction VADD_I
+  dst(0) = src(0) + src(1)
+end instruction
+
+instruction VSUB_I
+  dst(0) = src(0) - src(1)
+end instruction
+
+function neon3_halve(x, y, subtract, rounded) result(r)
+  bits(*), intent(in) :: x, y
+  bits(1), intent(in) :: subtract, rounded
+  bits(width(x)) :: r(lanes(x))
+  bits(width(x) + 1) :: a(lanes(x)), b(lanes(x))
+  a = neon3_extend(x, width(x) + 1)
+  b = neon3_extend(y, width(x) + 1)
+  if (subtract) b = -b
+  r = trunc((a + b + zext(rounded, width(x) + 1)) >> 1, width(x))
+end function
+
+instruction VHADD
+  dst(0) = neon3_halve(src(0), src(1), 0, 0)
+end instruction
+
+instruction VHSUB
+  dst(0) = neon3_halve(src(0), src(1), 1, 0)
+end instruction
+
+instruction VRHADD
+  dst(0) = neon3_halve(src(0), src(1), 0, 1)
+end instruction
+
+function neon3_saturate(x, n, unsigned) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: unsigned
+  bits(n) :: r(lanes(x))
+  bits(1) :: clipped
+  integer :: i
+  do i = 0, lanes(x) - 1
+    if (unsigned) then
+      call saturate_unsigned(x(i), n, r(i), clipped)
+    else
+      call saturate_signed(x(i), n, r(i), clipped)
+    end if
+    if (clipped) aarch32.FPSCR.QC = 1
+  end do
+end function
+
+instruction VQADD
+  use decode, only: U
+  integer :: n
+  n = width(dst(0))
+  dst(0) = neon3_saturate(neon3_extend(src(0), n + 2) + neon3_extend(src(1), n + 2), n, U == 1)
+end instruction
+
+instruction VQSUB
+  use decode, only: U
+  integer :: n
+  n = width(dst(0))
+  dst(0) = neon3_saturate(neon3_extend(src(0), n + 1) - neon3_extend(src(1), n + 1), n, U == 1)
+end instruction
+
+function neon3_shift(x, counts, rounded, saturating) result(r)
+  use decode, only: U
+  bits(*), intent(in) :: x, counts
+  bits(1), intent(in) :: rounded, saturating
+  bits(width(x)) :: r(lanes(x))
+  bits(width(x) + 1) :: right
+  bits(2 * width(x) + 1) :: left
+  integer :: i, n, shift
+  n = width(x)
+  do i = 0, lanes(x) - 1
+    shift = sint(counts(i)[7:0])
+    if (shift < 0) then
+      shift = -shift
+      if (shift > n + 1) shift = n + 1
+      right = neon3_extend(x(i), n + 1)
+      r(i) = trunc(sar(right, shift), n)
+      if (rounded) r(i) = r(i) + zext(right[shift - 1], n)
+    else if (saturating) then
+      if (shift > n) shift = n
+      left = neon3_extend(x(i), 2 * n + 1) << shift
+      r(i) = neon3_saturate(left, n, U == 1)
+    else
+      r(i) = x(i) << shift
+    end if
+  end do
+end function
+
+instruction VSHL_R
+  dst(0) = neon3_shift(src(0), src(1), 0, 0)
+end instruction
+
+instruction VRSHL
+  dst(0) = neon3_shift(src(0), src(1), 1, 0)
+end instruction
+
+instruction VQSHL_R
+  dst(0) = neon3_shift(src(0), src(1), 0, 1)
+end instruction
+
+instruction VQRSHL
+  dst(0) = neon3_shift(src(0), src(1), 1, 1)
+end instruction
+
+function neon3_polynomial(x, y, n) result(r)
+  bits(*), intent(in) :: x, y
+  integer, intent(in) :: n
+  bits(n) :: r(lanes(x))
+  integer :: i
+  do i = 0, lanes(x) - 1
+    r(i) = trunc(carryless_multiply(x(i), y(i)), n)
+  end do
+end function
+
+instruction VMUL_I
+  use decode, only: op
+  if (op == 1) then
+    dst(0) = neon3_polynomial(src(0), src(1), width(dst(0)))
+  else
+    dst(0) = src(0) * src(1)
+  end if
+end instruction
+
+instruction VMLA_I
+  dst(0) = src(0) + src(1) * src(2)
+end instruction
+
+instruction VMLS_I
+  dst(0) = src(0) - src(1) * src(2)
+end instruction
+
+function neon3_mul_high(x, y, acc, subtract, rounded) result(r)
+  bits(*), intent(in) :: x, y, acc
+  bits(1), intent(in) :: subtract, rounded
+  bits(width(x)) :: r(lanes(x))
+  bits(2 * width(x)) :: product(lanes(x))
+  integer :: n
+  n = width(x)
+  product = sext(x, 2 * n) * sext(y, 2 * n)
+  if (subtract) product = -product
+  if (rounded) product = product + (bits(1, 2 * n) << (n - 2))
+  r = neon3_saturate(sext(acc, 2 * n) + sar(product, n - 1), n, 0)
+end function
+
+instruction VQDMULH forms *_[AT]1_*
+  dst(0) = neon3_mul_high(src(0), src(1), bits(0, width(dst(0))), 0, 0)
+end instruction
+
+instruction VQDMULH forms *_[AT]2_*
+  dst(0) = neon3_mul_high(src(0), src(1)(uint(src(2))), bits(0, width(dst(0))), 0, 0)
+end instruction
+
+instruction VQRDMULH forms *_[AT]1_*
+  dst(0) = neon3_mul_high(src(0), src(1), bits(0, width(dst(0))), 0, 1)
+end instruction
+
+instruction VQRDMULH forms *_[AT]2_*
+  dst(0) = neon3_mul_high(src(0), src(1)(uint(src(2))), bits(0, width(dst(0))), 0, 1)
+end instruction
+
+instruction VQRDMLAH forms *_[AT]1_*
+  dst(0) = neon3_mul_high(src(1), src(2), src(0), 0, 1)
+end instruction
+
+instruction VQRDMLAH forms *_[AT]2_*
+  dst(0) = neon3_mul_high(src(1), src(2)(uint(src(3))), src(0), 0, 1)
+end instruction
+
+instruction VQRDMLSH forms *_[AT]1_*
+  dst(0) = neon3_mul_high(src(1), src(2), src(0), 1, 1)
+end instruction
+
+instruction VQRDMLSH forms *_[AT]2_*
+  dst(0) = neon3_mul_high(src(1), src(2)(uint(src(3))), src(0), 1, 1)
+end instruction
+
+function neon3_sha1(x, y, wk, kind) result(r)
+  bits(128), intent(in) :: x, y, wk
+  bits(2), intent(in) :: kind
+  bits(128) :: r
+  bits(32) :: e, next
+  integer :: i
+  r = x
+  e = y[31:0]
+  do i = 0, 3
+    next = rol(r[31:0], 5) + sha1_function(kind, r[63:32], r[95:64], r[127:96]) + e + wk[32 * i + 31:32 * i]
+    e = r[127:96]
+    r = cat(r[95:64], rol(r[63:32], 30), r[31:0], next)
+  end do
+end function
+
+instruction SHA1C
+  dst(0) = neon3_sha1(src(0), src(1), src(2), 0)
+end instruction
+
+instruction SHA1P
+  dst(0) = neon3_sha1(src(0), src(1), src(2), 1)
+end instruction
+
+instruction SHA1M
+  dst(0) = neon3_sha1(src(0), src(1), src(2), 2)
+end instruction
+
+instruction SHA1SU0
+  dst(0) = src(0) ^ cat(src(1)[63:0], src(0)[127:64]) ^ src(2)
+end instruction
+
+function neon3_sha256(x, y, wk) result(r)
+  bits(128), intent(in) :: x, y, wk
+  bits(32) :: state(8)
+  bits(256) :: r
+  integer :: i
+  state = split(cat(y, x), 32)
+  do i = 0, 3
+    state = sha2_round(state, wk[32 * i + 31:32 * i])
+  end do
+  r = flat(state)
+end function
+
+instruction SHA256H
+  dst(0) = neon3_sha256(src(0), src(1), src(2))[127:0]
+end instruction
+
+instruction SHA256H2
+  dst(0) = neon3_sha256(src(1), src(0), src(2))[255:128]
+end instruction
+
+instruction SHA256SU1
+  bits(32) :: r(4)
+  integer :: i
+  r = split(src(0), 32) + split(cat(src(2)[31:0], src(1)[127:32]), 32)
+  do i = 0, 1
+    r(i) = r(i) + sha256_sigma1(src(2)[32 * i + 95:32 * i + 64])
+    r(i + 2) = r(i + 2) + sha256_sigma1(r(i))
+  end do
+  dst(0) = flat(r)
+end instruction

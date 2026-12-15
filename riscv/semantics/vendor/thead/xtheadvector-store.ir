@@ -1,0 +1,37 @@
+subroutine thv_store_memory(base, step, indexed, size, sew, m)
+  use processor, only: vlen
+  bits(*), intent(in) :: base, step, m
+  bits(1), intent(in) :: indexed
+  integer, intent(in) :: size, sew
+  bits(width(base)) :: address, part
+  integer :: i, j, fields, position, number
+  fields = thv_fields()
+  do i = 0, lanes(m) - 1
+    if (thv_active(i, m) == 1) then
+      address = thv_address(base, step, indexed, i)
+      position = (i * sew) % vlen
+      th.vstart = bits(i, width(th.vstart))
+      commit
+      do j = 0, fields - 1
+        part = address + bits(j * (size >> 3), width(base))
+        number = thv_field_register(i, j, sew)
+        mem(part, size >> 3) = v(number)[position + size - 1:position]
+      end do
+      commit
+    end if
+  end do
+  call thv_done()
+end subroutine
+
+instruction TH.VSB.V, TH.VSH.V, TH.VSW.V, TH.VSE.V
+  call thv_store_memory(mem0%address, thv_stride(width(mem0), width(mem0%address)), 0, width(mem0), width(reg0),
+    operand.implicit)
+end instruction
+
+instruction TH.VSSB.V, TH.VSSH.V, TH.VSSW.V, TH.VSSE.V
+  call thv_store_memory(mem0%address, reg1, 0, width(mem0), width(reg0), operand.implicit)
+end instruction
+
+instruction TH.VSXB.V, TH.VSXH.V, TH.VSXW.V, TH.VSXE.V, TH.VSUXB.V, TH.VSUXH.V, TH.VSUXW.V, TH.VSUXE.V
+  call thv_store_memory(mem0%base, reg1, 1, width(mem0), width(reg0), operand.implicit)
+end instruction

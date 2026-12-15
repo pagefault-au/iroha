@@ -1,0 +1,32 @@
+function thead_step(base, step, scale) result(next)
+  bits(*), intent(in) :: base, step, scale
+  bits(width(base)) :: next
+  next = base + (sext(step, width(base)) << scale)
+end function
+
+instruction TH.LBIA, TH.LBIB, TH.LHIA, TH.LHIB, TH.LWIA, TH.LWIB, TH.LDIA, TH.LDIB
+  dst(0) = sext(src(0), width(dst(0)))
+  dst(1) = thead_step(src(3), src(1), src(2))
+end instruction
+
+instruction TH.LBUIA, TH.LBUIB, TH.LHUIA, TH.LHUIB, TH.LWUIA, TH.LWUIB
+  dst(0) = zext(src(0), width(dst(0)))
+  dst(1) = thead_step(src(3), src(1), src(2))
+end instruction
+
+instruction TH.SBIA, TH.SBIB, TH.SHIA, TH.SHIB, TH.SWIA, TH.SWIB, TH.SDIA, TH.SDIB
+  dst(0) = src(0)
+  dst(1) = thead_step(src(3), src(1), src(2))
+end instruction
+
+instruction TH.LRB, TH.LRH, TH.LRW, TH.LRD, TH.LURB, TH.LURH, TH.LURW, TH.LURD
+  dst(0) = sext(src(2), width(dst(0)))
+end instruction
+
+instruction TH.LRBU, TH.LRHU, TH.LRWU, TH.LURBU, TH.LURHU, TH.LURWU
+  dst(0) = zext(src(2), width(dst(0)))
+end instruction
+
+instruction TH.SRB, TH.SRH, TH.SRW, TH.SRD, TH.SURB, TH.SURH, TH.SURW, TH.SURD
+  dst(0) = src(0)
+end instruction

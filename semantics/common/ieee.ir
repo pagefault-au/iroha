@@ -18,7 +18,8 @@ end function
 function ieee_infinity(f, n) result(v)
   integer, intent(in) :: f, n
   bits(n) :: v
-  v = bits((((1 << ieee_exponent_bits(f)) - 1) << ieee_stored_bits(f)) + (ieee_integer_bit(f) << (ieee_stored_bits(f) - 1)), n)
+  v = bits((((1 << ieee_exponent_bits(f)) - 1) << ieee_stored_bits(f))
+    + (ieee_integer_bit(f) << (ieee_stored_bits(f) - 1)), n)
 end function
 
 function ieee_quiet_bit(f, n) result(v)
@@ -36,7 +37,8 @@ end function
 function ieee_one(f, n) result(v)
   integer, intent(in) :: f, n
   bits(n) :: v
-  v = bits((((1 << (ieee_exponent_bits(f) - 1)) - 1) << ieee_stored_bits(f)) + (ieee_integer_bit(f) << (ieee_stored_bits(f) - 1)), n)
+  v = bits((((1 << (ieee_exponent_bits(f) - 1)) - 1) << ieee_stored_bits(f))
+    + (ieee_integer_bit(f) << (ieee_stored_bits(f) - 1)), n)
 end function
 
 function ieee_is_zero(f, x) result(r)
@@ -180,5 +182,6 @@ function ieee_exponent_of(f, x) result(v)
   bits(*), intent(in) :: x
   bits(width(x)) :: v(lanes(x)), m(lanes(x))
   m = ieee_magnitude(x)
-  v = merge(bits(0, width(x)) - (bits(ieee_bias(f) + ieee_stored_bits(f) - width(x), width(x)) + leadz(m)), (m >> ieee_stored_bits(f)) - bits(ieee_bias(f), width(x)), ieee_is_subnormal(f, x))
+  v = merge(bits(0, width(x)) - (bits(ieee_bias(f) + ieee_stored_bits(f) - width(x), width(x)) + leadz(m)),
+    (m >> ieee_stored_bits(f)) - bits(ieee_bias(f), width(x)), ieee_is_subnormal(f, x))
 end function

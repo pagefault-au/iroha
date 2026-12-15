@@ -1,0 +1,708 @@
+function sme_v_select(pred, a, b, nreg) result(r)
+  bits(*), intent(in) :: pred, a, b
+  integer, intent(in) :: nreg
+  bits(width(a)) :: r(lanes(a))
+  bits(width(a) * lanes(a) / 8) :: mask
+  integer :: i
+  mask = sme_v_counter(pred, width(mask), nreg)
+  do i = 0, lanes(a) - 1
+    r(i) = merge(a(i), b(i), mask[i * width(a) / 8])
+  end do
+end function
+
+instruction SEL_MZ_P_ZZ forms *_2
+  dst(0) = sme_v_select(src(0), src(1), src(2), 2)
+end instruction
+
+instruction SEL_MZ_P_ZZ forms *_4
+  dst(0) = sme_v_select(src(0), src(1), src(2), 4)
+end instruction
+
+instruction ADD_MZ_ZZV
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    dst(0)(i) = src(0)(i) + src(1)(i % lanes(src(1)))
+  end do
+end instruction
+
+function sme_v_minmax(a, b, signed, maximum) result(v)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: signed, maximum
+  bits(width(a)) :: v(lanes(a))
+  bits(width(a)) :: x, y
+  integer :: i
+  do i = 0, lanes(a) - 1
+    x = a(i)
+    y = b(i % lanes(b))
+    v(i) = merge(x, y, maximum ^ merge(x slt y, x ult y, signed))
+  end do
+end function
+
+instruction SMAX_MZ_ZZV, SMAX_MZ_ZZW
+  dst(0) = sme_v_minmax(src(0), src(1), 1, 1)
+end instruction
+
+instruction SMIN_MZ_ZZV, SMIN_MZ_ZZW
+  dst(0) = sme_v_minmax(src(0), src(1), 1, 0)
+end instruction
+
+instruction UMAX_MZ_ZZV, UMAX_MZ_ZZW
+  dst(0) = sme_v_minmax(src(0), src(1), 0, 1)
+end instruction
+
+instruction UMIN_MZ_ZZV, UMIN_MZ_ZZW
+  dst(0) = sme_v_minmax(src(0), src(1), 0, 0)
+end instruction
+
+instruction SCLAMP_MZ_ZZ
+  dst(0) = sme_v_minmax(sme_v_minmax(src(0), src(1), 1, 1), src(2), 1, 0)
+end instruction
+
+instruction UCLAMP_MZ_ZZ
+  dst(0) = sme_v_minmax(sme_v_minmax(src(0), src(1), 0, 1), src(2), 0, 0)
+end instruction
+
+instruction SQDMULH_MZ_ZZV, SQDMULH_MZ_ZZW
+  integer :: i, n
+  bits(2 * width(src(0))) :: product
+  n = width(src(0))
+  do i = 0, lanes(src(0)) - 1
+    product = sext(src(0)(i), 2 * n) * sext(src(1)(i % lanes(src(1))), 2 * n)
+    dst(0)(i) = trunc(clamp_signed(sar(product, n - 1), n), n)
+  end do
+end instruction
+
+function sme_v_rounded(x, shift, signed) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: shift
+  bits(1), intent(in) :: signed
+  bits(width(x) + 1) :: v
+  v = merge(sext(x, width(v)), zext(x, width(v)), signed)
+  if (shift > 0) v = sar(v, shift) + zext(x[shift - 1], width(v))
+end function
+
+function sme_v_rshl(a, b, signed) result(v)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: signed
+  bits(width(a)) :: v(lanes(a))
+  integer :: i, shift
+  do i = 0, lanes(a) - 1
+    shift = sint(b(i % lanes(b)))
+    if (shift >= width(a) | shift < -width(a)) then
+      v(i) = 0
+    else if (shift >= 0) then
+      v(i) = a(i) << shift
+    else
+      v(i) = trunc(sme_v_rounded(a(i), -shift, signed), width(a))
+    end if
+  end do
+end function
+
+instruction SRSHL_MZ_ZZV, SRSHL_MZ_ZZW
+  dst(0) = sme_v_rshl(src(0), src(1), 1)
+end instruction
+
+instruction URSHL_MZ_ZZV, URSHL_MZ_ZZW
+  dst(0) = sme_v_rshl(src(0), src(1), 0)
+end instruction
+
+function sme_v_interleaved(i, count, nreg) result(j)
+  integer, intent(in) :: i, count, nreg
+  integer :: j, elements
+  elements = count / nreg
+  j = (i % elements) * nreg + i / elements
+end function
+
+function sme_v_permute(a, nreg, zip) result(v)
+  bits(*), intent(in) :: a
+  integer, intent(in) :: nreg
+  bits(1), intent(in) :: zip
+  bits(width(a)) :: v(lanes(a))
+  integer :: i, j
+  if (lanes(a) < nreg * nreg) fault (unknown_reason)
+  do i = 0, lanes(a) - 1
+    j = sme_v_interleaved(i, lanes(a), nreg)
+    if (zip) then
+      v(j) = a(i)
+    else
+      v(i) = a(j)
+    end if
+  end do
+end function
+
+instruction ZIP_MZ_ZZ
+  dst(0) = sme_v_permute(split(cat(flat(src(1)), flat(src(0))), width(dst(0))), 2, 1)
+end instruction
+
+instruction UZP_MZ_ZZ
+  dst(0) = sme_v_permute(split(cat(flat(src(1)), flat(src(0))), width(dst(0))), 2, 0)
+end instruction
+
+instruction ZIP_MZ_Z
+  dst(0) = sme_v_permute(src(0), 4, 1)
+end instruction
+
+instruction UZP_MZ_Z
+  dst(0) = sme_v_permute(src(0), 4, 0)
+end instruction
+
+instruction SUNPK_MZ_Z
+  dst(0) = sext(src(0), width(dst(0)))
+end instruction
+
+instruction UUNPK_MZ_Z
+  dst(0) = zext(src(0), width(dst(0)))
+end instruction
+
+subroutine sme_v_narrow(a, shift, signed_in, signed_out, interleave, d)
+  bits(*), intent(in) :: a
+  integer, intent(in) :: shift
+  bits(1), intent(in) :: signed_in, signed_out, interleave
+  bits(*), intent(out) :: d
+  bits(width(a) + 1) :: x
+  integer :: i, j
+  do i = 0, lanes(a) - 1
+    j = i
+    if (interleave) j = sme_v_interleaved(i, lanes(a), 4)
+    x = sme_v_rounded(a(i), shift, signed_in)
+    if (signed_out) then
+      d(j) = trunc(clamp_signed(x, width(d)), width(d))
+    else
+      d(j) = trunc(clamp_unsigned(x, width(d)), width(d))
+    end if
+  end do
+end subroutine
+
+instruction SQRSHR_Z_MZ2, SQRSHR_Z_MZ4
+  call sme_v_narrow(src(0), uint(src(1)), 1, 1, 0, dst(0))
+end instruction
+
+instruction SQRSHRU_Z_MZ2, SQRSHRU_Z_MZ4
+  call sme_v_narrow(src(0), uint(src(1)), 1, 0, 0, dst(0))
+end instruction
+
+instruction UQRSHR_Z_MZ2, UQRSHR_Z_MZ4
+  call sme_v_narrow(src(0), uint(src(1)), 0, 0, 0, dst(0))
+end instruction
+
+instruction SQRSHRN_Z_MZ4
+  call sme_v_narrow(src(0), uint(src(1)), 1, 1, 1, dst(0))
+end instruction
+
+instruction SQRSHRUN_Z_MZ4
+  call sme_v_narrow(src(0), uint(src(1)), 1, 0, 1, dst(0))
+end instruction
+
+instruction UQRSHRN_Z_MZ4
+  call sme_v_narrow(src(0), uint(src(1)), 0, 0, 1, dst(0))
+end instruction
+
+instruction SQCVT_Z_MZ2, SQCVT_Z_MZ4
+  call sme_v_narrow(src(0), 0, 1, 1, 0, dst(0))
+end instruction
+
+instruction SQCVTU_Z_MZ2, SQCVTU_Z_MZ4
+  call sme_v_narrow(src(0), 0, 1, 0, 0, dst(0))
+end instruction
+
+instruction UQCVT_Z_MZ2, UQCVT_Z_MZ4
+  call sme_v_narrow(src(0), 0, 0, 0, 0, dst(0))
+end instruction
+
+instruction SQCVTN_Z_MZ4
+  call sme_v_narrow(src(0), 0, 1, 1, 1, dst(0))
+end instruction
+
+instruction SQCVTUN_Z_MZ4
+  call sme_v_narrow(src(0), 0, 1, 0, 1, dst(0))
+end instruction
+
+instruction UQCVTN_Z_MZ4
+  call sme_v_narrow(src(0), 0, 0, 0, 1, dst(0))
+end instruction
+
+function sme_v_fbound(a, b, maximum, numeric, bf) result(v)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: maximum, numeric, bf
+  bits(width(a)) :: v
+  if (bf) then
+    v = arm_fminmax(cat(a, bits(0, 16)), cat(b, bits(0, 16)), maximum, numeric)[31:16]
+  else
+    v = arm_fminmax(a, b, maximum, numeric)
+  end if
+end function
+
+function sme_v_fminmax(a, b, maximum, numeric, bf) result(v)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: maximum, numeric, bf
+  bits(width(a)) :: v(lanes(a))
+  integer :: i
+  do i = 0, lanes(a) - 1
+    v(i) = sme_v_fbound(a(i), b(i % lanes(b)), maximum, numeric, bf)
+  end do
+end function
+
+instruction FMAX_MZ_ZZV, FMAX_MZ_ZZW
+  dst(0) = sme_v_fminmax(src(0), src(1), 1, 0, 0)
+end instruction
+
+instruction FMIN_MZ_ZZV, FMIN_MZ_ZZW
+  dst(0) = sme_v_fminmax(src(0), src(1), 0, 0, 0)
+end instruction
+
+instruction FMAXNM_MZ_ZZV, FMAXNM_MZ_ZZW
+  dst(0) = sme_v_fminmax(src(0), src(1), 1, 1, 0)
+end instruction
+
+instruction FMINNM_MZ_ZZV, FMINNM_MZ_ZZW
+  dst(0) = sme_v_fminmax(src(0), src(1), 0, 1, 0)
+end instruction
+
+instruction BFMAX_MZ_ZZV, BFMAX_MZ_ZZW
+  dst(0) = sme_v_fminmax(src(0), src(1), 1, 0, 1)
+end instruction
+
+instruction BFMIN_MZ_ZZV, BFMIN_MZ_ZZW
+  dst(0) = sme_v_fminmax(src(0), src(1), 0, 0, 1)
+end instruction
+
+instruction BFMAXNM_MZ_ZZV, BFMAXNM_MZ_ZZW
+  dst(0) = sme_v_fminmax(src(0), src(1), 1, 1, 1)
+end instruction
+
+instruction BFMINNM_MZ_ZZV, BFMINNM_MZ_ZZW
+  dst(0) = sme_v_fminmax(src(0), src(1), 0, 1, 1)
+end instruction
+
+function sme_v_fclamp(a, low, high, bf) result(v)
+  bits(*), intent(in) :: a, low, high
+  bits(1), intent(in) :: bf
+  bits(width(a)) :: v(lanes(a)), x
+  integer :: i, j
+  do i = 0, lanes(a) - 1
+    j = i % lanes(low)
+    x = sme_v_fbound(low(j), a(i), 1, 1, bf)
+    v(i) = sme_v_fbound(x, high(j), 0, 1, bf)
+  end do
+end function
+
+instruction FCLAMP_MZ_ZZ
+  dst(0) = sme_v_fclamp(src(0), src(1), src(2), 0)
+end instruction
+
+instruction BFCLAMP_MZ_ZZ
+  dst(0) = sme_v_fclamp(src(0), src(1), src(2), 1)
+end instruction
+
+function sme_v_fabs_bound(a, b, maximum) result(v)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: maximum
+  bits(width(a)) :: v(lanes(a)), x, y
+  integer :: i, f
+  f = arm_fmt(width(a))
+  do i = 0, lanes(a) - 1
+    x = a(i)
+    y = b(i)
+    if (ieee_is_nan(f, x) | ieee_is_nan(f, y)) then
+      if (ieee_is_signalling(f, x) | ieee_is_signalling(f, y)) call arm_fp_signal(1)
+      if (arm_fp_control()[25]) then
+        v(i) = ieee_quiet_nan(f, width(a))
+      else if (ieee_is_signalling(f, x) | (ieee_is_nan(f, x) & ~ieee_is_signalling(f, y))) then
+        v(i) = ieee_quieted(f, x)
+      else
+        v(i) = ieee_quieted(f, y)
+      end if
+    else
+      x = ieee_magnitude(x)
+      y = ieee_magnitude(y)
+      v(i) = merge(x, y, maximum ^ (x ult y))
+    end if
+  end do
+end function
+
+instruction FAMAX_MZ_ZZW
+  dst(0) = sme_v_fabs_bound(src(0), src(1), 1)
+end instruction
+
+instruction FAMIN_MZ_ZZW
+  dst(0) = sme_v_fabs_bound(src(0), src(1), 0)
+end instruction
+
+function sme_v_fscale(a, b, f) result(v)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: f
+  bits(width(a)) :: v(lanes(a)), x, y
+  bits(8) :: exc
+  integer :: i, exponent, scale, limit
+  limit = (1 << ieee_exponent_bits(f)) - 1 + ieee_digits(f)
+  do i = 0, lanes(a) - 1
+    x = arm_fp_input(f, a(i))
+    exponent = uint(ieee_magnitude(x) >> ieee_stored(f))
+    scale = sint(b(i % lanes(b)))
+    if (scale > limit - exponent) scale = limit - exponent
+    if (scale < -ieee_digits(f) - exponent) scale = -ieee_digits(f) - exponent
+    call fp_scale(f, x, scale, arm_round(), y, exc)
+    if (ieee_is_nan(f, x)) y = ieee_quieted(f, x)
+    v(i) = arm_fp_result(f, y, exc)
+  end do
+end function
+
+instruction FSCALE_MZ_ZZV, FSCALE_MZ_ZZW
+  dst(0) = sme_v_fscale(src(0), src(1), arm_fmt(width(src(0))))
+end instruction
+
+instruction BFSCALE_MZ_ZZV, BFSCALE_MZ_ZZW
+  dst(0) = sme_v_fscale(src(0), src(1), bfloat16)
+end instruction
+
+instruction FMUL_MZ_ZZV, FMUL_MZ_ZZW
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    dst(0)(i) = arm_fmul(src(0)(i), src(1)(i % lanes(src(1))))
+  end do
+end instruction
+
+instruction BFMUL_MZ_ZZV, BFMUL_MZ_ZZW
+  bits(16) :: x, y, r
+  bits(8) :: exc
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    x = arm_fp_input(bfloat16, src(0)(i))
+    y = arm_fp_input(bfloat16, src(1)(i % lanes(src(1))))
+    call fp_mul(bfloat16, x, y, arm_round(), r, exc)
+    if (exc[fp_invalid] & ~ieee_is_nan(bfloat16, x) & ~ieee_is_nan(bfloat16, y)) then
+      r = ieee_quiet_nan(bfloat16, 16)
+      if (arm_fp_control()[1]) r = ieee_negated(r)
+    end if
+    dst(0)(i) = arm_fp_result(bfloat16, arm_nan_pair(bfloat16, x, y, r), exc)
+  end do
+end instruction
+
+function sme_v_rint(a, mode) result(v)
+  bits(*), intent(in) :: a
+  integer, intent(in) :: mode
+  bits(32) :: v(lanes(a)), x, r
+  bits(8) :: exc
+  integer :: i
+  do i = 0, lanes(a) - 1
+    x = arm_fp_input(binary32, a(i))
+    call fp_rint(binary32, x, mode, r, exc)
+    exc[fp_inexact] = 0
+    if (ieee_is_nan(binary32, x)) r = ieee_quieted(binary32, x)
+    v(i) = arm_fp_result(binary32, r, exc)
+  end do
+end function
+
+instruction FRINTN_MZ_Z
+  dst(0) = sme_v_rint(src(0), ieee_nearest)
+end instruction
+
+instruction FRINTP_MZ_Z
+  dst(0) = sme_v_rint(src(0), ieee_up)
+end instruction
+
+instruction FRINTM_MZ_Z
+  dst(0) = sme_v_rint(src(0), ieee_down)
+end instruction
+
+instruction FRINTA_MZ_Z
+  dst(0) = sme_v_rint(src(0), ieee_away)
+end instruction
+
+function sme_v_to_int(a, signed) result(v)
+  bits(*), intent(in) :: a
+  bits(1), intent(in) :: signed
+  bits(32) :: v(lanes(a)), x, r
+  bits(8) :: exc
+  integer :: i
+  do i = 0, lanes(a) - 1
+    x = arm_fp_input(binary32, a(i))
+    call fp_to_int(binary32, x, 32, signed, ieee_to_zero, r, exc)
+    if (exc[fp_invalid]) then
+      if (ieee_is_nan(binary32, x)) then
+        r = 0
+      else if (signed) then
+        r = merge(0x80000000, 0x7fffffff, x[31])
+      else
+        r = merge(0, 0xffffffff, x[31])
+      end if
+      exc[fp_inexact] = 0
+    end if
+    call arm_fp_flags(exc)
+    v(i) = r
+  end do
+end function
+
+instruction FCVTZS_MZ_Z
+  dst(0) = sme_v_to_int(src(0), 1)
+end instruction
+
+instruction FCVTZU_MZ_Z
+  dst(0) = sme_v_to_int(src(0), 0)
+end instruction
+
+function sme_v_from_int(a, signed) result(v)
+  bits(*), intent(in) :: a
+  bits(1), intent(in) :: signed
+  bits(32) :: v(lanes(a)), r
+  bits(8) :: exc
+  integer :: i
+  do i = 0, lanes(a) - 1
+    call fp_from_int(binary32, a(i), signed, arm_round(), r, exc)
+    v(i) = arm_fp_result(binary32, r, exc)
+  end do
+end function
+
+instruction SCVTF_MZ_Z
+  dst(0) = sme_v_from_int(src(0), 1)
+end instruction
+
+instruction UCVTF_MZ_Z
+  dst(0) = sme_v_from_int(src(0), 0)
+end instruction
+
+function sme_v_cvt16(a, f, interleave) result(v)
+  bits(*), intent(in) :: a
+  integer, intent(in) :: f
+  bits(1), intent(in) :: interleave
+  bits(16) :: v(lanes(a)), r
+  bits(32) :: x
+  bits(8) :: unused
+  integer :: i, j
+  do i = 0, lanes(a) - 1
+    j = i
+    if (interleave) j = sme_v_interleaved(i, lanes(a), 2)
+    x = a(i)
+    if (f == bfloat16 & arm_fp_control()[1]) then
+      if (ieee_is_subnormal(binary32, x)) x = ieee_signed_zero(x)
+      call fp_convert(binary32, bfloat16, x, ieee_nearest, r, unused)
+      if (ieee_is_nan(binary32, x)) then
+        r = ieee_quieted(bfloat16, x[31:16])
+        if (arm_fp_control()[25]) r = 0xffc0
+      end if
+      v(j) = r
+    else
+      v(j) = arm_fcvt(x, binary32, f, arm_round())
+    end if
+  end do
+end function
+
+instruction FCVT_Z_MZ2
+  dst(0) = sme_v_cvt16(src(0), binary16, 0)
+end instruction
+
+instruction FCVTN_Z_MZ2
+  dst(0) = sme_v_cvt16(src(0), binary16, 1)
+end instruction
+
+instruction BFCVT_Z_MZ2
+  dst(0) = sme_v_cvt16(src(0), bfloat16, 0)
+end instruction
+
+instruction BFCVTN_Z_MZ2
+  dst(0) = sme_v_cvt16(src(0), bfloat16, 1)
+end instruction
+
+instruction FCVT_MZ2_Z
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    dst(0)(i) = arm_fcvt(src(0)(i), binary16, binary32, arm_round())
+  end do
+end instruction
+
+instruction FCVTL_MZ2_Z
+  integer :: i, j
+  do i = 0, lanes(src(0)) - 1
+    j = sme_v_interleaved(i, lanes(src(0)), 2)
+    dst(0)(i) = arm_fcvt(src(0)(j), binary16, binary32, arm_round())
+  end do
+end instruction
+
+function sme_v_rne(mantissa, shift) result(v)
+  integer, intent(in) :: mantissa, shift
+  integer :: v
+  v = mantissa >> shift
+  v = (mantissa + (1 << (shift - 1)) - 1 + v % 2) >> shift
+end function
+
+function sme_v_to_f8(x, f, scale) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: f, scale
+  bits(8) :: v, exc
+  bits(1) :: e4, sign
+  bits(7) :: overflow
+  bits(width(x)) :: exp, frac
+  integer :: digits, exponent, mantissa, shift, rounded, magnitude, limit
+  e4 = FPMR.F8D == 1
+  sign = x[width(x) - 1]
+  limit = merge(0x7e, 0x7b, e4)
+  overflow = bits(limit + uint(~FPMR.OSC), 7)
+  exc = 0
+  if (FPMR.F8D ugt 1) then
+    v = 0xff
+    exc[fp_invalid] = 1
+  else if (ieee_is_nan(f, x)) then
+    v = cat(arm_fp_control()[1], merge(bits(0x7f, 7), bits(0x7e, 7), e4))
+    exc[fp_invalid] = ieee_is_signalling(f, x)
+  else if (ieee_is_infinite(f, x)) then
+    v = cat(sign, overflow)
+  else if (ieee_is_zero(f, x)) then
+    v = cat(sign, bits(0, 7))
+  else
+    call ieee_normalized(f, x, exp, frac)
+    digits = merge(3, 2, e4)
+    exponent = sint(exp) - ieee_bias(f) + scale + merge(7, 15, e4)
+    mantissa = (1 << ieee_stored(f)) + uint(frac)
+    shift = ieee_stored(f) - digits
+    if (exponent < 1) then
+      exc[fp_tiny_before] = 1
+      exc[fp_tiny_after] = (exponent < 0) | (sme_v_rne(mantissa, shift) < (2 << digits))
+      shift = shift + 1 - exponent
+      if (shift > ieee_digits(f)) shift = ieee_digits(f) + 1
+      exponent = 1
+    end if
+    rounded = sme_v_rne(mantissa, shift)
+    exc[fp_inexact] = (rounded << shift) != mantissa
+    magnitude = ((exponent - 1) << digits) + rounded
+    if (magnitude > limit) then
+      exc[fp_overflow] = 1
+      exc[fp_inexact] = 1
+      v = cat(sign, overflow)
+    else
+      v = cat(sign, bits(magnitude, 7))
+    end if
+  end if
+  call arm_fp_flags(exc)
+end function
+
+function sme_v_pack8(a, f, interleave) result(v)
+  bits(*), intent(in) :: a
+  integer, intent(in) :: f
+  bits(1), intent(in) :: interleave
+  bits(8) :: v(lanes(a))
+  integer :: i, j, scale
+  scale = sint(FPMR.NSCALE)
+  if (f == binary16) scale = sint(FPMR.NSCALE[4:0])
+  do i = 0, lanes(a) - 1
+    j = i
+    if (interleave) j = sme_v_interleaved(i, lanes(a), 4)
+    v(j) = sme_v_to_f8(a(i), f, scale)
+  end do
+end function
+
+instruction FCVT_Z8_MZ2
+  dst(0) = sme_v_pack8(src(0), binary16, 0)
+end instruction
+
+instruction BFCVT_Z8_MZ2
+  dst(0) = sme_v_pack8(src(0), bfloat16, 0)
+end instruction
+
+instruction FCVT_Z8_MZ4
+  dst(0) = sme_v_pack8(src(0), binary32, 0)
+end instruction
+
+instruction FCVTN_Z8_MZ4
+  dst(0) = sme_v_pack8(src(0), binary32, 1)
+end instruction
+
+function sme_v_from_f8(x, encoding, scale, bf) result(v)
+  bits(8), intent(in) :: x
+  bits(3), intent(in) :: encoding
+  integer, intent(in) :: scale
+  bits(1), intent(in) :: bf
+  bits(16) :: v
+  bits(32) :: wide
+  bits(8) :: exc
+  if ((encoding ugt 1) | (encoding == 1 & x[6:0] == 0x7f) | (encoding == 0 & x[6:0] ugt 0x7c)) then
+    if (encoding != 0 | x[1] == 0) call arm_fp_signal(1)
+    v = ieee_quiet_nan(merge(bfloat16, binary16, bf), 16)
+    v[15] = arm_fp_control()[1]
+  else if (bf) then
+    call fp_scale(binary32, arm_f8_widen(x, encoding, 32), -scale, ieee_nearest, wide, exc)
+    v = wide[31:16]
+  else
+    call fp_scale(binary16, arm_f8_widen(x, encoding, 16), -scale, ieee_nearest, v, exc)
+    call arm_fp_flags(exc)
+  end if
+end function
+
+function sme_v_unpack8(a, second, bf, deinterleave) result(v)
+  bits(*), intent(in) :: a
+  bits(1), intent(in) :: second, bf, deinterleave
+  bits(16) :: v(lanes(a))
+  bits(3) :: encoding
+  integer :: i, j, scale
+  encoding = merge(FPMR.F8S2, FPMR.F8S1, second)
+  scale = uint(merge(FPMR.LSCALE2[5:0], FPMR.LSCALE[5:0], second))
+  if (~bf) scale = scale % 16
+  do i = 0, lanes(a) - 1
+    j = i
+    if (deinterleave) j = sme_v_interleaved(i, lanes(a), 2)
+    v(i) = sme_v_from_f8(a(j), encoding, scale, bf)
+  end do
+end function
+
+instruction F1CVT_MZ2_Z8 forms f1cvt_mz2_z8_
+  dst(0) = sme_v_unpack8(src(0), 0, 0, 0)
+end instruction
+
+instruction F1CVT_MZ2_Z8 forms f2cvt_mz2_z8_
+  dst(0) = sme_v_unpack8(src(0), 1, 0, 0)
+end instruction
+
+instruction BF1CVT_MZ2_Z8 forms bf1cvt_mz2_z8_
+  dst(0) = sme_v_unpack8(src(0), 0, 1, 0)
+end instruction
+
+instruction BF1CVT_MZ2_Z8 forms bf2cvt_mz2_z8_
+  dst(0) = sme_v_unpack8(src(0), 1, 1, 0)
+end instruction
+
+instruction F1CVTL_MZ2_Z8 forms f1cvtl_mz2_z8_
+  dst(0) = sme_v_unpack8(src(0), 0, 0, 1)
+end instruction
+
+instruction F1CVTL_MZ2_Z8 forms f2cvtl_mz2_z8_
+  dst(0) = sme_v_unpack8(src(0), 1, 0, 1)
+end instruction
+
+instruction BF1CVTL_MZ2_Z8 forms bf1cvtl_mz2_z8_
+  dst(0) = sme_v_unpack8(src(0), 0, 1, 1)
+end instruction
+
+instruction BF1CVTL_MZ2_Z8 forms bf2cvtl_mz2_z8_
+  dst(0) = sme_v_unpack8(src(0), 1, 1, 1)
+end instruction
+
+function sme_v_lut6(table, packed, high) result(v)
+  bits(*), intent(in) :: table, packed
+  bits(1), intent(in) :: high
+  bits(16) :: v(2 * lanes(table))
+  bits(16 * lanes(table)) :: indices
+  integer :: i, pos, index, vl, half
+  vl = 8 * lanes(table)
+  if (vl < 512) fault (unknown_reason)
+  half = width(packed) / 2
+  indices = cat(packed[half + vl - 1:half], packed[vl - 1:0])
+  do i = 0, lanes(v) - 1
+    pos = uint(high) * (vl / 2) + 6 * i
+    index = uint(indices[pos + 5:pos])
+    v(i) = table((index / 32) * (vl / 16) + index % 32)
+  end do
+end function
+
+instruction LUTI6_MZ4_ZMZ2 forms *_1
+  dst(0) = sme_v_lut6(src(0), flat(src(1)), src(2))
+end instruction
+
+instruction LUTI6_MZ4_ZMZ2 forms *_4
+  bits(16) :: values(4 * lanes(dst(0)))
+  integer :: r, i
+  values = sme_v_lut6(src(0), flat(src(1)), src(2))
+  do r = 0, 3
+    do i = 0, lanes(dst(0)) - 1
+      dst(r)(i) = values(r * lanes(dst(0)) + i)
+    end do
+  end do
+end instruction

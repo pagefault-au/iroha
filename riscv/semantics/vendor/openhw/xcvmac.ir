@@ -1,0 +1,85 @@
+function cv_half_mac(a, b, acc, count, signed, rounded) result(r)
+  bits(16), intent(in) :: a, b
+  bits(32), intent(in) :: acc
+  bits(5), intent(in) :: count
+  bits(1), intent(in) :: signed, rounded
+  bits(32) :: product, r
+  if (signed) then
+    product = sext(a, 32) * sext(b, 32)
+  else
+    product = zext(a, 32) * zext(b, 32)
+  end if
+  r = cv_normalize(product + acc, count, signed, rounded)
+end function
+
+instruction CV.MULUN
+  dst(0) = cv_half_mac(src(0)[15:0], src(1)[15:0], 0, src(2), 0, 0)
+end instruction
+
+instruction CV.MULHHUN
+  dst(0) = cv_half_mac(src(0)[31:16], src(1)[31:16], 0, src(2), 0, 0)
+end instruction
+
+instruction CV.MULSN
+  dst(0) = cv_half_mac(src(0)[15:0], src(1)[15:0], 0, src(2), 1, 0)
+end instruction
+
+instruction CV.MULHHSN
+  dst(0) = cv_half_mac(src(0)[31:16], src(1)[31:16], 0, src(2), 1, 0)
+end instruction
+
+instruction CV.MULURN
+  dst(0) = cv_half_mac(src(0)[15:0], src(1)[15:0], 0, src(2), 0, 1)
+end instruction
+
+instruction CV.MULHHURN
+  dst(0) = cv_half_mac(src(0)[31:16], src(1)[31:16], 0, src(2), 0, 1)
+end instruction
+
+instruction CV.MULSRN
+  dst(0) = cv_half_mac(src(0)[15:0], src(1)[15:0], 0, src(2), 1, 1)
+end instruction
+
+instruction CV.MULHHSRN
+  dst(0) = cv_half_mac(src(0)[31:16], src(1)[31:16], 0, src(2), 1, 1)
+end instruction
+
+instruction CV.MACUN
+  dst(0) = cv_half_mac(src(1)[15:0], src(2)[15:0], src(0)[31:0], src(3), 0, 0)
+end instruction
+
+instruction CV.MACHHUN
+  dst(0) = cv_half_mac(src(1)[31:16], src(2)[31:16], src(0)[31:0], src(3), 0, 0)
+end instruction
+
+instruction CV.MACSN
+  dst(0) = cv_half_mac(src(1)[15:0], src(2)[15:0], src(0)[31:0], src(3), 1, 0)
+end instruction
+
+instruction CV.MACHHSN
+  dst(0) = cv_half_mac(src(1)[31:16], src(2)[31:16], src(0)[31:0], src(3), 1, 0)
+end instruction
+
+instruction CV.MACURN
+  dst(0) = cv_half_mac(src(1)[15:0], src(2)[15:0], src(0)[31:0], src(3), 0, 1)
+end instruction
+
+instruction CV.MACHHURN
+  dst(0) = cv_half_mac(src(1)[31:16], src(2)[31:16], src(0)[31:0], src(3), 0, 1)
+end instruction
+
+instruction CV.MACSRN
+  dst(0) = cv_half_mac(src(1)[15:0], src(2)[15:0], src(0)[31:0], src(3), 1, 1)
+end instruction
+
+instruction CV.MACHHSRN
+  dst(0) = cv_half_mac(src(1)[31:16], src(2)[31:16], src(0)[31:0], src(3), 1, 1)
+end instruction
+
+instruction CV.MAC
+  dst(0) = src(0) + zext(src(1)[31:0] * src(2)[31:0], width(dst(0)))
+end instruction
+
+instruction CV.MSU
+  dst(0) = src(0) - zext(src(1)[31:0] * src(2)[31:0], width(dst(0)))
+end instruction

@@ -1,0 +1,678 @@
+integer, parameter :: sve_mul_unindexed = -1
+
+function sve_mul_index(lane, group_bits, index) result(selected)
+  integer, intent(in) :: lane, group_bits, index
+  integer :: selected
+  selected = lane
+  if (index != sve_mul_unindexed) selected = lane - lane % (128 / group_bits) + index
+end function
+
+function sve_mul_extend(x, n, signed) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: signed
+  bits(n) :: y
+  if (signed) then
+    y = sext(x, n)
+  else
+    y = zext(x, n)
+  end if
+end function
+
+function sve_mul_dot(acc, a, b, index, signed_a, signed_b) result(r)
+  bits(*), intent(in) :: acc, a, b
+  integer, intent(in) :: index
+  bits(1), intent(in) :: signed_a, signed_b
+  bits(width(acc)) :: r(lanes(acc)), sum, x, y
+  integer :: group, i, j, k
+  group = width(acc) / width(a)
+  do i = 0, lanes(acc) - 1
+    j = group * sve_mul_index(i, width(acc), index)
+    sum = acc(i)
+    do k = 0, group - 1
+      x = sve_mul_extend(a(group * i + k), width(acc), signed_a)
+      y = sve_mul_extend(b(j + k), width(acc), signed_b)
+      sum = sum + x * y
+    end do
+    r(i) = sum
+  end do
+end function
+
+instruction SDOT_Z_ZZZ, SDOT_Z32_ZZZ
+  dst(0) = sve_mul_dot(src(0), src(1), src(2), sve_mul_unindexed, 1, 1)
+end instruction
+
+instruction UDOT_Z_ZZZ, UDOT_Z32_ZZZ
+  dst(0) = sve_mul_dot(src(0), src(1), src(2), sve_mul_unindexed, 0, 0)
+end instruction
+
+instruction USDOT_Z_ZZZ
+  dst(0) = sve_mul_dot(src(0), src(1), src(2), sve_mul_unindexed, 0, 1)
+end instruction
+
+instruction SDOT_Z_ZZZI, SDOT_Z32_ZZZI
+  dst(0) = sve_mul_dot(src(0), src(1), src(2), uint(src(3)), 1, 1)
+end instruction
+
+instruction UDOT_Z_ZZZI, UDOT_Z32_ZZZI
+  dst(0) = sve_mul_dot(src(0), src(1), src(2), uint(src(3)), 0, 0)
+end instruction
+
+instruction USDOT_Z_ZZZI
+  dst(0) = sve_mul_dot(src(0), src(1), src(2), uint(src(3)), 0, 1)
+end instruction
+
+instruction SUDOT_Z_ZZZI
+  dst(0) = sve_mul_dot(src(0), src(1), src(2), uint(src(3)), 1, 0)
+end instruction
+
+function sve_mul_cdot(acc, a, b, index, rotation) result(r)
+  bits(*), intent(in) :: acc, a, b
+  integer, intent(in) :: index, rotation
+  bits(width(acc)) :: r(lanes(acc)), sum, real_product, imag_product
+  bits(1) :: subtract
+  integer :: i, j, k, swap
+  swap = (rotation / 90) % 2
+  subtract = (rotation == 0) | (rotation == 270)
+  do i = 0, lanes(acc) - 1
+    j = 4 * sve_mul_index(i, width(acc), index)
+    sum = acc(i)
+    do k = 0, 1
+      real_product = sext(a(4 * i + 2 * k), width(acc)) * sext(b(j + 2 * k + swap), width(acc))
+      imag_product = sext(a(4 * i + 2 * k + 1), width(acc)) * sext(b(j + 2 * k + 1 - swap), width(acc))
+      sum = sum + real_product + merge(-imag_product, imag_product, subtract)
+    end do
+    r(i) = sum
+  end do
+end function
+
+instruction CDOT_Z_ZZZ
+  dst(0) = sve_mul_cdot(src(0), src(1), src(2), sve_mul_unindexed, uint(src(3)))
+end instruction
+
+instruction CDOT_Z_ZZZI
+  dst(0) = sve_mul_cdot(src(0), src(1), src(2), uint(src(3)), uint(src(4)))
+end instruction
+
+function sve_mul_indexed(a, b, index) result(r)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: index
+  bits(width(a)) :: r(lanes(a))
+  integer :: i
+  do i = 0, lanes(a) - 1
+    r(i) = a(i) * b(sve_mul_index(i, width(b), index))
+  end do
+end function
+
+instruction MUL_Z_ZZI
+  dst(0) = sve_mul_indexed(src(0), src(1), uint(src(2)))
+end instruction
+
+instruction MLA_Z_ZZZI
+  dst(0) = src(0) + sve_mul_indexed(src(1), src(2), uint(src(3)))
+end instruction
+
+instruction MLS_Z_ZZZI
+  dst(0) = src(0) - sve_mul_indexed(src(1), src(2), uint(src(3)))
+end instruction
+
+function sve_mul_high(acc, a, b, subtract, round) result(r)
+  bits(*), intent(in) :: acc, a, b
+  bits(1), intent(in) :: subtract, round
+  bits(width(a)) :: r
+  bits(2 * width(a)) :: product, sum
+  integer :: shift
+  shift = width(a) - 1
+  product = sext(a, width(product)) * sext(b, width(product))
+  sum = (sext(acc, width(sum)) << shift) + merge(-product, product, subtract)
+  if (round) sum = sum + (bits(1, width(sum)) << (shift - 1))
+  r = trunc(clamp_signed(sar(sum, shift), width(a)), width(a))
+end function
+
+function sve_mul_qhigh(a, b, index, round) result(r)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: index
+  bits(1), intent(in) :: round
+  bits(width(a)) :: r(lanes(a))
+  integer :: i, j
+  do i = 0, lanes(a) - 1
+    j = sve_mul_index(i, width(b), index)
+    r(i) = sve_mul_high(bits(0, width(a)), a(i), b(j), 0, round)
+  end do
+end function
+
+instruction SQDMULH_Z_ZZI
+  dst(0) = sve_mul_qhigh(src(0), src(1), uint(src(2)), 0)
+end instruction
+
+instruction SQRDMULH_Z_ZZI
+  dst(0) = sve_mul_qhigh(src(0), src(1), uint(src(2)), 1)
+end instruction
+
+function sve_mul_rdmla(acc, a, b, index, subtract) result(r)
+  bits(*), intent(in) :: acc, a, b
+  integer, intent(in) :: index
+  bits(1), intent(in) :: subtract
+  bits(width(acc)) :: r(lanes(acc))
+  integer :: i, j
+  do i = 0, lanes(acc) - 1
+    j = sve_mul_index(i, width(b), index)
+    r(i) = sve_mul_high(acc(i), a(i), b(j), subtract, 1)
+  end do
+end function
+
+instruction SQRDMLAH_Z_ZZZ
+  dst(0) = sve_mul_rdmla(src(0), src(1), src(2), sve_mul_unindexed, 0)
+end instruction
+
+instruction SQRDMLSH_Z_ZZZ
+  dst(0) = sve_mul_rdmla(src(0), src(1), src(2), sve_mul_unindexed, 1)
+end instruction
+
+instruction SQRDMLAH_Z_ZZZI
+  dst(0) = sve_mul_rdmla(src(0), src(1), src(2), uint(src(3)), 0)
+end instruction
+
+instruction SQRDMLSH_Z_ZZZI
+  dst(0) = sve_mul_rdmla(src(0), src(1), src(2), uint(src(3)), 1)
+end instruction
+
+function sve_mul_cmla(acc, a, b, index, rotation, saturating) result(r)
+  bits(*), intent(in) :: acc, a, b
+  integer, intent(in) :: index, rotation
+  bits(1), intent(in) :: saturating
+  bits(width(acc)) :: r(lanes(acc)), x, real_part, imag_part
+  bits(1) :: sub_real, sub_imag
+  integer :: pair, i, j, swap
+  swap = (rotation / 90) % 2
+  sub_real = (rotation == 90) | (rotation == 180)
+  sub_imag = rotation >= 180
+  do pair = 0, lanes(acc) / 2 - 1
+    i = 2 * pair
+    j = 2 * sve_mul_index(pair, 2 * width(b), index)
+    x = a(i + swap)
+    real_part = b(j + swap)
+    imag_part = b(j + 1 - swap)
+    if (saturating) then
+      r(i) = sve_mul_high(acc(i), x, real_part, sub_real, 1)
+      r(i + 1) = sve_mul_high(acc(i + 1), x, imag_part, sub_imag, 1)
+    else
+      r(i) = acc(i) + x * merge(-real_part, real_part, sub_real)
+      r(i + 1) = acc(i + 1) + x * merge(-imag_part, imag_part, sub_imag)
+    end if
+  end do
+end function
+
+instruction CMLA_Z_ZZZ
+  dst(0) = sve_mul_cmla(src(0), src(1), src(2), sve_mul_unindexed, uint(src(3)), 0)
+end instruction
+
+instruction CMLA_Z_ZZZI
+  dst(0) = sve_mul_cmla(src(0), src(1), src(2), uint(src(3)), uint(src(4)), 0)
+end instruction
+
+instruction SQRDCMLAH_Z_ZZZ
+  dst(0) = sve_mul_cmla(src(0), src(1), src(2), sve_mul_unindexed, uint(src(3)), 1)
+end instruction
+
+instruction SQRDCMLAH_Z_ZZZI
+  dst(0) = sve_mul_cmla(src(0), src(1), src(2), uint(src(3)), uint(src(4)), 1)
+end instruction
+
+function sve_mul_add(a, b, subtract, saturating) result(r)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: subtract, saturating
+  bits(width(a)) :: r
+  bits(width(a) + 1) :: x, y, sum
+  if (saturating) then
+    x = sext(a, width(sum))
+    y = sext(b, width(sum))
+    sum = x + merge(-y, y, subtract)
+    r = trunc(clamp_signed(sum, width(a)), width(a))
+  else
+    r = a + merge(-b, b, subtract)
+  end if
+end function
+
+function sve_mul_cadd(a, b, rotation, saturating) result(r)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: rotation
+  bits(1), intent(in) :: saturating
+  bits(width(a)) :: r(lanes(a))
+  integer :: pair, i
+  do pair = 0, lanes(a) / 2 - 1
+    i = 2 * pair
+    r(i) = sve_mul_add(a(i), b(i + 1), rotation == 90, saturating)
+    r(i + 1) = sve_mul_add(a(i + 1), b(i), rotation == 270, saturating)
+  end do
+end function
+
+instruction CADD_Z_ZZ
+  dst(0) = sve_mul_cadd(src(0), src(1), uint(src(2)), 0)
+end instruction
+
+instruction SQCADD_Z_ZZ
+  dst(0) = sve_mul_cadd(src(0), src(1), uint(src(2)), 1)
+end instruction
+
+function sve_mul_long(a, b, top, index, signed) result(r)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: top, index
+  bits(1), intent(in) :: signed
+  bits(2 * width(a)) :: r(lanes(a) / 2)
+  integer :: i, j
+  do i = 0, lanes(r) - 1
+    j = sve_mul_index(2 * i + top, width(b), index)
+    r(i) = sve_mul_extend(a(2 * i + top), width(r), signed) * sve_mul_extend(b(j), width(r), signed)
+  end do
+end function
+
+instruction SMULLB_Z_ZZ
+  dst(0) = sve_mul_long(src(0), src(1), 0, sve_mul_unindexed, 1)
+end instruction
+
+instruction SMULLT_Z_ZZ
+  dst(0) = sve_mul_long(src(0), src(1), 1, sve_mul_unindexed, 1)
+end instruction
+
+instruction UMULLB_Z_ZZ
+  dst(0) = sve_mul_long(src(0), src(1), 0, sve_mul_unindexed, 0)
+end instruction
+
+instruction UMULLT_Z_ZZ
+  dst(0) = sve_mul_long(src(0), src(1), 1, sve_mul_unindexed, 0)
+end instruction
+
+instruction SMULLB_Z_ZZI
+  dst(0) = sve_mul_long(src(0), src(1), 0, uint(src(2)), 1)
+end instruction
+
+instruction SMULLT_Z_ZZI
+  dst(0) = sve_mul_long(src(0), src(1), 1, uint(src(2)), 1)
+end instruction
+
+instruction UMULLB_Z_ZZI
+  dst(0) = sve_mul_long(src(0), src(1), 0, uint(src(2)), 0)
+end instruction
+
+instruction UMULLT_Z_ZZI
+  dst(0) = sve_mul_long(src(0), src(1), 1, uint(src(2)), 0)
+end instruction
+
+instruction SMLALB_Z_ZZZ
+  dst(0) = src(0) + sve_mul_long(src(1), src(2), 0, sve_mul_unindexed, 1)
+end instruction
+
+instruction SMLALT_Z_ZZZ
+  dst(0) = src(0) + sve_mul_long(src(1), src(2), 1, sve_mul_unindexed, 1)
+end instruction
+
+instruction SMLSLB_Z_ZZZ
+  dst(0) = src(0) - sve_mul_long(src(1), src(2), 0, sve_mul_unindexed, 1)
+end instruction
+
+instruction SMLSLT_Z_ZZZ
+  dst(0) = src(0) - sve_mul_long(src(1), src(2), 1, sve_mul_unindexed, 1)
+end instruction
+
+instruction UMLALB_Z_ZZZ
+  dst(0) = src(0) + sve_mul_long(src(1), src(2), 0, sve_mul_unindexed, 0)
+end instruction
+
+instruction UMLALT_Z_ZZZ
+  dst(0) = src(0) + sve_mul_long(src(1), src(2), 1, sve_mul_unindexed, 0)
+end instruction
+
+instruction UMLSLB_Z_ZZZ
+  dst(0) = src(0) - sve_mul_long(src(1), src(2), 0, sve_mul_unindexed, 0)
+end instruction
+
+instruction UMLSLT_Z_ZZZ
+  dst(0) = src(0) - sve_mul_long(src(1), src(2), 1, sve_mul_unindexed, 0)
+end instruction
+
+instruction SMLALB_Z_ZZZI
+  dst(0) = src(0) + sve_mul_long(src(1), src(2), 0, uint(src(3)), 1)
+end instruction
+
+instruction SMLALT_Z_ZZZI
+  dst(0) = src(0) + sve_mul_long(src(1), src(2), 1, uint(src(3)), 1)
+end instruction
+
+instruction SMLSLB_Z_ZZZI
+  dst(0) = src(0) - sve_mul_long(src(1), src(2), 0, uint(src(3)), 1)
+end instruction
+
+instruction SMLSLT_Z_ZZZI
+  dst(0) = src(0) - sve_mul_long(src(1), src(2), 1, uint(src(3)), 1)
+end instruction
+
+instruction UMLALB_Z_ZZZI
+  dst(0) = src(0) + sve_mul_long(src(1), src(2), 0, uint(src(3)), 0)
+end instruction
+
+instruction UMLALT_Z_ZZZI
+  dst(0) = src(0) + sve_mul_long(src(1), src(2), 1, uint(src(3)), 0)
+end instruction
+
+instruction UMLSLB_Z_ZZZI
+  dst(0) = src(0) - sve_mul_long(src(1), src(2), 0, uint(src(3)), 0)
+end instruction
+
+instruction UMLSLT_Z_ZZZI
+  dst(0) = src(0) - sve_mul_long(src(1), src(2), 1, uint(src(3)), 0)
+end instruction
+
+function sve_mul_double(x, y) result(r)
+  bits(*), intent(in) :: x, y
+  bits(2 * width(x)) :: r
+  bits(2 * width(x) + 1) :: product
+  product = (sext(x, width(product)) * sext(y, width(product))) << 1
+  r = trunc(clamp_signed(product, width(r)), width(r))
+end function
+
+function sve_mul_qdmull(a, b, top, index) result(r)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: top, index
+  bits(2 * width(a)) :: r(lanes(a) / 2)
+  integer :: i, j
+  do i = 0, lanes(r) - 1
+    j = sve_mul_index(2 * i + top, width(b), index)
+    r(i) = sve_mul_double(a(2 * i + top), b(j))
+  end do
+end function
+
+instruction SQDMULLB_Z_ZZ
+  dst(0) = sve_mul_qdmull(src(0), src(1), 0, sve_mul_unindexed)
+end instruction
+
+instruction SQDMULLT_Z_ZZ
+  dst(0) = sve_mul_qdmull(src(0), src(1), 1, sve_mul_unindexed)
+end instruction
+
+instruction SQDMULLB_Z_ZZI
+  dst(0) = sve_mul_qdmull(src(0), src(1), 0, uint(src(2)))
+end instruction
+
+instruction SQDMULLT_Z_ZZI
+  dst(0) = sve_mul_qdmull(src(0), src(1), 1, uint(src(2)))
+end instruction
+
+function sve_mul_qdml(acc, a, b, top_a, top_b, index, subtract) result(r)
+  bits(*), intent(in) :: acc, a, b
+  integer, intent(in) :: top_a, top_b, index
+  bits(1), intent(in) :: subtract
+  bits(width(acc)) :: r(lanes(acc)), product
+  integer :: i, j
+  do i = 0, lanes(acc) - 1
+    j = sve_mul_index(2 * i + top_b, width(b), index)
+    product = sve_mul_double(a(2 * i + top_a), b(j))
+    r(i) = sve_mul_add(acc(i), product, subtract, 1)
+  end do
+end function
+
+instruction SQDMLALB_Z_ZZZ
+  dst(0) = sve_mul_qdml(src(0), src(1), src(2), 0, 0, sve_mul_unindexed, 0)
+end instruction
+
+instruction SQDMLALT_Z_ZZZ
+  dst(0) = sve_mul_qdml(src(0), src(1), src(2), 1, 1, sve_mul_unindexed, 0)
+end instruction
+
+instruction SQDMLALBT_Z_ZZZ
+  dst(0) = sve_mul_qdml(src(0), src(1), src(2), 0, 1, sve_mul_unindexed, 0)
+end instruction
+
+instruction SQDMLSLB_Z_ZZZ
+  dst(0) = sve_mul_qdml(src(0), src(1), src(2), 0, 0, sve_mul_unindexed, 1)
+end instruction
+
+instruction SQDMLSLT_Z_ZZZ
+  dst(0) = sve_mul_qdml(src(0), src(1), src(2), 1, 1, sve_mul_unindexed, 1)
+end instruction
+
+instruction SQDMLSLBT_Z_ZZZ
+  dst(0) = sve_mul_qdml(src(0), src(1), src(2), 0, 1, sve_mul_unindexed, 1)
+end instruction
+
+instruction SQDMLALB_Z_ZZZI
+  dst(0) = sve_mul_qdml(src(0), src(1), src(2), 0, 0, uint(src(3)), 0)
+end instruction
+
+instruction SQDMLALT_Z_ZZZI
+  dst(0) = sve_mul_qdml(src(0), src(1), src(2), 1, 1, uint(src(3)), 0)
+end instruction
+
+instruction SQDMLSLB_Z_ZZZI
+  dst(0) = sve_mul_qdml(src(0), src(1), src(2), 0, 0, uint(src(3)), 1)
+end instruction
+
+instruction SQDMLSLT_Z_ZZZI
+  dst(0) = sve_mul_qdml(src(0), src(1), src(2), 1, 1, uint(src(3)), 1)
+end instruction
+
+function sve_mul_poly(a, b, top) result(r)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: top
+  bits(2 * width(a)) :: r(lanes(a) / 2)
+  integer :: i
+  do i = 0, lanes(r) - 1
+    r(i) = carryless_multiply(a(2 * i + top), b(2 * i + top))
+  end do
+end function
+
+instruction PMULLB_Z_ZZ
+  dst(0) = sve_mul_poly(src(0), src(1), 0)
+end instruction
+
+instruction PMULLT_Z_ZZ
+  dst(0) = sve_mul_poly(src(0), src(1), 1)
+end instruction
+
+function sve_mul_widen(x, top, signed) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: top
+  bits(1), intent(in) :: signed
+  bits(2 * width(x)) :: r(lanes(x) / 2)
+  integer :: i
+  do i = 0, lanes(r) - 1
+    r(i) = sve_mul_extend(x(2 * i + top), width(r), signed)
+  end do
+end function
+
+instruction SADDLB_Z_ZZ
+  dst(0) = sve_mul_widen(src(0), 0, 1) + sve_mul_widen(src(1), 0, 1)
+end instruction
+
+instruction SADDLT_Z_ZZ
+  dst(0) = sve_mul_widen(src(0), 1, 1) + sve_mul_widen(src(1), 1, 1)
+end instruction
+
+instruction UADDLB_Z_ZZ
+  dst(0) = sve_mul_widen(src(0), 0, 0) + sve_mul_widen(src(1), 0, 0)
+end instruction
+
+instruction UADDLT_Z_ZZ
+  dst(0) = sve_mul_widen(src(0), 1, 0) + sve_mul_widen(src(1), 1, 0)
+end instruction
+
+instruction SSUBLB_Z_ZZ
+  dst(0) = sve_mul_widen(src(0), 0, 1) - sve_mul_widen(src(1), 0, 1)
+end instruction
+
+instruction SSUBLT_Z_ZZ
+  dst(0) = sve_mul_widen(src(0), 1, 1) - sve_mul_widen(src(1), 1, 1)
+end instruction
+
+instruction USUBLB_Z_ZZ
+  dst(0) = sve_mul_widen(src(0), 0, 0) - sve_mul_widen(src(1), 0, 0)
+end instruction
+
+instruction USUBLT_Z_ZZ
+  dst(0) = sve_mul_widen(src(0), 1, 0) - sve_mul_widen(src(1), 1, 0)
+end instruction
+
+instruction SADDWB_Z_ZZ
+  dst(0) = src(0) + sve_mul_widen(src(1), 0, 1)
+end instruction
+
+instruction SADDWT_Z_ZZ
+  dst(0) = src(0) + sve_mul_widen(src(1), 1, 1)
+end instruction
+
+instruction UADDWB_Z_ZZ
+  dst(0) = src(0) + sve_mul_widen(src(1), 0, 0)
+end instruction
+
+instruction UADDWT_Z_ZZ
+  dst(0) = src(0) + sve_mul_widen(src(1), 1, 0)
+end instruction
+
+instruction SSUBWB_Z_ZZ
+  dst(0) = src(0) - sve_mul_widen(src(1), 0, 1)
+end instruction
+
+instruction SSUBWT_Z_ZZ
+  dst(0) = src(0) - sve_mul_widen(src(1), 1, 1)
+end instruction
+
+instruction USUBWB_Z_ZZ
+  dst(0) = src(0) - sve_mul_widen(src(1), 0, 0)
+end instruction
+
+instruction USUBWT_Z_ZZ
+  dst(0) = src(0) - sve_mul_widen(src(1), 1, 0)
+end instruction
+
+function sve_mul_abdl(a, b, top, signed) result(r)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: top
+  bits(1), intent(in) :: signed
+  bits(2 * width(a)) :: r(lanes(a) / 2), delta
+  integer :: i, j
+  do i = 0, lanes(r) - 1
+    j = 2 * i + top
+    delta = sve_mul_extend(a(j), width(r), signed) - sve_mul_extend(b(j), width(r), signed)
+    r(i) = merge(-delta, delta, delta slt 0)
+  end do
+end function
+
+instruction SABDLB_Z_ZZ
+  dst(0) = sve_mul_abdl(src(0), src(1), 0, 1)
+end instruction
+
+instruction SABDLT_Z_ZZ
+  dst(0) = sve_mul_abdl(src(0), src(1), 1, 1)
+end instruction
+
+instruction UABDLB_Z_ZZ
+  dst(0) = sve_mul_abdl(src(0), src(1), 0, 0)
+end instruction
+
+instruction UABDLT_Z_ZZ
+  dst(0) = sve_mul_abdl(src(0), src(1), 1, 0)
+end instruction
+
+instruction SABALB_Z_ZZZ
+  dst(0) = src(0) + sve_mul_abdl(src(1), src(2), 0, 1)
+end instruction
+
+instruction SABALT_Z_ZZZ
+  dst(0) = src(0) + sve_mul_abdl(src(1), src(2), 1, 1)
+end instruction
+
+instruction UABALB_Z_ZZZ
+  dst(0) = src(0) + sve_mul_abdl(src(1), src(2), 0, 0)
+end instruction
+
+instruction UABALT_Z_ZZZ
+  dst(0) = src(0) + sve_mul_abdl(src(1), src(2), 1, 0)
+end instruction
+
+instruction SABA_Z_ZZZ
+  dst(0) = src(0) + merge(src(1) - src(2), src(2) - src(1), src(1) sge src(2))
+end instruction
+
+instruction UABA_Z_ZZZ
+  dst(0) = src(0) + merge(src(1) - src(2), src(2) - src(1), src(1) uge src(2))
+end instruction
+
+function sve_mul_carry(acc, a, carries, top, subtract) result(r)
+  bits(*), intent(in) :: acc, a, carries
+  integer, intent(in) :: top
+  bits(1), intent(in) :: subtract
+  bits(width(acc)) :: r(lanes(acc)), x
+  bits(width(acc) + 1) :: sum
+  integer :: pair, i
+  do pair = 0, lanes(acc) / 2 - 1
+    i = 2 * pair
+    x = a(i + top)
+    if (subtract) x = ~x
+    sum = zext(acc(i), width(sum)) + zext(x, width(sum)) + zext(carries(i + 1)[0], width(sum))
+    r(i) = trunc(sum, width(acc))
+    r(i + 1) = zext(sum[width(acc)], width(acc))
+  end do
+end function
+
+instruction ADCLB_Z_ZZZ
+  dst(0) = sve_mul_carry(src(0), src(1), src(2), 0, 0)
+end instruction
+
+instruction ADCLT_Z_ZZZ
+  dst(0) = sve_mul_carry(src(0), src(1), src(2), 1, 0)
+end instruction
+
+instruction SBCLB_Z_ZZZ
+  dst(0) = sve_mul_carry(src(0), src(1), src(2), 0, 1)
+end instruction
+
+instruction SBCLT_Z_ZZZ
+  dst(0) = sve_mul_carry(src(0), src(1), src(2), 1, 1)
+end instruction
+
+function sve_mul_shift_right(x, shift, signed, round) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: shift
+  bits(1), intent(in) :: signed, round
+  bits(width(x)) :: r(lanes(x))
+  bits(width(x) + 1) :: wide(lanes(x))
+  if (signed) then
+    wide = sext(x, width(wide))
+  else
+    wide = zext(x, width(wide))
+  end if
+  if (round) wide = wide + (bits(1, width(wide)) << (shift - 1))
+  if (signed) then
+    r = trunc(sar(wide, shift), width(x))
+  else
+    r = trunc(wide >> shift, width(x))
+  end if
+end function
+
+instruction SSRA_Z_ZI
+  dst(0) = src(0) + sve_mul_shift_right(src(1), uint(src(2)), 1, 0)
+end instruction
+
+instruction SRSRA_Z_ZI
+  dst(0) = src(0) + sve_mul_shift_right(src(1), uint(src(2)), 1, 1)
+end instruction
+
+instruction USRA_Z_ZI
+  dst(0) = src(0) + sve_mul_shift_right(src(1), uint(src(2)), 0, 0)
+end instruction
+
+instruction URSRA_Z_ZI
+  dst(0) = src(0) + sve_mul_shift_right(src(1), uint(src(2)), 0, 1)
+end instruction
+
+instruction SRI_Z_ZZI
+  bits(width(src(0))) :: mask
+  mask = ~bits(0, width(src(0))) >> uint(src(2))
+  dst(0) = (src(0) & ~mask) | (src(1) >> uint(src(2)))
+end instruction
+
+instruction SLI_Z_ZZI
+  bits(width(src(0))) :: mask
+  mask = ~bits(0, width(src(0))) << uint(src(2))
+  dst(0) = (src(0) & ~mask) | (src(1) << uint(src(2)))
+end instruction

@@ -1,0 +1,316 @@
+subroutine thv_expand(x, value, flags)
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: value
+  bits(5), intent(out) :: flags
+  if (width(x) == width(value)) then
+    value = x
+    flags = 0
+  else
+    call element_widen(x, value, flags)
+  end if
+end subroutine
+
+subroutine thv_add(d, a, b, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, b, m
+  bits(width(d)) :: r(lanes(d)), x, y
+  bits(5) :: flags, raised, fx, fy
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(d) - 1
+    if (thv_active(i, m) == 1) then
+      call thv_expand(element_at(a, i), x, fx)
+      call thv_expand(element_at(b, i), y, fy)
+      call element_add(x, y, mode, r(i), raised)
+      flags = flags | fx | fy | raised
+    end if
+  end do
+  call flags_arithmetic(flags)
+  call thv_store(d, r, m)
+end subroutine
+
+subroutine thv_subtract(d, a, b, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, b, m
+  bits(width(d)) :: r(lanes(d)), x, y
+  bits(5) :: flags, raised, fx, fy
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(d) - 1
+    if (thv_active(i, m) == 1) then
+      call thv_expand(element_at(a, i), x, fx)
+      call thv_expand(element_at(b, i), y, fy)
+      call element_subtract(x, y, mode, r(i), raised)
+      flags = flags | fx | fy | raised
+    end if
+  end do
+  call flags_arithmetic(flags)
+  call thv_store(d, r, m)
+end subroutine
+
+subroutine thv_multiply(d, a, b, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, b, m
+  bits(width(d)) :: r(lanes(d)), x, y
+  bits(5) :: flags, raised, fx, fy
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(d) - 1
+    if (thv_active(i, m) == 1) then
+      call thv_expand(element_at(a, i), x, fx)
+      call thv_expand(element_at(b, i), y, fy)
+      call element_multiply(x, y, mode, r(i), raised)
+      flags = flags | fx | fy | raised
+    end if
+  end do
+  call flags_arithmetic(flags)
+  call thv_store(d, r, m)
+end subroutine
+
+subroutine thv_divide(d, a, b, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, b, m
+  bits(width(d)) :: r(lanes(d))
+  bits(5) :: flags, raised
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(d) - 1
+    if (thv_active(i, m) == 1) then
+      call element_divide(element_at(a, i), element_at(b, i), mode, r(i), raised)
+      flags = flags | raised
+    end if
+  end do
+  call flags_divide(flags)
+  call thv_store(d, r, m)
+end subroutine
+
+subroutine thv_extreme(d, a, b, maximum, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, b, m
+  integer, intent(in) :: maximum
+  bits(width(d)) :: r(lanes(d))
+  bits(5) :: flags, raised
+  integer :: i
+  flags = 0
+  do i = 0, lanes(d) - 1
+    if (thv_active(i, m) == 1) then
+      call element_extreme(a(i), element_at(b, i), maximum, r(i), raised)
+      flags = flags | raised
+    end if
+  end do
+  call flags_invalid(flags)
+  call thv_store(d, r, m)
+end subroutine
+
+subroutine thv_fused(d, a, b, c, negate_product, negate_addend, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, b, c, m
+  bits(1), intent(in) :: negate_product, negate_addend
+  bits(width(d)) :: x, y, z, r(lanes(d))
+  bits(5) :: flags, raised, fx, fy
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(d) - 1
+    if (thv_active(i, m) == 1) then
+      call thv_expand(a(i), x, fx)
+      call thv_expand(element_at(b, i), y, fy)
+      z = c(i)
+      if (negate_product == 1) x = negated(x)
+      if (negate_addend == 1) z = negated(z)
+      call element_fused(x, y, z, mode, r(i), raised)
+      flags = flags | fx | fy | raised
+    end if
+  end do
+  call flags_arithmetic(flags)
+  call thv_store(d, r, m)
+end subroutine
+
+instruction TH.VFADD.VV, TH.VFWADD.VV, TH.VFWADD.WV
+  call thv_add(dst(0), src(0), src(1), operand.implicit)
+end instruction
+
+instruction TH.VFADD.VF, TH.VFWADD.VF, TH.VFWADD.WF
+  call thv_add(dst(0), src(0), scalar_element(src(1), src(1)%register), operand.implicit)
+end instruction
+
+instruction TH.VFSUB.VV, TH.VFWSUB.VV, TH.VFWSUB.WV
+  call thv_subtract(dst(0), src(0), src(1), operand.implicit)
+end instruction
+
+instruction TH.VFSUB.VF, TH.VFWSUB.VF, TH.VFWSUB.WF
+  call thv_subtract(dst(0), src(0), scalar_element(src(1), src(1)%register), operand.implicit)
+end instruction
+
+instruction TH.VFMUL.VV, TH.VFWMUL.VV
+  call thv_multiply(dst(0), src(0), src(1), operand.implicit)
+end instruction
+
+instruction TH.VFMUL.VF, TH.VFWMUL.VF
+  call thv_multiply(dst(0), src(0), scalar_element(src(1), src(1)%register), operand.implicit)
+end instruction
+
+instruction TH.VFDIV.VV
+  call thv_divide(dst(0), src(0), src(1), operand.implicit)
+end instruction
+
+instruction TH.VFDIV.VF
+  call thv_divide(dst(0), src(0), scalar_element(src(1), src(1)%register), operand.implicit)
+end instruction
+
+instruction TH.VFRSUB.VF
+  call thv_subtract(dst(0), scalar_element(src(1), src(1)%register), src(0), operand.implicit)
+end instruction
+
+instruction TH.VFRDIV.VF
+  call thv_divide(dst(0), scalar_element(src(1), src(1)%register), src(0), operand.implicit)
+end instruction
+
+instruction TH.VFMIN.VV
+  call thv_extreme(dst(0), src(0), src(1), 0, operand.implicit)
+end instruction
+
+instruction TH.VFMIN.VF
+  call thv_extreme(dst(0), src(0), scalar_element(src(1), src(1)%register), 0, operand.implicit)
+end instruction
+
+instruction TH.VFMAX.VV
+  call thv_extreme(dst(0), src(0), src(1), 1, operand.implicit)
+end instruction
+
+instruction TH.VFMAX.VF
+  call thv_extreme(dst(0), src(0), scalar_element(src(1), src(1)%register), 1, operand.implicit)
+end instruction
+
+instruction TH.VFSGNJ.VV
+  call thv_store(dst(0), (src(0) & ~ieee_sign_mask(width(dst(0)))) | (src(1) & ieee_sign_mask(width(dst(0)))),
+    operand.implicit)
+end instruction
+
+instruction TH.VFSGNJ.VF
+  call thv_store(dst(0),
+    (src(0) & ~ieee_sign_mask(width(dst(0))))
+    | (scalar_element(src(1), src(1)%register) & ieee_sign_mask(width(dst(0)))), operand.implicit)
+end instruction
+
+instruction TH.VFSGNJN.VV
+  call thv_store(dst(0), (src(0) & ~ieee_sign_mask(width(dst(0)))) | (~src(1) & ieee_sign_mask(width(dst(0)))),
+    operand.implicit)
+end instruction
+
+instruction TH.VFSGNJN.VF
+  call thv_store(dst(0),
+    (src(0) & ~ieee_sign_mask(width(dst(0))))
+    | (~scalar_element(src(1), src(1)%register) & ieee_sign_mask(width(dst(0)))), operand.implicit)
+end instruction
+
+instruction TH.VFSGNJX.VV
+  call thv_store(dst(0), src(0) ^ (src(1) & ieee_sign_mask(width(dst(0)))), operand.implicit)
+end instruction
+
+instruction TH.VFSGNJX.VF
+  call thv_store(dst(0), src(0) ^ (scalar_element(src(1), src(1)%register) & ieee_sign_mask(width(dst(0)))),
+    operand.implicit)
+end instruction
+
+instruction TH.VFMADD.VV
+  call thv_fused(dst(0), src(0), src(1), src(2), 0, 0, operand.implicit)
+end instruction
+
+instruction TH.VFMADD.VF
+  call thv_fused(dst(0), src(0), scalar_element(src(1), src(1)%register), src(2), 0, 0, operand.implicit)
+end instruction
+
+instruction TH.VFMACC.VV, TH.VFWMACC.VV
+  call thv_fused(dst(0), src(2), src(1), src(0), 0, 0, operand.implicit)
+end instruction
+
+instruction TH.VFMACC.VF, TH.VFWMACC.VF
+  call thv_fused(dst(0), src(2), scalar_element(src(1), src(1)%register), src(0), 0, 0, operand.implicit)
+end instruction
+
+instruction TH.VFNMADD.VV
+  call thv_fused(dst(0), src(0), src(1), src(2), 1, 1, operand.implicit)
+end instruction
+
+instruction TH.VFNMADD.VF
+  call thv_fused(dst(0), src(0), scalar_element(src(1), src(1)%register), src(2), 1, 1, operand.implicit)
+end instruction
+
+instruction TH.VFNMACC.VV, TH.VFWNMACC.VV
+  call thv_fused(dst(0), src(2), src(1), src(0), 1, 1, operand.implicit)
+end instruction
+
+instruction TH.VFNMACC.VF, TH.VFWNMACC.VF
+  call thv_fused(dst(0), src(2), scalar_element(src(1), src(1)%register), src(0), 1, 1, operand.implicit)
+end instruction
+
+instruction TH.VFMSUB.VV
+  call thv_fused(dst(0), src(0), src(1), src(2), 0, 1, operand.implicit)
+end instruction
+
+instruction TH.VFMSUB.VF
+  call thv_fused(dst(0), src(0), scalar_element(src(1), src(1)%register), src(2), 0, 1, operand.implicit)
+end instruction
+
+instruction TH.VFMSAC.VV, TH.VFWMSAC.VV
+  call thv_fused(dst(0), src(2), src(1), src(0), 0, 1, operand.implicit)
+end instruction
+
+instruction TH.VFMSAC.VF, TH.VFWMSAC.VF
+  call thv_fused(dst(0), src(2), scalar_element(src(1), src(1)%register), src(0), 0, 1, operand.implicit)
+end instruction
+
+instruction TH.VFNMSUB.VV
+  call thv_fused(dst(0), src(0), src(1), src(2), 1, 0, operand.implicit)
+end instruction
+
+instruction TH.VFNMSUB.VF
+  call thv_fused(dst(0), src(0), scalar_element(src(1), src(1)%register), src(2), 1, 0, operand.implicit)
+end instruction
+
+instruction TH.VFNMSAC.VV, TH.VFWNMSAC.VV
+  call thv_fused(dst(0), src(2), src(1), src(0), 1, 0, operand.implicit)
+end instruction
+
+instruction TH.VFNMSAC.VF, TH.VFWNMSAC.VF
+  call thv_fused(dst(0), src(2), scalar_element(src(1), src(1)%register), src(0), 1, 0, operand.implicit)
+end instruction
+
+instruction TH.VFSQRT.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: flags, raised
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (thv_active(i, operand.implicit) == 1) then
+      call element_root(src(0)(i), mode, r(i), raised)
+      flags = flags | raised
+    end if
+  end do
+  call flags_root(flags)
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VFCLASS.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = element_class(src(0)(i))
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VFMV.F.S
+  call write_float(dst(0), src(0))
+  call thv_done()
+end instruction
+
+instruction TH.VFMV.S.F
+  call thv_scalar(src(0))
+end instruction

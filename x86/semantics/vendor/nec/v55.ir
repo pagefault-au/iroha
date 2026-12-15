@@ -1,7 +1,7 @@
-bits(16), parameter :: t4_vertical_code(7) = [32, 16, 2, 1, 6, 48, 96]
+bits(16), parameter :: t4_vertical_code(7)  = [32, 16, 2, 1, 6, 48, 96]
 bits(8), parameter :: t4_vertical_length(7) = [7, 6, 3, 1, 3, 6, 7]
-bits(8), parameter :: t4_mode_length(6) = [1, 3, 3, 4, 6, 7]
-bits(16), parameter :: t4_vertical_step(6) = [0, 1, 0, 0, 2, 3]
+bits(8), parameter :: t4_mode_length(6)     = [1, 3, 3, 4, 6, 7]
+bits(16), parameter :: t4_vertical_step(6)  = [0, 1, 0, 0, 2, 3]
 
 instruction BSCH
   bits(8) :: index
@@ -19,7 +19,7 @@ end instruction
 instruction MOVDS2, MOVDS3
   bits(16) :: offset, selector
   offset = mem0[15:0]
-  selector = mem0[width(mem0) - 1 : width(mem0) - 16]
+  selector = mem0[width(mem0) - 1:width(mem0) - 16]
   reg1 = offset
   reg0 = selector
 end instruction
@@ -415,7 +415,8 @@ end instruction
 
 instruction MRENC
   use decode, only: ds2_prefix
-  bits(16) :: lines, coding, reference, codes, control, a0, first, second, after, current, ahead, r, a1, a2, b1, b2, r1, r2, rest, start, code, held, room, at, word
+  bits(16) :: lines, coding, reference, codes, control, a0, first, second, after, current, ahead, r, a1, a2, b1, b2, r1,
+    r2, rest, start, code, held, room, at, word
   bits(17) :: distance
   bits(64) :: place
   bits(8) :: index, length, pending
@@ -548,7 +549,8 @@ instruction MRENC
   at = reg4
   stored = 0
   word = 0
-  if (settled & ~finished) call codec_put_bits(reg1, reg2, reg3, reg4, code, length, held, pending, room, at, word, stored)
+  if (settled & ~finished) call codec_put_bits(reg1, reg2, reg3, reg4, code, length, held, pending, room, at, word,
+    stored)
   full = stored & (room == 0)
   ZF = merge(room == 0, full, finished)
   CF = full & ~finished
@@ -565,7 +567,8 @@ instruction MRENC
   file = bank_put(file, reg0, 0x14, after)
   file = bank_put(file, reg0, 0x16, current)
   file = bank_put(file, reg0, 0x18, ahead)
-  file = bank_put(file, reg0, 0x1C, merge(bits(0, 16), zext(cat(ended, shade, closed, primed, stage, started, colour), 16), finished))
+  file = bank_put(file, reg0, 0x1C,
+    merge(bits(0, 16), zext(cat(ended, shade, closed, primed, stage, started, colour), 16), finished))
   NEC.REGISTER_FILE = bank_put(file, reg0, 0x1E, merge(bits(0, 16), a0, finished))
   reg1 = held
   reg2 = pending
@@ -576,7 +579,8 @@ end instruction
 
 instruction MHDEC
   use decode, only: ds2_prefix, ds3_prefix
-  bits(16) :: receive, offset, size, data, count, points, at, width, decodes, control, position, accumulated, next, run, rest_data, rest_count
+  bits(16) :: receive, offset, size, data, count, points, at, width, decodes, control, position, accumulated, next, run,
+    rest_data, rest_count
   bits(32) :: window
   bits(8) :: have, zeros, x, rest, used, status
   bits(4096) :: file
@@ -645,7 +649,9 @@ instruction MHDEC
     colour = 0
   end if
   failed = short | eol | abnormal | overflow
-  status = merge(bits(0x00, 8), merge(merge(merge(bits(0x01, 8), bits(0x02, 8), zeros == 11), bits(0x03, 8), position == 0), merge(bits(0x05, 8), bits(0x04, 8), abnormal), eol), short)
+  status = merge(bits(0x00, 8),
+    merge(merge(merge(bits(0x01, 8), bits(0x02, 8), zeros == 11), bits(0x03, 8), position == 0),
+    merge(bits(0x05, 8), bits(0x04, 8), abnormal), eol), short)
   CF = failed
   ZF = size == 0
   PF = v55_unspecified_flag()
@@ -666,12 +672,14 @@ end instruction
 
 instruction MRDEC
   use decode, only: ds2_prefix, ds3_prefix
-  bits(16) :: receive, offset, size, data, count, points, at, reference, decodes, control, a0, start, ahead, accumulated, next, r, r1, r2, b1, b2, a1, limit, run, value, rest_data, rest_count
+  bits(16) :: receive, offset, size, data, count, points, at, reference, decodes, control, a0, start, ahead,
+    accumulated, next, r, r1, r2, b1, b2, a1, limit, run, value, rest_data, rest_count
   bits(32) :: window
   bits(8) :: have, zeros, x, rest, used, status
   bits(4096) :: file
   bits(2) :: stage
-  bits(1) :: colour, started, partial, primed, shade, ended, settled, complete, fetched, eol, abnormal, coded, short, consumed, failed, overflow, invalid, emit, advanced, tint, right
+  bits(1) :: colour, started, partial, primed, shade, ended, settled, complete, fetched, eol, abnormal, coded, short,
+    consumed, failed, overflow, invalid, emit, advanced, tint, right
   integer :: i
   receive = merge(bank_word(NEC.REGISTER_FILE, reg0, 0x00), bank_word(NEC.REGISTER_FILE, reg0, 0x08), ds2_prefix == 1)
   points = merge(bank_word(NEC.REGISTER_FILE, reg0, 0x02), bank_word(NEC.REGISTER_FILE, reg0, 0x0E), ds3_prefix == 1)
@@ -836,7 +844,9 @@ instruction MRDEC
     at = at + 2
   end if
   failed = short | eol | abnormal | overflow | invalid
-  status = merge(bits(0x00, 8), merge(merge(merge(bits(0x01, 8), bits(0x02, 8), zeros == 11), bits(0x03, 8), ~started & (start == 0)), merge(bits(0x05, 8), bits(0x04, 8), abnormal | invalid), eol), short)
+  status = merge(bits(0x00, 8),
+    merge(merge(merge(bits(0x01, 8), bits(0x02, 8), zeros == 11), bits(0x03, 8), ~started & (start == 0)),
+    merge(bits(0x05, 8), bits(0x04, 8), abnormal | invalid), eol), short)
   CF = failed
   ZF = size == 0
   PF = v55_unspecified_flag()
@@ -853,7 +863,8 @@ instruction MRDEC
   file = bank_put(file, reg0, 0x16, merge(bits(0, 16), start, complete))
   file = bank_put(file, reg0, 0x18, ahead)
   file = bank_put(file, reg0, 0x1A, accumulated)
-  file = bank_put(file, reg0, 0x1C, merge(bits(0, 16), zext(cat(ended, shade, primed, partial, stage, started, colour), 16), complete))
+  file = bank_put(file, reg0, 0x1C,
+    merge(bits(0, 16), zext(cat(ended, shade, primed, partial, stage, started, colour), 16), complete))
   NEC.REGISTER_FILE = bank_put(file, reg0, 0x1E, merge(bits(0, 16), a0, complete))
   if (~complete & ~failed & (consumed | ~settled)) repeat
 end instruction

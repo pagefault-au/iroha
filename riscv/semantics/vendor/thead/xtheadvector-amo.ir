@@ -1,0 +1,91 @@
+integer, parameter :: thv_amo_add  = 0
+integer, parameter :: thv_amo_swap = 1
+integer, parameter :: thv_amo_xor  = 4
+integer, parameter :: thv_amo_or   = 8
+integer, parameter :: thv_amo_and  = 12
+integer, parameter :: thv_amo_min  = 16
+integer, parameter :: thv_amo_max  = 20
+integer, parameter :: thv_amo_minu = 24
+integer, parameter :: thv_amo_maxu = 28
+
+subroutine thv_amo(d, data, offsets, base, size, op, m)
+  use decode, only: wd
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: data, offsets, base, m
+  integer, intent(in) :: size, op
+  bits(width(base)) :: address
+  bits(size) :: old, x, value
+  integer :: i
+  if (th.vstart ult th.vl) then
+    do i = 0, lanes(data) - 1
+      if (thv_active(i, m) == 1) then
+        address = base + element_of(offsets(i), width(base))
+        x = trunc(data(i), size)
+        th.vstart = bits(i, width(th.vstart))
+        commit
+        old = mem(address, size >> 3)
+        if (op == thv_amo_swap) then
+          value = x
+        else if (op == thv_amo_add) then
+          value = old + x
+        else if (op == thv_amo_xor) then
+          value = old ^ x
+        else if (op == thv_amo_and) then
+          value = old & x
+        else if (op == thv_amo_or) then
+          value = old | x
+        else if (op == thv_amo_min) then
+          value = merge(old, x, old slt x)
+        else if (op == thv_amo_max) then
+          value = merge(old, x, old sgt x)
+        else if (op == thv_amo_minu) then
+          value = merge(old, x, old ult x)
+        else
+          value = merge(old, x, old ugt x)
+        end if
+        mem(address, size >> 3) = value
+        if (wd == 1) d(i) = sext(old, width(d))
+        commit
+      else if (wd == 1 & i >= uint(th.vl)) then
+        d(i) = 0
+      end if
+    end do
+  end if
+  call thv_done()
+end subroutine
+
+instruction TH.VAMOSWAPW.V, TH.VAMOSWAPD.V
+  call thv_amo(reg0, src(0), reg1, mem0%base, width(mem0), thv_amo_swap, operand.implicit)
+end instruction
+
+instruction TH.VAMOADDW.V, TH.VAMOADDD.V
+  call thv_amo(reg0, src(0), reg1, mem0%base, width(mem0), thv_amo_add, operand.implicit)
+end instruction
+
+instruction TH.VAMOXORW.V, TH.VAMOXORD.V
+  call thv_amo(reg0, src(0), reg1, mem0%base, width(mem0), thv_amo_xor, operand.implicit)
+end instruction
+
+instruction TH.VAMOANDW.V, TH.VAMOANDD.V
+  call thv_amo(reg0, src(0), reg1, mem0%base, width(mem0), thv_amo_and, operand.implicit)
+end instruction
+
+instruction TH.VAMOORW.V, TH.VAMOORD.V
+  call thv_amo(reg0, src(0), reg1, mem0%base, width(mem0), thv_amo_or, operand.implicit)
+end instruction
+
+instruction TH.VAMOMINW.V, TH.VAMOMIND.V
+  call thv_amo(reg0, src(0), reg1, mem0%base, width(mem0), thv_amo_min, operand.implicit)
+end instruction
+
+instruction TH.VAMOMAXW.V, TH.VAMOMAXD.V
+  call thv_amo(reg0, src(0), reg1, mem0%base, width(mem0), thv_amo_max, operand.implicit)
+end instruction
+
+instruction TH.VAMOMINUW.V, TH.VAMOMINUD.V
+  call thv_amo(reg0, src(0), reg1, mem0%base, width(mem0), thv_amo_minu, operand.implicit)
+end instruction
+
+instruction TH.VAMOMAXUW.V, TH.VAMOMAXUD.V
+  call thv_amo(reg0, src(0), reg1, mem0%base, width(mem0), thv_amo_maxu, operand.implicit)
+end instruction

@@ -68,7 +68,8 @@ end function
 function funnel_left(high, low, count) result(r)
   bits(*), intent(in) :: high, low, count
   bits(width(high)) :: r(lanes(high))
-  r = trunc((((zext(high, 2 * width(high)) << width(high)) | zext(low, 2 * width(high))) << count) >> width(high), width(high))
+  r = trunc((((zext(high, 2 * width(high)) << width(high)) | zext(low, 2 * width(high))) << count) >> width(high),
+    width(high))
 end function
 
 function funnel_right(high, low, count) result(r)
@@ -81,10 +82,10 @@ function ternary_logic(a, b, c, table) result(r)
   bits(*), intent(in) :: a, b, c
   bits(8), intent(in) :: table
   bits(width(a)) :: r(lanes(a))
-  r = ((sext(table[0], width(a)) & ~a & ~b & ~c) | (sext(table[1], width(a)) & ~a & ~b & c) |
-       (sext(table[2], width(a)) & ~a & b & ~c) | (sext(table[3], width(a)) & ~a & b & c) |
-       (sext(table[4], width(a)) & a & ~b & ~c) | (sext(table[5], width(a)) & a & ~b & c) |
-       (sext(table[6], width(a)) & a & b & ~c) | (sext(table[7], width(a)) & a & b & c))
+  r = ((sext(table[0], width(a)) & ~a & ~b & ~c) | (sext(table[1], width(a)) & ~a & ~b & c)
+    | (sext(table[2], width(a)) & ~a & b & ~c) | (sext(table[3], width(a)) & ~a & b & c)
+    | (sext(table[4], width(a)) & a & ~b & ~c) | (sext(table[5], width(a)) & a & ~b & c)
+    | (sext(table[6], width(a)) & a & b & ~c) | (sext(table[7], width(a)) & a & b & c))
 end function
 
 function reverse_bits_in_bytes(x) result(r)

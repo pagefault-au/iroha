@@ -1,0 +1,116 @@
+function thv_fields() result(count)
+  use decode, only: nf, rd
+  integer :: count, registers
+  count = uint(nf) + 1
+  registers = count << uint(th.vtype.vlmul)
+  if (registers > 8 | uint(rd) + registers > 32) fault (illegal_instruction)
+end function
+
+function thv_field_register(i, field, sew) result(number)
+  use decode, only: rd
+  use processor, only: vlen
+  integer, intent(in) :: i, field, sew
+  integer :: number
+  number = uint(rd) + (field << uint(th.vtype.vlmul)) + i / (vlen / sew)
+end function
+
+function thv_address(base, step, indexed, i) result(address)
+  bits(*), intent(in) :: base, step
+  bits(1), intent(in) :: indexed
+  integer, intent(in) :: i
+  bits(width(base)) :: address
+  if (indexed == 1) then
+    address = base + element_of(step(i), width(base))
+  else
+    address = base + bits(i, width(base)) * element_of(step, width(base))
+  end if
+end function
+
+function thv_stride(size, n) result(stride)
+  use decode, only: nf
+  integer, intent(in) :: size, n
+  bits(n) :: stride
+  stride = bits((uint(nf) + 1) * (size >> 3), n)
+end function
+
+subroutine thv_load(base, step, indexed, size, sew, signed, fault_first, m)
+  use processor, only: vlen
+  bits(*), intent(in) :: base, step, m
+  bits(1), intent(in) :: indexed, signed, fault_first
+  integer, intent(in) :: size, sew
+  bits(width(base)) :: address, part
+  bits(size) :: value
+  integer :: i, j, fields, position, number, first, count
+  bits(1) :: stopped
+  fields = thv_fields()
+  first = uint(th.vstart)
+  count = uint(th.vl)
+  stopped = 0
+  do i = 0, lanes(m) - 1
+    position = (i * sew) % vlen
+    if (stopped == 0 & thv_active(i, m) == 1) then
+      address = thv_address(base, step, indexed, i)
+      if (fault_first == 1 & i > 0) then
+        do j = 0, fields - 1
+          part = address + bits(j * (size >> 3), width(base))
+          if (faults(read mem(part, size >> 3)) == 1) stopped = 1
+        end do
+      end if
+      if (stopped == 1) then
+        th.vl = bits(i, width(th.vl))
+      else
+        th.vstart = bits(i, width(th.vstart))
+        commit
+        do j = 0, fields - 1
+          part = address + bits(j * (size >> 3), width(base))
+          value = mem(part, size >> 3)
+          number = thv_field_register(i, j, sew)
+          v(number)[position + sew - 1:position] = merge(sext(value, sew), zext(value, sew), signed)
+        end do
+        commit
+      end if
+    else if (stopped == 0 & first < count & i >= count) then
+      do j = 0, fields - 1
+        number = thv_field_register(i, j, sew)
+        v(number)[position + sew - 1:position] = 0
+      end do
+    end if
+  end do
+  call thv_done()
+end subroutine
+
+instruction TH.VLB.V, TH.VLH.V, TH.VLW.V
+  call thv_load(mem0%address, thv_stride(width(mem0), width(mem0%address)), 0, width(mem0), width(reg0), 1, 0,
+    operand.implicit)
+end instruction
+
+instruction TH.VLBU.V, TH.VLHU.V, TH.VLWU.V, TH.VLE.V
+  call thv_load(mem0%address, thv_stride(width(mem0), width(mem0%address)), 0, width(mem0), width(reg0), 0, 0,
+    operand.implicit)
+end instruction
+
+instruction TH.VLBFF.V, TH.VLHFF.V, TH.VLWFF.V
+  call thv_load(mem0%address, thv_stride(width(mem0), width(mem0%address)), 0, width(mem0), width(reg0), 1, 1,
+    operand.implicit)
+end instruction
+
+instruction TH.VLBUFF.V, TH.VLHUFF.V, TH.VLWUFF.V, TH.VLEFF.V
+  call thv_load(mem0%address, thv_stride(width(mem0), width(mem0%address)), 0, width(mem0), width(reg0), 0, 1,
+    operand.implicit)
+end instruction
+
+instruction TH.VLSB.V, TH.VLSH.V, TH.VLSW.V
+  call thv_load(mem0%address, reg1, 0, width(mem0), width(reg0), 1, 0, operand.implicit)
+end instruction
+
+instruction TH.VLSBU.V, TH.VLSHU.V, TH.VLSWU.V, TH.VLSE.V
+  call thv_load(mem0%address, reg1, 0, width(mem0), width(reg0), 0, 0, operand.implicit)
+end instruction
+
+instruction TH.VLXB.V, TH.VLXH.V, TH.VLXW.V
+  call thv_load(mem0%base, reg1, 1, width(mem0), width(reg0), 1, 0, operand.implicit)
+end instruction
+
+instruction TH.VLXBU.V, TH.VLXHU.V, TH.VLXWU.V, TH.VLXE.V
+  call thv_load(mem0%base, reg1, 1, width(mem0), width(reg0), 0, 0, operand.implicit)
+end instruction

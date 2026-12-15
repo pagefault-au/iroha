@@ -1,0 +1,16 @@
+function arm_mte_enabled(level) result(enabled)
+  bits(2), intent(in) :: level
+  bits(1) :: enabled
+  enabled = 0
+  if (~feature(mte2)) return
+  if (feature(el3) & (level != 3) & ~SCR_EL3.ATA) return
+  if (el2_enabled() & ~el0_in_host() & (level ult 2) & ~HCR_EL2.ATA) return
+  select case (regime_of(level))
+  case (1)
+    enabled = merge(SCTLR_EL1.ATA0, SCTLR_EL1.ATA, level == 0)
+  case (2)
+    enabled = merge(SCTLR_EL2.ATA0, SCTLR_EL2.ATA, level == 0)
+  case (3)
+    enabled = SCTLR_EL3.ATA
+  end select
+end function

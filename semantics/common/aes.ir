@@ -38,7 +38,7 @@ function aes_byte(x, i) result(b)
   bits(*), intent(in) :: x
   integer, intent(in) :: i
   bits(8) :: b
-  b = x[8 * i + 7 : 8 * i]
+  b = x[8 * i + 7:8 * i]
 end function
 
 function aes_substitute(x) result(r)
@@ -46,7 +46,7 @@ function aes_substitute(x) result(r)
   bits(width(x)) :: r
   integer :: i
   do i = 0, (width(x) >> 3) - 1
-    r[8 * i + 7 : 8 * i] = aes_sbox(uint(x[8 * i + 7 : 8 * i]))
+    r[8 * i + 7:8 * i] = aes_sbox(uint(x[8 * i + 7:8 * i]))
   end do
 end function
 
@@ -55,7 +55,7 @@ function aes_inverse_substitute(x) result(r)
   bits(width(x)) :: r
   integer :: i
   do i = 0, (width(x) >> 3) - 1
-    r[8 * i + 7 : 8 * i] = aes_inverse_sbox(uint(x[8 * i + 7 : 8 * i]))
+    r[8 * i + 7:8 * i] = aes_inverse_sbox(uint(x[8 * i + 7:8 * i]))
   end do
 end function
 
@@ -65,7 +65,7 @@ function aes_shift_rows(x) result(r)
   integer :: row, column
   do column = 0, 3
     do row = 0, 3
-      r[8 * (row + 4 * column) + 7 : 8 * (row + 4 * column)] = aes_byte(x, row + 4 * ((column + row) % 4))
+      r[8 * (row + 4 * column) + 7:8 * (row + 4 * column)] = aes_byte(x, row + 4 * ((column + row) % 4))
     end do
   end do
 end function
@@ -76,7 +76,7 @@ function aes_inverse_shift_rows(x) result(r)
   integer :: row, column
   do column = 0, 3
     do row = 0, 3
-      r[8 * (row + 4 * column) + 7 : 8 * (row + 4 * column)] = aes_byte(x, row + 4 * ((column + 4 - row) % 4))
+      r[8 * (row + 4 * column) + 7:8 * (row + 4 * column)] = aes_byte(x, row + 4 * ((column + 4 - row) % 4))
     end do
   end do
 end function
@@ -94,7 +94,7 @@ function aes_mix_column(c) result(r)
   integer :: row
   all = c[7:0] ^ c[15:8] ^ c[23:16] ^ c[31:24]
   do row = 0, 3
-    r[8 * row + 7 : 8 * row] = aes_byte(c, row) ^ all ^ aes_double(aes_byte(c, row) ^ aes_byte(c, (row + 1) % 4))
+    r[8 * row + 7:8 * row] = aes_byte(c, row) ^ all ^ aes_double(aes_byte(c, row) ^ aes_byte(c, (row + 1) % 4))
   end do
 end function
 
@@ -114,7 +114,7 @@ function aes_mix_columns(x) result(r)
   bits(128) :: r
   integer :: column
   do column = 0, 3
-    r[32 * column + 31 : 32 * column] = aes_mix_column(x[32 * column + 31 : 32 * column])
+    r[32 * column + 31:32 * column] = aes_mix_column(x[32 * column + 31:32 * column])
   end do
 end function
 
@@ -123,7 +123,7 @@ function aes_inverse_mix_columns(x) result(r)
   bits(128) :: r
   integer :: column
   do column = 0, 3
-    r[32 * column + 31 : 32 * column] = aes_inverse_mix_column(x[32 * column + 31 : 32 * column])
+    r[32 * column + 31:32 * column] = aes_inverse_mix_column(x[32 * column + 31:32 * column])
   end do
 end function
 
@@ -164,7 +164,7 @@ subroutine aes_expand_128(key, keys)
   bits(8) :: rcon
   integer :: i
   do i = 0, 3
-    w(i) = key[32 * i + 31 : 32 * i]
+    w(i) = key[32 * i + 31:32 * i]
   end do
   rcon = 0x01
   do i = 4, 43
@@ -185,7 +185,7 @@ subroutine aes_expand_256(key, keys)
   bits(8) :: rcon
   integer :: i
   do i = 0, 7
-    w(i) = key[32 * i + 31 : 32 * i]
+    w(i) = key[32 * i + 31:32 * i]
   end do
   rcon = 0x01
   do i = 8, 59

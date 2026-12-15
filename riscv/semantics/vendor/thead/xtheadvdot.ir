@@ -1,0 +1,36 @@
+subroutine thv_dot(d, acc, x, y, sx, sy, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: acc, x, y, m
+  bits(1), intent(in) :: sx, sy
+  bits(32) :: a, b, sum, r(lanes(d))
+  bits(8) :: ax, by
+  integer :: i, j
+  do i = 0, lanes(d) - 1
+    sum = acc(i)
+    do j = 0, 3
+      ax = element_at(x, i)[8 * j + 7:8 * j]
+      by = y(i)[8 * j + 7:8 * j]
+      a = merge(sext(ax, 32), zext(ax, 32), sx)
+      b = merge(sext(by, 32), zext(by, 32), sy)
+      sum = sum + a * b
+    end do
+    r(i) = sum
+  end do
+  call store_elements(d, r, m)
+end subroutine
+
+instruction TH.VMAQA.VV, TH.VMAQA.VX
+  call thv_dot(dst(0), src(0), src(1), src(2), 1, 1, operand.implicit)
+end instruction
+
+instruction TH.VMAQAU.VV, TH.VMAQAU.VX
+  call thv_dot(dst(0), src(0), src(1), src(2), 0, 0, operand.implicit)
+end instruction
+
+instruction TH.VMAQASU.VV, TH.VMAQASU.VX
+  call thv_dot(dst(0), src(0), src(1), src(2), 1, 0, operand.implicit)
+end instruction
+
+instruction TH.VMAQAUS.VX
+  call thv_dot(dst(0), src(0), src(1), src(2), 0, 1, operand.implicit)
+end instruction

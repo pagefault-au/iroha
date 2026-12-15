@@ -343,8 +343,8 @@ function byte_lane(first, second, k, subtract, signed) result(lane)
   integer, intent(in) :: k
   bits(1), intent(in) :: subtract, signed
   bits(10) :: lane, one, other
-  one = merge(sext(first[8 * k + 7 : 8 * k], 10), zext(first[8 * k + 7 : 8 * k], 10), signed)
-  other = merge(sext(second[8 * k + 7 : 8 * k], 10), zext(second[8 * k + 7 : 8 * k], 10), signed)
+  one = merge(sext(first[8 * k + 7:8 * k], 10), zext(first[8 * k + 7:8 * k], 10), signed)
+  other = merge(sext(second[8 * k + 7:8 * k], 10), zext(second[8 * k + 7:8 * k], 10), signed)
   lane = merge(one - other, one + other, subtract)
 end function
 
@@ -372,7 +372,7 @@ subroutine bytes_with_ge(first, second, subtract, signed, place)
   integer :: k
   do k = 0, 3
     lane = byte_lane(first, second, k, subtract, signed)
-    answer[8 * k + 7 : 8 * k] = lane[7:0]
+    answer[8 * k + 7:8 * k] = lane[7:0]
     greater[k:k] = merge(~lane[9], merge(~lane[9], lane[8], subtract), signed)
   end do
   GE = greater
@@ -400,7 +400,7 @@ function bytes_saturated(first, second, subtract, signed) result(value)
   do k = 0, 3
     lane = byte_lane(first, second, k, subtract, signed)
     kept = merge(clamp_signed(lane, 8), clamp_unsigned(lane, 8), signed)
-    value[8 * k + 7 : 8 * k] = kept[7:0]
+    value[8 * k + 7:8 * k] = kept[7:0]
   end do
 end function
 
@@ -422,7 +422,7 @@ function bytes_halved(first, second, subtract, signed) result(value)
   integer :: k
   do k = 0, 3
     lane = byte_lane(first, second, k, subtract, signed)
-    value[8 * k + 7 : 8 * k] = lane[8:1]
+    value[8 * k + 7:8 * k] = lane[8:1]
   end do
 end function
 
@@ -453,7 +453,7 @@ function absolute_differences(first, second) result(total)
   integer :: k
   total = 0
   do k = 0, 3
-    difference = zext(first[8 * k + 7 : 8 * k], 32) - zext(second[8 * k + 7 : 8 * k], 32)
+    difference = zext(first[8 * k + 7:8 * k], 32) - zext(second[8 * k + 7:8 * k], 32)
     total = total + merge(0 - difference, difference, difference slt 0)
   end do
 end function
@@ -914,7 +914,7 @@ end subroutine
 function current_status() result(status)
   bits(32) :: status
   status = cat(N, Z, C, V, Q, PSTATE.IT[1:0], bits(0, 1), PSTATE.SSBS, PSTATE.PAN, PSTATE.DIT, PSTATE.IL, GE,
-               PSTATE.IT[7:2], PSTATE.E, PSTATE.A, PSTATE.I, PSTATE.F, PSTATE.T, PSTATE.M)
+    PSTATE.IT[7:2], PSTATE.E, PSTATE.A, PSTATE.I, PSTATE.F, PSTATE.T, PSTATE.M)
 end function
 
 function merged_bytes(kept, given, mask) result(value)
@@ -924,7 +924,7 @@ function merged_bytes(kept, given, mask) result(value)
   integer :: k
   value = kept
   do k = 0, 3
-    if (mask[k] == 1) value[8 * k + 7 : 8 * k] = given[8 * k + 7 : 8 * k]
+    if (mask[k] == 1) value[8 * k + 7:8 * k] = given[8 * k + 7:8 * k]
   end do
 end function
 

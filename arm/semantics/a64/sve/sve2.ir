@@ -1,0 +1,970 @@
+function sve2_extend(x, n, signed) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: signed
+  bits(n) :: y
+  y = merge(sext(x, n), zext(x, n), signed)
+end function
+
+function sve2_sat(x, n, signed) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: signed
+  bits(n) :: y
+  if (signed == 1) then
+    y = trunc(clamp_signed(x, n), n)
+  else
+    y = trunc(clamp_unsigned(x, n), n)
+  end if
+end function
+
+function sve2_mmla(acc, a, b, signed_a, signed_b) result(r)
+  bits(*), intent(in) :: acc, a, b
+  bits(1), intent(in) :: signed_a, signed_b
+  bits(32) :: r(lanes(acc)), sum, x, y
+  integer :: i, row, column, k
+  do i = 0, lanes(acc) - 1
+    row = (i / 2) * 8
+    column = (i / 4) * 16 + (i % 2) * 8
+    sum = acc(i)
+    do k = 0, 7
+      x = sve2_extend(a(row + k), 32, signed_a)
+      y = sve2_extend(b(column + k), 32, signed_b)
+      sum = sum + x * y
+    end do
+    r(i) = sum
+  end do
+end function
+
+instruction SMMLA_Z_ZZZ
+  dst(0) = sve2_mmla(src(0), src(1), src(2), 1, 1)
+end instruction
+
+instruction USMMLA_Z_ZZZ
+  dst(0) = sve2_mmla(src(0), src(1), src(2), 0, 1)
+end instruction
+
+instruction UMMLA_Z_ZZZ
+  dst(0) = sve2_mmla(src(0), src(1), src(2), 0, 0)
+end instruction
+
+function sve2_right(x, amount, rounding) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: amount
+  bits(1), intent(in) :: rounding
+  bits(width(x)) :: y
+  y = sar(x, amount)
+  if ((rounding == 1) & (amount > 0)) y = y + zext(x[amount - 1], width(x))
+end function
+
+integer, parameter :: sve2_rshift  = 0
+integer, parameter :: sve2_qshift  = 1
+integer, parameter :: sve2_qrshift = 2
+
+function sve2_shift(old, pg, other, signed, reverse, mode) result(r)
+  bits(*), intent(in) :: old, pg, other
+  bits(1), intent(in) :: signed, reverse
+  integer, intent(in) :: mode
+  bits(width(old)) :: r(lanes(old)), count, limit
+  bits(2 * width(old) + 2) :: x
+  integer :: i, n, shift
+  n = width(old)
+  limit = bits(n + 1, n)
+  do i = 0, lanes(old) - 1
+    if (pg[i * (n / 8)] == 1) then
+      x = sve2_extend(merge(other(i), old(i), reverse), width(x), signed)
+      count = merge(old(i), other(i), reverse)
+      if (count sgt limit) count = limit
+      if (count slt -limit) count = -limit
+      shift = sint(count)
+      if (shift < 0) then
+        x = sve2_right(x, -shift, mode != sve2_qshift)
+      else
+        x = x << shift
+      end if
+      if (mode == sve2_rshift) then
+        r(i) = trunc(x, n)
+      else
+        r(i) = sve2_sat(x, n, signed)
+      end if
+    else
+      r(i) = old(i)
+    end if
+  end do
+end function
+
+instruction SRSHL_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 1, 0, sve2_rshift)
+end instruction
+
+instruction SQSHL_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 1, 0, sve2_qshift)
+end instruction
+
+instruction SQRSHL_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 1, 0, sve2_qrshift)
+end instruction
+
+instruction SRSHLR_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 1, 1, sve2_rshift)
+end instruction
+
+instruction SQSHLR_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 1, 1, sve2_qshift)
+end instruction
+
+instruction SQRSHLR_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 1, 1, sve2_qrshift)
+end instruction
+
+instruction URSHL_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 0, 0, sve2_rshift)
+end instruction
+
+instruction UQSHL_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 0, 0, sve2_qshift)
+end instruction
+
+instruction UQRSHL_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 0, 0, sve2_qrshift)
+end instruction
+
+instruction URSHLR_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 0, 1, sve2_rshift)
+end instruction
+
+instruction UQSHLR_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 0, 1, sve2_qshift)
+end instruction
+
+instruction UQRSHLR_Z_P_ZZ
+  dst(0) = sve2_shift(src(0), src(1), src(2), 0, 1, sve2_qrshift)
+end instruction
+
+function sve2_estimate(x, root) result(y)
+  bits(32), intent(in) :: x
+  bits(1), intent(in) :: root
+  bits(32) :: y
+  integer :: a, b, candidate, k
+  a = uint(x[31:23])
+  if ((a < 128) | ((root == 0) & (a < 256))) then
+    y = 0xffffffff
+  else
+    if (root == 1) then
+      if (a < 256) then
+        a = 2 * a + 1
+      else
+        a = 2 * ((a / 2) * 2 + 1)
+      end if
+      b = 512
+      do k = 0, 8
+        candidate = b + (1 << (8 - k))
+        if (a * candidate * candidate < (1 << 28)) b = candidate
+      end do
+    else
+      b = (1 << 19) / (2 * a + 1)
+    end if
+    y = bits((b + 1) / 2, 32) << 23
+  end if
+end function
+
+integer, parameter :: sve2_recip = 0
+integer, parameter :: sve2_rsqrt = 1
+integer, parameter :: sve2_abs   = 2
+integer, parameter :: sve2_neg   = 3
+
+function sve2_unary(pg, x, op) result(r)
+  bits(*), intent(in) :: pg, x
+  integer, intent(in) :: op
+  bits(width(x)) :: r(lanes(x))
+  integer :: i, n
+  n = width(x)
+  do i = 0, lanes(x) - 1
+    if (pg[i * (n / 8)] == 0) then
+      r(i) = 0
+    else if ((op == sve2_recip) | (op == sve2_rsqrt)) then
+      r(i) = sve2_estimate(x(i), op == sve2_rsqrt)
+    else if ((op == sve2_neg) | (x(i) slt 0)) then
+      r(i) = sve2_sat(-sext(x(i), n + 1), n, 1)
+    else
+      r(i) = x(i)
+    end if
+  end do
+end function
+
+function sve2_merge(old, pg, value) result(r)
+  bits(*), intent(in) :: old, pg, value
+  bits(width(old)) :: r(lanes(old))
+  integer :: i
+  do i = 0, lanes(old) - 1
+    r(i) = merge(value(i), old(i), pg[i * (width(old) / 8)])
+  end do
+end function
+
+instruction URECPE_Z_P_Z forms *_m
+  dst(0) = sve2_merge(src(0), src(1), sve2_unary(src(1), src(2), sve2_recip))
+end instruction
+
+instruction URECPE_Z_P_Z forms *_z
+  dst(0) = sve2_unary(src(0), src(1), sve2_recip)
+end instruction
+
+instruction URSQRTE_Z_P_Z forms *_m
+  dst(0) = sve2_merge(src(0), src(1), sve2_unary(src(1), src(2), sve2_rsqrt))
+end instruction
+
+instruction URSQRTE_Z_P_Z forms *_z
+  dst(0) = sve2_unary(src(0), src(1), sve2_rsqrt)
+end instruction
+
+instruction SQABS_Z_P_Z forms *_m
+  dst(0) = sve2_merge(src(0), src(1), sve2_unary(src(1), src(2), sve2_abs))
+end instruction
+
+instruction SQABS_Z_P_Z forms *_z
+  dst(0) = sve2_unary(src(0), src(1), sve2_abs)
+end instruction
+
+instruction SQNEG_Z_P_Z forms *_m
+  dst(0) = sve2_merge(src(0), src(1), sve2_unary(src(1), src(2), sve2_neg))
+end instruction
+
+instruction SQNEG_Z_P_Z forms *_z
+  dst(0) = sve2_unary(src(0), src(1), sve2_neg)
+end instruction
+
+function sve2_adalp(acc, pg, x, signed) result(r)
+  bits(*), intent(in) :: acc, pg, x
+  bits(1), intent(in) :: signed
+  bits(width(acc)) :: r(lanes(acc))
+  integer :: i, n
+  n = width(acc)
+  do i = 0, lanes(acc) - 1
+    r(i) = acc(i)
+    if (pg[i * (n / 8)] == 1) then
+      r(i) = acc(i) + sve2_extend(x(2 * i), n, signed) + sve2_extend(x(2 * i + 1), n, signed)
+    end if
+  end do
+end function
+
+instruction SADALP_Z_P_Z
+  dst(0) = sve2_adalp(src(0), src(1), src(2), 1)
+end instruction
+
+instruction UADALP_Z_P_Z
+  dst(0) = sve2_adalp(src(0), src(1), src(2), 0)
+end instruction
+
+integer, parameter :: sve2_add        = 0
+integer, parameter :: sve2_sub        = 1
+integer, parameter :: sve2_subr       = 2
+integer, parameter :: sve2_half       = 0
+integer, parameter :: sve2_round_half = 1
+integer, parameter :: sve2_saturate   = 2
+integer, parameter :: sve2_mixed      = 3
+
+function sve2_arith(a, pg, b, signed, op, mode) result(r)
+  bits(*), intent(in) :: a, pg, b
+  bits(1), intent(in) :: signed
+  integer, intent(in) :: op, mode
+  bits(width(a)) :: r(lanes(a))
+  bits(width(a) + 2) :: x, y, value
+  integer :: i, n
+  n = width(a)
+  do i = 0, lanes(a) - 1
+    if (pg[i * (n / 8)] == 1) then
+      x = sve2_extend(a(i), n + 2, signed)
+      y = sve2_extend(b(i), n + 2, signed ^ (mode == sve2_mixed))
+      if (op == sve2_add) then
+        value = x + y
+      else if (op == sve2_sub) then
+        value = x - y
+      else
+        value = y - x
+      end if
+      if ((mode == sve2_half) | (mode == sve2_round_half)) then
+        r(i) = trunc(sve2_right(value, 1, mode == sve2_round_half), n)
+      else
+        r(i) = sve2_sat(value, n, signed)
+      end if
+    else
+      r(i) = a(i)
+    end if
+  end do
+end function
+
+instruction SHADD_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 1, sve2_add, sve2_half)
+end instruction
+
+instruction SHSUB_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 1, sve2_sub, sve2_half)
+end instruction
+
+instruction SHSUBR_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 1, sve2_subr, sve2_half)
+end instruction
+
+instruction SRHADD_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 1, sve2_add, sve2_round_half)
+end instruction
+
+instruction SQADD_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 1, sve2_add, sve2_saturate)
+end instruction
+
+instruction SQSUB_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 1, sve2_sub, sve2_saturate)
+end instruction
+
+instruction SQSUBR_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 1, sve2_subr, sve2_saturate)
+end instruction
+
+instruction SUQADD_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 1, sve2_add, sve2_mixed)
+end instruction
+
+instruction UHADD_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 0, sve2_add, sve2_half)
+end instruction
+
+instruction UHSUB_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 0, sve2_sub, sve2_half)
+end instruction
+
+instruction UHSUBR_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 0, sve2_subr, sve2_half)
+end instruction
+
+instruction URHADD_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 0, sve2_add, sve2_round_half)
+end instruction
+
+instruction UQADD_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 0, sve2_add, sve2_saturate)
+end instruction
+
+instruction UQSUB_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 0, sve2_sub, sve2_saturate)
+end instruction
+
+instruction UQSUBR_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 0, sve2_subr, sve2_saturate)
+end instruction
+
+instruction USQADD_Z_P_ZZ
+  dst(0) = sve2_arith(src(0), src(1), src(2), 0, sve2_add, sve2_mixed)
+end instruction
+
+integer, parameter :: sve2_max = 3
+integer, parameter :: sve2_min = 4
+
+function sve2_pairwise(a, pg, b, signed, op) result(r)
+  bits(*), intent(in) :: a, pg, b
+  bits(1), intent(in) :: signed
+  integer, intent(in) :: op
+  bits(width(a)) :: r(lanes(a)), x, y
+  bits(1) :: less
+  integer :: i
+  do i = 0, lanes(a) - 1
+    if (pg[i * (width(a) / 8)] == 0) then
+      r(i) = a(i)
+    else
+      if (i % 2 == 0) then
+        x = a(i)
+        y = a(i + 1)
+      else
+        x = b(i - 1)
+        y = b(i)
+      end if
+      if (op == sve2_add) then
+        r(i) = x + y
+      else if (op == sve2_sub) then
+        r(i) = x - y
+      else
+        less = merge(x slt y, x ult y, signed)
+        r(i) = merge(x, y, less ^ (op == sve2_max))
+      end if
+    end if
+  end do
+end function
+
+instruction ADDP_Z_P_ZZ
+  dst(0) = sve2_pairwise(src(0), src(1), src(2), 0, sve2_add)
+end instruction
+
+instruction SUBP_Z_P_ZZ
+  dst(0) = sve2_pairwise(src(0), src(1), src(2), 0, sve2_sub)
+end instruction
+
+instruction SMAXP_Z_P_ZZ
+  dst(0) = sve2_pairwise(src(0), src(1), src(2), 1, sve2_max)
+end instruction
+
+instruction SMINP_Z_P_ZZ
+  dst(0) = sve2_pairwise(src(0), src(1), src(2), 1, sve2_min)
+end instruction
+
+instruction UMAXP_Z_P_ZZ
+  dst(0) = sve2_pairwise(src(0), src(1), src(2), 0, sve2_max)
+end instruction
+
+instruction UMINP_Z_P_ZZ
+  dst(0) = sve2_pairwise(src(0), src(1), src(2), 0, sve2_min)
+end instruction
+
+instruction SCLAMP_Z_ZZ
+  bits(width(dst(0))) :: lower(lanes(dst(0)))
+  lower = merge(src(0), src(1), src(0) sgt src(1))
+  dst(0) = merge(src(2), lower, lower sgt src(2))
+end instruction
+
+instruction UCLAMP_Z_ZZ
+  bits(width(dst(0))) :: lower(lanes(dst(0)))
+  lower = merge(src(0), src(1), src(0) ugt src(1))
+  dst(0) = merge(src(2), lower, lower ugt src(2))
+end instruction
+
+function sve2_long(a, b, first, subtract) result(r)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: first
+  bits(1), intent(in) :: subtract
+  bits(2 * width(a)) :: r(lanes(a) / 2), x, y
+  integer :: i
+  do i = 0, lanes(r) - 1
+    x = sext(a(2 * i + first), width(r))
+    y = sext(b(2 * i + 1 - first), width(r))
+    r(i) = merge(x - y, x + y, subtract)
+  end do
+end function
+
+instruction SADDLBT_Z_ZZ
+  dst(0) = sve2_long(src(0), src(1), 0, 0)
+end instruction
+
+instruction SSUBLBT_Z_ZZ
+  dst(0) = sve2_long(src(0), src(1), 0, 1)
+end instruction
+
+instruction SSUBLTB_Z_ZZ
+  dst(0) = sve2_long(src(0), src(1), 1, 1)
+end instruction
+
+instruction EORBT_Z_ZZ
+  integer :: i
+  do i = 0, lanes(dst(0)) / 2 - 1
+    dst(0)(2 * i) = src(1)(2 * i) ^ src(2)(2 * i + 1)
+    dst(0)(2 * i + 1) = src(0)(2 * i + 1)
+  end do
+end instruction
+
+instruction EORTB_Z_ZZ
+  integer :: i
+  do i = 0, lanes(dst(0)) / 2 - 1
+    dst(0)(2 * i) = src(0)(2 * i)
+    dst(0)(2 * i + 1) = src(1)(2 * i + 1) ^ src(2)(2 * i)
+  end do
+end instruction
+
+function sve2_shift_long(x, amount, signed, top) result(r)
+  bits(*), intent(in) :: x, amount
+  bits(1), intent(in) :: signed
+  integer, intent(in) :: top
+  bits(2 * width(x)) :: r(lanes(x) / 2)
+  integer :: i
+  do i = 0, lanes(r) - 1
+    r(i) = sve2_extend(x(2 * i + top), width(r), signed) << uint(amount)
+  end do
+end function
+
+instruction SSHLLB_Z_ZI
+  dst(0) = sve2_shift_long(src(0), src(1), 1, 0)
+end instruction
+
+instruction SSHLLT_Z_ZI
+  dst(0) = sve2_shift_long(src(0), src(1), 1, 1)
+end instruction
+
+instruction USHLLB_Z_ZI
+  dst(0) = sve2_shift_long(src(0), src(1), 0, 0)
+end instruction
+
+instruction USHLLT_Z_ZI
+  dst(0) = sve2_shift_long(src(0), src(1), 0, 1)
+end instruction
+
+integer, parameter :: sve2_extract = 0
+integer, parameter :: sve2_deposit = 1
+integer, parameter :: sve2_group   = 2
+
+function sve2_permute(x, mask, op) result(r)
+  bits(*), intent(in) :: x, mask
+  integer, intent(in) :: op
+  bits(width(x)) :: r(lanes(x)), value
+  integer :: i, j, low, high
+  do i = 0, lanes(x) - 1
+    low = 0
+    if (op == sve2_group) high = uint(popcnt(mask(i)))
+    value = 0
+    do j = 0, width(x) - 1
+      if (mask(i)[j] == 1) then
+        if (op == sve2_deposit) then
+          value[j] = x(i)[low]
+        else
+          value[low] = x(i)[j]
+        end if
+        low = low + 1
+      else if (op == sve2_group) then
+        value[high] = x(i)[j]
+        high = high + 1
+      end if
+    end do
+    r(i) = value
+  end do
+end function
+
+instruction BEXT_Z_ZZ
+  dst(0) = sve2_permute(src(0), src(1), sve2_extract)
+end instruction
+
+instruction BDEP_Z_ZZ
+  dst(0) = sve2_permute(src(0), src(1), sve2_deposit)
+end instruction
+
+instruction BGRP_Z_ZZ
+  dst(0) = sve2_permute(src(0), src(1), sve2_group)
+end instruction
+
+integer, parameter :: sve2_wrap = 0
+integer, parameter :: sve2_s2s  = 1
+integer, parameter :: sve2_s2u  = 2
+integer, parameter :: sve2_u2u  = 3
+
+function sve2_narrow(x, amount, rounding, mode) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: amount, mode
+  bits(1), intent(in) :: rounding
+  bits(width(x) / 2) :: r(lanes(x))
+  bits(width(x) + 1) :: value
+  integer :: i
+  do i = 0, lanes(x) - 1
+    value = sve2_extend(x(i), width(value), (mode == sve2_s2s) | (mode == sve2_s2u))
+    value = sve2_right(value, amount, rounding)
+    if (mode == sve2_wrap) then
+      r(i) = trunc(value, width(r))
+    else
+      r(i) = sve2_sat(value, width(r), mode == sve2_s2s)
+    end if
+  end do
+end function
+
+function sve2_bottom(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(2 * lanes(x))
+  r = split(flat(zext(x, 2 * width(x))), width(x))
+end function
+
+function sve2_top(old, x) result(r)
+  bits(*), intent(in) :: old, x
+  bits(width(x)) :: r(lanes(old))
+  integer :: i
+  do i = 0, lanes(x) - 1
+    r(2 * i) = old(2 * i)
+    r(2 * i + 1) = x(i)
+  end do
+end function
+
+function sve2_interleave(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x))
+  integer :: i
+  do i = 0, lanes(x) / 2 - 1
+    r(2 * i) = x(i)
+    r(2 * i + 1) = x(i + lanes(x) / 2)
+  end do
+end function
+
+instruction SQSHRUNB_Z_ZI
+  dst(0) = sve2_bottom(sve2_narrow(src(0), uint(src(1)), 0, sve2_s2u))
+end instruction
+
+instruction SQSHRUNT_Z_ZI
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1), uint(src(2)), 0, sve2_s2u))
+end instruction
+
+instruction SQRSHRUNB_Z_ZI
+  dst(0) = sve2_bottom(sve2_narrow(src(0), uint(src(1)), 1, sve2_s2u))
+end instruction
+
+instruction SQRSHRUNT_Z_ZI
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1), uint(src(2)), 1, sve2_s2u))
+end instruction
+
+instruction SHRNB_Z_ZI
+  dst(0) = sve2_bottom(sve2_narrow(src(0), uint(src(1)), 0, sve2_wrap))
+end instruction
+
+instruction SHRNT_Z_ZI
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1), uint(src(2)), 0, sve2_wrap))
+end instruction
+
+instruction RSHRNB_Z_ZI
+  dst(0) = sve2_bottom(sve2_narrow(src(0), uint(src(1)), 1, sve2_wrap))
+end instruction
+
+instruction RSHRNT_Z_ZI
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1), uint(src(2)), 1, sve2_wrap))
+end instruction
+
+instruction SQSHRNB_Z_ZI
+  dst(0) = sve2_bottom(sve2_narrow(src(0), uint(src(1)), 0, sve2_s2s))
+end instruction
+
+instruction SQSHRNT_Z_ZI
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1), uint(src(2)), 0, sve2_s2s))
+end instruction
+
+instruction SQRSHRNB_Z_ZI
+  dst(0) = sve2_bottom(sve2_narrow(src(0), uint(src(1)), 1, sve2_s2s))
+end instruction
+
+instruction SQRSHRNT_Z_ZI
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1), uint(src(2)), 1, sve2_s2s))
+end instruction
+
+instruction UQSHRNB_Z_ZI
+  dst(0) = sve2_bottom(sve2_narrow(src(0), uint(src(1)), 0, sve2_u2u))
+end instruction
+
+instruction UQSHRNT_Z_ZI
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1), uint(src(2)), 0, sve2_u2u))
+end instruction
+
+instruction UQRSHRNB_Z_ZI
+  dst(0) = sve2_bottom(sve2_narrow(src(0), uint(src(1)), 1, sve2_u2u))
+end instruction
+
+instruction UQRSHRNT_Z_ZI
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1), uint(src(2)), 1, sve2_u2u))
+end instruction
+
+instruction SQXTNB_Z_ZZ
+  dst(0) = sve2_bottom(sve2_narrow(src(0), 0, 0, sve2_s2s))
+end instruction
+
+instruction SQXTNT_Z_ZZ
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1), 0, 0, sve2_s2s))
+end instruction
+
+instruction SQXTUNB_Z_ZZ
+  dst(0) = sve2_bottom(sve2_narrow(src(0), 0, 0, sve2_s2u))
+end instruction
+
+instruction SQXTUNT_Z_ZZ
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1), 0, 0, sve2_s2u))
+end instruction
+
+instruction UQXTNB_Z_ZZ
+  dst(0) = sve2_bottom(sve2_narrow(src(0), 0, 0, sve2_u2u))
+end instruction
+
+instruction UQXTNT_Z_ZZ
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1), 0, 0, sve2_u2u))
+end instruction
+
+instruction SQRSHRN_Z_MZ2
+  dst(0) = sve2_interleave(sve2_narrow(src(0), uint(src(1)), 1, sve2_s2s))
+end instruction
+
+instruction SQRSHRUN_Z_MZ2
+  dst(0) = sve2_interleave(sve2_narrow(src(0), uint(src(1)), 1, sve2_s2u))
+end instruction
+
+instruction UQRSHRN_Z_MZ2
+  dst(0) = sve2_interleave(sve2_narrow(src(0), uint(src(1)), 1, sve2_u2u))
+end instruction
+
+instruction SQSHRN_Z_MZ2
+  dst(0) = sve2_interleave(sve2_narrow(src(0), uint(src(1)), 0, sve2_s2s))
+end instruction
+
+instruction SQSHRUN_Z_MZ2
+  dst(0) = sve2_interleave(sve2_narrow(src(0), uint(src(1)), 0, sve2_s2u))
+end instruction
+
+instruction UQSHRN_Z_MZ2
+  dst(0) = sve2_interleave(sve2_narrow(src(0), uint(src(1)), 0, sve2_u2u))
+end instruction
+
+instruction SQCVTN_Z_MZ2
+  dst(0) = sve2_interleave(sve2_narrow(src(0), 0, 0, sve2_s2s))
+end instruction
+
+instruction SQCVTUN_Z_MZ2
+  dst(0) = sve2_interleave(sve2_narrow(src(0), 0, 0, sve2_s2u))
+end instruction
+
+instruction UQCVTN_Z_MZ2
+  dst(0) = sve2_interleave(sve2_narrow(src(0), 0, 0, sve2_u2u))
+end instruction
+
+instruction ADDHNB_Z_ZZ
+  dst(0) = sve2_bottom(sve2_narrow(src(0) + src(1), width(dst(0)), 0, sve2_wrap))
+end instruction
+
+instruction ADDHNT_Z_ZZ
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1) + src(2), width(dst(0)), 0, sve2_wrap))
+end instruction
+
+instruction RADDHNB_Z_ZZ
+  dst(0) = sve2_bottom(sve2_narrow(src(0) + src(1), width(dst(0)), 1, sve2_wrap))
+end instruction
+
+instruction RADDHNT_Z_ZZ
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1) + src(2), width(dst(0)), 1, sve2_wrap))
+end instruction
+
+instruction SUBHNB_Z_ZZ
+  dst(0) = sve2_bottom(sve2_narrow(src(0) - src(1), width(dst(0)), 0, sve2_wrap))
+end instruction
+
+instruction SUBHNT_Z_ZZ
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1) - src(2), width(dst(0)), 0, sve2_wrap))
+end instruction
+
+instruction RSUBHNB_Z_ZZ
+  dst(0) = sve2_bottom(sve2_narrow(src(0) - src(1), width(dst(0)), 1, sve2_wrap))
+end instruction
+
+instruction RSUBHNT_Z_ZZ
+  dst(0) = sve2_top(src(0), sve2_narrow(src(1) - src(2), width(dst(0)), 1, sve2_wrap))
+end instruction
+
+function sve2_segment_count(x, table, i) result(count)
+  bits(*), intent(in) :: x, table
+  integer, intent(in) :: i
+  integer :: count, size, base, j
+  size = 128 / width(x)
+  base = i - i % size
+  count = 0
+  do j = base, base + size - 1
+    if (x == table(j)) count = count + 1
+  end do
+end function
+
+subroutine sve2_match(pg, a, b, invert, d)
+  bits(*), intent(in) :: pg, a, b
+  bits(1), intent(in) :: invert
+  bits(*), intent(out) :: d
+  bits(width(a) / 8) :: r(lanes(a))
+  bits(1) :: seen, first, last, any, hit
+  integer :: i
+  seen = 0
+  first = 0
+  last = 0
+  any = 0
+  do i = 0, lanes(a) - 1
+    hit = 0
+    if (pg[i * (width(a) / 8)] == 1) then
+      hit = (sve2_segment_count(a(i), b, i) != 0) ^ invert
+      if (seen == 0) first = hit
+      seen = 1
+      last = hit
+      any = any | hit
+    end if
+    r(i) = zext(hit, width(r))
+  end do
+  call flags_set(cat(first, ~any, ~last, bits(0, 1)))
+  d = r
+end subroutine
+
+instruction MATCH_P_P_ZZ
+  call sve2_match(src(0), src(1), src(2), 0, dst(0))
+end instruction
+
+instruction NMATCH_P_P_ZZ
+  call sve2_match(src(0), src(1), src(2), 1, dst(0))
+end instruction
+
+instruction HISTSEG_Z_ZZ
+  bits(8) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(r) - 1
+    r(i) = bits(sve2_segment_count(src(0)(i), src(1), i), 8)
+  end do
+  dst(0) = r
+end instruction
+
+instruction HISTCNT_Z_P_ZZ
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i, j, stride, count
+  stride = width(r) / 8
+  do i = 0, lanes(r) - 1
+    count = 0
+    if (src(0)[i * stride] == 1) then
+      do j = 0, i
+        if (src(0)[j * stride] & (src(1)(i) == src(2)(j))) count = count + 1
+      end do
+    end if
+    r(i) = bits(count, width(r))
+  end do
+  dst(0) = r
+end instruction
+
+function sve2_lookup(table, indexes, part, size, count, entries) result(r)
+  bits(*), intent(in) :: table, indexes
+  integer, intent(in) :: part, size, count, entries
+  bits(width(table)) :: r(count)
+  integer :: i, pos, index
+  if (count < entries) fault (unknown_reason)
+  do i = 0, count - 1
+    pos = (part * count + i) * size
+    index = uint(indexes[pos + size - 1:pos])
+    if (index >= entries) index = index - entries + count
+    r(i) = table(index)
+  end do
+end function
+
+instruction LUTI2_Z_ZZ
+  dst(0) = sve2_lookup(src(0), src(1), uint(src(2)), 2, lanes(dst(0)), 4)
+end instruction
+
+instruction LUTI4_Z_ZZ forms *_8, *_1x16
+  dst(0) = sve2_lookup(src(0), src(1), uint(src(2)), 4, lanes(dst(0)), 16)
+end instruction
+
+instruction LUTI4_Z_ZZ forms *_2x16
+  dst(0) = sve2_lookup(src(0), src(1), uint(src(2)), 4, lanes(dst(0)), 8)
+end instruction
+
+instruction LUTI6_Z_ZZZ
+  dst(0) = sve2_lookup(src(0), src(1), 0, 6, lanes(dst(0)), 32)
+end instruction
+
+instruction LUTI6_Z_Z2ZZ
+  dst(0) = sve2_lookup(src(0), src(1), uint(src(2)), 6, lanes(dst(0)), 32)
+end instruction
+
+function sve2_mix_columns(columns, inverse) result(r)
+  bits(*), intent(in) :: columns
+  bits(1), intent(in) :: inverse
+  bits(32) :: r(lanes(columns))
+  integer :: i
+  do i = 0, lanes(columns) - 1
+    if (inverse == 1) then
+      r(i) = aes_inverse_mix_column(columns(i))
+    else
+      r(i) = aes_mix_column(columns(i))
+    end if
+  end do
+end function
+
+instruction AESMC_Z_Z
+  dst(0) = split(flat(sve2_mix_columns(split(flat(src(0)), 32), 0)), 8)
+end instruction
+
+instruction AESIMC_Z_Z
+  dst(0) = split(flat(sve2_mix_columns(split(flat(src(0)), 32), 1)), 8)
+end instruction
+
+function sve2_aes(state, keys, index, inverse, mix) result(r)
+  bits(*), intent(in) :: state, keys
+  integer, intent(in) :: index
+  bits(1), intent(in) :: inverse, mix
+  bits(8) :: r(lanes(state))
+  bits(128) :: blocks(lanes(state) / 16), x
+  integer :: i, k
+  blocks = split(flat(state), 128)
+  do i = 0, lanes(blocks) - 1
+    k = i
+    if (lanes(blocks) != lanes(keys)) then
+      k = i % lanes(keys)
+      k = k - (k % 4) + (index % lanes(keys))
+    end if
+    x = blocks(i) ^ keys(k)
+    if (inverse == 1) then
+      x = aes_inverse_substitute(aes_inverse_shift_rows(x))
+      if (mix == 1) x = aes_inverse_mix_columns(x)
+    else
+      x = aes_substitute(aes_shift_rows(x))
+      if (mix == 1) x = aes_mix_columns(x)
+    end if
+    blocks(i) = x
+  end do
+  r = split(flat(blocks), 8)
+end function
+
+instruction AESE_Z_ZZ
+  dst(0) = sve2_aes(src(0), split(flat(src(1)), 128), 0, 0, 0)
+end instruction
+
+instruction AESD_Z_ZZ
+  dst(0) = sve2_aes(src(0), split(flat(src(1)), 128), 0, 1, 0)
+end instruction
+
+instruction AESE_MZ_ZZI
+  dst(0) = sve2_aes(src(0), src(1), uint(src(2)), 0, 0)
+end instruction
+
+instruction AESD_MZ_ZZI
+  dst(0) = sve2_aes(src(0), src(1), uint(src(2)), 1, 0)
+end instruction
+
+instruction AESEMC_MZ_ZZI
+  dst(0) = sve2_aes(src(0), src(1), uint(src(2)), 0, 1)
+end instruction
+
+instruction AESDIMC_MZ_ZZI
+  dst(0) = sve2_aes(src(0), src(1), uint(src(2)), 1, 1)
+end instruction
+
+function sve2_sm4(x, key, expand) result(r)
+  bits(*), intent(in) :: x, key
+  bits(1), intent(in) :: expand
+  bits(32) :: r(lanes(x)), words(8)
+  integer :: segment, base, i
+  do segment = 0, lanes(x) / 4 - 1
+    base = 4 * segment
+    do i = 0, 3
+      words(i) = x(base + i)
+    end do
+    do i = 0, 3
+      if (expand == 1) then
+        words(i + 4) = sm4_key_round(words(i), words(i + 1), words(i + 2), words(i + 3), key(base + i))
+      else
+        words(i + 4) = sm4_round(words(i), words(i + 1), words(i + 2), words(i + 3), key(base + i))
+      end if
+      r(base + i) = words(i + 4)
+    end do
+  end do
+end function
+
+instruction SM4E_Z_ZZ
+  dst(0) = sve2_sm4(src(0), src(1), 0)
+end instruction
+
+instruction SM4EKEY_Z_ZZ
+  dst(0) = sve2_sm4(src(0), src(1), 1)
+end instruction
+
+instruction RAX1_Z_ZZ
+  dst(0) = src(0) ^ rol(src(1), 1)
+end instruction
+
+function sve2_polynomial(a, b) result(r)
+  bits(*), intent(in) :: a, b
+  bits(128) :: r(lanes(a))
+  integer :: i
+  do i = 0, lanes(a) - 1
+    r(i / 2 + (i % 2) * (lanes(a) / 2)) = carryless_multiply(a(i), b(i))
+  end do
+end function
+
+instruction PMULL_MZ_ZZW
+  dst(0) = sve2_polynomial(src(0), src(1))
+end instruction
+
+instruction PMLAL_MZ_ZZZW
+  dst(0) = src(0) ^ sve2_polynomial(src(1), src(2))
+end instruction

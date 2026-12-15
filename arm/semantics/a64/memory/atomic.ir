@@ -1,0 +1,228 @@
+function atom64_encoding() result(code)
+  use form, only: encodings
+  bits(32) :: code
+  code = bits(encodings(0)%match, 32)
+end function
+
+function atom64_address(nbytes, writing, unprivileged, strict) result(address)
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: writing, unprivileged, strict
+  bits(64) :: base, address
+  bits(1) :: aligned
+  base = ld64_base(operand.Rn, operand.Rn%number)
+  aligned = strict | ~feature(lse2) | (uint(base[3:0]) + nbytes > 16)
+  address = ld64_address(base, nbytes, writing, operand.Rn%number != 31, unprivileged, aligned)
+end function
+
+subroutine atom64_invalidate(address, nbytes)
+  bits(64), intent(in) :: address
+  integer, intent(in) :: nbytes
+  if (ExclusiveMonitor) then
+    if ((address - ExclusiveAddress ult zext(ExclusiveBytes, 64))
+      | (ExclusiveAddress - address ult bits(nbytes, 64))) ExclusiveMonitor = 0
+  end if
+end subroutine
+
+function atom64_pair(first, second) result(data)
+  bits(*), intent(in) :: first, second
+  bits(2 * width(first)) :: data
+  data = merge(cat(first, second), cat(second, first), ld64_big_endian())
+end function
+
+subroutine atom64_split(data, first, second)
+  bits(*), intent(in) :: data
+  bits(*), intent(out) :: first, second
+  integer :: n
+  n = width(data) >> 1
+  if (ld64_big_endian()) then
+    first = data[2 * n - 1:n]
+    second = data[n - 1:0]
+  else
+    first = data[n - 1:0]
+    second = data[2 * n - 1:n]
+  end if
+end subroutine
+
+function atom64_read(address, nbytes, acquire) result(old)
+  bits(64), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: acquire
+  bits(8 * nbytes) :: old
+  if (acquire) fence({w}, {r})
+  old = ld64_endian(mem(address, nbytes))
+end function
+
+subroutine atom64_write(address, value, release)
+  bits(64), intent(in) :: address
+  bits(*), intent(in) :: value
+  bits(1), intent(in) :: release
+  if (release) fence({r, w}, {w})
+  mem(address, width(value) >> 3) = ld64_endian(value)
+end subroutine
+
+function atom64_modify(value, unprivileged, acquire) result(old)
+  bits(*), intent(in) :: value
+  bits(1), intent(in) :: unprivileged, acquire
+  bits(width(value)) :: old, updated
+  bits(32) :: code
+  bits(64) :: address
+  bits(4) :: operation
+  bits(1) :: rcw, allowed, protection
+  integer :: nbytes
+  code = atom64_encoding()
+  operation = code[15:12]
+  rcw = operation uge 9
+  nbytes = width(value) >> 3
+  if (rcw) protection = atom64_protection(width(value))
+  address = atom64_address(nbytes, 1, unprivileged, rcw)
+  old = atom64_read(address, nbytes, acquire)
+  call atom64_invalidate(address, nbytes)
+  select case (operation)
+  case (0)
+    updated = old + value
+  case (1, 9)
+    updated = old & ~value
+  case (2)
+    updated = old ^ value
+  case (3, 11)
+    updated = old | value
+  case (4)
+    updated = merge(old, value, old sgt value)
+  case (5)
+    updated = merge(old, value, old slt value)
+  case (6)
+    updated = merge(old, value, old ugt value)
+  case (7)
+    updated = merge(old, value, old ult value)
+  case (8, 10)
+    updated = value
+  end select
+  allowed = 1
+  if (rcw) allowed = atom64_rcw(old, updated, protection, code[30])
+  if (allowed) call atom64_write(address, updated, code[22])
+  if (acquire) fence({r}, {r, w})
+end function
+
+subroutine atom64_integer(unprivileged)
+  bits(1), intent(in) :: unprivileged
+  bits(width(mem0)) :: old
+  bits(1) :: acquire
+  acquire = atom64_encoding()[23] & (operand.Rt%number != 31)
+  old = atom64_modify(trunc(operand.Rs, width(mem0)), unprivileged, acquire)
+  operand.Rt = zext(old, width(operand.Rt))
+end subroutine
+
+instruction LDADD, LDADDB, LDADDH, LDCLR, LDCLRB, LDCLRH, LDEOR, LDEORB, LDEORH, LDSET, LDSETB, LDSETH, LDSMAX, LDSMAXB,
+  LDSMAXH, LDSMIN, LDSMINB, LDSMINH, LDUMAX, LDUMAXB, LDUMAXH, LDUMIN, LDUMINB, LDUMINH, SWP, SWPB, SWPH, RCWCLR,
+  RCWSCLR, RCWSET, RCWSSET, RCWSWP, RCWSSWP
+  call atom64_integer(0)
+end instruction
+
+function atom64_float_op(f, op, old, value) result(updated)
+  integer, intent(in) :: f
+  bits(3), intent(in) :: op
+  bits(*), intent(in) :: old, value
+  bits(width(old)) :: a, b, updated
+  bits(32) :: control
+  bits(1) :: flush, less, equal, greater, unordered
+  bits(8) :: exc
+  control = arm_fp_control()
+  flush = merge(control[19], control[24] | control[0], f == binary16)
+  a = old
+  b = value
+  if (flush & ieee_is_subnormal(f, a)) a = ieee_signed_zero(a)
+  if (flush & ieee_is_subnormal(f, b)) b = ieee_signed_zero(b)
+  if (op == 0) then
+    call fp_add(f, a, b, arm_round(), updated, exc)
+    if (flush & exc[fp_tiny_before]) updated = ieee_signed_zero(updated)
+  else
+    call fp_compare(f, a, b, less, equal, greater, unordered, exc)
+    updated = merge(a, b, merge(less, greater, op[0]))
+    if (equal) updated = merge(a | b, a & b, op[0])
+    if (unordered) then
+      updated = ieee_quiet_nan(f, width(a))
+      if (op[1] & ieee_is_quiet(f, a) & ~ieee_is_nan(f, b)) updated = b
+      if (op[1] & ieee_is_quiet(f, b) & ~ieee_is_nan(f, a)) updated = a
+    end if
+  end if
+  if (ieee_is_nan(f, updated)) updated = ieee_quiet_nan(f, width(a))
+end function
+
+function atom64_float(value) result(old)
+  bits(*), intent(in) :: value
+  bits(width(value)) :: old, updated
+  bits(32) :: code
+  bits(64) :: address
+  integer :: f, nbytes
+  code = atom64_encoding()
+  f = merge(bfloat16, arm_fmt(width(value)), code[31:30] == 0)
+  nbytes = width(value) >> 3
+  address = atom64_address(nbytes, 1, 0, 0)
+  old = atom64_read(address, nbytes, code[23])
+  updated = atom64_float_op(f, code[14:12], old, value)
+  call atom64_invalidate(address, nbytes)
+  call atom64_write(address, updated, code[22])
+  if (code[23]) fence({r}, {r, w})
+end function
+
+instruction LDFADD, LDFMAX, LDFMIN, LDFMAXNM, LDFMINNM, LDBFADD, LDBFMAX, LDBFMIN, LDBFMAXNM, LDBFMINNM
+  v(operand.Rt%number) = zext(atom64_float(operand.Rs), 128)
+end instruction
+
+instruction STFADD, STFMAX, STFMIN, STFMAXNM, STFMINNM, STBFADD, STBFMAX, STBFMIN, STBFMAXNM, STBFMINNM
+  bits(width(operand.Rs)) :: old
+  old = atom64_float(operand.Rs)
+end instruction
+
+function atom64_block(first) result(data)
+  integer, intent(in) :: first
+  bits(512) :: data
+  integer :: i
+  do i = 0, 7
+    data[64 * i + 63:64 * i] = ld64_endian(x(first + i))
+  end do
+end function
+
+service atom64_store_with_response(address, data) result(status)
+  bits(64), intent(in) :: address
+  bits(512), intent(in) :: data
+  bits(64) :: status
+  reads mem
+  writes mem
+end service
+
+instruction LD64B, LDA64B
+  bits(64) :: address
+  bits(512) :: data
+  bits(1) :: acquire
+  integer :: i
+  acquire = atom64_encoding()[23]
+  address = atom64_address(64, 0, 0, 1)
+  if (acquire) fence({w}, {r})
+  data = mem(address, 64)
+  if (acquire) fence({r}, {r, w})
+  do i = 0, 7
+    x(operand.Rt%number + i) = ld64_endian(data[64 * i + 63:64 * i])
+  end do
+end instruction
+
+instruction ST64B, STL64B
+  bits(64) :: address
+  address = atom64_address(64, 1, 0, 1)
+  call atom64_invalidate(address, 64)
+  if (atom64_encoding()[22]) fence({r, w}, {w})
+  mem(address, 64) = atom64_block(operand.Rt%number)
+end instruction
+
+instruction ST64BV, ST64BV0, STL64BV, STL64BV0
+  bits(64) :: address
+  bits(512) :: data
+  bits(32) :: code
+  code = atom64_encoding()
+  address = atom64_address(64, 1, 0, 1)
+  data = atom64_block(operand.Rt%number)
+  if (~code[12]) data[63:0] = ld64_endian(cat(operand.Rt[63:32], ACCDATA_EL1.ACCDATA))
+  call atom64_invalidate(address, 64)
+  if (code[22]) fence({r, w}, {w})
+  operand.Rs = atom64_store_with_response(address, data)
+end instruction

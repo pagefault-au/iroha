@@ -1,0 +1,115 @@
+function ld64_pair_offset(nbits) result(offset)
+  use decode, only: imm7
+  integer, intent(in) :: nbits
+  bits(64) :: offset
+  offset = sext(bits(imm7, 7), 64) * bits(nbits >> 3, 64)
+end function
+
+subroutine ld64_pair(nbits, offset, post, back, unprivileged, nontemporal)
+  use form, only: category
+  integer, intent(in) :: nbits
+  bits(64), intent(in) :: offset
+  bits(1), intent(in) :: post, back, unprivileged, nontemporal
+  bits(1) :: writing, checked
+  bits(64) :: base, updated, address, location
+  bits(2 * nbits) :: data
+  bits(nbits) :: first, second
+  integer :: nbytes
+  writing = (category == store) | (category == fp_store)
+  if (~writing & (operand.Rt%number == operand.Rt2%number)) fault (unknown_reason)
+  if (back & (category in {load, store}) & (operand.Rn%number != 31)) then
+    if ((operand.Rn%number == operand.Rt%number) | (operand.Rn%number == operand.Rt2%number)) fault (unknown_reason)
+  end if
+  base = ld64_base(operand.Rn, operand.Rn%number)
+  updated = base + offset
+  address = merge(base, updated, post)
+  nbytes = nbits >> 3
+  checked = back | (operand.Rn%number != 31)
+  location = ld64_access(address, 2 * nbytes, nbytes, writing, checked, unprivileged, 0, 0)
+  if (nontemporal) locality(nta, address = location, writing = writing)
+  if (writing) then
+    mem(location, 2 * nbytes) = cat(ld64_endian(operand.Rt2), ld64_endian(operand.Rt))
+  else
+    data = mem(location, 2 * nbytes)
+    first = ld64_endian(data[nbits - 1:0])
+    second = ld64_endian(data[2 * nbits - 1:nbits])
+    if (category == fp_load) then
+      call ld64_vector_write(operand.Rt%number, first)
+      call ld64_vector_write(operand.Rt2%number, second)
+    else
+      x(operand.Rt%number) = zext(sext(first, width(operand.Rt)), 64)
+      x(operand.Rt2%number) = zext(sext(second, width(operand.Rt2)), 64)
+    end if
+  end if
+  if (back) operand.Rn = updated
+end subroutine
+
+instruction STNP_FPSIMD, LDNP_FPSIMD, STNP_GEN, LDNP_GEN
+  call ld64_pair(width(operand.Rt), ld64_pair_offset(width(operand.Rt)), 0, 0, 0, 1)
+end instruction
+
+instruction STTNP_FPSIMD, LDTNP_FPSIMD, STTNP_GEN, LDTNP_GEN
+  call ld64_pair(width(operand.Rt), ld64_pair_offset(width(operand.Rt)), 0, 0, 1, 1)
+end instruction
+
+instruction STP_FPSIMD, LDP_FPSIMD, STP_GEN, LDP_GEN forms *_off
+  call ld64_pair(width(operand.Rt), ld64_pair_offset(width(operand.Rt)), 0, 0, 0, 0)
+end instruction
+
+instruction STP_FPSIMD, LDP_FPSIMD, STP_GEN, LDP_GEN forms *_pre
+  call ld64_pair(width(operand.Rt), ld64_pair_offset(width(operand.Rt)), 0, 1, 0, 0)
+end instruction
+
+instruction STP_FPSIMD, LDP_FPSIMD, STP_GEN, LDP_GEN forms *_post
+  call ld64_pair(width(operand.Rt), sext(imm0, 64), 1, 1, 0, 0)
+end instruction
+
+instruction STTP_FPSIMD, LDTP_FPSIMD, STTP_GEN, LDTP_GEN forms *_off
+  call ld64_pair(width(operand.Rt), ld64_pair_offset(width(operand.Rt)), 0, 0, 1, 0)
+end instruction
+
+instruction STTP_FPSIMD, LDTP_FPSIMD, STTP_GEN, LDTP_GEN forms *_pre
+  call ld64_pair(width(operand.Rt), ld64_pair_offset(width(operand.Rt)), 0, 1, 1, 0)
+end instruction
+
+instruction STTP_FPSIMD, LDTP_FPSIMD, STTP_GEN, LDTP_GEN forms *_post
+  call ld64_pair(width(operand.Rt), sext(imm0, 64), 1, 1, 1, 0)
+end instruction
+
+instruction LDPSW forms *_off
+  call ld64_pair(32, ld64_pair_offset(32), 0, 0, 0, 0)
+end instruction
+
+instruction LDPSW forms *_pre
+  call ld64_pair(32, ld64_pair_offset(32), 0, 1, 0, 0)
+end instruction
+
+instruction LDPSW forms *_post
+  call ld64_pair(32, sext(imm0, 64), 1, 1, 0, 0)
+end instruction
+
+subroutine ld64_store_pair_tag(post, back)
+  use decode, only: simm7
+  bits(1), intent(in) :: post, back
+  bits(64) :: base, address, updated, location
+  call ld64_check_tag_instruction()
+  base = ld64_base(operand.Rn, operand.Rn%number)
+  updated = base + (sext(bits(simm7, 7), 64) << 4)
+  address = merge(base, updated, post)
+  location = ld64_address(address, 16, 1, 0, 0, 1)
+  mem(location, 16) = cat(ld64_endian(operand.Rt2), ld64_endian(operand.Rt))
+  call ld64_write_tag(address, address[59:56], 0)
+  if (back) operand.Rn = updated
+end subroutine
+
+instruction STGP forms *_off
+  call ld64_store_pair_tag(0, 0)
+end instruction
+
+instruction STGP forms *_pre
+  call ld64_store_pair_tag(0, 1)
+end instruction
+
+instruction STGP forms *_post
+  call ld64_store_pair_tag(1, 1)
+end instruction

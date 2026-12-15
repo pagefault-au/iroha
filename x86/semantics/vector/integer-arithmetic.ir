@@ -153,14 +153,14 @@ instruction VDBPSADBW
   b = split(flat(src(1)), 128)
   do part = 0, ((width(src(0)) * lanes(src(0))) >> 7) - 1
     picked(part) = cat(trunc(b(part) >> (32 * uint(src(2)[7:6])), 32), trunc(b(part) >> (32 * uint(src(2)[5:4])), 32),
-                       trunc(b(part) >> (32 * uint(src(2)[3:2])), 32), trunc(b(part) >> (32 * uint(src(2)[1:0])), 32))
+      trunc(b(part) >> (32 * uint(src(2)[3:2])), 32), trunc(b(part) >> (32 * uint(src(2)[1:0])), 32))
   end do
   t = split(flat(picked), 64)
   do quad = 0, ((width(src(0)) * lanes(src(0))) >> 6) - 1
     r(quad) = cat(sum_of_differences(trunc(a(quad) >> 32, 32), trunc(t(quad) >> 24, 32)),
-                  sum_of_differences(trunc(a(quad) >> 32, 32), trunc(t(quad) >> 16, 32)),
-                  sum_of_differences(trunc(a(quad), 32), trunc(t(quad) >> 8, 32)),
-                  sum_of_differences(trunc(a(quad), 32), trunc(t(quad), 32)))
+      sum_of_differences(trunc(a(quad) >> 32, 32), trunc(t(quad) >> 16, 32)),
+      sum_of_differences(trunc(a(quad), 32), trunc(t(quad) >> 8, 32)),
+      sum_of_differences(trunc(a(quad), 32), trunc(t(quad), 32)))
   end do
   dst(0) = split(flat(r), 16)
 end instruction

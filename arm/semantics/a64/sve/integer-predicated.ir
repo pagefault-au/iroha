@@ -1,0 +1,446 @@
+instruction ADD_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), src(0) + src(2), src(0))
+end instruction
+
+instruction SUB_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), src(0) - src(2), src(0))
+end instruction
+
+instruction SUBR_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), src(2) - src(0), src(0))
+end instruction
+
+instruction SMAX_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), merge(src(0), src(2), src(0) sgt src(2)), src(0))
+end instruction
+
+instruction SMIN_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), merge(src(0), src(2), src(0) slt src(2)), src(0))
+end instruction
+
+instruction UMAX_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), merge(src(0), src(2), src(0) ugt src(2)), src(0))
+end instruction
+
+instruction UMIN_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), merge(src(0), src(2), src(0) ult src(2)), src(0))
+end instruction
+
+function sve_int_absdiff(a, b, signed) result(r)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: signed
+  bits(width(a)) :: r(lanes(a))
+  bits(1) :: less(lanes(a))
+  less = merge(a slt b, a ult b, signed)
+  r = merge(b - a, a - b, less)
+end function
+
+instruction SABD_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), sve_int_absdiff(src(0), src(2), 1), src(0))
+end instruction
+
+instruction UABD_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), sve_int_absdiff(src(0), src(2), 0), src(0))
+end instruction
+
+instruction MUL_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), src(0) * src(2), src(0))
+end instruction
+
+instruction SMULH_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), sve_int_mulh(src(0), src(2), 1), src(0))
+end instruction
+
+instruction UMULH_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), sve_int_mulh(src(0), src(2), 0), src(0))
+end instruction
+
+function sve_int_div(pg, a, b, old, signed) result(r)
+  bits(*), intent(in) :: pg, a, b, old
+  bits(1), intent(in) :: signed
+  bits(width(a)) :: r(lanes(a))
+  integer :: i
+  r = old
+  do i = 0, lanes(a) - 1
+    if (pg[i * (width(a) / 8)]) then
+      if (b(i) == 0) then
+        r(i) = 0
+      else if (~signed) then
+        r(i) = udiv(a(i), b(i))
+      else if (b(i) == ~bits(0, width(a))) then
+        r(i) = -a(i)
+      else
+        r(i) = sdiv(a(i), b(i))
+      end if
+    end if
+  end do
+end function
+
+instruction SDIV_Z_P_ZZ
+  dst(0) = sve_int_div(src(1), src(0), src(2), src(0), 1)
+end instruction
+
+instruction SDIVR_Z_P_ZZ
+  dst(0) = sve_int_div(src(1), src(2), src(0), src(0), 1)
+end instruction
+
+instruction UDIV_Z_P_ZZ
+  dst(0) = sve_int_div(src(1), src(0), src(2), src(0), 0)
+end instruction
+
+instruction UDIVR_Z_P_ZZ
+  dst(0) = sve_int_div(src(1), src(2), src(0), src(0), 0)
+end instruction
+
+instruction ORR_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), src(0) | src(2), src(0))
+end instruction
+
+instruction EOR_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), src(0) ^ src(2), src(0))
+end instruction
+
+instruction AND_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), src(0) & src(2), src(0))
+end instruction
+
+instruction BIC_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), src(0) & ~src(2), src(0))
+end instruction
+
+instruction SADDV_R_P_Z
+  bits(64) :: sum
+  integer :: i
+  sum = 0
+  do i = 0, lanes(src(1)) - 1
+    if (src(0)[i * (width(src(1)) / 8)]) sum = sum + sext(src(1)(i), 64)
+  end do
+  dst(0) = sum
+end instruction
+
+instruction UADDV_R_P_Z
+  bits(64) :: sum
+  integer :: i
+  sum = 0
+  do i = 0, lanes(src(1)) - 1
+    if (src(0)[i * (width(src(1)) / 8)]) sum = sum + zext(src(1)(i), 64)
+  end do
+  dst(0) = sum
+end instruction
+
+function sve_int_extreme(pg, x, columns, signed, maximum) result(r)
+  bits(*), intent(in) :: pg, x
+  integer, intent(in) :: columns
+  bits(1), intent(in) :: signed, maximum
+  bits(width(x)) :: r(columns), seed
+  bits(1) :: greater
+  integer :: i, j
+  seed = zext(signed, width(x)) << (width(x) - 1)
+  if (~maximum) seed = ~seed
+  do j = 0, columns - 1
+    r(j) = seed
+  end do
+  do i = 0, lanes(x) - 1
+    if (pg[i * (width(x) / 8)]) then
+      j = i % columns
+      greater = merge(x(i) sgt r(j), x(i) ugt r(j), signed)
+      if (greater == maximum) r(j) = x(i)
+    end if
+  end do
+end function
+
+instruction SMAXV_R_P_Z, SMAXQV_Z_P_Z
+  dst(0) = sve_int_extreme(src(0), src(1), lanes(dst(0)), 1, 1)
+end instruction
+
+instruction SMINV_R_P_Z, SMINQV_Z_P_Z
+  dst(0) = sve_int_extreme(src(0), src(1), lanes(dst(0)), 1, 0)
+end instruction
+
+instruction UMAXV_R_P_Z, UMAXQV_Z_P_Z
+  dst(0) = sve_int_extreme(src(0), src(1), lanes(dst(0)), 0, 1)
+end instruction
+
+instruction UMINV_R_P_Z, UMINQV_Z_P_Z
+  dst(0) = sve_int_extreme(src(0), src(1), lanes(dst(0)), 0, 0)
+end instruction
+
+instruction MOVPRFX_Z_P_Z
+  dst(0) = sve_int_select(src(1), src(3), merge(src(0), 0, src(2)))
+end instruction
+
+instruction ADDQV_Z_P_Z
+  bits(width(src(1))) :: r(lanes(dst(0)))
+  integer :: i, j
+  do j = 0, lanes(dst(0)) - 1
+    r(j) = 0
+  end do
+  do i = 0, lanes(src(1)) - 1
+    j = i % lanes(dst(0))
+    if (src(0)[i * (width(src(1)) / 8)]) r(j) = r(j) + src(1)(i)
+  end do
+  dst(0) = r
+end instruction
+
+instruction ORV_R_P_Z, ORQV_Z_P_Z
+  bits(width(src(1))) :: r(lanes(dst(0)))
+  integer :: i, j
+  do j = 0, lanes(dst(0)) - 1
+    r(j) = 0
+  end do
+  do i = 0, lanes(src(1)) - 1
+    j = i % lanes(dst(0))
+    if (src(0)[i * (width(src(1)) / 8)]) r(j) = r(j) | src(1)(i)
+  end do
+  dst(0) = r
+end instruction
+
+instruction EORV_R_P_Z, EORQV_Z_P_Z
+  bits(width(src(1))) :: r(lanes(dst(0)))
+  integer :: i, j
+  do j = 0, lanes(dst(0)) - 1
+    r(j) = 0
+  end do
+  do i = 0, lanes(src(1)) - 1
+    j = i % lanes(dst(0))
+    if (src(0)[i * (width(src(1)) / 8)]) r(j) = r(j) ^ src(1)(i)
+  end do
+  dst(0) = r
+end instruction
+
+instruction ANDV_R_P_Z, ANDQV_Z_P_Z
+  bits(width(src(1))) :: r(lanes(dst(0)))
+  integer :: i, j
+  do j = 0, lanes(dst(0)) - 1
+    r(j) = ~bits(0, width(src(1)))
+  end do
+  do i = 0, lanes(src(1)) - 1
+    j = i % lanes(dst(0))
+    if (src(0)[i * (width(src(1)) / 8)]) r(j) = r(j) & src(1)(i)
+  end do
+  dst(0) = r
+end instruction
+
+instruction ASR_Z_P_ZI
+  dst(0) = sve_int_select(src(1), sar(src(0), uint(src(2))), src(0))
+end instruction
+
+instruction LSL_Z_P_ZI
+  dst(0) = sve_int_select(src(1), src(0) << uint(src(2)), src(0))
+end instruction
+
+instruction ASRD_Z_P_ZI
+  bits(width(dst(0))) :: magnitude(lanes(dst(0)))
+  bits(1) :: negative(lanes(dst(0)))
+  negative = src(0) slt 0
+  magnitude = merge(-src(0), src(0), negative) >> uint(src(2))
+  dst(0) = sve_int_select(src(1), merge(-magnitude, magnitude, negative), src(0))
+end instruction
+
+instruction LSR_Z_P_ZI
+  dst(0) = sve_int_select(src(1), src(0) >> uint(src(2)), src(0))
+end instruction
+
+instruction ASR_Z_P_ZZ, ASR_Z_P_ZW
+  dst(0) = sve_int_select(src(1), sar(src(0), sve_int_counts(src(0), src(2))), src(0))
+end instruction
+
+instruction LSL_Z_P_ZZ, LSL_Z_P_ZW
+  dst(0) = sve_int_select(src(1), src(0) << sve_int_counts(src(0), src(2)), src(0))
+end instruction
+
+instruction LSR_Z_P_ZZ, LSR_Z_P_ZW
+  dst(0) = sve_int_select(src(1), src(0) >> sve_int_counts(src(0), src(2)), src(0))
+end instruction
+
+instruction ASRR_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), sar(src(2), sve_int_counts(src(2), src(0))), src(0))
+end instruction
+
+instruction LSLR_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), src(2) << sve_int_counts(src(2), src(0)), src(0))
+end instruction
+
+instruction LSRR_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), src(2) >> sve_int_counts(src(2), src(0)), src(0))
+end instruction
+
+instruction ABS_Z_P_Z forms *_m
+  dst(0) = sve_int_select(src(1), merge(-src(2), src(2), src(2) slt 0), src(0))
+end instruction
+
+instruction ABS_Z_P_Z forms *_z
+  dst(0) = sve_int_select(src(0), merge(-src(1), src(1), src(1) slt 0), 0)
+end instruction
+
+instruction NEG_Z_P_Z forms *_m
+  dst(0) = sve_int_select(src(1), -src(2), src(0))
+end instruction
+
+instruction NEG_Z_P_Z forms *_z
+  dst(0) = sve_int_select(src(0), -src(1), 0)
+end instruction
+
+instruction SXTB_Z_P_Z forms sxtb*_m
+  dst(0) = sve_int_select(src(1), sext(trunc(src(2), 8), width(dst(0))), src(0))
+end instruction
+
+instruction SXTB_Z_P_Z forms sxtb*_z
+  dst(0) = sve_int_select(src(0), sext(trunc(src(1), 8), width(dst(0))), 0)
+end instruction
+
+instruction SXTB_Z_P_Z forms sxth*_m
+  dst(0) = sve_int_select(src(1), sext(trunc(src(2), 16), width(dst(0))), src(0))
+end instruction
+
+instruction SXTB_Z_P_Z forms sxth*_z
+  dst(0) = sve_int_select(src(0), sext(trunc(src(1), 16), width(dst(0))), 0)
+end instruction
+
+instruction SXTB_Z_P_Z forms sxtw*_m
+  dst(0) = sve_int_select(src(1), sext(trunc(src(2), 32), 64), src(0))
+end instruction
+
+instruction SXTB_Z_P_Z forms sxtw*_z
+  dst(0) = sve_int_select(src(0), sext(trunc(src(1), 32), 64), 0)
+end instruction
+
+instruction UXTB_Z_P_Z forms uxtb*_m
+  dst(0) = sve_int_select(src(1), zext(trunc(src(2), 8), width(dst(0))), src(0))
+end instruction
+
+instruction UXTB_Z_P_Z forms uxtb*_z
+  dst(0) = sve_int_select(src(0), zext(trunc(src(1), 8), width(dst(0))), 0)
+end instruction
+
+instruction UXTB_Z_P_Z forms uxth*_m
+  dst(0) = sve_int_select(src(1), zext(trunc(src(2), 16), width(dst(0))), src(0))
+end instruction
+
+instruction UXTB_Z_P_Z forms uxth*_z
+  dst(0) = sve_int_select(src(0), zext(trunc(src(1), 16), width(dst(0))), 0)
+end instruction
+
+instruction UXTB_Z_P_Z forms uxtw*_m
+  dst(0) = sve_int_select(src(1), zext(trunc(src(2), 32), 64), src(0))
+end instruction
+
+instruction UXTB_Z_P_Z forms uxtw*_z
+  dst(0) = sve_int_select(src(0), zext(trunc(src(1), 32), 64), 0)
+end instruction
+
+function sve_int_cls(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x))
+  r = leadz(merge(~x, x, x slt 0)) - 1
+end function
+
+instruction CLS_Z_P_Z forms *_m
+  dst(0) = sve_int_select(src(1), sve_int_cls(src(2)), src(0))
+end instruction
+
+instruction CLS_Z_P_Z forms *_z
+  dst(0) = sve_int_select(src(0), sve_int_cls(src(1)), 0)
+end instruction
+
+instruction CLZ_Z_P_Z forms *_m
+  dst(0) = sve_int_select(src(1), leadz(src(2)), src(0))
+end instruction
+
+instruction CLZ_Z_P_Z forms *_z
+  dst(0) = sve_int_select(src(0), leadz(src(1)), 0)
+end instruction
+
+instruction CNT_Z_P_Z forms *_m
+  dst(0) = sve_int_select(src(1), popcnt(src(2)), src(0))
+end instruction
+
+instruction CNT_Z_P_Z forms *_z
+  dst(0) = sve_int_select(src(0), popcnt(src(1)), 0)
+end instruction
+
+instruction CNOT_Z_P_Z forms *_m
+  dst(0) = sve_int_select(src(1), zext(src(2) == 0, width(dst(0))), src(0))
+end instruction
+
+instruction CNOT_Z_P_Z forms *_z
+  dst(0) = sve_int_select(src(0), zext(src(1) == 0, width(dst(0))), 0)
+end instruction
+
+instruction FABS_Z_P_Z forms *_m
+  dst(0) = sve_int_select(src(1), sve_int_fp_sign(src(2), 0), src(0))
+end instruction
+
+instruction FABS_Z_P_Z forms *_z
+  dst(0) = sve_int_select(src(0), sve_int_fp_sign(src(1), 0), 0)
+end instruction
+
+instruction FNEG_Z_P_Z forms *_m
+  dst(0) = sve_int_select(src(1), sve_int_fp_sign(src(2), 1), src(0))
+end instruction
+
+instruction FNEG_Z_P_Z forms *_z
+  dst(0) = sve_int_select(src(0), sve_int_fp_sign(src(1), 1), 0)
+end instruction
+
+instruction NOT_Z_P_Z forms *_m
+  dst(0) = sve_int_select(src(1), ~src(2), src(0))
+end instruction
+
+instruction NOT_Z_P_Z forms *_z
+  dst(0) = sve_int_select(src(0), ~src(1), 0)
+end instruction
+
+instruction MLA_Z_P_ZZZ
+  dst(0) = sve_int_select(src(1), src(0) + src(2) * src(3), src(0))
+end instruction
+
+instruction MLS_Z_P_ZZZ
+  dst(0) = sve_int_select(src(1), src(0) - src(2) * src(3), src(0))
+end instruction
+
+instruction MAD_Z_P_ZZZ
+  dst(0) = sve_int_select(src(1), src(3) + src(0) * src(2), src(0))
+end instruction
+
+instruction MSB_Z_P_ZZZ
+  dst(0) = sve_int_select(src(1), src(3) - src(0) * src(2), src(0))
+end instruction
+
+instruction ADDPT_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), sve_int_checked(src(0), src(2)), src(0))
+end instruction
+
+instruction SUBPT_Z_P_ZZ
+  dst(0) = sve_int_select(src(1), sve_int_checked(src(0), -src(2)), src(0))
+end instruction
+
+instruction SQSHL_Z_P_ZI
+  integer :: n
+  n = width(dst(0))
+  dst(0) = sve_int_select(src(1), sve_int_sat(sext(src(0), n * 2) << uint(src(2)), n, 0), src(0))
+end instruction
+
+instruction SQSHLU_Z_P_ZI
+  integer :: n
+  n = width(dst(0))
+  dst(0) = sve_int_select(src(1), sve_int_sat(sext(src(0), n * 2) << uint(src(2)), n, 1), src(0))
+end instruction
+
+instruction UQSHL_Z_P_ZI
+  integer :: n
+  n = width(dst(0))
+  dst(0) = sve_int_select(src(1), sve_int_sat(zext(src(0), n * 2) << uint(src(2)), n, 1), src(0))
+end instruction
+
+instruction SRSHR_Z_P_ZI
+  integer :: shift
+  shift = uint(src(2))
+  dst(0) = sve_int_select(src(1), sar(src(0), shift) + ((src(0) >> (shift - 1)) & 1), src(0))
+end instruction
+
+instruction URSHR_Z_P_ZI
+  integer :: shift
+  shift = uint(src(2))
+  dst(0) = sve_int_select(src(1), (src(0) >> shift) + ((src(0) >> (shift - 1)) & 1), src(0))
+end instruction

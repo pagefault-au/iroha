@@ -44,7 +44,8 @@ end function
 function vmx_address_refused(address) result(refused)
   bits(64), intent(in) :: address
   bits(1) :: refused
-  refused = (address[11:0] != 0) | ((address >> uint(CPUID.MAXPHYADDR)) != 0) | (MSR.VMX_BASIC.PHYADDR32 & (address[63:32] != 0))
+  refused = (address[11:0] != 0) | ((address >> uint(CPUID.MAXPHYADDR)) != 0) | (MSR.VMX_BASIC.PHYADDR32
+    & (address[63:32] != 0))
 end function
 
 function eptp_refused(eptp) result(refused)
@@ -53,7 +54,8 @@ function eptp_refused(eptp) result(refused)
   bits(1) :: kind, walk
   kind = (eptp[2:0] == 0 & MSR.VMX_EPT_VPID_CAP[8]) | (eptp[2:0] == 6 & MSR.VMX_EPT_VPID_CAP[14])
   walk = (eptp[5:3] == 3 & MSR.VMX_EPT_VPID_CAP[6]) | (eptp[5:3] == 4 & MSR.VMX_EPT_VPID_CAP[7])
-  refused = ~kind | ~walk | (eptp[6] & ~MSR.VMX_EPT_VPID_CAP[21]) | (eptp[11:7] != 0) | ((eptp >> uint(CPUID.MAXPHYADDR)) != 0)
+  refused = ~kind | ~walk | (eptp[6]
+    & ~MSR.VMX_EPT_VPID_CAP[21]) | (eptp[11:7] != 0) | ((eptp >> uint(CPUID.MAXPHYADDR)) != 0)
 end function
 
 function vpid_canonical(address) result(holds)
@@ -111,7 +113,8 @@ function vmcs_shadowed(field, bitmap) result(shadowed)
   bits(1) :: shadowed
   bits(8) :: byte
   shadowed = 0
-  if (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[14] & field[63:15] == 0) then
+  if (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[14]
+    & field[63:15] == 0) then
     byte = physical(bitmap | zext(field[14:3], 64), 1)
     shadowed = ~byte[uint(field[2:0])]
   end if
@@ -137,19 +140,11 @@ function vmrun_refused() result(refused)
   bits(1) :: refused
   bits(1) :: paging
   paging = VMCB.EFER[8] & VMCB.CR0[31]
-  refused = (~VMCB.EFER[12]
-    | (~VMCB.CR0[30] & VMCB.CR0[29])
-    | (VMCB.CR0[63:32] != 0)
-    | (VMCB.EFER[8] & ((VMCB.CR3 >> uint(CPUID.MAXPHYADDR)) != 0))
-    | ((VMCB.CR4 & ~CR4.SUPPORTED) != 0)
-    | (VMCB.DR6[63:32] != 0)
-    | (VMCB.DR7[63:32] != 0)
-    | ((VMCB.EFER[8] | VMCB.EFER[10]) & ~CPUID.80000001.0.EDX[29])
-    | (paging & ~VMCB.CR4[5])
-    | (paging & ~VMCB.CR0[0])
-    | (paging & VMCB.CR4[5] & VMCB.CS.ATTR[9] & VMCB.CS.ATTR[10])
-    | ~VMCB.INTERCEPT_VECTOR_4[0]
-    | (VMCB.GUEST_ASID == 0)
+  refused = (~VMCB.EFER[12] | (~VMCB.CR0[30] & VMCB.CR0[29]) | (VMCB.CR0[63:32] != 0)
+    | (VMCB.EFER[8] & ((VMCB.CR3 >> uint(CPUID.MAXPHYADDR)) != 0)) | ((VMCB.CR4 & ~CR4.SUPPORTED) != 0)
+    | (VMCB.DR6[63:32] != 0) | (VMCB.DR7[63:32] != 0) | ((VMCB.EFER[8] | VMCB.EFER[10]) & ~CPUID.80000001.0.EDX[29])
+    | (paging & ~VMCB.CR4[5]) | (paging & ~VMCB.CR0[0]) | (paging & VMCB.CR4[5] & VMCB.CS.ATTR[9] & VMCB.CS.ATTR[10])
+    | ~VMCB.INTERCEPT_VECTOR_4[0] | (VMCB.GUEST_ASID == 0)
     | ((((VMCB.MSRPM_BASE_PA & 0xFFFF_FFFF_FFFF_F000) + 0x1FFF) >> uint(CPUID.MAXPHYADDR)) != 0)
     | ((((VMCB.IOPM_BASE_PA & 0xFFFF_FFFF_FFFF_F000) + 0x2FFF) >> uint(CPUID.MAXPHYADDR)) != 0))
 end function
@@ -177,7 +172,8 @@ function rmp_entry_address(page) result(found)
       place = MSR.RMP_BASE + 0x4000 + ((segment & 0x1FF) << 3)
       entry = physical(place, 8)
       low = page - (segment << size)
-      if ((low >> 30) ult zext(entry[19:0], 64)) found = cat(bits(1, 1), (zext(entry[51:20], 64) << 20) + ((low >> 12) << 4))
+      if ((low >> 30) ult zext(entry[19:0], 64)) found = cat(bits(1, 1),
+        (zext(entry[51:20], 64) << 20) + ((low >> 12) << 4))
     end if
   else
     place = MSR.RMP_BASE + 0x4000 + ((page >> 12) << 4)
@@ -226,7 +222,8 @@ function rmp_owner_refused(entry, gpa, size) result(refused)
   bits(64), intent(in) :: gpa
   bits(2), intent(in) :: size
   bits(1) :: refused
-  refused = entry[54] | ~entry[52] | (entry[51:12] != gpa[51:12]) | (entry[95:64] != rmp_asid()) | (zext(entry[53], 2) != size)
+  refused = entry[54] | ~entry[52] | (entry[51:12] != gpa[51:12]) | (entry[95:64] != rmp_asid()) | (zext(entry[53],
+    2) != size)
 end function
 
 function rmp_permissions(entry, vmpl) result(mask)
@@ -369,7 +366,8 @@ function encls_supported(leaf) result(ok)
   bits(1) :: ok
   bits(32) :: caps
   caps = CPUID.12.0.EAX
-  ok = ((leaf ule 0xC) & caps[0]) | ((leaf uge 0xD) & (leaf ule 0xF) & caps[1]) | ((leaf uge 0x10) & (leaf ule 0x13) & caps[6]) | ((leaf == 0x18) & caps[10])
+  ok = ((leaf ule 0xC) & caps[0]) | ((leaf uge 0xD) & (leaf ule 0xF) & caps[1]) | ((leaf uge 0x10) & (leaf ule 0x13)
+    & caps[6]) | ((leaf == 0x18) & caps[10])
 end function
 
 function enclu_supported(leaf) result(ok)
@@ -377,7 +375,8 @@ function enclu_supported(leaf) result(ok)
   bits(1) :: ok
   bits(32) :: caps
   caps = CPUID.12.0.EAX
-  ok = ((leaf ule 4) & caps[0]) | ((leaf uge 5) & (leaf ule 7) & caps[1]) | ((leaf == 8) & caps[7]) | ((leaf == 9) & caps[11])
+  ok = ((leaf ule 4) & caps[0]) | ((leaf uge 5) & (leaf ule 7) & caps[1]) | ((leaf == 8) & caps[7]) | ((leaf == 9)
+    & caps[11])
 end function
 
 function encls_misaligned(leaf, first, second, third) result(off)
@@ -412,7 +411,8 @@ function enclu_misaligned(leaf, first, second, third) result(off)
   bits(1) :: off
   select case (uint(leaf))
   case (0)
-    off = sgx_off(first, 512) | sgx_outside(first) | sgx_off(second, 128) | sgx_outside(second) | sgx_off(third, 512) | sgx_outside(third)
+    off = sgx_off(first, 512) | sgx_outside(first) | sgx_off(second, 128) | sgx_outside(second) | sgx_off(third,
+      512) | sgx_outside(third)
   case (1)
     off = sgx_off(first, 512) | sgx_outside(first) | sgx_off(second, 16) | sgx_outside(second)
   case (2, 3)

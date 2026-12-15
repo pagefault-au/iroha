@@ -1,0 +1,37 @@
+instruction TH.SFENCE.VMAS
+  use decode, only: rs1, rs2
+  if (privilege == user) fault (illegal_instruction)
+  fence({w}, {t})
+  if (rs1 == 0 & rs2 == 0) then
+    translation(invalidate, scope = system)
+  else if (rs1 == 0) then
+    translation(invalidate, asid = src(1), scope = system)
+  else if (rs2 == 0) then
+    translation(invalidate, address = src(0), scope = system)
+  else
+    translation(invalidate, address = src(0), asid = src(1), scope = system)
+  end if
+  fence({t}, {p})
+end instruction
+
+instruction TH.SYNC
+  fence({i, o, r, w}, {i, o, r, w})
+  fence(execution)
+end instruction
+
+instruction TH.SYNC.S
+  fence({i, o, r, w}, {i, o, r, w}, scope = system)
+  fence(execution, scope = system)
+end instruction
+
+instruction TH.SYNC.I
+  fence({i, o, r, w}, {i, o, r, w, x})
+  fence(execution)
+  fence(context)
+end instruction
+
+instruction TH.SYNC.IS
+  fence({i, o, r, w}, {i, o, r, w, x}, scope = system)
+  fence(execution, scope = system)
+  fence(context, scope = system)
+end instruction

@@ -1,0 +1,464 @@
+function sme_za_svl() result(n)
+  use processor, only: sme_max_svl
+  integer :: n, limit, k
+  select case (regime_of(PSTATE.EL))
+  case (3)
+    limit = uint(SMCR_EL3.LEN)
+  case (2)
+    limit = uint(SMCR_EL2.LEN)
+  case (1)
+    limit = uint(SMCR_EL1.LEN)
+    if (el2_enabled() & (uint(SMCR_EL2.LEN) < limit)) limit = uint(SMCR_EL2.LEN)
+  end select
+  if (feature(el3) & (uint(SMCR_EL3.LEN) < limit)) limit = uint(SMCR_EL3.LEN)
+  limit = (limit + 1) * 128
+  if (sme_max_svl < limit) limit = sme_max_svl
+  n = 128
+  do k = 1, 4
+    if ((128 << k) <= limit) n = 128 << k
+  end do
+end function
+
+function sme_za_cell(vl, size, tile, vertical, slice, e) result(pos)
+  integer, intent(in) :: vl, size, tile, slice, e
+  bits(1), intent(in) :: vertical
+  integer :: pos, row, col
+  row = merge(e, slice, vertical)
+  col = merge(slice, e, vertical)
+  pos = (row * (size / 8) + tile) * vl + col * size
+end function
+
+subroutine sme_za_move(tile, size, vertical, index, offset, first, count, pg, extract, clear)
+  integer, intent(in) :: tile, size, offset, first, count
+  bits(1), intent(in) :: vertical, extract, clear
+  bits(32), intent(in) :: index
+  bits(*), intent(in) :: pg
+  integer :: vl, slice, i, e, pos, k
+  vl = sme_za_svl()
+  if (vl < size * count) fault (unknown_reason)
+  slice = (uint(index) / count * count + offset) % (vl / size)
+  do i = 0, count - 1
+    do e = 0, vl / size - 1
+      if (pg[e * (size / 8)]) then
+        pos = sme_za_cell(vl, size, tile, vertical, slice + i, e)
+        k = e * size
+        if (extract) then
+          z(first + i)[k + size - 1:k] = za[pos + size - 1:pos]
+          if (clear) za[pos + size - 1:pos] = 0
+        else
+          za[pos + size - 1:pos] = z(first + i)[k + size - 1:k]
+        end if
+      end if
+    end do
+  end do
+end subroutine
+
+instruction MOVA_ZA_P_RZ forms *_[bhwd]
+  call sme_za_move(dst(0)%number, width(src(5)), src(1), src(2), uint(src(3)), src(5)%number, 1, flat(src(4)), 0, 0)
+end instruction
+
+instruction MOVA_ZA_P_RZ forms *_q
+  call sme_za_move(dst(0)%number, 128, src(1), src(2), 0, src(4)%number, 1, flat(src(3)), 0, 0)
+end instruction
+
+instruction MOVA_Z_P_RZA forms *_[bhwd]
+  call sme_za_move(src(2)%number, width(dst(0)), src(3), src(4), uint(src(5)), dst(0)%number, 1, flat(src(1)), 1, 0)
+end instruction
+
+instruction MOVA_Z_P_RZA forms *_q
+  call sme_za_move(src(2)%number, 128, src(3), src(4), 0, dst(0)%number, 1, flat(src(1)), 1, 0)
+end instruction
+
+instruction MOVA_ZA2_Z forms *_[bhw]1
+  call sme_za_move(dst(0)%number, width(src(4)), src(0), src(1), uint(src(2)), src(4)%number, 2, ~bits(0, 256), 0, 0)
+end instruction
+
+instruction MOVA_ZA2_Z forms *_d1
+  call sme_za_move(dst(0)%number, 64, src(0), src(1), 0, src(2)%number, 2, ~bits(0, 256), 0, 0)
+end instruction
+
+instruction MOVA_ZA4_Z forms *_[bh]1
+  call sme_za_move(dst(0)%number, width(src(4)), src(0), src(1), uint(src(2)), src(4)%number, 4, ~bits(0, 256), 0, 0)
+end instruction
+
+instruction MOVA_ZA4_Z forms *_[wd]1
+  call sme_za_move(dst(0)%number, width(src(2)), src(0), src(1), 0, src(2)%number, 4, ~bits(0, 256), 0, 0)
+end instruction
+
+instruction MOVAZ_Z_RZA forms *_[bhwd]
+  call sme_za_move(src(0)%number, width(dst(0)), src(1), src(2), uint(src(3)), dst(0)%number, 1, ~bits(0, 256), 1, 1)
+end instruction
+
+instruction MOVAZ_Z_RZA forms *_q
+  call sme_za_move(src(0)%number, 128, src(1), src(2), 0, dst(0)%number, 1, ~bits(0, 256), 1, 1)
+end instruction
+
+instruction MOVA_MZ2_ZA forms *_[bhw]1
+  call sme_za_move(src(0)%number, width(dst(0)), src(1), src(2), uint(src(3)), dst(0)%number, 2, ~bits(0, 256), 1, 0)
+end instruction
+
+instruction MOVA_MZ2_ZA forms *_d1
+  call sme_za_move(src(0)%number, 64, src(1), src(2), 0, dst(0)%number, 2, ~bits(0, 256), 1, 0)
+end instruction
+
+instruction MOVA_MZ4_ZA forms *_[bh]1
+  call sme_za_move(src(0)%number, width(dst(0)), src(1), src(2), uint(src(3)), dst(0)%number, 4, ~bits(0, 256), 1, 0)
+end instruction
+
+instruction MOVA_MZ4_ZA forms *_[wd]1
+  call sme_za_move(src(0)%number, width(dst(0)), src(1), src(2), 0, dst(0)%number, 4, ~bits(0, 256), 1, 0)
+end instruction
+
+instruction MOVAZ_MZ2_ZA forms *_[bhw]1
+  call sme_za_move(src(0)%number, width(dst(0)), src(1), src(2), uint(src(3)), dst(0)%number, 2, ~bits(0, 256), 1, 1)
+end instruction
+
+instruction MOVAZ_MZ2_ZA forms *_d1
+  call sme_za_move(src(0)%number, 64, src(1), src(2), 0, dst(0)%number, 2, ~bits(0, 256), 1, 1)
+end instruction
+
+instruction MOVAZ_MZ4_ZA forms *_[bh]1
+  call sme_za_move(src(0)%number, width(dst(0)), src(1), src(2), uint(src(3)), dst(0)%number, 4, ~bits(0, 256), 1, 1)
+end instruction
+
+instruction MOVAZ_MZ4_ZA forms *_[wd]1
+  call sme_za_move(src(0)%number, width(dst(0)), src(1), src(2), 0, dst(0)%number, 4, ~bits(0, 256), 1, 1)
+end instruction
+
+subroutine sme_za_tile_add(tile, size, pn, pm, vector, vertical)
+  integer, intent(in) :: tile, size
+  bits(*), intent(in) :: pn, pm, vector
+  bits(1), intent(in) :: vertical
+  integer :: vl, i, j, pos, k
+  vl = sme_za_svl()
+  do i = 0, vl / size - 1
+    if (pn[i * (size / 8)]) then
+      do j = 0, vl / size - 1
+        if (pm[j * (size / 8)]) then
+          pos = sme_za_cell(vl, size, tile, 0, i, j)
+          k = merge(i, j, vertical) * size
+          za[pos + size - 1:pos] = za[pos + size - 1:pos] + vector[k + size - 1:k]
+        end if
+      end do
+    end if
+  end do
+end subroutine
+
+instruction ADDHA_ZA_PP_Z
+  call sme_za_tile_add(dst(0)%number, width(src(3)), flat(src(1)), flat(src(2)), flat(src(3)), 0)
+end instruction
+
+instruction ADDVA_ZA_PP_Z
+  call sme_za_tile_add(dst(0)%number, width(src(3)), flat(src(1)), flat(src(2)), flat(src(3)), 1)
+end instruction
+
+function sme_za_base(index, offset, stride, count) result(row)
+  bits(32), intent(in) :: index
+  bits(*), intent(in) :: offset
+  integer, intent(in) :: stride, count
+  integer :: row
+  row = (uint(index) + uint(offset)) % stride
+  row = row - row % count
+end function
+
+subroutine sme_za_rows(index, offset, groups, count, first, extract, clear)
+  bits(32), intent(in) :: index
+  bits(*), intent(in) :: offset
+  integer, intent(in) :: groups, count, first
+  bits(1), intent(in) :: extract, clear
+  integer :: vl, stride, base, i, pos
+  vl = sme_za_svl()
+  stride = vl / (8 * groups)
+  base = sme_za_base(index, offset, stride, count)
+  do i = 0, groups - 1
+    pos = (base + i * stride) * vl
+    if (extract) z(first + i) = zext(za[pos + vl - 1:pos], width(z0))
+    if (clear) then
+      za[pos + vl * count - 1:pos] = 0
+    else if (~extract) then
+      za[pos + vl - 1:pos] = z(first + i)[vl - 1:0]
+    end if
+  end do
+end subroutine
+
+instruction MOVA_ZA_MZ2
+  call sme_za_rows(src(0), src(1), 2, 1, src(2)%number, 0, 0)
+end instruction
+
+instruction MOVA_ZA_MZ4
+  call sme_za_rows(src(0), src(1), 4, 1, src(2)%number, 0, 0)
+end instruction
+
+instruction MOVA_MZ_ZA2
+  call sme_za_rows(src(1), src(2), 2, 1, dst(0)%number, 1, 0)
+end instruction
+
+instruction MOVA_MZ_ZA4
+  call sme_za_rows(src(1), src(2), 4, 1, dst(0)%number, 1, 0)
+end instruction
+
+instruction MOVAZ_MZ_ZA2
+  call sme_za_rows(src(1), src(2), 2, 1, dst(0)%number, 1, 1)
+end instruction
+
+instruction MOVAZ_MZ_ZA4
+  call sme_za_rows(src(1), src(2), 4, 1, dst(0)%number, 1, 1)
+end instruction
+
+instruction ZERO_ZA_I
+  integer :: vl, i
+  vl = sme_za_svl()
+  do i = 0, vl / 8 - 1
+    if (src(0)[i % 8]) za[(i + 1) * vl - 1:i * vl] = 0
+  end do
+end instruction
+
+instruction ZERO_ZA1_RI forms *_2
+  call sme_za_rows(src(0), src(1), 2, 1, 0, 0, 1)
+end instruction
+
+instruction ZERO_ZA1_RI forms *_4
+  call sme_za_rows(src(0), src(1), 4, 1, 0, 0, 1)
+end instruction
+
+instruction ZERO_ZA2_RI, ZERO_ZA4_RI forms *_1
+  call sme_za_rows(src(0), src(1), 1, uint(src(2)) - uint(src(1)) + 1, 0, 0, 1)
+end instruction
+
+instruction ZERO_ZA2_RI, ZERO_ZA4_RI forms *_2
+  call sme_za_rows(src(0), src(1), 2, uint(src(2)) - uint(src(1)) + 1, 0, 0, 1)
+end instruction
+
+instruction ZERO_ZA2_RI, ZERO_ZA4_RI forms *_4
+  call sme_za_rows(src(0), src(1), 4, uint(src(2)) - uint(src(1)) + 1, 0, 0, 1)
+end instruction
+
+function sme_za_control() result(control)
+  bits(64) :: control
+  select case (regime_of(PSTATE.EL))
+  case (1)
+    control = SCTLR_EL1
+  case (2)
+    control = SCTLR_EL2
+  case (3)
+    control = SCTLR_EL3
+  end select
+end function
+
+subroutine sme_za_alignment(base, spbase, address, nbytes, writing)
+  bits(64), intent(in) :: base, address
+  bits(1), intent(in) :: spbase, writing
+  integer, intent(in) :: nbytes
+  bits(64) :: control
+  control = sme_za_control()
+  if (spbase & (base[3:0] != 0) & merge(control[4], control[3], PSTATE.EL == 0)) fault (sp_alignment)
+  if (control[1] & ((address & bits(nbytes - 1, 64)) != 0)) call alignment_fault(writing)
+end subroutine
+
+subroutine sme_za_transfer(tile, size, vertical, index, offset, pg, base, spbase, rm, writing)
+  integer, intent(in) :: tile, size, offset
+  bits(1), intent(in) :: vertical, spbase, writing
+  bits(32), intent(in) :: index
+  bits(*), intent(in) :: pg
+  bits(64), intent(in) :: base, rm
+  bits(64) :: address, control
+  bits(size) :: value
+  bits(1) :: big, checked
+  integer :: vl, slice, e, pos, nbytes
+  vl = sme_za_svl()
+  slice = (uint(index) + offset) % (vl / size)
+  nbytes = size / 8
+  address = base + rm * bits(nbytes, 64)
+  control = sme_za_control()
+  big = merge(control[24], control[25], PSTATE.EL == 0)
+  checked = 0
+  do e = 0, vl / size - 1
+    pos = sme_za_cell(vl, size, tile, vertical, slice, e)
+    if (pg[e * nbytes]) then
+      if (~checked) call sme_za_alignment(base, spbase, address, nbytes, writing)
+      checked = 1
+      if (writing) then
+        value = za[pos + size - 1:pos]
+        if (big) value = bytes_reversed_within(value, size)
+        mem(address, nbytes) = value
+      else
+        value = mem(address, nbytes)
+        if (big) value = bytes_reversed_within(value, size)
+        za[pos + size - 1:pos] = value
+      end if
+    else if (~writing) then
+      za[pos + size - 1:pos] = 0
+    end if
+    address = address + bits(nbytes, 64)
+  end do
+end subroutine
+
+instruction LD1B_ZA_P_RRR, LD1H_ZA_P_RRR, LD1W_ZA_P_RRR, LD1D_ZA_P_RRR
+  call sme_za_transfer(dst(0)%number, width(dst(0)), src(0), src(1), uint(src(2)), flat(src(3)), src(5),
+    src(5)%number == 31, src(6), 0)
+end instruction
+
+instruction LD1Q_ZA_P_RRR
+  call sme_za_transfer(dst(0)%number, 128, src(0), src(1), 0, flat(src(2)), src(4), src(4)%number == 31, src(5), 0)
+end instruction
+
+instruction ST1B_ZA_P_RRR, ST1H_ZA_P_RRR, ST1W_ZA_P_RRR, ST1D_ZA_P_RRR
+  call sme_za_transfer(src(0)%number, width(src(0)), src(1), src(2), uint(src(3)), flat(src(4)), src(5),
+    src(5)%number == 31, src(6), 1)
+end instruction
+
+instruction ST1Q_ZA_P_RRR
+  call sme_za_transfer(src(0)%number, 128, src(1), src(2), 0, flat(src(3)), src(4), src(4)%number == 31, src(5), 1)
+end instruction
+
+subroutine sme_za_bytes(base, spbase, index, offset, table, writing)
+  bits(64), intent(in) :: base
+  bits(1), intent(in) :: spbase, table, writing
+  bits(32), intent(in) :: index
+  bits(4), intent(in) :: offset
+  bits(64) :: address
+  integer :: vl, pos, i
+  vl = 512
+  if (~table) vl = sme_za_svl()
+  pos = sme_za_base(index, offset, vl / 8, 1) * vl
+  address = base + bits(uint(offset) * (vl / 8), 64)
+  call sme_za_alignment(base, spbase, address, 16, writing)
+  do i = 0, vl / 8 - 1
+    if (table) then
+      if (writing) then
+        mem(address, 1) = zt0[pos + 7:pos]
+      else
+        zt0[pos + 7:pos] = mem(address, 1)
+      end if
+    else if (writing) then
+      mem(address, 1) = za[pos + 7:pos]
+    else
+      za[pos + 7:pos] = mem(address, 1)
+    end if
+    pos = pos + 8
+    address = address + 1
+  end do
+end subroutine
+
+instruction LDR_ZA_RI
+  call sme_za_bytes(src(3), src(3)%number == 31, src(0), src(1), 0, 0)
+end instruction
+
+instruction STR_ZA_RI
+  call sme_za_bytes(src(3), src(3)%number == 31, src(1), src(2), 0, 1)
+end instruction
+
+instruction LDR_ZT_BR
+  call sme_za_bytes(src(1), src(1)%number == 31, 0, 0, 1, 0)
+end instruction
+
+instruction STR_ZT_BR
+  call sme_za_bytes(src(1), src(1)%number == 31, 0, 0, 1, 1)
+end instruction
+
+instruction ZERO_ZT_I
+  dst(0) = 0
+end instruction
+
+instruction MOVT_R_ZT
+  integer :: pos
+  pos = 8 * uint(src(1))
+  dst(0) = src(0)[pos + 63:pos]
+end instruction
+
+instruction MOVT_ZT_R
+  integer :: pos
+  pos = 8 * uint(src(1))
+  dst(0)[pos + 63:pos] = src(2)
+end instruction
+
+instruction MOVT_ZT_Z
+  integer :: vl, pos
+  vl = sme_za_svl()
+  if (vl > 512) vl = 512
+  pos = (uint(src(0)) % (512 / vl)) * vl
+  if (src(0) == 0) zt0 = 0
+  zt0[pos + vl - 1:pos] = src(1)[vl - 1:0]
+end instruction
+
+subroutine sme_za_lookup(d, stride, count, size, n, inputs, isize, imm)
+  integer, intent(in) :: d, stride, count, size, n, inputs, isize, imm
+  bits(inputs * sme_za_svl()) :: indexes
+  bits(sme_za_svl()) :: value
+  integer :: vl, i, j, pos, entry, spacing, segment
+  vl = width(value)
+  do i = 0, inputs - 1
+    indexes[(i + 1) * vl - 1:i * vl] = z(n + i)[vl - 1:0]
+  end do
+  spacing = merge(8, 32, isize == 6)
+  segment = imm % (inputs * size / (count * isize))
+  pos = segment * count * (vl / size) * isize
+  do i = 0, count - 1
+    do j = 0, vl / size - 1
+      entry = uint(indexes[pos + isize - 1:pos]) * spacing
+      value[(j + 1) * size - 1:j * size] = zt0[entry + size - 1:entry]
+      pos = pos + isize
+    end do
+    z(d + i * stride) = zext(value, width(z0))
+  end do
+end subroutine
+
+instruction LUTI2_Z_ZTZ
+  call sme_za_lookup(dst(0)%number, 1, 1, width(dst(0)), src(1)%number, 1, 2, uint(src(2)))
+end instruction
+
+instruction LUTI4_Z_ZTZ
+  call sme_za_lookup(dst(0)%number, 1, 1, width(dst(0)), src(1)%number, 1, 4, uint(src(2)))
+end instruction
+
+instruction LUTI6_Z_ZTZ
+  call sme_za_lookup(dst(0)%number, 1, 1, 8, src(1)%number, 1, 6, 0)
+end instruction
+
+instruction LUTI2_MZ2_ZTZ forms *_1
+  call sme_za_lookup(dst(0)%number, 1, 2, width(dst(0)), src(1)%number, 1, 2, uint(src(2)))
+end instruction
+
+instruction LUTI2_MZ2_ZTZ forms *_8
+  call sme_za_lookup(dst(0)%number, 8, 2, width(dst(0)), src(1)%number, 1, 2, uint(src(2)))
+end instruction
+
+instruction LUTI4_MZ2_ZTZ forms *_1
+  call sme_za_lookup(dst(0)%number, 1, 2, width(dst(0)), src(1)%number, 1, 4, uint(src(2)))
+end instruction
+
+instruction LUTI4_MZ2_ZTZ forms *_8
+  call sme_za_lookup(dst(0)%number, 8, 2, width(dst(0)), src(1)%number, 1, 4, uint(src(2)))
+end instruction
+
+instruction LUTI2_MZ4_ZTZ forms *_1
+  call sme_za_lookup(dst(0)%number, 1, 4, width(dst(0)), src(1)%number, 1, 2, uint(src(2)))
+end instruction
+
+instruction LUTI2_MZ4_ZTZ forms *_4
+  call sme_za_lookup(dst(0)%number, 4, 4, width(dst(0)), src(1)%number, 1, 2, uint(src(2)))
+end instruction
+
+instruction LUTI4_MZ4_ZTZ forms *_1
+  call sme_za_lookup(dst(0)%number, 1, 4, width(dst(0)), src(1)%number, 1, 4, uint(src(2)))
+end instruction
+
+instruction LUTI4_MZ4_ZTZ forms *_4
+  call sme_za_lookup(dst(0)%number, 4, 4, 16, src(1)%number, 1, 4, uint(src(2)))
+end instruction
+
+instruction LUTI4_MZ4_ZTMZ2 forms *_1
+  call sme_za_lookup(dst(0)%number, 1, 4, 8, src(1)%number, 2, 4, 0)
+end instruction
+
+instruction LUTI4_MZ4_ZTMZ2 forms *_4
+  call sme_za_lookup(dst(0)%number, 4, 4, 8, src(1)%number, 2, 4, 0)
+end instruction
+
+instruction LUTI6_MZ4_ZTZ forms *_1
+  call sme_za_lookup(dst(0)%number, 1, 4, 8, src(1)%number, 3, 6, 0)
+end instruction
+
+instruction LUTI6_MZ4_ZTZ forms *_4
+  call sme_za_lookup(dst(0)%number, 4, 4, 8, src(1)%number, 3, 6, 0)
+end instruction

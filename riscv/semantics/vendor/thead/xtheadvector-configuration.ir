@@ -1,0 +1,75 @@
+subroutine thv_done()
+  th.vstart = 0
+  th.mstatus.VS = context_dirty
+end subroutine
+
+function thv_active(i, m) result(taken)
+  use decode, only: vm
+  integer, intent(in) :: i
+  bits(*), intent(in) :: m
+  bits(1) :: taken
+  taken = i >= uint(th.vstart) & i < uint(th.vl)
+  if (vm == 0) taken = taken & m(i)[0]
+end function
+
+subroutine thv_store(d, r, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: r, m
+  integer :: i
+  if (th.vstart ult th.vl) then
+    do i = 0, lanes(d) - 1
+      if (i >= uint(th.vl)) then
+        d(i) = 0
+      else if (thv_active(i, m) == 1) then
+        d(i) = element_at(r, i)
+      end if
+    end do
+  end if
+  call thv_done()
+end subroutine
+
+subroutine thv_store_all(d, r)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: r
+  integer :: i
+  if (th.vstart ult th.vl) then
+    do i = 0, lanes(d) - 1
+      if (i >= uint(th.vl)) then
+        d(i) = 0
+      else if (i >= uint(th.vstart)) then
+        d(i) = element_at(r, i)
+      end if
+    end do
+  end if
+  call thv_done()
+end subroutine
+
+subroutine thv_scalar(value)
+  use decode, only: rd
+  use processor, only: vlen
+  bits(*), intent(in) :: value
+  if (th.vstart ult th.vl) v(uint(rd))[vlen - 1:0] = zext(value, vlen)
+  call thv_done()
+end subroutine
+
+instruction TH.VSETVLI, TH.VSETVL
+  use decode, only: rs1
+  use processor, only: vlen
+  bits(width(th.vl)) :: limit, length
+  bits(width(th.vtype)) :: setting
+  setting = zext(src(1), width(th.vtype))
+  if (setting[width(setting) - 1:4] != 0) then
+    th.vtype = 0
+    th.vtype.vill = 1
+    length = 0
+  else
+    th.vtype = setting
+    limit = bits(vlen >> 3, width(th.vl)) << zext(setting[1:0], width(th.vl))
+    limit = limit >> zext(setting[4:2], width(th.vl))
+    length = zext(src(0), width(th.vl))
+    if (rs1 == 0 | length ugt limit) length = limit
+  end if
+  th.vl = length
+  dst(0) = trunc(length, width(dst(0)))
+  call thv_done()
+end instruction

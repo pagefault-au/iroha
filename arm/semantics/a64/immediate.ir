@@ -1,0 +1,194 @@
+instruction AUTIASPPC_IMM
+  x30 = arm_auth(x30, sp, reached(src(1), src(0)), 1, 0, 0, 0)
+end instruction
+
+instruction AUTIBSPPC_IMM
+  x30 = arm_auth(x30, sp, reached(src(1), src(0)), 1, 0, 1, 0)
+end instruction
+
+instruction EXTR
+  dst(0) = trunc(cat(src(0), src(1)) >> uint(src(2)), width(dst(0)))
+end instruction
+
+instruction ADR
+  dst(0) = reached(src(1), src(0))
+end instruction
+
+instruction ADRP
+  dst(0) = (here(src(1)) & 0xfffffffffffff000) + sext(src(0), 64)
+end instruction
+
+function addsub_immediate(value, n) result(offset)
+  use decode, only: sh
+  bits(12), intent(in) :: value
+  integer, intent(in) :: n
+  bits(n) :: offset
+  offset = zext(value, n) << (12 * uint(sh))
+end function
+
+instruction ADD_ADDSUB_IMM
+  dst(0) = src(0) + addsub_immediate(src(1), width(dst(0)))
+end instruction
+
+instruction ADDS_ADDSUB_IMM
+  call add_and_set_flags(src(0), addsub_immediate(src(1), width(dst(0))), 0, dst(0))
+end instruction
+
+instruction SUB_ADDSUB_IMM
+  dst(0) = src(0) - addsub_immediate(src(1), width(dst(0)))
+end instruction
+
+instruction SUBS_ADDSUB_IMM
+  call add_and_set_flags(src(0), ~addsub_immediate(src(1), width(dst(0))), 1, dst(0))
+end instruction
+
+subroutine add_and_set_flags(a, b, carry, result)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: carry
+  bits(*), intent(out) :: result
+  bits(width(a)) :: value
+  bits(1) :: carry_out, overflow
+  call add_with_carry(a, b, carry, value, carry_out, overflow)
+  N = value[width(a) - 1]
+  Z = value == 0
+  C = carry_out
+  V = overflow
+  result = value
+end subroutine
+
+function next_tag(start, offset, excluded) result(chosen)
+  bits(4), intent(in) :: start, offset
+  bits(16), intent(in) :: excluded
+  bits(4) :: chosen
+  integer :: step, i
+  chosen = 0
+  if (excluded == 0xffff) return
+  chosen = start
+  do step = 1, merge(1, uint(offset), offset == 0)
+    if (offset != 0) chosen = chosen + 1
+    do i = 0, 15
+      if (~excluded[uint(chosen)]) exit
+      chosen = chosen + 1
+    end do
+  end do
+end function
+
+function tagged_offset(base, offset, increment) result(address)
+  bits(64), intent(in) :: base, offset
+  bits(4), intent(in) :: increment
+  bits(64) :: address
+  address = base + offset
+  address[59:56] = 0
+  if (arm_mte_enabled(PSTATE.EL)) address[59:56] = next_tag(base[59:56], increment, GCR_EL1.Exclude)
+end function
+
+instruction ADDG
+  dst(0) = tagged_offset(src(0), zext(src(1), 64), src(2))
+end instruction
+
+instruction SUBG
+  dst(0) = tagged_offset(src(0), -zext(src(1), 64), src(2))
+end instruction
+
+instruction SMAX_IMM, SMAX_REG
+  bits(width(dst(0))) :: other
+  other = sext(src(1), width(dst(0)))
+  dst(0) = merge(src(0), other, src(0) sgt other)
+end instruction
+
+instruction SMIN_IMM, SMIN_REG
+  bits(width(dst(0))) :: other
+  other = sext(src(1), width(dst(0)))
+  dst(0) = merge(src(0), other, src(0) slt other)
+end instruction
+
+instruction UMAX_IMM, UMAX_REG
+  bits(width(dst(0))) :: other
+  other = zext(src(1), width(dst(0)))
+  dst(0) = merge(src(0), other, src(0) ugt other)
+end instruction
+
+instruction UMIN_IMM, UMIN_REG
+  bits(width(dst(0))) :: other
+  other = zext(src(1), width(dst(0)))
+  dst(0) = merge(src(0), other, src(0) ult other)
+end instruction
+
+function logical_immediate(encoded) result(mask)
+  bits(*), intent(in) :: encoded
+  bits(width(encoded)) :: mask, element
+  bits(7) :: lengths
+  integer :: n, size, count, rotate, i
+  n = width(encoded)
+  lengths = cat(encoded[12], ~encoded[11:6])
+  size = 1 << (6 - uint(leadz(lengths)))
+  count = 1 + (uint(encoded[11:6]) % size)
+  rotate = uint(encoded[5:0]) % size
+  element = (bits(1, n) << count) - 1
+  element = ((element >> rotate) | (element << (size - rotate))) & (bits(-1, n) >> (n - size))
+  mask = 0
+  do i = 0, n / size - 1
+    mask = mask | (element << (i * size))
+  end do
+end function
+
+instruction AND_LOG_IMM, AND_Z_ZI
+  dst(0) = src(0) & logical_immediate(src(1))
+end instruction
+
+instruction ORR_LOG_IMM, ORR_Z_ZI
+  dst(0) = src(0) | logical_immediate(src(1))
+end instruction
+
+instruction EOR_LOG_IMM, EOR_Z_ZI
+  dst(0) = src(0) ^ logical_immediate(src(1))
+end instruction
+
+instruction ANDS_LOG_IMM
+  bits(width(dst(0))) :: value
+  value = src(0) & logical_immediate(src(1))
+  call flags_logic(value)
+  dst(0) = value
+end instruction
+
+instruction MOVN
+  dst(0) = ~(zext(src(0), width(dst(0))) << uint(src(1)))
+end instruction
+
+instruction MOVZ
+  dst(0) = zext(src(0), width(dst(0))) << uint(src(1))
+end instruction
+
+instruction MOVK
+  bits(width(dst(0))) :: value
+  value = src(0)
+  value[uint(src(2)) + 15:uint(src(2))] = src(1)
+  dst(0) = value
+end instruction
+
+function move_bitfield(base, source, rotate, last, signed_fill) result(value)
+  bits(*), intent(in) :: base, source
+  bits(6), intent(in) :: rotate, last
+  bits(1), intent(in) :: signed_fill
+  bits(width(base)) :: value
+  integer :: low, high, start
+  low = (width(base) - uint(rotate)) % width(base)
+  if (rotate ule last) low = 0
+  high = (uint(last) + width(base) - uint(rotate)) % width(base)
+  start = uint(last) - (high - low)
+  value = base
+  value[high:low] = source[uint(last):start]
+  if (signed_fill & source[uint(last)]) value = value | (bits(-1, width(base)) << (high + 1))
+end function
+
+instruction SBFM
+  dst(0) = move_bitfield(bits(0, width(dst(0))), src(0), src(1), src(2), 1)
+end instruction
+
+instruction BFM
+  dst(0) = move_bitfield(src(0), src(1), src(2), src(3), 0)
+end instruction
+
+instruction UBFM
+  dst(0) = move_bitfield(bits(0, width(dst(0))), src(0), src(1), src(2), 0)
+end instruction

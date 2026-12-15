@@ -1,0 +1,162 @@
+instruction VMAXNM forms *_A2_H
+  dst(0) = zext(arm_fminmax(src(0)[15:0], src(1)[15:0], 1, 1), 32)
+end instruction
+
+instruction VMAXNM forms *_A2_[SD]
+  dst(0) = arm_fminmax(src(0), src(1), 1, 1)
+end instruction
+
+instruction VMINNM forms *_A2_H
+  dst(0) = zext(arm_fminmax(src(0)[15:0], src(1)[15:0], 0, 1), 32)
+end instruction
+
+instruction VMINNM forms *_A2_[SD]
+  dst(0) = arm_fminmax(src(0), src(1), 0, 1)
+end instruction
+
+function vfp_extrema(a, b, maximum, numeric) result(r)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: maximum, numeric
+  bits(width(a)) :: r(lanes(a))
+  integer :: i
+  do i = 0, lanes(a) - 1
+    r(i) = arm_fminmax(a(i), b(i), maximum, numeric)
+  end do
+end function
+
+instruction VMAXNM forms *_A1_*
+  dst(0) = vfp_extrema(src(0), src(1), 1, 1)
+end instruction
+
+instruction VMINNM forms *_A1_*
+  dst(0) = vfp_extrema(src(0), src(1), 0, 1)
+end instruction
+
+instruction VMAX_F
+  dst(0) = vfp_extrema(src(0), src(1), 1, 0)
+end instruction
+
+instruction VMIN_F
+  dst(0) = vfp_extrema(src(0), src(1), 0, 0)
+end instruction
+
+instruction VMLA_F forms *_A2_H
+  dst(0) = zext(vfp_mla(src(0)[15:0], src(1)[15:0], src(2)[15:0], 0), 32)
+end instruction
+
+instruction VMLA_F forms *_A2_[SD]
+  dst(0) = vfp_mla(src(0), src(1), src(2), 0)
+end instruction
+
+instruction VMLS_F forms *_A2_H
+  dst(0) = zext(vfp_mla(src(0)[15:0], src(1)[15:0], src(2)[15:0], 1), 32)
+end instruction
+
+instruction VMLS_F forms *_A2_[SD]
+  dst(0) = vfp_mla(src(0), src(1), src(2), 1)
+end instruction
+
+function vfp_vector_mla(acc, a, b, subtract) result(r)
+  bits(*), intent(in) :: acc, a, b
+  bits(1), intent(in) :: subtract
+  bits(width(acc)) :: r(lanes(acc))
+  integer :: i
+  do i = 0, lanes(acc) - 1
+    r(i) = vfp_mla(acc(i), a(i), b(i), subtract)
+  end do
+end function
+
+instruction VMLA_F forms *_[AT]1_*
+  dst(0) = vfp_vector_mla(src(0), src(1), src(2), 0)
+end instruction
+
+instruction VMLS_F forms *_[AT]1_*
+  dst(0) = vfp_vector_mla(src(0), src(1), src(2), 1)
+end instruction
+
+instruction VMUL_F forms *_A2_H
+  dst(0) = zext(arm_fmul(src(0)[15:0], src(1)[15:0]), 32)
+end instruction
+
+instruction VMUL_F forms *_A2_[SD]
+  dst(0) = arm_fmul(src(0), src(1))
+end instruction
+
+instruction VMUL_F forms *_[AT]1_*
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = arm_fmul(src(0)(i), src(1)(i))
+  end do
+  dst(0) = r
+end instruction
+
+instruction VADD_F forms *_A2_H
+  dst(0) = zext(arm_fadd(src(0)[15:0], src(1)[15:0]), 32)
+end instruction
+
+instruction VADD_F forms *_A2_[SD]
+  dst(0) = arm_fadd(src(0), src(1))
+end instruction
+
+instruction VADD_F forms *_[AT]1_*
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = arm_fadd(src(0)(i), src(1)(i))
+  end do
+  dst(0) = r
+end instruction
+
+instruction VSUB_F forms *_A2_H
+  dst(0) = zext(arm_fsub(src(0)[15:0], src(1)[15:0]), 32)
+end instruction
+
+instruction VSUB_F forms *_A2_[SD]
+  dst(0) = arm_fsub(src(0), src(1))
+end instruction
+
+instruction VSUB_F forms *_[AT]1_*
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = arm_fsub(src(0)(i), src(1)(i))
+  end do
+  dst(0) = r
+end instruction
+
+instruction VABD_F
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = ieee_magnitude(arm_fsub(src(0)(i), src(1)(i)))
+  end do
+  dst(0) = r
+end instruction
+
+function vfp_pairs(a, b, add, maximum) result(r)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: add, maximum
+  bits(width(a)) :: r(lanes(a)), pair(2 * lanes(a))
+  integer :: i
+  pair = split(cat(flat(b), flat(a)), width(a))
+  do i = 0, lanes(a) - 1
+    if (add) then
+      r(i) = arm_fadd(pair(2 * i), pair(2 * i + 1))
+    else
+      r(i) = arm_fminmax(pair(2 * i), pair(2 * i + 1), maximum, 0)
+    end if
+  end do
+end function
+
+instruction VPADD_F
+  dst(0) = vfp_pairs(src(0), src(1), 1, 0)
+end instruction
+
+instruction VPMAX_F
+  dst(0) = vfp_pairs(src(0), src(1), 0, 1)
+end instruction
+
+instruction VPMIN_F
+  dst(0) = vfp_pairs(src(0), src(1), 0, 0)
+end instruction

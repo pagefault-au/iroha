@@ -1,0 +1,536 @@
+instruction VABS forms VABS_A2_H
+  dst(0) = zext(ieee_magnitude(src(0)[15:0]), 32)
+end instruction
+
+instruction VABS forms VABS_A2_[SD]
+  dst(0) = ieee_magnitude(src(0))
+end instruction
+
+instruction VABS forms VABS_[AT]1_*
+  use decode, only: F
+  if (F == 1) then
+    dst(0) = ieee_magnitude(src(0))
+  else
+    dst(0) = merge(-src(0), src(0), src(0) slt 0)
+  end if
+end instruction
+
+instruction VNEG forms VNEG_A2_H
+  dst(0) = zext(ieee_negated(src(0)[15:0]), 32)
+end instruction
+
+instruction VNEG forms VNEG_A2_[SD]
+  dst(0) = ieee_negated(src(0))
+end instruction
+
+instruction VNEG forms VNEG_[AT]1_*
+  use decode, only: F
+  dst(0) = merge(ieee_negated(src(0)), -src(0), F == 1)
+end instruction
+
+instruction VQABS
+  bits(width(src(0)) + 1) :: x(lanes(src(0)))
+  x = sext(src(0), width(x))
+  dst(0) = neon2_saturate(merge(-x, x, x slt 0), width(dst(0)), 0)
+end instruction
+
+instruction VQNEG
+  dst(0) = neon2_saturate(-sext(src(0), width(src(0)) + 1), width(dst(0)), 0)
+end instruction
+
+function neon2_reverse(x, block) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: block
+  bits(width(x)) :: r(lanes(x))
+  integer :: i
+  do i = 0, lanes(x) - 1
+    r(i) = x(i ^ (block / width(x) - 1))
+  end do
+end function
+
+instruction VREV64
+  dst(0) = neon2_reverse(src(0), 64)
+end instruction
+
+instruction VREV32
+  dst(0) = neon2_reverse(src(0), 32)
+end instruction
+
+instruction VREV16
+  dst(0) = neon2_reverse(src(0), 16)
+end instruction
+
+function neon2_pair_sum(x, unsigned) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: unsigned
+  bits(2 * width(x)) :: r(lanes(x) / 2), wide(lanes(x))
+  integer :: i
+  wide = neon2_extend(x, width(r), unsigned)
+  do i = 0, lanes(r) - 1
+    r(i) = wide(2 * i) + wide(2 * i + 1)
+  end do
+end function
+
+instruction VPADDL
+  use decode, only: op
+  dst(0) = split(flat(neon2_pair_sum(src(0), bits(op, 1))), width(dst(0)))
+end instruction
+
+instruction VPADAL
+  use decode, only: op
+  bits(2 * width(src(1))) :: sum(lanes(src(1)) / 2)
+  sum = split(flat(src(0)), width(sum)) + neon2_pair_sum(src(1), bits(op, 1))
+  dst(0) = split(flat(sum), width(dst(0)))
+end instruction
+
+instruction AESE
+  dst(0) = split(aes_substitute(aes_shift_rows(flat(src(0) ^ src(1)))), 8)
+end instruction
+
+instruction AESD
+  dst(0) = split(aes_inverse_substitute(aes_inverse_shift_rows(flat(src(0) ^ src(1)))), 8)
+end instruction
+
+instruction AESMC
+  dst(0) = split(aes_mix_columns(flat(src(0))), 8)
+end instruction
+
+instruction AESIMC
+  dst(0) = split(aes_inverse_mix_columns(flat(src(0))), 8)
+end instruction
+
+instruction VCLS
+  dst(0) = leadz(merge(~src(0), src(0), src(0) slt 0)) - 1
+end instruction
+
+instruction VCLZ
+  dst(0) = leadz(src(0))
+end instruction
+
+instruction VCNT
+  dst(0) = flat(popcnt(split(src(0), 8)))
+end instruction
+
+instruction VMVN_R
+  dst(0) = ~src(0)
+end instruction
+
+instruction VSWP
+  bits(width(src(0))) :: first
+  if (src(0)%number == src(1)%number) then
+    dst(0) = undefined
+  else
+    first = src(0)
+    dst(0) = src(1)
+    dst(1) = first
+  end if
+end instruction
+
+instruction VTRN
+  bits(width(src(0))) :: x(lanes(src(0))), y(lanes(src(0)))
+  integer :: i
+  if (src(0)%number == src(1)%number) then
+    dst(0) = undefined
+  else
+    x = src(0)
+    y = src(1)
+    do i = 0, lanes(x) / 2 - 1
+      x(2 * i + 1) = src(1)(2 * i)
+      y(2 * i) = src(0)(2 * i + 1)
+    end do
+    dst(0) = x
+    dst(1) = y
+  end if
+end instruction
+
+instruction VZIP
+  bits(width(src(0))) :: x(lanes(src(0))), y(lanes(src(0)))
+  integer :: i, half
+  if (src(0)%number == src(1)%number) then
+    dst(0) = undefined
+  else
+    half = lanes(x) / 2
+    do i = 0, half - 1
+      x(2 * i) = src(0)(i)
+      x(2 * i + 1) = src(1)(i)
+      y(2 * i) = src(0)(i + half)
+      y(2 * i + 1) = src(1)(i + half)
+    end do
+    dst(0) = x
+    dst(1) = y
+  end if
+end instruction
+
+instruction VUZP
+  bits(width(src(0))) :: x(lanes(src(0))), y(lanes(src(0))), pair(2 * lanes(src(0)))
+  integer :: i
+  if (src(0)%number == src(1)%number) then
+    dst(0) = undefined
+  else
+    pair = split(cat(flat(src(1)), flat(src(0))), width(x))
+    do i = 0, lanes(x) - 1
+      x(i) = pair(2 * i)
+      y(i) = pair(2 * i + 1)
+    end do
+    dst(0) = x
+    dst(1) = y
+  end if
+end instruction
+
+instruction VMOVN
+  dst(0) = trunc(src(0), width(dst(0)))
+end instruction
+
+instruction VQMOVN forms VQMOVN_*
+  use decode, only: op
+  bits(width(src(0)) + 1) :: wide(lanes(src(0)))
+  wide = neon2_extend(src(0), width(wide), op == 3)
+  dst(0) = neon2_saturate(wide, width(dst(0)), op == 3)
+end instruction
+
+instruction VQMOVN forms VQMOVUN_*
+  dst(0) = neon2_saturate(src(0), width(dst(0)), 1)
+end instruction
+
+function neon2_compare_zero(x, floating, accept) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: floating
+  bits(3), intent(in) :: accept
+  bits(width(x)) :: r(lanes(x)), a
+  bits(1) :: less, equal, greater, unordered
+  bits(8) :: exc
+  integer :: i, fmt
+  do i = 0, lanes(x) - 1
+    if (floating) then
+      fmt = arm_fmt(width(x))
+      a = arm_fp_input(fmt, x(i))
+      call fp_compare(fmt, a, bits(0, width(x)), less, equal, greater, unordered, exc)
+      if (accept != 2) exc[fp_invalid] = unordered
+      call arm_fp_flags(exc)
+    else
+      less = x(i) slt 0
+      equal = x(i) == 0
+      greater = x(i) sgt 0
+    end if
+    r(i) = sext((cat(less, equal, greater) & accept) != 0, width(x))
+  end do
+end function
+
+instruction VCGT_I
+  use decode, only: F
+  dst(0) = neon2_compare_zero(src(0), bits(F, 1), 1)
+end instruction
+
+instruction VCGE_I
+  use decode, only: F
+  dst(0) = neon2_compare_zero(src(0), bits(F, 1), 3)
+end instruction
+
+instruction VCEQ_I
+  use decode, only: F
+  dst(0) = neon2_compare_zero(src(0), bits(F, 1), 2)
+end instruction
+
+instruction VCLE_I
+  use decode, only: F
+  dst(0) = neon2_compare_zero(src(0), bits(F, 1), 6)
+end instruction
+
+instruction VCLT_I
+  use decode, only: F
+  dst(0) = neon2_compare_zero(src(0), bits(F, 1), 4)
+end instruction
+
+instruction SHA1H
+  dst(0) = zext(rol(src(0)[31:0], 30), 128)
+end instruction
+
+instruction SHA1SU1
+  bits(32) :: words(4)
+  words = rol(split(src(0) ^ (src(1) >> 32), 32), 1)
+  words(3) = words(3) ^ rol(words(0), 1)
+  dst(0) = flat(words)
+end instruction
+
+instruction SHA256SU0
+  bits(32) :: words(4), next(4)
+  integer :: i
+  words = split(src(0), 32)
+  next = split(cat(src(1)[31:0], src(0)[127:32]), 32)
+  do i = 0, 3
+    words(i) = words(i) + sha256_sigma0(next(i))
+  end do
+  dst(0) = flat(words)
+end instruction
+
+function neon2_rint(x, mode, exact) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: mode
+  bits(1), intent(in) :: exact
+  bits(width(x)) :: r(lanes(x)), v
+  bits(8) :: exc
+  integer :: i, fmt
+  fmt = arm_fmt(width(x))
+  do i = 0, lanes(x) - 1
+    call fp_rint(fmt, arm_fp_input(fmt, x(i)), mode, v, exc)
+    if (!exact) exc[fp_inexact] = 0
+    r(i) = arm_fp_result(fmt, v, exc)
+  end do
+end function
+
+instruction VRINTN_ASIMD
+  dst(0) = neon2_rint(src(0), ieee_nearest, 0)
+end instruction
+
+instruction VRINTX_ASIMD
+  dst(0) = neon2_rint(src(0), ieee_nearest, 1)
+end instruction
+
+instruction VRINTA_ASIMD
+  dst(0) = neon2_rint(src(0), ieee_away, 0)
+end instruction
+
+instruction VRINTZ_ASIMD
+  dst(0) = neon2_rint(src(0), ieee_to_zero, 0)
+end instruction
+
+instruction VRINTM_ASIMD
+  dst(0) = neon2_rint(src(0), ieee_down, 0)
+end instruction
+
+instruction VRINTP_ASIMD
+  dst(0) = neon2_rint(src(0), ieee_up, 0)
+end instruction
+
+function neon2_fcvt(x, from, to) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: from, to
+  bits(arm_fp_width(to)) :: r(4)
+  bits(arm_fp_width(from)) :: a(4)
+  integer :: i
+  a = split(x, width(a))
+  do i = 0, 3
+    r(i) = arm_fcvt(a(i), from, to, ieee_nearest)
+  end do
+end function
+
+instruction VCVT_HS forms VCVT_sh_*
+  dst(0) = flat(neon2_fcvt(src(0), binary16, binary32))
+end instruction
+
+instruction VCVT_HS forms VCVT_hs_*
+  dst(0) = flat(neon2_fcvt(src(0), binary32, binary16))
+end instruction
+
+instruction VCVT_BFS
+  dst(0) = flat(neon2_fcvt(src(0), binary32, bfloat16))
+end instruction
+
+instruction VCVTA_ASIMD
+  use decode, only: op
+  dst(0) = neon2_convert(src(0), 1, bits(op, 1), 0, ieee_away)
+end instruction
+
+instruction VCVTN_ASIMD
+  use decode, only: op
+  dst(0) = neon2_convert(src(0), 1, bits(op, 1), 0, ieee_nearest)
+end instruction
+
+instruction VCVTP_ASIMD
+  use decode, only: op
+  dst(0) = neon2_convert(src(0), 1, bits(op, 1), 0, ieee_up)
+end instruction
+
+instruction VCVTM_ASIMD
+  use decode, only: op
+  dst(0) = neon2_convert(src(0), 1, bits(op, 1), 0, ieee_down)
+end instruction
+
+instruction VCVT_IS
+  use decode, only: op
+  dst(0) = neon2_convert(src(0), bits(op, 2)[1], bits(op, 2)[0], 0, ieee_to_zero)
+end instruction
+
+function neon2_estimate(scaled, root) result(estimate)
+  integer, intent(in) :: scaled
+  bits(1), intent(in) :: root
+  integer :: estimate, a, b, trial, i
+  if (root) then
+    if (scaled < 256) then
+      a = scaled * 2 + 1
+    else
+      a = ((scaled >> 1) * 2 + 1) * 2
+    end if
+    b = 512
+    do i = 0, 8
+      trial = b + (256 >> i)
+      if (a * trial * trial < (1 << 28)) b = trial
+    end do
+  else
+    b = (1 << 19) / (scaled * 2 + 1)
+  end if
+  estimate = (b + 1) / 2
+end function
+
+function neon2_fp_estimate(x, root) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: root
+  bits(width(x)) :: r, a, sign, exp, fraction
+  bits(8) :: exc
+  integer :: fmt, bias, f, scaled, estimate, power
+  fmt = arm_fmt(width(x))
+  bias = ieee_bias(fmt)
+  f = ieee_stored(fmt)
+  a = arm_fp_input(fmt, x)
+  sign = ieee_signed_zero(a)
+  exc = 0
+  if (ieee_is_nan(fmt, a)) then
+    r = ieee_quiet_nan(fmt, width(x))
+    exc[fp_invalid] = ieee_is_signalling(fmt, a)
+  else if (ieee_is_zero(fmt, a)) then
+    r = sign | ieee_infinity(fmt, width(x))
+    exc[fp_divide_by_zero] = 1
+  else if (root & (sign != 0)) then
+    r = ieee_quiet_nan(fmt, width(x))
+    exc[fp_invalid] = 1
+  else if (ieee_is_infinite(fmt, a)) then
+    r = sign
+  else
+    call ieee_normalized(fmt, a, exp, fraction)
+    scaled = 256 + uint(fraction >> (f - 8))
+    if (root) then
+      if (exp[0]) scaled = scaled >> 1
+      power = (3 * bias - 1 - sint(exp)) / 2
+    else
+      power = 2 * bias - 1 - sint(exp)
+    end if
+    if (power > 2 * bias) then
+      r = sign | ieee_infinity(fmt, width(x))
+      exc[fp_overflow] = 1
+      exc[fp_inexact] = 1
+    else if ((power <= 0) & ((width(x) != 16) | aarch32.FPSCR.FZ16)) then
+      r = sign
+      aarch32.FPSCR.UFC = 1
+    else
+      estimate = neon2_estimate(scaled, root)
+      if (power <= 0) then
+        r = sign | (bits(estimate, width(x)) << (f - 9 + power))
+      else
+        r = sign | (bits(power, width(x)) << f) | (bits(estimate - 256, width(x)) << (f - 8))
+      end if
+    end if
+  end if
+  call arm_fp_flags(exc)
+end function
+
+function neon2_estimates(x, floating, root) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: floating, root
+  bits(width(x)) :: r(lanes(x))
+  integer :: i, scaled
+  do i = 0, lanes(x) - 1
+    if (floating) then
+      r(i) = neon2_fp_estimate(x(i), root)
+    else
+      scaled = uint(x(i)[31:23])
+      if ((scaled < 128) | ((scaled < 256) & !root)) then
+        r(i) = 0xffffffff
+      else
+        r(i) = bits(neon2_estimate(scaled, root), 32) << 23
+      end if
+    end if
+  end do
+end function
+
+instruction VRECPE
+  use decode, only: F
+  dst(0) = neon2_estimates(src(0), bits(F, 1), 0)
+end instruction
+
+instruction VRSQRTE
+  use decode, only: F
+  dst(0) = neon2_estimates(src(0), bits(F, 1), 1)
+end instruction
+
+function neon2_duplicate(x, index, n, total) result(r)
+  bits(64), intent(in) :: x
+  integer, intent(in) :: index, n, total
+  bits(n) :: r(total / n), element
+  integer :: i
+  element = x[(index + 1) * n - 1:index * n]
+  do i = 0, lanes(r) - 1
+    r(i) = element
+  end do
+end function
+
+instruction VDUP_S
+  use decode, only: imm4
+  dst(0) = flat(neon2_duplicate(src(0), uint(src(1)), 8 << uint(trailz(bits(imm4, 4))), width(dst(0))))
+end instruction
+
+function neon2_multiply(x, scalar, floating) result(r)
+  bits(*), intent(in) :: x, scalar
+  bits(1), intent(in) :: floating
+  bits(width(x)) :: r(lanes(x))
+  integer :: i
+  if (floating) then
+    do i = 0, lanes(x) - 1
+      r(i) = arm_fmul(x(i), scalar)
+    end do
+  else
+    r = x * scalar
+  end if
+end function
+
+function neon2_mla(acc, x, scalar, floating, subtract) result(r)
+  bits(*), intent(in) :: acc, x, scalar
+  bits(1), intent(in) :: floating, subtract
+  bits(width(x)) :: r(lanes(x)), product(lanes(x))
+  integer :: i
+  product = neon2_multiply(x, scalar, floating)
+  if (floating) then
+    if (subtract) product = ieee_negated(product)
+    do i = 0, lanes(x) - 1
+      r(i) = arm_fadd(acc(i), product(i))
+    end do
+  else
+    r = acc + merge(-product, product, subtract)
+  end if
+end function
+
+function neon2_mull(x, scalar, unsigned) result(r)
+  bits(*), intent(in) :: x, scalar
+  bits(1), intent(in) :: unsigned
+  bits(2 * width(x)) :: r(lanes(x))
+  r = neon2_extend(x, width(r), unsigned) * neon2_extend(scalar, width(r), unsigned)
+end function
+
+instruction VMUL_S
+  use decode, only: F
+  dst(0) = neon2_multiply(src(0), src(1)(uint(src(2))), bits(F, 1))
+end instruction
+
+instruction VMLA_S
+  use decode, only: F
+  dst(0) = neon2_mla(src(0), src(1), src(2)(uint(src(3))), bits(F, 1), 0)
+end instruction
+
+instruction VMLS_S
+  use decode, only: F
+  dst(0) = neon2_mla(src(0), src(1), src(2)(uint(src(3))), bits(F, 1), 1)
+end instruction
+
+instruction VMULL_S
+  use decode, only: U
+  dst(0) = neon2_mull(src(0), src(1)(uint(src(2))), bits(U, 1))
+end instruction
+
+instruction VMLAL_S
+  use decode, only: U
+  dst(0) = src(0) + neon2_mull(src(1), src(2)(uint(src(3))), bits(U, 1))
+end instruction
+
+instruction VMLSL_S
+  use decode, only: U
+  dst(0) = src(0) - neon2_mull(src(1), src(2)(uint(src(3))), bits(U, 1))
+end instruction

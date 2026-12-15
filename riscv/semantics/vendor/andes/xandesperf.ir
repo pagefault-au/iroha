@@ -1,0 +1,126 @@
+instruction NDS.BBC
+  use decode, only: length
+  call branch(src(0)[uint(src(1))] == 0, pc, length, src(2), dst(0))
+end instruction
+
+instruction NDS.BBS
+  use decode, only: length
+  call branch(src(0)[uint(src(1))] == 1, pc, length, src(2), dst(0))
+end instruction
+
+instruction NDS.BEQC
+  use decode, only: length
+  call branch(src(0) == zext(src(1), width(src(0))), pc, length, src(2), dst(0))
+end instruction
+
+instruction NDS.BNEC
+  use decode, only: length
+  call branch(src(0) != zext(src(1), width(src(0))), pc, length, src(2), dst(0))
+end instruction
+
+function andes_field(x, msb, lsb, signed) result(r)
+  bits(*), intent(in) :: x
+  bits(6), intent(in) :: msb, lsb
+  bits(1), intent(in) :: signed
+  bits(width(x)) :: r
+  if (msb == 0) then
+    r = merge(sext(x[0], width(x)), zext(x[0], width(x)), signed) << lsb
+  else if (msb ult lsb) then
+    r = bit_field(x, lsb - msb, bits(0, 6), signed) << msb
+  else
+    r = bit_field(x, msb, lsb, signed)
+  end if
+end function
+
+instruction NDS.BFOS
+  dst(0) = andes_field(src(0), src(1), src(2), 1)
+end instruction
+
+instruction NDS.BFOZ
+  dst(0) = andes_field(src(0), src(1), src(2), 0)
+end instruction
+
+instruction NDS.LEA.B.ZE
+  dst(0) = src(0) + zext(src(1), width(dst(0)))
+end instruction
+
+instruction NDS.LEA.H, NDS.LEA.H.ZE
+  dst(0) = src(0) + (zext(src(1), width(dst(0))) << 1)
+end instruction
+
+instruction NDS.LEA.W, NDS.LEA.W.ZE
+  dst(0) = src(0) + (zext(src(1), width(dst(0))) << 2)
+end instruction
+
+instruction NDS.LEA.D, NDS.LEA.D.ZE
+  dst(0) = src(0) + (zext(src(1), width(dst(0))) << 3)
+end instruction
+
+instruction NDS.ADDIGP
+  dst(0) = src(1) + sext(src(0), width(dst(0)))
+end instruction
+
+instruction NDS.LBGP, NDS.LHGP, NDS.LWGP, NDS.LDGP
+  dst(0) = sext(src(0), width(dst(0)))
+end instruction
+
+instruction NDS.LBUGP, NDS.LHUGP, NDS.LWUGP
+  dst(0) = zext(src(0), width(dst(0)))
+end instruction
+
+instruction NDS.SBGP, NDS.SHGP, NDS.SWGP, NDS.SDGP
+  dst(0) = src(0)
+end instruction
+
+function andes_big_endian() result(big)
+  bits(1) :: big
+  if (privilege == machine) then
+    big = mstatus.MBE
+  else if (privilege == supervisor) then
+    big = merge(hstatus.VSBE, mstatus.SBE, V)
+  else
+    big = merge(vsstatus.UBE, mstatus.UBE, V)
+  end if
+end function
+
+function andes_position(a, b, match, zero, last) result(r)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: match, zero, last
+  bits(width(a)) :: r
+  bits(8) :: x
+  bits(1) :: found, big
+  integer :: i, j, n
+  n = width(a) >> 3
+  big = andes_big_endian()
+  r = 0
+  do i = 0, n - 1
+    j = i
+    if (big) j = n - i - 1
+    x = a[8 * j + 7:8 * j]
+    if (match) then
+      found = x == b[7:0]
+    else
+      found = (x != b[8 * j + 7:8 * j]) | (zero & (x == 0))
+    end if
+    if (found) then
+      r = bits(i - n, width(a))
+      if (last == 0) exit
+    end if
+  end do
+end function
+
+instruction NDS.FFB
+  dst(0) = andes_position(src(0), src(1), 1, 0, 0)
+end instruction
+
+instruction NDS.FFZMISM
+  dst(0) = andes_position(src(0), src(1), 0, 1, 0)
+end instruction
+
+instruction NDS.FFMISM
+  dst(0) = andes_position(src(0), src(1), 0, 0, 0)
+end instruction
+
+instruction NDS.FLMISM
+  dst(0) = andes_position(src(0), src(1), 0, 0, 1)
+end instruction

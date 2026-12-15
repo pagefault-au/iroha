@@ -1,0 +1,447 @@
+function avec_extend(x, n, signed) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: signed
+  bits(n) :: r(lanes(x))
+  r = merge(sext(x, n), zext(x, n), signed)
+end function
+
+function avec_reverse(x, block) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: block
+  bits(width(x)) :: r(lanes(x))
+  integer :: i, count
+  count = block / width(x)
+  do i = 0, lanes(x) - 1
+    r(i) = x(i + count - 1 - 2 * (i % count))
+  end do
+end function
+
+instruction REV16_ADVSIMD
+  dst(0) = avec_reverse(src(0), 16)
+end instruction
+
+instruction REV32_ADVSIMD
+  dst(0) = avec_reverse(src(0), 32)
+end instruction
+
+instruction REV64_ADVSIMD
+  dst(0) = avec_reverse(src(0), 64)
+end instruction
+
+instruction NOT_ADVSIMD
+  dst(0) = ~src(0)
+end instruction
+
+instruction RBIT_ADVSIMD
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    dst(0)(i) = bit_reverse(src(0)(i))
+  end do
+end instruction
+
+instruction CNT_ADVSIMD
+  dst(0) = popcnt(src(0))
+end instruction
+
+instruction CLZ_ADVSIMD
+  dst(0) = leadz(src(0))
+end instruction
+
+instruction CLS_ADVSIMD
+  dst(0) = leadz(merge(~src(0), src(0), src(0) slt 0)) - 1
+end instruction
+
+function avec_addlp(x, signed) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: signed
+  bits(2 * width(x)) :: r(lanes(x) / 2)
+  integer :: i
+  do i = 0, lanes(r) - 1
+    r(i) = avec_extend(x(2 * i), width(r), signed) + avec_extend(x(2 * i + 1), width(r), signed)
+  end do
+end function
+
+instruction SADDLP_ADVSIMD
+  dst(0) = avec_addlp(src(0), 1)
+end instruction
+
+instruction UADDLP_ADVSIMD
+  dst(0) = avec_addlp(src(0), 0)
+end instruction
+
+instruction SADALP_ADVSIMD
+  dst(0) = src(0) + avec_addlp(src(1), 1)
+end instruction
+
+instruction UADALP_ADVSIMD
+  dst(0) = src(0) + avec_addlp(src(1), 0)
+end instruction
+
+subroutine avec_narrow(x, d)
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: d
+  if (lanes(d) > lanes(x)) then
+    d = split(cat(flat(x), flat(d)[63:0]), width(d))
+  else
+    d = x
+  end if
+end subroutine
+
+instruction XTN_ADVSIMD
+  call avec_narrow(trunc(operand.Rn, width(dst(0))), dst(0))
+end instruction
+
+function avec_long(x, signed) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: signed
+  bits(2 * width(x)) :: r(64 / width(x))
+  integer :: i, base
+  base = lanes(x) - lanes(r)
+  do i = 0, lanes(r) - 1
+    r(i) = avec_extend(x(base + i), width(r), signed)
+  end do
+end function
+
+instruction SHLL_ADVSIMD
+  dst(0) = avec_long(src(0), 0) << uint(src(1))
+end instruction
+
+function avec_estimate(x, root) result(r)
+  bits(32), intent(in) :: x
+  bits(1), intent(in) :: root
+  bits(32) :: r
+  integer :: a, b, i, next
+  a = uint(x[31:23])
+  r = 0xffffffff
+  if (root & (a >= 128)) then
+    a = merge(a * 2 + 1, (a / 2 * 2 + 1) * 2, a < 256)
+    b = 512
+    do i = 0, 8
+      next = b + (256 >> i)
+      if (a * next * next < (1 << 28)) b = next
+    end do
+    r = bits((b + 1) / 2, 32) << 23
+  else if (a >= 256) then
+    b = (1 << 19) / (2 * a + 1)
+    r = bits((b + 1) / 2, 32) << 23
+  end if
+end function
+
+instruction URECPE_ADVSIMD
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    dst(0)(i) = avec_estimate(src(0)(i), 0)
+  end do
+end instruction
+
+instruction URSQRTE_ADVSIMD
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    dst(0)(i) = avec_estimate(src(0)(i), 1)
+  end do
+end instruction
+
+function avec_minmax(a, b, maximum, signed) result(r)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: maximum, signed
+  bits(width(a)) :: r(lanes(a))
+  r = merge(b, a, merge(a slt b, a ult b, signed) == maximum)
+end function
+
+function avec_extreme(x, maximum, signed) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: maximum, signed
+  bits(width(x)) :: r
+  integer :: i
+  r = x(0)
+  do i = 1, lanes(x) - 1
+    r = avec_minmax(r, x(i), maximum, signed)
+  end do
+end function
+
+instruction SMAXV_ADVSIMD
+  dst(0) = avec_extreme(src(0), 1, 1)
+end instruction
+
+instruction SMINV_ADVSIMD
+  dst(0) = avec_extreme(src(0), 0, 1)
+end instruction
+
+instruction UMAXV_ADVSIMD
+  dst(0) = avec_extreme(src(0), 1, 0)
+end instruction
+
+instruction UMINV_ADVSIMD
+  dst(0) = avec_extreme(src(0), 0, 0)
+end instruction
+
+function avec_sum(x, n, signed) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: signed
+  bits(n) :: r
+  integer :: i
+  r = 0
+  do i = 0, lanes(x) - 1
+    r = r + avec_extend(x(i), n, signed)
+  end do
+end function
+
+instruction ADDV_ADVSIMD, UADDLV_ADVSIMD
+  dst(0) = avec_sum(src(0), width(dst(0)), 0)
+end instruction
+
+instruction SADDLV_ADVSIMD
+  dst(0) = avec_sum(src(0), width(dst(0)), 1)
+end instruction
+
+function avec_neg(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x))
+  r = merge(x, ieee_negated(x), arm_fp_control()[1] & ieee_is_nan(arm_fmt(width(x)), x))
+end function
+
+instruction FNEG_ADVSIMD
+  dst(0) = avec_neg(src(0))
+end instruction
+
+instruction FABS_ADVSIMD
+  dst(0) = merge(src(0), ieee_magnitude(src(0)), arm_fp_control()[1] & ieee_is_nan(arm_fmt(width(src(0))), src(0)))
+end instruction
+
+instruction FSQRT_ADVSIMD
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    dst(0)(i) = arm_fsqrt(src(0)(i))
+  end do
+end instruction
+
+function avec_rint(x, mode, exact, intsize) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: mode, intsize
+  bits(1), intent(in) :: exact
+  bits(width(x)) :: r(lanes(x)), a, value, bound
+  bits(8) :: exc
+  integer :: i, fmt
+  fmt = arm_fmt(width(x))
+  if (intsize != 0) bound = ieee_power_of_two(fmt, intsize - 1, width(x))
+  do i = 0, lanes(x) - 1
+    if (arm_fp_control()[1] & fmt != binary16) then
+      a = merge(ieee_signed_zero(x(i)), x(i), FPCR.FIZ & ieee_is_subnormal(fmt, x(i)))
+    else
+      a = arm_fp_input(fmt, x(i))
+    end if
+    call fp_rint(fmt, a, mode, value, exc)
+    if (~exact) exc[fp_inexact] = 0
+    if (ieee_is_nan(fmt, a)) value = ieee_quieted(fmt, a)
+    if (intsize != 0) then
+      if ((ieee_magnitude(value) ugt bound) | (value == bound)) then
+        value = ieee_negated(bound)
+        exc[fp_invalid] = 1
+        exc[fp_inexact] = 0
+      end if
+    end if
+    r(i) = arm_fp_result(fmt, value, exc)
+  end do
+end function
+
+instruction FRINTN_ADVSIMD
+  dst(0) = avec_rint(src(0), ieee_nearest, 0, 0)
+end instruction
+
+instruction FRINTM_ADVSIMD
+  dst(0) = avec_rint(src(0), ieee_down, 0, 0)
+end instruction
+
+instruction FRINTP_ADVSIMD
+  dst(0) = avec_rint(src(0), ieee_up, 0, 0)
+end instruction
+
+instruction FRINTZ_ADVSIMD
+  dst(0) = avec_rint(src(0), ieee_to_zero, 0, 0)
+end instruction
+
+instruction FRINTA_ADVSIMD
+  dst(0) = avec_rint(src(0), ieee_away, 0, 0)
+end instruction
+
+instruction FRINTI_ADVSIMD
+  dst(0) = avec_rint(src(0), arm_round(), 0, 0)
+end instruction
+
+instruction FRINTX_ADVSIMD
+  dst(0) = avec_rint(src(0), arm_round(), 1, 0)
+end instruction
+
+instruction FRINT32Z_ADVSIMD
+  dst(0) = avec_rint(src(0), ieee_to_zero, 1, 32)
+end instruction
+
+instruction FRINT64Z_ADVSIMD
+  dst(0) = avec_rint(src(0), ieee_to_zero, 1, 64)
+end instruction
+
+instruction FRINT32X_ADVSIMD
+  dst(0) = avec_rint(src(0), arm_round(), 1, 32)
+end instruction
+
+instruction FRINT64X_ADVSIMD
+  dst(0) = avec_rint(src(0), arm_round(), 1, 64)
+end instruction
+
+function avec_freduce(x, maximum, numeric) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: maximum, numeric
+  bits(width(x)) :: r, partial(lanes(x) / 2)
+  integer :: i
+  do i = 0, lanes(partial) - 1
+    partial(i) = arm_fminmax(x(2 * i), x(2 * i + 1), maximum, numeric)
+  end do
+  if (lanes(x) == 8) then
+    partial(0) = arm_fminmax(partial(0), partial(1), maximum, numeric)
+    partial(1) = arm_fminmax(partial(2), partial(3), maximum, numeric)
+  end if
+  r = arm_fminmax(partial(0), partial(1), maximum, numeric)
+end function
+
+instruction FMAXV_ADVSIMD
+  dst(0) = avec_freduce(src(0), 1, 0)
+end instruction
+
+instruction FMINV_ADVSIMD
+  dst(0) = avec_freduce(src(0), 0, 0)
+end instruction
+
+instruction FMAXNMV_ADVSIMD
+  dst(0) = avec_freduce(src(0), 1, 1)
+end instruction
+
+instruction FMINNMV_ADVSIMD
+  dst(0) = avec_freduce(src(0), 0, 1)
+end instruction
+
+function avec_default_nan(fmt) result(r)
+  integer, intent(in) :: fmt
+  bits(arm_fp_width(fmt)) :: r
+  r = ieee_quiet_nan(fmt, arm_fp_width(fmt))
+  if (arm_fp_control()[1]) r = ieee_negated(r)
+end function
+
+function avec_half_to_single(a) result(r)
+  bits(16), intent(in) :: a
+  bits(32) :: r
+  bits(8) :: exc
+  if (FPCR.AHP & (a[14:10] == 31)) then
+    r = cat(a[15], bits(143, 8), a[9:0], bits(0, 13))
+  else
+    call fp_convert(binary16, binary32, a, arm_round(), r, exc)
+    r = arm_fp_result(binary32, r, exc)
+  end if
+end function
+
+function avec_single_to_half(a) result(r)
+  bits(32), intent(in) :: a
+  bits(16) :: r
+  bits(32) :: x
+  bits(8) :: exc
+  x = arm_fp_input(binary32, a)
+  if (FPCR.AHP & ieee_is_nan(binary32, x)) then
+    r = cat(x[31], bits(0, 15))
+    call arm_fp_signal(1)
+  else if (FPCR.AHP & (ieee_magnitude(x) uge 0x47000000)) then
+    call fp_convert(binary32, binary16, x - 0x00800000, arm_round(), r, exc)
+    if (exc[fp_overflow] | ieee_is_infinite(binary32, x)) then
+      r = cat(x[31], bits(0x7fff, 15))
+      call arm_fp_signal(1)
+    else
+      r = r + 0x400
+      call arm_fp_flags(exc)
+    end if
+  else
+    call fp_convert(binary32, binary16, x, arm_round(), r, exc)
+    if (FPCR.DN & ieee_is_nan(binary32, x)) r = avec_default_nan(binary16)
+    call arm_fp_flags(exc)
+  end if
+end function
+
+instruction FCVTL_ADVSIMD
+  integer :: base, i
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  base = lanes(src(0)) - lanes(dst(0))
+  do i = 0, lanes(dst(0)) - 1
+    if (width(src(0)) == 16) then
+      r(i) = avec_half_to_single(src(0)(base + i))
+    else
+      r(i) = arm_fcvt(src(0)(base + i), binary32, binary64, arm_round())
+    end if
+  end do
+  dst(0) = r
+end instruction
+
+instruction FCVTN_ADVSIMD
+  integer :: i
+  bits(width(dst(0))) :: r(lanes(operand.Rn))
+  do i = 0, lanes(operand.Rn) - 1
+    if (width(dst(0)) == 16) then
+      r(i) = avec_single_to_half(operand.Rn(i))
+    else
+      r(i) = arm_fcvt(operand.Rn(i), binary64, binary32, arm_round())
+    end if
+  end do
+  call avec_narrow(r, dst(0))
+end instruction
+
+instruction BFCVTN_ADVSIMD
+  bits(16) :: r(4)
+  bits(8) :: exc
+  integer :: i
+  do i = 0, 3
+    if (arm_fp_control()[1]) then
+      call fp_convert(binary32, bfloat16, operand.Rn(i), ieee_nearest, r(i), exc)
+      if (ieee_is_subnormal(binary32, operand.Rn(i))) r(i) = ieee_signed_zero(r(i))
+      if (FPCR.DN & ieee_is_nan(bfloat16, r(i))) r(i) = avec_default_nan(bfloat16)
+    else
+      r(i) = arm_fcvt(operand.Rn(i), binary32, bfloat16, arm_round())
+    end if
+  end do
+  call avec_narrow(r, dst(0))
+end instruction
+
+function avec_f8_long(x, encoding, scale, fmt) result(r)
+  bits(8), intent(in) :: x
+  bits(3), intent(in) :: encoding
+  integer, intent(in) :: scale, fmt
+  bits(16) :: r(8)
+  bits(32) :: a, scaled
+  bits(8) :: exc
+  integer :: i, base
+  base = lanes(x) - 8
+  do i = 0, 7
+    a = arm_f8_widen(x(base + i), encoding, 32)
+    if (ieee_is_nan(binary32, a)) then
+      r(i) = avec_default_nan(fmt)
+      if ((encoding != 0) | ~x(base + i)[1]) call arm_fp_signal(1)
+    else
+      call fp_scale(binary32, a, -scale, ieee_nearest, scaled, exc)
+      call fp_convert(binary32, fmt, scaled, ieee_nearest, r(i), exc)
+      call arm_fp_flags(exc)
+    end if
+  end do
+end function
+
+instruction F12CVTL_ADVSIMD forms F1CVTL_*
+  dst(0) = avec_f8_long(src(0), FPMR.F8S1, uint(FPMR.LSCALE[3:0]), binary16)
+end instruction
+
+instruction F12CVTL_ADVSIMD forms F2CVTL_*
+  dst(0) = avec_f8_long(src(0), FPMR.F8S2, uint(FPMR.LSCALE2[3:0]), binary16)
+end instruction
+
+instruction BF12CVTL_ADVSIMD forms BF1CVTL_*
+  dst(0) = avec_f8_long(src(0), FPMR.F8S1, uint(FPMR.LSCALE[3:0]), bfloat16)
+end instruction
+
+instruction BF12CVTL_ADVSIMD forms BF2CVTL_*
+  dst(0) = avec_f8_long(src(0), FPMR.F8S2, uint(FPMR.LSCALE2[3:0]), bfloat16)
+end instruction

@@ -1,0 +1,214 @@
+function sme_v_counter(pred, bytes, nreg) result(mask)
+  bits(*), intent(in) :: pred
+  integer, intent(in) :: bytes, nreg
+  bits(bytes) :: mask
+  integer :: size, stride, count, top, i
+  mask = 0
+  if (pred[3:0] != 0) then
+    size = uint(trailz(pred[3:0]))
+    stride = 1 << size
+    top = 15 - uint(leadz(bits(4 * bytes / nreg, 16)))
+    count = uint(pred[top:size + 1])
+    do i = 0, bytes / stride - 1
+      mask[i * stride] = (i < count) ^ pred[15]
+    end do
+  end if
+end function
+
+function sme_v_displacement() result(offset)
+  use decode, only: imm4
+  bits(64) :: offset
+  offset = sext(bits(imm4, 4), 64)
+end function
+
+function sme_v_start(index, scale) result(address)
+  bits(64), intent(in) :: index
+  integer, intent(in) :: scale
+  bits(64) :: address
+  bits(1) :: check
+  if (operand.Rn%number == 31 & operand.Rn[3:0] != 0) then
+    select case (PSTATE.EL)
+    case (0)
+      check = merge(SCTLR_EL2.SA0, SCTLR_EL1.SA0, el0_in_host())
+    case (1)
+      check = SCTLR_EL1.SA
+    case (2)
+      check = SCTLR_EL2.SA
+    case (3)
+      check = SCTLR_EL3.SA
+    end select
+    if (check) fault (sp_alignment)
+  end if
+  address = operand.Rn + index * bits(scale, 64)
+end function
+
+subroutine sme_v_transfer(nreg, slots, index, immediate, writing, nt)
+  integer, intent(in) :: nreg, slots
+  bits(64), intent(in) :: index
+  bits(1), intent(in) :: immediate, writing, nt
+  integer :: elements, size, bytes
+  bits(64) :: address
+  if (writing) then
+    elements = lanes(src(0))
+    size = width(src(0)) / 8
+  else
+    elements = lanes(dst(0))
+    size = width(dst(0)) / 8
+  end if
+  bytes = slots * elements * size
+  address = sme_v_start(index, merge(bytes, size, immediate))
+  call sme_v_access(address, sme_v_counter(operand.PNg, bytes, nreg), slots, elements, size, writing, nt)
+end subroutine
+
+subroutine sme_v_access(address, mask, slots, elements, size, writing, nt)
+  bits(64), intent(in) :: address
+  bits(*), intent(in) :: mask
+  integer, intent(in) :: slots, elements, size
+  bits(1), intent(in) :: writing, nt
+  integer :: r, i, offset
+  bits(64) :: addr
+  do r = 0, slots - 1
+    do i = 0, elements - 1
+      offset = (r * elements + i) * size
+      if (mask[offset]) then
+        addr = address + bits(offset, 64)
+        if (nt) locality(nta)
+        if (writing) then
+          mem(addr, size) = src(r)(i)
+        else
+          dst(r)(i) = mem(addr, size)
+        end if
+      else if (~writing) then
+        dst(r)(i) = 0
+      end if
+    end do
+  end do
+end subroutine
+
+instruction LD1B_MZ_P_BR, LD1H_MZ_P_BR, LD1W_MZ_P_BR, LD1D_MZ_P_BR forms *_2
+  call sme_v_transfer(2, 1, src(3), 0, 0, 0)
+end instruction
+
+instruction LDNT1B_MZ_P_BR, LDNT1H_MZ_P_BR, LDNT1W_MZ_P_BR, LDNT1D_MZ_P_BR forms *_2
+  call sme_v_transfer(2, 1, src(3), 0, 0, 1)
+end instruction
+
+instruction ST1B_MZ_P_BR, ST1H_MZ_P_BR, ST1W_MZ_P_BR, ST1D_MZ_P_BR forms *_2
+  call sme_v_transfer(2, 1, src(3), 0, 1, 0)
+end instruction
+
+instruction STNT1B_MZ_P_BR, STNT1H_MZ_P_BR, STNT1W_MZ_P_BR, STNT1D_MZ_P_BR forms *_2
+  call sme_v_transfer(2, 1, src(3), 0, 1, 1)
+end instruction
+
+instruction LD1B_MZ_P_BR, LD1H_MZ_P_BR, LD1W_MZ_P_BR, LD1D_MZ_P_BR forms *_4
+  call sme_v_transfer(4, 1, src(3), 0, 0, 0)
+end instruction
+
+instruction LDNT1B_MZ_P_BR, LDNT1H_MZ_P_BR, LDNT1W_MZ_P_BR, LDNT1D_MZ_P_BR forms *_4
+  call sme_v_transfer(4, 1, src(3), 0, 0, 1)
+end instruction
+
+instruction ST1B_MZ_P_BR, ST1H_MZ_P_BR, ST1W_MZ_P_BR, ST1D_MZ_P_BR forms *_4
+  call sme_v_transfer(4, 1, src(3), 0, 1, 0)
+end instruction
+
+instruction STNT1B_MZ_P_BR, STNT1H_MZ_P_BR, STNT1W_MZ_P_BR, STNT1D_MZ_P_BR forms *_4
+  call sme_v_transfer(4, 1, src(3), 0, 1, 1)
+end instruction
+
+instruction LD1B_MZ_P_BI, LD1H_MZ_P_BI, LD1W_MZ_P_BI, LD1D_MZ_P_BI forms *_2
+  call sme_v_transfer(2, 1, sme_v_displacement(), 1, 0, 0)
+end instruction
+
+instruction LDNT1B_MZ_P_BI, LDNT1H_MZ_P_BI, LDNT1W_MZ_P_BI, LDNT1D_MZ_P_BI forms *_2
+  call sme_v_transfer(2, 1, sme_v_displacement(), 1, 0, 1)
+end instruction
+
+instruction ST1B_MZ_P_BI, ST1H_MZ_P_BI, ST1W_MZ_P_BI, ST1D_MZ_P_BI forms *_2
+  call sme_v_transfer(2, 1, sme_v_displacement(), 1, 1, 0)
+end instruction
+
+instruction STNT1B_MZ_P_BI, STNT1H_MZ_P_BI, STNT1W_MZ_P_BI, STNT1D_MZ_P_BI forms *_2
+  call sme_v_transfer(2, 1, sme_v_displacement(), 1, 1, 1)
+end instruction
+
+instruction LD1B_MZ_P_BI, LD1H_MZ_P_BI, LD1W_MZ_P_BI, LD1D_MZ_P_BI forms *_4
+  call sme_v_transfer(4, 1, sme_v_displacement(), 1, 0, 0)
+end instruction
+
+instruction LDNT1B_MZ_P_BI, LDNT1H_MZ_P_BI, LDNT1W_MZ_P_BI, LDNT1D_MZ_P_BI forms *_4
+  call sme_v_transfer(4, 1, sme_v_displacement(), 1, 0, 1)
+end instruction
+
+instruction ST1B_MZ_P_BI, ST1H_MZ_P_BI, ST1W_MZ_P_BI, ST1D_MZ_P_BI forms *_4
+  call sme_v_transfer(4, 1, sme_v_displacement(), 1, 1, 0)
+end instruction
+
+instruction STNT1B_MZ_P_BI, STNT1H_MZ_P_BI, STNT1W_MZ_P_BI, STNT1D_MZ_P_BI forms *_4
+  call sme_v_transfer(4, 1, sme_v_displacement(), 1, 1, 1)
+end instruction
+
+instruction LD1B_MZX_P_BR, LD1H_MZX_P_BR, LD1W_MZX_P_BR, LD1D_MZX_P_BR forms *_2x8
+  call sme_v_transfer(2, 2, src(3), 0, 0, 0)
+end instruction
+
+instruction LDNT1B_MZX_P_BR, LDNT1H_MZX_P_BR, LDNT1W_MZX_P_BR, LDNT1D_MZX_P_BR forms *_2x8
+  call sme_v_transfer(2, 2, src(3), 0, 0, 1)
+end instruction
+
+instruction ST1B_MZX_P_BR, ST1H_MZX_P_BR, ST1W_MZX_P_BR, ST1D_MZX_P_BR forms *_2x8
+  call sme_v_transfer(2, 2, src(4), 0, 1, 0)
+end instruction
+
+instruction STNT1B_MZX_P_BR, STNT1H_MZX_P_BR, STNT1W_MZX_P_BR, STNT1D_MZX_P_BR forms *_2x8
+  call sme_v_transfer(2, 2, src(4), 0, 1, 1)
+end instruction
+
+instruction LD1B_MZX_P_BR, LD1H_MZX_P_BR, LD1W_MZX_P_BR, LD1D_MZX_P_BR forms *_4x4
+  call sme_v_transfer(4, 4, src(3), 0, 0, 0)
+end instruction
+
+instruction LDNT1B_MZX_P_BR, LDNT1H_MZX_P_BR, LDNT1W_MZX_P_BR, LDNT1D_MZX_P_BR forms *_4x4
+  call sme_v_transfer(4, 4, src(3), 0, 0, 1)
+end instruction
+
+instruction ST1B_MZX_P_BR, ST1H_MZX_P_BR, ST1W_MZX_P_BR, ST1D_MZX_P_BR forms *_4x4
+  call sme_v_transfer(4, 4, src(6), 0, 1, 0)
+end instruction
+
+instruction STNT1B_MZX_P_BR, STNT1H_MZX_P_BR, STNT1W_MZX_P_BR, STNT1D_MZX_P_BR forms *_4x4
+  call sme_v_transfer(4, 4, src(6), 0, 1, 1)
+end instruction
+
+instruction LD1B_MZX_P_BI, LD1H_MZX_P_BI, LD1W_MZX_P_BI, LD1D_MZX_P_BI forms *_2x8
+  call sme_v_transfer(2, 2, sme_v_displacement(), 1, 0, 0)
+end instruction
+
+instruction LDNT1B_MZX_P_BI, LDNT1H_MZX_P_BI, LDNT1W_MZX_P_BI, LDNT1D_MZX_P_BI forms *_2x8
+  call sme_v_transfer(2, 2, sme_v_displacement(), 1, 0, 1)
+end instruction
+
+instruction ST1B_MZX_P_BI, ST1H_MZX_P_BI, ST1W_MZX_P_BI, ST1D_MZX_P_BI forms *_2x8
+  call sme_v_transfer(2, 2, sme_v_displacement(), 1, 1, 0)
+end instruction
+
+instruction STNT1B_MZX_P_BI, STNT1H_MZX_P_BI, STNT1W_MZX_P_BI, STNT1D_MZX_P_BI forms *_2x8
+  call sme_v_transfer(2, 2, sme_v_displacement(), 1, 1, 1)
+end instruction
+
+instruction LD1B_MZX_P_BI, LD1H_MZX_P_BI, LD1W_MZX_P_BI, LD1D_MZX_P_BI forms *_4x4
+  call sme_v_transfer(4, 4, sme_v_displacement(), 1, 0, 0)
+end instruction
+
+instruction LDNT1B_MZX_P_BI, LDNT1H_MZX_P_BI, LDNT1W_MZX_P_BI, LDNT1D_MZX_P_BI forms *_4x4
+  call sme_v_transfer(4, 4, sme_v_displacement(), 1, 0, 1)
+end instruction
+
+instruction ST1B_MZX_P_BI, ST1H_MZX_P_BI, ST1W_MZX_P_BI, ST1D_MZX_P_BI forms *_4x4
+  call sme_v_transfer(4, 4, sme_v_displacement(), 1, 1, 0)
+end instruction
+
+instruction STNT1B_MZX_P_BI, STNT1H_MZX_P_BI, STNT1W_MZX_P_BI, STNT1D_MZX_P_BI forms *_4x4
+  call sme_v_transfer(4, 4, sme_v_displacement(), 1, 1, 1)
+end instruction

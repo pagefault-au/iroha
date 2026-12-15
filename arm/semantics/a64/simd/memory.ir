@@ -1,0 +1,312 @@
+function struct_ld_repeat(x, n) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(n) :: y
+  integer :: i
+  do i = 0, n / width(x) - 1
+    y[(i + 1) * width(x) - 1:i * width(x)] = x
+  end do
+end function
+
+subroutine struct_ld_check64(nbytes, ordered)
+  use form, only: category
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: ordered
+  bits(1) :: stack, aligned, relaxed
+  bits(64) :: base
+  base = operand.Rn
+  if (PSTATE.EL == 3) then
+    stack = SCTLR_EL3.SA
+    aligned = SCTLR_EL3.A
+    relaxed = SCTLR_EL3.nAA
+  else if ((PSTATE.EL == 2) | in_host()) then
+    stack = merge(SCTLR_EL2.SA0, SCTLR_EL2.SA, PSTATE.EL == 0)
+    aligned = SCTLR_EL2.A
+    relaxed = SCTLR_EL2.nAA
+  else
+    stack = merge(SCTLR_EL1.SA0, SCTLR_EL1.SA, PSTATE.EL == 0)
+    aligned = SCTLR_EL1.A
+    relaxed = SCTLR_EL1.nAA
+  end if
+  if ((operand.Rn%number == 31) & stack & (base[3:0] != 0)) fault (sp_alignment)
+  if (ordered & ~(feature(lse2) & relaxed & (base[3:0] ule 8))) aligned = 1
+  if (aligned & ((base & bits(nbytes - 1, 64)) != 0)) call alignment_fault(category == store)
+end subroutine
+
+subroutine struct_ld_multi64(groups, fields)
+  use decode, only: Q, size
+  use form, only: category
+  integer, intent(in) :: groups, fields
+  integer :: g, i, j, t, nbytes, low
+  bits(64) :: address
+  nbytes = 1 << size
+  call struct_ld_check64(nbytes, 0)
+  address = operand.Rn
+  do g = 0, groups - 1
+    do i = 0, (8 << Q) / nbytes - 1
+      low = i * 8 * nbytes
+      do j = 0, fields - 1
+        t = (operand.Rt%number + g * fields + j) % 32
+        if (category == store) then
+          mem(address, nbytes) = v(t)[low + 8 * nbytes - 1:low]
+        else
+          v(t)[low + 8 * nbytes - 1:low] = mem(address, nbytes)
+          if ((Q == 0) & (i == 0)) v(t)[127:64] = 0
+        end if
+        address = address + bits(nbytes, 64)
+      end do
+    end do
+  end do
+end subroutine
+
+subroutine struct_ld_lane64(fields, ordered)
+  use form, only: category
+  integer, intent(in) :: fields
+  bits(1), intent(in) :: ordered
+  integer :: j, t, nbytes, low
+  bits(64) :: address
+  nbytes = 16 >> width(imm0)
+  low = uint(imm0) * 8 * nbytes
+  call struct_ld_check64(nbytes, ordered)
+  address = operand.Rn
+  if (ordered & (category == store)) fence({r, w}, {w})
+  do j = 0, fields - 1
+    t = (operand.Rt%number + j) % 32
+    if (category == store) then
+      mem(address, nbytes) = v(t)[low + 8 * nbytes - 1:low]
+    else
+      v(t)[low + 8 * nbytes - 1:low] = mem(address, nbytes)
+    end if
+    address = address + bits(nbytes, 64)
+  end do
+  if (ordered & (category == load)) fence({r}, {r, w})
+end subroutine
+
+subroutine struct_ld_replicate64(fields)
+  use decode, only: Q, size
+  integer, intent(in) :: fields
+  integer :: j, t, nbytes
+  bits(64) :: address
+  nbytes = 1 << size
+  call struct_ld_check64(nbytes, 0)
+  address = operand.Rn
+  do j = 0, fields - 1
+    t = (operand.Rt%number + j) % 32
+    v(t) = zext(struct_ld_repeat(mem(address, nbytes), 64 << Q), 128)
+    address = address + bits(nbytes, 64)
+  end do
+end subroutine
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_R1_1v
+  call struct_ld_multi64(1, 1)
+end instruction
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_I1_i1
+  call struct_ld_multi64(1, 1)
+  operand.Rn = operand.Rn + zext(imm0, 64)
+end instruction
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_R1_r1
+  call struct_ld_multi64(1, 1)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_R2_2v
+  call struct_ld_multi64(2, 1)
+end instruction
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_I2_i2
+  call struct_ld_multi64(2, 1)
+  operand.Rn = operand.Rn + zext(imm0, 64)
+end instruction
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_R2_r2
+  call struct_ld_multi64(2, 1)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_R3_3v
+  call struct_ld_multi64(3, 1)
+end instruction
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_I3_i3
+  call struct_ld_multi64(3, 1)
+  operand.Rn = operand.Rn + zext(imm0, 64)
+end instruction
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_R3_r3
+  call struct_ld_multi64(3, 1)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_R4_4v
+  call struct_ld_multi64(4, 1)
+end instruction
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_I4_i4
+  call struct_ld_multi64(4, 1)
+  operand.Rn = operand.Rn + zext(imm0, 64)
+end instruction
+
+instruction LD1_ADVSIMD_MULT, ST1_ADVSIMD_MULT forms *_R4_r4
+  call struct_ld_multi64(4, 1)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD2_ADVSIMD_MULT, ST2_ADVSIMD_MULT forms *_asisdlse_*
+  call struct_ld_multi64(1, 2)
+end instruction
+
+instruction LD2_ADVSIMD_MULT, ST2_ADVSIMD_MULT forms *_i
+  call struct_ld_multi64(1, 2)
+  operand.Rn = operand.Rn + zext(imm0, 64)
+end instruction
+
+instruction LD2_ADVSIMD_MULT, ST2_ADVSIMD_MULT forms *_r
+  call struct_ld_multi64(1, 2)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD3_ADVSIMD_MULT, ST3_ADVSIMD_MULT forms *_asisdlse_*
+  call struct_ld_multi64(1, 3)
+end instruction
+
+instruction LD3_ADVSIMD_MULT, ST3_ADVSIMD_MULT forms *_i
+  call struct_ld_multi64(1, 3)
+  operand.Rn = operand.Rn + zext(imm0, 64)
+end instruction
+
+instruction LD3_ADVSIMD_MULT, ST3_ADVSIMD_MULT forms *_r
+  call struct_ld_multi64(1, 3)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD4_ADVSIMD_MULT, ST4_ADVSIMD_MULT forms *_asisdlse_*
+  call struct_ld_multi64(1, 4)
+end instruction
+
+instruction LD4_ADVSIMD_MULT, ST4_ADVSIMD_MULT forms *_i
+  call struct_ld_multi64(1, 4)
+  operand.Rn = operand.Rn + zext(imm0, 64)
+end instruction
+
+instruction LD4_ADVSIMD_MULT, ST4_ADVSIMD_MULT forms *_r
+  call struct_ld_multi64(1, 4)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD1_ADVSIMD_SNGL, ST1_ADVSIMD_SNGL forms *_asisdlso_*
+  call struct_ld_lane64(1, 0)
+end instruction
+
+instruction LD1_ADVSIMD_SNGL, ST1_ADVSIMD_SNGL forms *_i*
+  call struct_ld_lane64(1, 0)
+  operand.Rn = operand.Rn + bits(16 >> width(imm0), 64)
+end instruction
+
+instruction LD1_ADVSIMD_SNGL, ST1_ADVSIMD_SNGL forms *_r*
+  call struct_ld_lane64(1, 0)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD2_ADVSIMD_SNGL, ST2_ADVSIMD_SNGL forms *_asisdlso_*
+  call struct_ld_lane64(2, 0)
+end instruction
+
+instruction LD2_ADVSIMD_SNGL, ST2_ADVSIMD_SNGL forms *_i*
+  call struct_ld_lane64(2, 0)
+  operand.Rn = operand.Rn + bits(32 >> width(imm0), 64)
+end instruction
+
+instruction LD2_ADVSIMD_SNGL, ST2_ADVSIMD_SNGL forms *_r*
+  call struct_ld_lane64(2, 0)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD3_ADVSIMD_SNGL, ST3_ADVSIMD_SNGL forms *_asisdlso_*
+  call struct_ld_lane64(3, 0)
+end instruction
+
+instruction LD3_ADVSIMD_SNGL, ST3_ADVSIMD_SNGL forms *_i*
+  call struct_ld_lane64(3, 0)
+  operand.Rn = operand.Rn + bits(48 >> width(imm0), 64)
+end instruction
+
+instruction LD3_ADVSIMD_SNGL, ST3_ADVSIMD_SNGL forms *_r*
+  call struct_ld_lane64(3, 0)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD4_ADVSIMD_SNGL, ST4_ADVSIMD_SNGL forms *_asisdlso_*
+  call struct_ld_lane64(4, 0)
+end instruction
+
+instruction LD4_ADVSIMD_SNGL, ST4_ADVSIMD_SNGL forms *_i*
+  call struct_ld_lane64(4, 0)
+  operand.Rn = operand.Rn + bits(64 >> width(imm0), 64)
+end instruction
+
+instruction LD4_ADVSIMD_SNGL, ST4_ADVSIMD_SNGL forms *_r*
+  call struct_ld_lane64(4, 0)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD1R_ADVSIMD forms *_asisdlso_*
+  call struct_ld_replicate64(1)
+end instruction
+
+instruction LD1R_ADVSIMD forms *_i
+  call struct_ld_replicate64(1)
+  operand.Rn = operand.Rn + zext(imm0, 64)
+end instruction
+
+instruction LD1R_ADVSIMD forms *_r
+  call struct_ld_replicate64(1)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD2R_ADVSIMD forms *_asisdlso_*
+  call struct_ld_replicate64(2)
+end instruction
+
+instruction LD2R_ADVSIMD forms *_i
+  call struct_ld_replicate64(2)
+  operand.Rn = operand.Rn + zext(imm0, 64)
+end instruction
+
+instruction LD2R_ADVSIMD forms *_r
+  call struct_ld_replicate64(2)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD3R_ADVSIMD forms *_asisdlso_*
+  call struct_ld_replicate64(3)
+end instruction
+
+instruction LD3R_ADVSIMD forms *_i
+  call struct_ld_replicate64(3)
+  operand.Rn = operand.Rn + zext(imm0, 64)
+end instruction
+
+instruction LD3R_ADVSIMD forms *_r
+  call struct_ld_replicate64(3)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LD4R_ADVSIMD forms *_asisdlso_*
+  call struct_ld_replicate64(4)
+end instruction
+
+instruction LD4R_ADVSIMD forms *_i
+  call struct_ld_replicate64(4)
+  operand.Rn = operand.Rn + zext(imm0, 64)
+end instruction
+
+instruction LD4R_ADVSIMD forms *_r
+  call struct_ld_replicate64(4)
+  operand.Rn = operand.Rn + operand.Rm
+end instruction
+
+instruction LDAP1_ADVSIMD_SNGL, STL1_ADVSIMD_SNGL
+  call struct_ld_lane64(1, 1)
+end instruction

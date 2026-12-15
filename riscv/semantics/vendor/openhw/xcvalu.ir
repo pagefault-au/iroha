@@ -1,0 +1,108 @@
+instruction CV.ABS
+  dst(0) = merge(-src(0), src(0), src(0) slt 0)
+end instruction
+
+instruction CV.SLE
+  dst(0) = zext(src(0) sle src(1), width(dst(0)))
+end instruction
+
+instruction CV.SLEU
+  dst(0) = zext(src(0) ule src(1), width(dst(0)))
+end instruction
+
+instruction CV.MIN
+  dst(0) = merge(src(0), src(1), src(0) sle src(1))
+end instruction
+
+instruction CV.MINU
+  dst(0) = merge(src(0), src(1), src(0) ule src(1))
+end instruction
+
+instruction CV.MAX
+  dst(0) = merge(src(0), src(1), src(0) sge src(1))
+end instruction
+
+instruction CV.MAXU
+  dst(0) = merge(src(0), src(1), src(0) uge src(1))
+end instruction
+
+instruction CV.EXTHS
+  dst(0) = sext(src(0)[15:0], width(dst(0)))
+end instruction
+
+instruction CV.EXTHZ
+  dst(0) = zext(src(0)[15:0], width(dst(0)))
+end instruction
+
+instruction CV.EXTBS
+  dst(0) = sext(src(0)[7:0], width(dst(0)))
+end instruction
+
+instruction CV.EXTBZ
+  dst(0) = zext(src(0)[7:0], width(dst(0)))
+end instruction
+
+function cv_clip(value, limit, signed) result(r)
+  bits(*), intent(in) :: value, limit
+  bits(1), intent(in) :: signed
+  bits(width(value)) :: lo, hi, r
+  if (width(limit) == 5) then
+    hi = ((bits(1, width(value)) << limit) - 1) >> 1
+  else
+    hi = limit & (ones(width(value)) >> 1)
+  end if
+  lo = merge(~hi, bits(0, width(value)), signed)
+  r = merge(lo, value, value slt lo)
+  if (value sgt hi) r = hi
+end function
+
+instruction CV.CLIP, CV.CLIPR
+  dst(0) = cv_clip(src(0), src(1), 1)
+end instruction
+
+instruction CV.CLIPU, CV.CLIPUR
+  dst(0) = cv_clip(src(0), src(1), 0)
+end instruction
+
+function cv_normalize(value, count, signed, rounded) result(r)
+  bits(*), intent(in) :: value, count
+  bits(1), intent(in) :: signed, rounded
+  bits(width(value)) :: r
+  bits(5) :: n
+  n = count[4:0]
+  r = value
+  if (rounded) r = r + ((bits(1, width(value)) << n) >> 1)
+  r = merge(sar(r, n), r >> n, signed)
+end function
+
+instruction CV.ADDN, CV.ADDNR
+  dst(0) = cv_normalize(src(0) + src(1), src(2), 1, 0)
+end instruction
+
+instruction CV.ADDUN, CV.ADDUNR
+  dst(0) = cv_normalize(src(0) + src(1), src(2), 0, 0)
+end instruction
+
+instruction CV.ADDRN, CV.ADDRNR
+  dst(0) = cv_normalize(src(0) + src(1), src(2), 1, 1)
+end instruction
+
+instruction CV.ADDURN, CV.ADDURNR
+  dst(0) = cv_normalize(src(0) + src(1), src(2), 0, 1)
+end instruction
+
+instruction CV.SUBN, CV.SUBNR
+  dst(0) = cv_normalize(src(0) - src(1), src(2), 1, 0)
+end instruction
+
+instruction CV.SUBUN, CV.SUBUNR
+  dst(0) = cv_normalize(src(0) - src(1), src(2), 0, 0)
+end instruction
+
+instruction CV.SUBRN, CV.SUBRNR
+  dst(0) = cv_normalize(src(0) - src(1), src(2), 1, 1)
+end instruction
+
+instruction CV.SUBURN, CV.SUBURNR
+  dst(0) = cv_normalize(src(0) - src(1), src(2), 0, 1)
+end instruction

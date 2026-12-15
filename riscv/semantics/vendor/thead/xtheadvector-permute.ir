@@ -1,0 +1,104 @@
+instruction TH.VRGATHER.VV
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i, index
+  do i = 0, lanes(dst(0)) - 1
+    index = uint(src(1)(i))
+    r(i) = 0
+    if (index < lanes(src(0))) r(i) = src(0)(index)
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VRGATHER.VX, TH.VRGATHER.VI
+  bits(width(dst(0))) :: value
+  integer :: index
+  index = uint(src(1))
+  value = 0
+  if (index < lanes(src(0))) value = src(0)(index)
+  call thv_store(dst(0), value, operand.implicit)
+end instruction
+
+instruction TH.VSLIDEUP.VX, TH.VSLIDEUP.VI
+  integer :: i, offset
+  offset = uint(src(1))
+  if (th.vstart ult th.vl) then
+    do i = 0, lanes(dst(0)) - 1
+      if (i >= uint(th.vl)) then
+        dst(0)(i) = 0
+      else if (i >= offset & thv_active(i, operand.implicit) == 1) then
+        dst(0)(i) = src(0)(i - offset)
+      end if
+    end do
+  end if
+  call thv_done()
+end instruction
+
+instruction TH.VSLIDEDOWN.VX, TH.VSLIDEDOWN.VI
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i, offset
+  offset = uint(src(1))
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = 0
+    if (offset < lanes(src(0)) - i) r(i) = src(0)(i + offset)
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VEXT.X.V
+  use processor, only: vlen
+  integer :: base
+  if (uint(src(1)) < vlen / width(src(0))) then
+    base = uint(src(1)) * width(src(0))
+    dst(0) = element_of_unsigned(src(0)%register[base + width(src(0)) - 1:base], width(dst(0)))
+  else
+    dst(0) = 0
+  end if
+  call thv_done()
+end instruction
+
+instruction TH.VMV.S.X
+  call thv_scalar(element_of_unsigned(src(0), width(dst(0))))
+end instruction
+
+instruction TH.VSLIDE1UP.VX
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    if (i == 0) then
+      r(i) = element_of_unsigned(src(1), width(dst(0)))
+    else
+      r(i) = src(0)(i - 1)
+    end if
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VSLIDE1DOWN.VX
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    if (i + 1 < uint(th.vl)) then
+      r(i) = src(0)(i + 1)
+    else
+      r(i) = element_of_unsigned(src(1), width(dst(0)))
+    end if
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VCOMPRESS.VM
+  integer :: i, placed
+  placed = 0
+  if (th.vl != 0) then
+    do i = 0, lanes(src(0)) - 1
+      if (i < uint(th.vl) & src(1)(i)[0] == 1) then
+        dst(0)(placed) = src(0)(i)
+        placed = placed + 1
+      end if
+    end do
+    do i = 0, lanes(dst(0)) - 1
+      if (i >= placed) dst(0)(i) = 0
+    end do
+  end if
+  call thv_done()
+end instruction

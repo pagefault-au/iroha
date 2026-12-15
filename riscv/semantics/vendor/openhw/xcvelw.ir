@@ -1,0 +1,10 @@
+service cv_event_waiting(address) result(pending)
+  bits(*), intent(in) :: address
+  bits(1) :: pending
+  reads mem
+end service
+
+instruction CV.ELW
+  if (cv_event_waiting(mem0%address)) wait({event})
+  dst(0) = sext(src(0), width(dst(0)))
+end instruction

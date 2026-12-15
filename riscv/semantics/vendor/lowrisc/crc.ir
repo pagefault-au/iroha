@@ -1,0 +1,43 @@
+function lowrisc_crc(x, polynomial, count) result(r)
+  bits(*), intent(in) :: x
+  bits(32), intent(in) :: polynomial
+  integer, intent(in) :: count
+  bits(width(x)) :: r
+  integer :: i
+  r = x
+  do i = 1, count
+    r = (r >> 1) ^ (sext(r[0], width(x)) & zext(polynomial, width(x)))
+  end do
+end function
+
+instruction CRC32.B
+  dst(0) = lowrisc_crc(src(0), 0xedb88320, 8)
+end instruction
+
+instruction CRC32.H
+  dst(0) = lowrisc_crc(src(0), 0xedb88320, 16)
+end instruction
+
+instruction CRC32.W
+  dst(0) = lowrisc_crc(src(0), 0xedb88320, 32)
+end instruction
+
+instruction CRC32.D
+  dst(0) = lowrisc_crc(src(0), 0xedb88320, 64)
+end instruction
+
+instruction CRC32C.B
+  dst(0) = lowrisc_crc(src(0), 0x82f63b78, 8)
+end instruction
+
+instruction CRC32C.H
+  dst(0) = lowrisc_crc(src(0), 0x82f63b78, 16)
+end instruction
+
+instruction CRC32C.W
+  dst(0) = lowrisc_crc(src(0), 0x82f63b78, 32)
+end instruction
+
+instruction CRC32C.D
+  dst(0) = lowrisc_crc(src(0), 0x82f63b78, 64)
+end instruction

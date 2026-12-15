@@ -1,0 +1,533 @@
+instruction INDEX_Z_II, INDEX_Z_IR, INDEX_Z_RI, INDEX_Z_RR
+  bits(width(dst(0))) :: start, step
+  integer :: i
+  start = bits(sint(src(0)), width(dst(0)))
+  step = bits(sint(src(1)), width(dst(0)))
+  do i = 0, lanes(dst(0)) - 1
+    dst(0)(i) = start + bits(i, width(dst(0))) * step
+  end do
+end instruction
+
+instruction ADDVL_R_RI
+  dst(0) = src(0) + bits(sint(src(1)) * sve_pred_bytes(PSTATE.SM), 64)
+end instruction
+
+instruction ADDPL_R_RI
+  dst(0) = src(0) + bits(sint(src(1)) * (sve_pred_bytes(PSTATE.SM) / 8), 64)
+end instruction
+
+instruction ADDSVL_R_RI
+  dst(0) = src(0) + bits(sint(src(1)) * sve_pred_bytes(1), 64)
+end instruction
+
+instruction ADDSPL_R_RI
+  dst(0) = src(0) + bits(sint(src(1)) * (sve_pred_bytes(1) / 8), 64)
+end instruction
+
+instruction RDVL_R_I
+  dst(0) = bits(sint(src(0)) * sve_pred_bytes(PSTATE.SM), 64)
+end instruction
+
+instruction RDSVL_R_I
+  dst(0) = bits(sint(src(0)) * sve_pred_bytes(1), 64)
+end instruction
+
+function sve_pred_imm(imm, signed) result(value)
+  use decode, only: sh
+  bits(8), intent(in) :: imm
+  bits(1), intent(in) :: signed
+  integer :: value
+  value = merge(sint(imm), uint(imm), signed) << (8 * uint(sh))
+end function
+
+function sve_pred_fpimm(imm, n) result(value)
+  bits(8), intent(in) :: imm
+  integer, intent(in) :: n
+  bits(n) :: value
+  integer :: fraction
+  fraction = ieee_stored(arm_fmt(n))
+  value = 0
+  value[n - 1] = imm[7]
+  value[n - 2] = ~imm[6]
+  value[n - 3:fraction + 2] = sext(imm[6], n - fraction - 4)
+  value[fraction + 1:fraction - 4] = imm[5:0]
+end function
+
+function sve_pred_selected(pg, x) result(mask)
+  bits(*), intent(in) :: pg, x
+  bits(1) :: mask(lanes(x))
+  mask = split(sve_pred_mask(pg, width(x) / 8, lanes(x)), 1)
+end function
+
+instruction CPY_Z_O_I
+  bits(width(dst(0))) :: value
+  value = bits(sve_pred_imm(src(1), 1), width(dst(0)))
+  dst(0) = merge(value, 0, sve_pred_selected(src(0), dst(0)))
+end instruction
+
+instruction CPY_Z_P_I
+  bits(width(dst(0))) :: value
+  value = bits(sve_pred_imm(src(2), 1), width(dst(0)))
+  dst(0) = merge(value, src(0), sve_pred_selected(src(1), src(0)))
+end instruction
+
+instruction FCPY_Z_P_I
+  dst(0) = merge(sve_pred_fpimm(src(2), width(dst(0))), src(0), sve_pred_selected(src(1), src(0)))
+end instruction
+
+instruction CPY_Z_P_R, CPY_Z_P_V
+  dst(0) = merge(trunc(src(2), width(dst(0))), src(0), sve_pred_selected(src(1), src(0)))
+end instruction
+
+instruction DUP_Z_R
+  dst(0) = trunc(src(0), width(dst(0)))
+end instruction
+
+instruction DUP_Z_I
+  dst(0) = bits(sve_pred_imm(src(0), 1), width(dst(0)))
+end instruction
+
+instruction FDUP_Z_I
+  dst(0) = sve_pred_fpimm(src(0), width(dst(0)))
+end instruction
+
+instruction DUP_Z_ZI
+  if (uint(src(1)) < lanes(src(0))) then
+    dst(0) = src(0)(uint(src(1)))
+  else
+    dst(0) = 0
+  end if
+end instruction
+
+instruction DUPQ_Z_ZI
+  bits(width(dst(0))) :: result(lanes(dst(0)))
+  integer :: i, segment
+  segment = 128 / width(dst(0))
+  do i = 0, lanes(dst(0)) - 1
+    result(i) = src(0)(i - i % segment + uint(src(1)))
+  end do
+  dst(0) = result
+end instruction
+
+instruction INSR_Z_R, INSR_Z_V
+  bits(width(flat(dst(0)))) :: result
+  result = flat(src(0)) << width(dst(0))
+  result[width(dst(0)) - 1:0] = trunc(src(1), width(dst(0)))
+  dst(0) = split(result, width(dst(0)))
+end instruction
+
+function sve_pred_follow(x) result(next)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: next(lanes(x))
+  next = split(trunc(z((x%number + 1) % 32), width(flat(x))), width(x))
+end function
+
+function sve_pred_ext(x, y, offset) result(value)
+  bits(*), intent(in) :: x, y, offset
+  bits(width(x)) :: value
+  integer :: start
+  start = uint(offset) * 8
+  value = x
+  if (start < width(x)) value = trunc(cat(y, x) >> start, width(x))
+end function
+
+instruction EXT_Z_ZI forms *_des
+  dst(0) = split(sve_pred_ext(flat(src(0)), flat(src(1)), src(2)), 8)
+end instruction
+
+instruction EXT_Z_ZI forms *_con
+  dst(0) = split(sve_pred_ext(flat(src(0)), flat(sve_pred_follow(src(0))), src(1)), 8)
+end instruction
+
+instruction EXTQ_Z_ZI
+  bits(128) :: x(lanes(dst(0)) / 16), y(lanes(dst(0)) / 16), result(lanes(dst(0)) / 16)
+  integer :: i
+  x = split(flat(src(0)), 128)
+  y = split(flat(src(1)), 128)
+  do i = 0, lanes(x) - 1
+    result(i) = sve_pred_ext(x(i), y(i), src(2))
+  end do
+  dst(0) = split(flat(result), 8)
+end instruction
+
+function sve_pred_zip(x, y, segment, part) result(r)
+  bits(*), intent(in) :: x, y
+  integer, intent(in) :: segment, part
+  bits(width(x)) :: r(lanes(x))
+  integer :: s, i, base, index
+  if (segment < 2) fault (unknown_reason)
+  r = 0
+  do s = 0, lanes(x) / segment - 1
+    base = s * segment
+    do i = 0, segment / 2 - 1
+      index = base + part * (segment / 2) + i
+      r(base + 2 * i) = x(index)
+      r(base + 2 * i + 1) = y(index)
+    end do
+  end do
+end function
+
+function sve_pred_unzip(x, y, segment, part) result(r)
+  bits(*), intent(in) :: x, y
+  integer, intent(in) :: segment, part
+  bits(width(x)) :: r(lanes(x))
+  integer :: s, i, base, index
+  if (segment < 2) fault (unknown_reason)
+  r = 0
+  do s = 0, lanes(x) / segment - 1
+    base = s * segment
+    do i = 0, segment / 2 - 1
+      index = base + 2 * i + part
+      r(base + i) = x(index)
+      r(base + segment / 2 + i) = y(index)
+    end do
+  end do
+end function
+
+function sve_pred_transpose(x, y, part) result(r)
+  bits(*), intent(in) :: x, y
+  integer, intent(in) :: part
+  bits(width(x)) :: r(lanes(x))
+  integer :: i
+  if (lanes(x) < 2) fault (unknown_reason)
+  r = 0
+  do i = 0, lanes(x) / 2 - 1
+    r(2 * i) = x(2 * i + part)
+    r(2 * i + 1) = y(2 * i + part)
+  end do
+end function
+
+instruction ZIP1_Z_ZZ, ZIP1_P_PP forms zip1_*
+  dst(0) = sve_pred_zip(src(0), src(1), lanes(src(0)), 0)
+end instruction
+
+instruction ZIP1_Z_ZZ, ZIP1_P_PP forms zip2_*
+  dst(0) = sve_pred_zip(src(0), src(1), lanes(src(0)), 1)
+end instruction
+
+instruction UZP1_Z_ZZ, UZP1_P_PP forms uzp1_*
+  dst(0) = sve_pred_unzip(src(0), src(1), lanes(src(0)), 0)
+end instruction
+
+instruction UZP1_Z_ZZ, UZP1_P_PP forms uzp2_*
+  dst(0) = sve_pred_unzip(src(0), src(1), lanes(src(0)), 1)
+end instruction
+
+instruction TRN1_Z_ZZ, TRN1_P_PP forms trn1_*
+  dst(0) = sve_pred_transpose(src(0), src(1), 0)
+end instruction
+
+instruction TRN1_Z_ZZ, TRN1_P_PP forms trn2_*
+  dst(0) = sve_pred_transpose(src(0), src(1), 1)
+end instruction
+
+instruction ZIPQ1_Z_ZZ
+  dst(0) = sve_pred_zip(src(0), src(1), 128 / width(src(0)), 0)
+end instruction
+
+instruction ZIPQ2_Z_ZZ
+  dst(0) = sve_pred_zip(src(0), src(1), 128 / width(src(0)), 1)
+end instruction
+
+instruction UZPQ1_Z_ZZ
+  dst(0) = sve_pred_unzip(src(0), src(1), 128 / width(src(0)), 0)
+end instruction
+
+instruction UZPQ2_Z_ZZ
+  dst(0) = sve_pred_unzip(src(0), src(1), 128 / width(src(0)), 1)
+end instruction
+
+function sve_pred_table(table, indices, segment, fallback) result(r)
+  bits(*), intent(in) :: table, indices, fallback
+  integer, intent(in) :: segment
+  bits(width(indices)) :: r(lanes(indices))
+  integer :: i
+  r = fallback
+  do i = 0, lanes(indices) - 1
+    if (zext(indices(i), 64) ult bits(segment, 64)) r(i) = table(i - i % segment + uint(indices(i)))
+  end do
+end function
+
+instruction TBL_Z_ZZ forms *_1
+  dst(0) = sve_pred_table(src(0), src(1), lanes(src(0)), bits(0, width(src(0))))
+end instruction
+
+instruction TBL_Z_ZZ forms *_2
+  bits(width(src(0))) :: table(2 * lanes(src(0)))
+  table = split(cat(flat(sve_pred_follow(src(0))), flat(src(0))), width(src(0)))
+  dst(0) = sve_pred_table(table, src(1), lanes(table), bits(0, width(src(0))))
+end instruction
+
+instruction TBX_Z_ZZ
+  dst(0) = sve_pred_table(src(1), src(2), lanes(src(1)), src(0))
+end instruction
+
+instruction TBLQ_Z_ZZ
+  dst(0) = sve_pred_table(src(0), src(1), 128 / width(src(0)), bits(0, width(src(0))))
+end instruction
+
+instruction TBXQ_Z_ZZ
+  dst(0) = sve_pred_table(src(1), src(2), 128 / width(src(1)), src(0))
+end instruction
+
+function sve_pred_unpack(x, part, signed) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: part
+  bits(1), intent(in) :: signed
+  bits(2 * width(x)) :: r(lanes(x) / 2)
+  integer :: i, index
+  do i = 0, lanes(r) - 1
+    index = part * lanes(r) + i
+    r(i) = merge(sext(x(index), width(r)), zext(x(index), width(r)), signed)
+  end do
+end function
+
+instruction SUNPKHI_Z_Z forms sunpklo_*
+  dst(0) = sve_pred_unpack(src(0), 0, 1)
+end instruction
+
+instruction SUNPKHI_Z_Z forms sunpkhi_*
+  dst(0) = sve_pred_unpack(src(0), 1, 1)
+end instruction
+
+instruction UUNPKHI_Z_Z, PUNPKHI_P_P forms uunpklo_*, punpklo_*
+  dst(0) = sve_pred_unpack(src(0), 0, 0)
+end instruction
+
+instruction UUNPKHI_Z_Z, PUNPKHI_P_P forms uunpkhi_*, punpkhi_*
+  dst(0) = sve_pred_unpack(src(0), 1, 0)
+end instruction
+
+instruction REV_Z_Z, REV_P_P
+  bits(width(dst(0))) :: result(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    result(i) = src(0)(lanes(dst(0)) - 1 - i)
+  end do
+  dst(0) = result
+end instruction
+
+function sve_pred_reverse(pg, x, piece, inactive) result(r)
+  bits(*), intent(in) :: pg, x, inactive
+  integer, intent(in) :: piece
+  bits(width(x)) :: r(lanes(x))
+  integer :: i, k, start
+  r = inactive
+  do i = 0, lanes(x) - 1
+    if (pg[i * (width(x) / 8)]) then
+      if (piece == 1) then
+        r(i) = bit_reverse(x(i))
+      else if (piece == 8) then
+        r(i) = bytes_reversed_within(x(i), width(x))
+      else
+        do k = 0, width(x) / piece - 1
+          start = width(x) - (k + 1) * piece
+          r(i)[(k + 1) * piece - 1:k * piece] = x(i)[start + piece - 1:start]
+        end do
+      end if
+    end if
+  end do
+end function
+
+instruction REVB_Z_Z forms revb_*_m
+  dst(0) = sve_pred_reverse(src(1), src(2), 8, src(0))
+end instruction
+
+instruction REVB_Z_Z forms revb_*_z
+  dst(0) = sve_pred_reverse(src(0), src(1), 8, bits(0, width(dst(0))))
+end instruction
+
+instruction REVB_Z_Z forms revh_*_m
+  dst(0) = sve_pred_reverse(src(1), src(2), 16, src(0))
+end instruction
+
+instruction REVB_Z_Z forms revh_*_z
+  dst(0) = sve_pred_reverse(src(0), src(1), 16, bits(0, width(dst(0))))
+end instruction
+
+instruction REVB_Z_Z forms revw_*_m
+  dst(0) = sve_pred_reverse(src(1), src(2), 32, src(0))
+end instruction
+
+instruction REVB_Z_Z forms revw_*_z
+  dst(0) = sve_pred_reverse(src(0), src(1), 32, bits(0, width(dst(0))))
+end instruction
+
+instruction REVD_Z_P_Z forms *_m
+  dst(0) = sve_pred_reverse(src(1), src(2), 64, src(0))
+end instruction
+
+instruction REVD_Z_P_Z forms *_z
+  dst(0) = sve_pred_reverse(src(0), src(1), 64, bits(0, width(dst(0))))
+end instruction
+
+instruction RBIT_Z_P_Z forms *_m
+  dst(0) = sve_pred_reverse(src(1), src(2), 1, src(0))
+end instruction
+
+instruction RBIT_Z_P_Z forms *_z
+  dst(0) = sve_pred_reverse(src(0), src(1), 1, bits(0, width(dst(0))))
+end instruction
+
+function sve_pred_compact(pg, x, expand) result(r)
+  bits(*), intent(in) :: pg, x
+  bits(1), intent(in) :: expand
+  bits(width(x)) :: r(lanes(x))
+  integer :: i, next
+  r = 0
+  next = 0
+  do i = 0, lanes(x) - 1
+    if (pg[i * (width(x) / 8)]) then
+      if (expand) then
+        r(i) = x(next)
+      else
+        r(next) = x(i)
+      end if
+      next = next + 1
+    end if
+  end do
+end function
+
+instruction COMPACT_Z_P_Z
+  dst(0) = sve_pred_compact(src(0), src(1), 0)
+end instruction
+
+instruction EXPAND_Z_P_Z
+  dst(0) = sve_pred_compact(src(0), src(1), 1)
+end instruction
+
+function sve_pred_splice(pg, x, y) result(r)
+  bits(*), intent(in) :: pg, x, y
+  bits(width(x)) :: r(lanes(x))
+  bits(lanes(x)) :: mask
+  integer :: first, count, i
+  mask = sve_pred_mask(pg, width(x) / 8, lanes(x))
+  count = 0
+  if (mask != 0) then
+    first = uint(trailz(mask))
+    count = sve_pred_last(mask) - first + 1
+    do i = 0, count - 1
+      r(i) = x(first + i)
+    end do
+  end if
+  do i = count, lanes(x) - 1
+    r(i) = y(i - count)
+  end do
+end function
+
+instruction SPLICE_Z_P_ZZ forms *_des
+  dst(0) = sve_pred_splice(src(1), src(0), src(2))
+end instruction
+
+instruction SPLICE_Z_P_ZZ forms *_con
+  dst(0) = sve_pred_splice(src(0), src(1), sve_pred_follow(src(1)))
+end instruction
+
+subroutine sve_pred_last_value(d, pg, x, after, conditional, old)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: pg, x, old
+  bits(1), intent(in) :: after, conditional
+  integer :: index
+  index = sve_pred_last(sve_pred_mask(pg, width(x) / 8, lanes(x)))
+  if (index < 0 & conditional) then
+    d = zext(trunc(old, width(x)), width(d))
+  else
+    index = (index + uint(after) + lanes(x)) % lanes(x)
+    d = zext(x(index), width(d))
+  end if
+end subroutine
+
+instruction LASTA_R_P_Z, LASTA_V_P_Z
+  call sve_pred_last_value(dst(0), src(0), src(1), 1, 0, bits(0, width(dst(0))))
+end instruction
+
+instruction LASTB_R_P_Z, LASTB_V_P_Z
+  call sve_pred_last_value(dst(0), src(0), src(1), 0, 0, bits(0, width(dst(0))))
+end instruction
+
+instruction CLASTA_R_P_Z, CLASTA_V_P_Z, CLASTA_Z_P_ZZ
+  call sve_pred_last_value(dst(0), src(1), src(2), 1, 1, src(0))
+end instruction
+
+instruction CLASTB_R_P_Z, CLASTB_V_P_Z, CLASTB_Z_P_ZZ
+  call sve_pred_last_value(dst(0), src(1), src(2), 0, 1, src(0))
+end instruction
+
+instruction ADD_Z_ZI
+  dst(0) = src(0) + bits(sve_pred_imm(src(1), 0), width(src(0)))
+end instruction
+
+instruction SUB_Z_ZI
+  dst(0) = src(0) - bits(sve_pred_imm(src(1), 0), width(src(0)))
+end instruction
+
+instruction SUBR_Z_ZI
+  dst(0) = bits(sve_pred_imm(src(1), 0), width(src(0))) - src(0)
+end instruction
+
+instruction SQADD_Z_ZI
+  dst(0) = sve_pred_adjust(src(0), sve_pred_imm(src(1), 0), 1)
+end instruction
+
+instruction SQSUB_Z_ZI
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_imm(src(1), 0), 1)
+end instruction
+
+instruction UQADD_Z_ZI
+  dst(0) = sve_pred_adjust(src(0), sve_pred_imm(src(1), 0), 0)
+end instruction
+
+instruction UQSUB_Z_ZI
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_imm(src(1), 0), 0)
+end instruction
+
+instruction SMAX_Z_ZI
+  bits(width(src(0))) :: imm
+  imm = sext(src(1), width(src(0)))
+  dst(0) = merge(src(0), imm, src(0) sgt imm)
+end instruction
+
+instruction SMIN_Z_ZI
+  bits(width(src(0))) :: imm
+  imm = sext(src(1), width(src(0)))
+  dst(0) = merge(src(0), imm, src(0) slt imm)
+end instruction
+
+instruction UMAX_Z_ZI
+  bits(width(src(0))) :: imm
+  imm = zext(src(1), width(src(0)))
+  dst(0) = merge(src(0), imm, src(0) ugt imm)
+end instruction
+
+instruction UMIN_Z_ZI
+  bits(width(src(0))) :: imm
+  imm = zext(src(1), width(src(0)))
+  dst(0) = merge(src(0), imm, src(0) ult imm)
+end instruction
+
+instruction MUL_Z_ZI
+  dst(0) = src(0) * sext(src(1), width(src(0)))
+end instruction
+
+instruction PMOV_P_ZI forms *_b
+  dst(0) = split(trunc(src(0), lanes(dst(0))), 1)
+end instruction
+
+instruction PMOV_P_ZI forms *_h, *_s, *_d
+  integer :: start
+  start = lanes(dst(0)) * uint(src(1))
+  dst(0) = zext(split(src(0)[start + lanes(dst(0)) - 1:start], 1), width(dst(0)))
+end instruction
+
+instruction PMOV_Z_PI forms *_b
+  dst(0) = zext(flat(src(1)), width(dst(0)))
+end instruction
+
+instruction PMOV_Z_PI forms *_h, *_s, *_d
+  bits(width(dst(0))) :: result
+  integer :: start
+  start = lanes(src(2)) * uint(src(1))
+  result = merge(src(0), 0, start != 0)
+  result[start + lanes(src(2)) - 1:start] = flat(trunc(src(2), 1))
+  dst(0) = result
+end instruction

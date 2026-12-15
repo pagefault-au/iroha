@@ -1,0 +1,101 @@
+instruction TH.VMPOPC.M
+  integer :: i, n
+  n = 0
+  do i = 0, lanes(src(0)) - 1
+    if ((thv_active(i, operand.implicit) & src(0)(i)[0]) == 1) n = n + 1
+  end do
+  dst(0) = bits(n, width(dst(0)))
+  call thv_done()
+end instruction
+
+instruction TH.VMFIRST.M
+  integer :: i
+  bits(width(dst(0))) :: first
+  first = ~bits(0, width(dst(0)))
+  do i = 0, lanes(src(0)) - 1
+    if ((thv_active(i, operand.implicit) & src(0)(i)[0]) == 1 & first[width(first) - 1] == 1) first = bits(i,
+      width(first))
+  end do
+  dst(0) = first
+  call thv_done()
+end instruction
+
+subroutine thv_prefix(d, a, m, before, include)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, m
+  bits(1), intent(in) :: before, include
+  bits(width(d)) :: r(lanes(d))
+  bits(1) :: found, here
+  integer :: i
+  found = 0
+  do i = 0, lanes(d) - 1
+    here = thv_active(i, m) & a(i)[0]
+    r(i) = zext(~found & merge(include, before, here), width(d))
+    found = found | here
+  end do
+  call thv_store(d, r, m)
+end subroutine
+
+instruction TH.VMSBF.M
+  call thv_prefix(dst(0), src(0), operand.implicit, 1, 0)
+end instruction
+
+instruction TH.VMSOF.M
+  call thv_prefix(dst(0), src(0), operand.implicit, 0, 1)
+end instruction
+
+instruction TH.VMSIF.M
+  call thv_prefix(dst(0), src(0), operand.implicit, 1, 1)
+end instruction
+
+instruction TH.VIOTA.M
+  bits(width(dst(0))) :: r(lanes(dst(0))), n
+  integer :: i
+  n = 0
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = n
+    if ((thv_active(i, operand.implicit) & src(0)(i)[0]) == 1) n = n + 1
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VID.V
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    r(i) = bits(i, width(dst(0)))
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VMANDNOT.MM
+  call thv_store_all(dst(0), (src(0) & ~src(1)) & bits(1, width(dst(0))))
+end instruction
+
+instruction TH.VMAND.MM
+  call thv_store_all(dst(0), (src(0) & src(1)) & bits(1, width(dst(0))))
+end instruction
+
+instruction TH.VMOR.MM
+  call thv_store_all(dst(0), (src(0) | src(1)) & bits(1, width(dst(0))))
+end instruction
+
+instruction TH.VMXOR.MM
+  call thv_store_all(dst(0), (src(0) ^ src(1)) & bits(1, width(dst(0))))
+end instruction
+
+instruction TH.VMORNOT.MM
+  call thv_store_all(dst(0), (src(0) | ~src(1)) & bits(1, width(dst(0))))
+end instruction
+
+instruction TH.VMNAND.MM
+  call thv_store_all(dst(0), (~(src(0) & src(1))) & bits(1, width(dst(0))))
+end instruction
+
+instruction TH.VMNOR.MM
+  call thv_store_all(dst(0), (~(src(0) | src(1))) & bits(1, width(dst(0))))
+end instruction
+
+instruction TH.VMXNOR.MM
+  call thv_store_all(dst(0), (~(src(0) ^ src(1))) & bits(1, width(dst(0))))
+end instruction

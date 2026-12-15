@@ -1,0 +1,134 @@
+function spacemit_element(base, pos, size) result(x)
+  use processor, only: vlen
+  integer, intent(in) :: base, pos, size
+  bits(size) :: x
+  integer :: offset
+  offset = pos * size % vlen
+  x = v(base + pos * size / vlen)[offset + size - 1:offset]
+end function
+
+function spacemit_integer(base, pos, size, signed) result(x)
+  integer, intent(in) :: base, pos, size
+  bits(1), intent(in) :: signed
+  bits(size) :: value
+  bits(32) :: x
+  value = spacemit_element(base, pos, size)
+  x = merge(sext(value, 32), zext(value, 32), signed)
+end function
+
+function spacemit_dot(a, b, row, col, depth, size, sa, sb) result(sum)
+  integer, intent(in) :: a, b, row, col, depth, size
+  bits(1), intent(in) :: sa, sb
+  bits(32) :: sum, x, y
+  integer :: k
+  sum = 0
+  do k = 0, depth - 1
+    x = spacemit_integer(a, row * depth + k, size, sa)
+    y = spacemit_integer(b, col * depth + k, size, sb)
+    sum = sum + x * y
+  end do
+end function
+
+subroutine spacemit_accumulate(d, p, value)
+  use processor, only: vlen
+  integer, intent(in) :: d, p
+  bits(32), intent(in) :: value
+  integer :: bank, offset
+  bank = d + p * 32 / vlen
+  offset = p * 32 % vlen
+  v(bank)[offset + 31:offset] = v(bank)[offset + 31:offset] + value
+end subroutine
+
+subroutine spacemit_matrix(d, a, b, slide, size, sa, sb)
+  use processor, only: vlen
+  integer, intent(in) :: d, a, b, slide, size
+  bits(1), intent(in) :: sa, sb
+  integer :: side, depth, p
+  side = 8
+  if (vlen == 256) side = 4
+  depth = vlen / (side * size)
+  do p = 0, side * side - 1
+    call spacemit_accumulate(d, p, spacemit_dot(a, b, p / side + slide, p % side, depth, size, sa, sb))
+  end do
+  call vector_done()
+end subroutine
+
+instruction SMT.VMADOT forms SMT.VMADOT
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 0, 8, 1, 1)
+end instruction
+
+instruction SMT.VMADOT forms *_I4
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 0, 4, 1, 1)
+end instruction
+
+instruction SMT.VMADOTU forms SMT.VMADOTU
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 0, 8, 0, 0)
+end instruction
+
+instruction SMT.VMADOTU forms *_I4
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 0, 4, 0, 0)
+end instruction
+
+instruction SMT.VMADOTSU forms SMT.VMADOTSU
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 0, 8, 1, 0)
+end instruction
+
+instruction SMT.VMADOTSU forms *_I4
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 0, 4, 1, 0)
+end instruction
+
+instruction SMT.VMADOTUS forms SMT.VMADOTUS
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 0, 8, 0, 1)
+end instruction
+
+instruction SMT.VMADOTUS forms *_I4
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 0, 4, 0, 1)
+end instruction
+
+instruction SMT.VMADOT1
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 1, 8, 1, 1)
+end instruction
+
+instruction SMT.VMADOT1U
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 1, 8, 0, 0)
+end instruction
+
+instruction SMT.VMADOT1SU
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 1, 8, 1, 0)
+end instruction
+
+instruction SMT.VMADOT1US
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 1, 8, 0, 1)
+end instruction
+
+instruction SMT.VMADOT2
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 2, 8, 1, 1)
+end instruction
+
+instruction SMT.VMADOT2U
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 2, 8, 0, 0)
+end instruction
+
+instruction SMT.VMADOT2SU
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 2, 8, 1, 0)
+end instruction
+
+instruction SMT.VMADOT2US
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 2, 8, 0, 1)
+end instruction
+
+instruction SMT.VMADOT3
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 3, 8, 1, 1)
+end instruction
+
+instruction SMT.VMADOT3U
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 3, 8, 0, 0)
+end instruction
+
+instruction SMT.VMADOT3SU
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 3, 8, 1, 0)
+end instruction
+
+instruction SMT.VMADOT3US
+  call spacemit_matrix(src(0)%number, src(1)%number, src(2)%number, 3, 8, 0, 1)
+end instruction

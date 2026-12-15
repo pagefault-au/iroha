@@ -1,0 +1,833 @@
+instruction AIF.FLQ2
+  call write_float(dst(0), src(0))
+end instruction
+
+instruction AIF.FSQ2
+  dst(0) = src(0)
+end instruction
+
+instruction AIF.FLW.PS
+  call et_load_words(dst(0), mem0%address, src(1), et_normal)
+end instruction
+
+instruction AIF.FSW.PS
+  call et_store_words(src(0), mem0%address, src(1), et_normal)
+end instruction
+
+instruction AIF.FBC.PS
+  bits(32) :: word
+  if (flat(src(1)) != 0) then
+    word = src(0)
+    call et_write(dst(0), word, src(1))
+  end if
+end instruction
+
+instruction AIF.FBCI.PS
+  bits(4) :: nibble
+  bits(32) :: word
+  nibble = src(0)[3:0]
+  word = cat(src(0), nibble, nibble, bits(0, 4)) | (zext(nibble, 32) + zext(nibble[3], 32))
+  call et_write(dst(0), word, src(1))
+end instruction
+
+instruction AIF.FBCX.PS
+  call et_write(dst(0), src(0), src(1))
+end instruction
+
+instruction AIF.FGW.PS, AIF.FGH.PS, AIF.FGB.PS
+  call et_gather(dst(0), src(0), mem0%base, src(2), width(mem0) >> 3, et_normal)
+end instruction
+
+instruction AIF.FSCW.PS, AIF.FSCH.PS, AIF.FSCB.PS
+  call et_scatter(src(0), src(1), mem0%base, src(2), width(mem0) >> 3, et_normal)
+end instruction
+
+function et_block_offset(base, indices, i, size) result(offset)
+  bits(*), intent(in) :: base, indices
+  integer, intent(in) :: i, size
+  integer :: offset, n
+  n = 5
+  if (size == 2) n = 4
+  if (size == 4) n = 3
+  offset = (uint(base[4:0]) / size + uint(indices[n * i + n - 1:n * i])) % (32 / size)
+end function
+
+instruction AIF.FG32W.PS, AIF.FG32H.PS, AIF.FG32B.PS
+  integer, parameter :: n = width(mem0)
+  integer :: i, j
+  bits(256) :: block
+  if (flat(src(2)) != 0) then
+    block = mem(mem0%address & ~bits(31, width(mem0%address)), 32)
+    do i = 0, 7
+      if (src(2)(i) == 1) then
+        j = et_block_offset(mem0%address, src(0), i, n >> 3)
+        dst(0)(i) = sext(block[n * j + n - 1:n * j], 32)
+      end if
+    end do
+    call dirty()
+  end if
+end instruction
+
+instruction AIF.FSC32W.PS, AIF.FSC32H.PS, AIF.FSC32B.PS
+  integer, parameter :: size = width(mem0) >> 3
+  integer :: i, j
+  bits(width(mem0%address)) :: base
+  base = mem0%address & ~bits(31, width(mem0%address))
+  do i = 0, 7
+    if (src(2)(i) == 1) then
+      j = et_block_offset(mem0%address, src(1), i, size)
+      mem(base + bits(j * size, width(base)), size) = trunc(src(0)(i), 8 * size)
+    end if
+  end do
+end instruction
+
+subroutine et_binary(d, x, y, mode, enabled, op)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x, y, enabled
+  integer, intent(in) :: mode, op
+  integer :: i
+  bits(1) :: da, db
+  bits(32) :: a, b, r
+  bits(8) :: e
+  do i = 0, 7
+    if (enabled(i) == 1) then
+      call float_operand(binary32, x(i), flat(x), a, da)
+      call float_operand(binary32, y(i), flat(y), b, db)
+      if (op == 0) then
+        call fp_add(binary32, a, b, mode, r, e)
+      else if (op == 1) then
+        call fp_sub(binary32, a, b, mode, r, e)
+      else if (op == 2) then
+        call fp_mul(binary32, a, b, mode, r, e)
+      else
+        call fp_div(binary32, a, b, mode, r, e)
+      end if
+      if (op == 3) then
+        call deliver_divide(binary32, r, e, da | db, d(i))
+      else
+        call deliver_arithmetic(binary32, r, e, da | db, d(i))
+      end if
+    end if
+  end do
+end subroutine
+
+instruction AIF.FADD.PS
+  call et_binary(dst(0), src(0), src(1), rounding_mode(src(2)), src(3), 0)
+end instruction
+
+instruction AIF.FSUB.PS
+  call et_binary(dst(0), src(0), src(1), rounding_mode(src(2)), src(3), 1)
+end instruction
+
+instruction AIF.FMUL.PS
+  call et_binary(dst(0), src(0), src(1), rounding_mode(src(2)), src(3), 2)
+end instruction
+
+instruction AIF.FDIV.PS
+  call et_binary(dst(0), src(0), src(1), rounding_mode(src(2)), src(3), 3)
+end instruction
+
+subroutine et_extreme(d, x, y, enabled, maximum)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x, y, enabled
+  integer, intent(in) :: maximum
+  integer :: i
+  bits(1) :: da, db
+  bits(32) :: a, b
+  do i = 0, 7
+    if (enabled(i) == 1) then
+      call float_operand(binary32, x(i), flat(x), a, da)
+      call float_operand(binary32, y(i), flat(y), b, db)
+      call extreme(binary32, a, b, maximum, 0, da | db, d(i))
+    end if
+  end do
+end subroutine
+
+instruction AIF.FMIN.PS
+  call et_extreme(dst(0), src(0), src(1), src(2), 0)
+end instruction
+
+instruction AIF.FMAX.PS
+  call et_extreme(dst(0), src(0), src(1), src(2), 1)
+end instruction
+
+subroutine et_fused(d, x, y, z, mode, enabled, subtract_product, subtract_term)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x, y, z, enabled
+  integer, intent(in) :: mode, subtract_product, subtract_term
+  integer :: i
+  bits(1) :: da, db, dc
+  bits(32) :: a, b, c
+  do i = 0, 7
+    if (enabled(i) == 1) then
+      call float_operand(binary32, x(i), flat(x), a, da)
+      call float_operand(binary32, y(i), flat(y), b, db)
+      call float_operand(binary32, z(i), flat(z), c, dc)
+      if (subtract_product == 1) a = negated(a)
+      if (subtract_term == 1) c = negated(c)
+      call fused(binary32, a, b, c, mode, da | db | dc, d(i))
+    end if
+  end do
+end subroutine
+
+instruction AIF.FMADD.PS
+  call et_fused(dst(0), src(0), src(1), src(2), rounding_mode(src(3)), src(4), 0, 0)
+end instruction
+
+instruction AIF.FMSUB.PS
+  call et_fused(dst(0), src(0), src(1), src(2), rounding_mode(src(3)), src(4), 0, 1)
+end instruction
+
+instruction AIF.FNMSUB.PS
+  call et_fused(dst(0), src(0), src(1), src(2), rounding_mode(src(3)), src(4), 1, 0)
+end instruction
+
+instruction AIF.FNMADD.PS
+  call et_fused(dst(0), src(0), src(1), src(2), rounding_mode(src(3)), src(4), 1, 1)
+end instruction
+
+instruction AIF.FSQRT.PS
+  integer :: i
+  bits(1) :: da
+  bits(32) :: a, r
+  bits(8) :: e
+  do i = 0, 7
+    if (src(1)(i) == 1) then
+      call float_operand(binary32, src(0)(i), flat(src(0)), a, da)
+      call fp_sqrt(binary32, a, ieee_nearest, r, e)
+      call deliver_root(binary32, r, e, da, dst(0)(i))
+    end if
+  end do
+end instruction
+
+instruction AIF.FCMOV.PS
+  call et_write(dst(0), merge(src(1), src(2), src(0) != 0), src(3))
+end instruction
+
+instruction AIF.FCMOVM.PS
+  call write_float(dst(0), merge(src(0), src(1), src(2)))
+end instruction
+
+instruction AIF.FSWIZZ.PS
+  bits(32) :: shuffled(8)
+  integer :: i, j
+  do i = 0, 7
+    j = 2 * (i % 4)
+    shuffled(i) = src(0)(4 * (i / 4) + uint(src(1)[j + 1:j]))
+  end do
+  call et_write(dst(0), shuffled, src(2))
+end instruction
+
+instruction AIF.FMVZ.X.PS
+  dst(0) = zext(src(0)(uint(src(1))), width(dst(0)))
+end instruction
+
+instruction AIF.FMVS.X.PS
+  dst(0) = sext(src(0)(uint(src(1))), width(dst(0)))
+end instruction
+
+instruction AIF.FSGNJ.PS
+  call et_write(dst(0), (src(0) & 0x7fffffff) | (src(1) & 0x80000000), src(2))
+end instruction
+
+instruction AIF.FSGNJN.PS
+  call et_write(dst(0), (src(0) & 0x7fffffff) | (~src(1) & 0x80000000), src(2))
+end instruction
+
+instruction AIF.FSGNJX.PS
+  call et_write(dst(0), src(0) ^ (src(1) & 0x80000000), src(2))
+end instruction
+
+subroutine et_compare(d, x, y, enabled, ordered, include_equal)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x, y, enabled
+  integer, intent(in) :: ordered, include_equal
+  integer :: i
+  bits(32) :: a, b
+  bits(1) :: da, db, less, equal, taken
+  bits(5) :: raised
+  do i = 0, 7
+    if (enabled(i) == 1) then
+      call float_operand(binary32, x(i), flat(x), a, da)
+      call float_operand(binary32, y(i), flat(y), b, db)
+      call compare(binary32, a, b, ordered, less, equal, raised)
+      taken = (less & bits(ordered, 1)) | (equal & bits(include_equal, 1))
+      call report_invalid(raised, da | db)
+      if (width(d) == 32) call dirty()
+      d(i) = sext(taken, width(d))
+    end if
+  end do
+end subroutine
+
+instruction AIF.FEQ.PS, AIF.FEQM.PS
+  call et_compare(dst(0), src(0), src(1), src(2), 0, 1)
+end instruction
+
+instruction AIF.FLE.PS, AIF.FLEM.PS
+  call et_compare(dst(0), src(0), src(1), src(2), 1, 1)
+end instruction
+
+instruction AIF.FLT.PS, AIF.FLTM.PS
+  call et_compare(dst(0), src(0), src(1), src(2), 1, 0)
+end instruction
+
+instruction AIF.FCLASS.PS
+  integer :: i
+  do i = 0, 7
+    if (src(1)(i) == 1) call write_float(dst(0)(i), zext(class_mask(binary32, src(0)(i)), 32))
+  end do
+end instruction
+
+instruction AIF.FROUND.PS
+  integer :: i, mode
+  bits(1) :: da
+  bits(32) :: a, r
+  bits(8) :: e
+  mode = rounding_mode(src(1))
+  do i = 0, 7
+    if (src(2)(i) == 1) then
+      call float_operand(binary32, src(0)(i), flat(src(0)), a, da)
+      call fp_rint(binary32, a, mode, r, e)
+      call deliver_to_integer(binary32, r, e, da, dst(0)(i))
+    end if
+  end do
+end instruction
+
+subroutine et_convert_word(d, x, mode, enabled, signed, to_word)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x, enabled
+  integer, intent(in) :: mode, signed, to_word
+  integer :: i
+  bits(32) :: a, r
+  bits(1) :: da
+  bits(5) :: raised
+  do i = 0, 7
+    if (enabled(i) == 1) then
+      if (to_word == 1) then
+        call float_operand(binary32, x(i), flat(x), a, da)
+        call element_to_integer(a, signed, mode, r, raised)
+        call deliver(d(i), r, raised, da, class_to_integer)
+      else
+        call element_from_integer(x(i), signed, mode, r, raised)
+        call deliver(d(i), r, raised, 0, class_inexact)
+      end if
+    end if
+  end do
+end subroutine
+
+instruction AIF.FCVT.PW.PS
+  call et_convert_word(dst(0), src(0), rounding_mode(src(1)), src(2), 1, 1)
+end instruction
+
+instruction AIF.FCVT.PWU.PS
+  call et_convert_word(dst(0), src(0), rounding_mode(src(1)), src(2), 0, 1)
+end instruction
+
+instruction AIF.FCVT.PS.PW
+  call et_convert_word(dst(0), src(0), rounding_mode(src(1)), src(2), 1, 0)
+end instruction
+
+instruction AIF.FCVT.PS.PWU
+  call et_convert_word(dst(0), src(0), rounding_mode(src(1)), src(2), 0, 0)
+end instruction
+
+instruction AIF.FCVT.F16.PS
+  integer :: i, mode
+  bits(32) :: a
+  bits(16) :: r, value
+  bits(1) :: da
+  bits(8) :: e
+  mode = vector_rounding()
+  do i = 0, 7
+    if (src(1)(i) == 1) then
+      call float_operand(binary32, src(0)(i), flat(src(0)), a, da)
+      call fp_convert(binary32, binary16, a, mode, r, e)
+      call deliver_arithmetic(binary16, r, e, da, value)
+      dst(0)(i) = zext(value, 32)
+    end if
+  end do
+end instruction
+
+instruction AIF.FCVT.PS.F16
+  integer :: i
+  bits(16) :: a
+  bits(32) :: r
+  bits(1) :: da
+  bits(8) :: e
+  do i = 0, 7
+    if (src(1)(i) == 1) then
+      call float_operand(binary16, trunc(src(0)(i), 16), flat(src(0)), a, da)
+      call fp_convert(binary16, binary32, a, ieee_nearest, r, e)
+      call deliver_invalid(binary32, r, e, da, dst(0)(i))
+    end if
+  end do
+end instruction
+
+subroutine et_widen_unsigned_float(d, x, enabled, n)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x, enabled
+  integer, intent(in) :: n
+  integer :: i, mode
+  bits(16) :: half
+  bits(32) :: r
+  bits(8) :: e
+  mode = vector_rounding()
+  do i = 0, 7
+    if (enabled(i) == 1) then
+      half = zext(trunc(x(i), n), 16) << (15 - n)
+      if (is_subnormal(binary16, half) == 1) half = 0
+      call fp_convert(binary16, binary32, half, mode, r, e)
+      call deliver(d(i), canonical_element(r), raised_flags(e), 0, class_inexact)
+    end if
+  end do
+end subroutine
+
+instruction AIF.FCVT.PS.F10
+  call et_widen_unsigned_float(dst(0), src(0), src(1), 10)
+end instruction
+
+instruction AIF.FCVT.PS.F11
+  call et_widen_unsigned_float(dst(0), src(0), src(1), 11)
+end instruction
+
+subroutine et_narrow_unsigned_float(d, x, enabled, n)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x, enabled
+  integer, intent(in) :: n
+  integer :: i, mode, shift
+  bits(32) :: a, r, infinity, discarded, halfway
+  bits(1) :: da, increment
+  bits(5) :: raised
+  mode = vector_rounding()
+  shift = 28 - n
+  halfway = bits(1 << (shift - 1), 32)
+  infinity = bits(31 << (n - 5), 32)
+  do i = 0, 7
+    if (enabled(i) == 1) then
+      call float_operand(binary32, x(i), flat(x), a, da)
+      raised = 0
+      if (is_nan(binary32, a) == 1) then
+        r = infinity | bits(1 << (n - 6), 32)
+        raised[4] = is_signalling(binary32, a)
+      else if (a[31] == 1 | is_zero(a) == 1) then
+        r = 0
+      else if (is_infinite(binary32, a) == 1) then
+        r = infinity
+      else if (a ult 0x38800000) then
+        r = 0
+        raised = 0b00011
+      else
+        r = (a - 0x38000000) >> shift
+        discarded = a & bits((1 << shift) - 1, 32)
+        increment = 0
+        if (mode == ieee_nearest) increment = (discarded ugt halfway) | ((discarded == halfway) & r[0])
+        if (mode == ieee_away) increment = discarded uge halfway
+        if (mode == ieee_up) increment = discarded != 0
+        r = r + zext(increment, 32)
+        raised[0] = discarded != 0
+        if (r uge infinity) then
+          r = infinity - 1
+          raised = 0b00101
+        end if
+      end if
+      call deliver(d(i), r, raised, da, class_arithmetic)
+    end if
+  end do
+end subroutine
+
+instruction AIF.FCVT.F10.PS
+  call et_narrow_unsigned_float(dst(0), src(0), src(1), 10)
+end instruction
+
+instruction AIF.FCVT.F11.PS
+  call et_narrow_unsigned_float(dst(0), src(0), src(1), 11)
+end instruction
+
+subroutine et_from_norm(d, x, enabled, n, signed)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x, enabled
+  integer, intent(in) :: n, signed
+  integer :: i, mode
+  bits(32) :: limit, divisor, value, numerator, r
+  bits(8) :: e
+  mode = ieee_nearest
+  if (signed == 0) mode = vector_rounding()
+  limit = bits((1 << (n - signed)) - 1, 32)
+  call fp_from_int(binary32, limit, 0, mode, divisor, e)
+  do i = 0, 7
+    if (enabled(i) == 1) then
+      value = zext(trunc(x(i), n), 32)
+      if (signed == 1) then
+        value = sext(trunc(x(i), n), 32)
+        if (value slt -limit) value = -limit
+      end if
+      call fp_from_int(binary32, value, 1, mode, numerator, e)
+      call fp_div(binary32, numerator, divisor, mode, r, e)
+      call deliver(d(i), r, raised_flags(e), 0, class_inexact)
+    end if
+  end do
+end subroutine
+
+instruction AIF.FCVT.PS.UN24
+  call et_from_norm(dst(0), src(0), src(1), 24, 0)
+end instruction
+
+instruction AIF.FCVT.PS.UN16
+  call et_from_norm(dst(0), src(0), src(1), 16, 0)
+end instruction
+
+instruction AIF.FCVT.PS.UN10
+  call et_from_norm(dst(0), src(0), src(1), 10, 0)
+end instruction
+
+instruction AIF.FCVT.PS.UN8
+  call et_from_norm(dst(0), src(0), src(1), 8, 0)
+end instruction
+
+instruction AIF.FCVT.PS.UN2
+  call et_from_norm(dst(0), src(0), src(1), 2, 0)
+end instruction
+
+instruction AIF.FCVT.PS.SN16
+  call et_from_norm(dst(0), src(0), src(1), 16, 1)
+end instruction
+
+instruction AIF.FCVT.PS.SN8
+  call et_from_norm(dst(0), src(0), src(1), 8, 1)
+end instruction
+
+subroutine et_to_norm(d, x, enabled, n, signed)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x, enabled
+  integer, intent(in) :: n, signed
+  integer :: i
+  bits(32) :: a, limit, r
+  bits(64) :: factor, wide, scaled
+  bits(1) :: da
+  bits(8) :: e
+  limit = bits((1 << (n - signed)) - 1, 32)
+  call fp_from_int(binary64, limit, 0, ieee_nearest, factor, e)
+  do i = 0, 7
+    if (enabled(i) == 1) then
+      call float_operand(binary32, x(i), flat(x), a, da)
+      e = 0
+      if (is_nan(binary32, a) == 1) then
+        r = limit
+        e[fp_invalid] = is_signalling(binary32, a)
+      else if (signed == 0 & a[31] == 1) then
+        r = 0
+      else if (magnitude(a) uge 0x3f800000) then
+        r = merge(-limit, limit, a[31])
+      else
+        call fp_convert(binary32, binary64, a, ieee_nearest, wide, e)
+        call fp_mul(binary64, wide, factor, ieee_nearest, scaled, e)
+        call fp_to_int(binary64, scaled, 32, 1, ieee_away, r, e)
+      end if
+      call deliver(d(i), zext(trunc(r, n), 32), raised_flags(e), da, class_arithmetic)
+    end if
+  end do
+end subroutine
+
+instruction AIF.FCVT.UN24.PS
+  call et_to_norm(dst(0), src(0), src(1), 24, 0)
+end instruction
+
+instruction AIF.FCVT.UN16.PS
+  call et_to_norm(dst(0), src(0), src(1), 16, 0)
+end instruction
+
+instruction AIF.FCVT.UN10.PS
+  call et_to_norm(dst(0), src(0), src(1), 10, 0)
+end instruction
+
+instruction AIF.FCVT.UN8.PS
+  call et_to_norm(dst(0), src(0), src(1), 8, 0)
+end instruction
+
+instruction AIF.FCVT.UN2.PS
+  call et_to_norm(dst(0), src(0), src(1), 2, 0)
+end instruction
+
+instruction AIF.FCVT.SN16.PS
+  call et_to_norm(dst(0), src(0), src(1), 16, 1)
+end instruction
+
+instruction AIF.FCVT.SN8.PS
+  call et_to_norm(dst(0), src(0), src(1), 8, 1)
+end instruction
+
+instruction AIF.CUBEFACE.PS
+  bits(32) :: xy(8), xz(8)
+  xy = merge(bits(0, 32), bits(1, 32), trunc(src(2), 1))
+  xz = merge(bits(0, 32), bits(2, 32), trunc(src(1), 1))
+  call et_write(dst(0), merge(xy, xz, trunc(src(0), 1)), src(3))
+end instruction
+
+instruction AIF.CUBEFACEIDX.PS
+  integer :: i
+  bits(2) :: axis
+  bits(32) :: r
+  bits(8) :: e
+  do i = 0, 7
+    if (src(2)(i) == 1) then
+      axis = src(0)(i)[1:0]
+      if (axis == 3) then
+        r = canonical_nan(binary32, 32)
+      else
+        call fp_from_int(binary32, cat(axis, src(1)(i)[31]), 0, ieee_nearest, r, e)
+      end if
+      call write_float(dst(0)(i), r)
+    end if
+  end do
+end instruction
+
+instruction AIF.CUBESGNSC.PS
+  bits(3) :: face(8)
+  bits(1) :: minus(8)
+  face = trunc(src(0), 3)
+  minus = (face == 0) | (face == 5)
+  call et_write(dst(0), (src(1) & 0x7fffffff) | (zext(minus, 32) << 31), src(2))
+end instruction
+
+instruction AIF.CUBESGNTC.PS
+  bits(1) :: minus(8)
+  minus = trunc(src(0), 3) != 2
+  call et_write(dst(0), (src(1) & 0x7fffffff) | (zext(minus, 32) << 31), src(2))
+end instruction
+
+instruction AIF.BITMIXB
+  integer :: i
+  bits(16) :: low, high, r
+  low = src(1)
+  high = src(1) >> 8
+  r = 0
+  do i = 0, 15
+    if (src(0)[i] == 1) then
+      r[i] = high[0]
+      high = high >> 1
+    else
+      r[i] = low[0]
+      low = low >> 1
+    end if
+  end do
+  dst(0) = zext(r, width(dst(0)))
+end instruction
+
+function et_fraction(a) result(r)
+  bits(32), intent(in) :: a
+  bits(32) :: whole, fraction, r
+  bits(8) :: e
+  if (is_infinite(binary32, a) == 1) then
+    r = sign_of(a)
+  else if (is_nan(binary32, a) == 1) then
+    r = canonical_nan(binary32, 32)
+  else
+    call fp_rint(binary32, a, ieee_to_zero, whole, e)
+    call fp_sub(binary32, a, whole, ieee_nearest, fraction, e)
+    r = fraction | sign_of(a)
+  end if
+end function
+
+instruction AIF.FFRC.PS
+  integer :: i
+  bits(1) :: da
+  bits(32) :: a
+  bits(5) :: raised
+  do i = 0, 7
+    if (src(1)(i) == 1) then
+      call float_operand(binary32, src(0)(i), flat(src(0)), a, da)
+      raised = cat(is_signalling(binary32, a), bits(0, 4))
+      call deliver(dst(0)(i), et_fraction(a), raised, da, class_invalid)
+    end if
+  end do
+end instruction
+
+bits(64), parameter :: et_one = 0x3ff0000000000000
+bits(64), parameter :: et_ln2 = 0x3fe62e42fefa39ef
+bits(64), parameter :: et_tau = 0x401921fb54442d18
+
+bits(64), parameter :: et_exp_coeff(14) = [
+  0x3ff0000000000000, 0x3ff0000000000000, 0x3fe0000000000000, 0x3fc5555555555555,
+  0x3fa5555555555555, 0x3f81111111111111, 0x3f56c16c16c16c17, 0x3f2a01a01a01a01a,
+  0x3efa01a01a01a01a, 0x3ec71de3a556c734, 0x3e927e4fb7789f5c, 0x3e5ae64567f544e4,
+  0x3e21eed8eff8d898, 0x3de6124613a86d09]
+
+bits(64), parameter :: et_log_coeff(10) = [
+  0x40071547652b82fe, 0x3feec709dc3a03fd, 0x3fe2776c50ef9bfe, 0x3fda61762a7aded9,
+  0x3fd484b13d7c02a9, 0x3fd0c9a84994022d, 0x3fcc68f568d31760, 0x3fc89f3b1694cffe,
+  0x3fc5b9ac9b743f0d, 0x3fc3703c1f4d0ffe]
+
+bits(64), parameter :: et_sin_coeff(11) = [
+  0x3ff0000000000000, 0xbfc5555555555555, 0x3f81111111111111, 0xbf2a01a01a01a01a,
+  0x3ec71de3a556c734, 0xbe5ae64567f544e4, 0x3de6124613a86d09, 0xbd6ae7f3e733b81f,
+  0x3ce952c77030ad4a, 0xbc62f49b46814157, 0x3bd71b8ef6dcf572]
+
+function et_exp2(a) result(r)
+  bits(32), intent(in) :: a
+  bits(32) :: r, k, integral, fraction
+  bits(64) :: f, z, p, next, scaled
+  bits(8) :: e
+  integer :: i
+  if (a ugt 0xc2fc0000) then
+    r = 0
+  else if (a[31] == 0 & a uge 0x43000000) then
+    r = 0x7f800000
+  else
+    call fp_rint(binary32, a, ieee_nearest, integral, e)
+    call fp_to_int(binary32, integral, 32, 1, ieee_nearest, k, e)
+    call fp_sub(binary32, a, integral, ieee_nearest, fraction, e)
+    call fp_convert(binary32, binary64, fraction, ieee_nearest, f, e)
+    call fp_mul(binary64, f, et_ln2, ieee_nearest, z, e)
+    p = et_exp_coeff(13)
+    do i = 1, 13
+      call fp_fma(binary64, p, z, et_exp_coeff(13 - i), ieee_nearest, next, e)
+      p = next
+    end do
+    call fp_scale(binary64, p, sint(k), ieee_nearest, scaled, e)
+    call fp_convert(binary64, binary32, scaled, ieee_to_zero, r, e)
+  end if
+end function
+
+function et_log2(a) result(r)
+  bits(32), intent(in) :: a
+  bits(32) :: r, mantissa
+  bits(64) :: m, exponent, numerator, denominator, z, square, p, next, wide
+  bits(8) :: e
+  integer :: i, k
+  k = uint(a[30:23]) - 127
+  mantissa = cat(bits(127, 9), a[22:0])
+  if (mantissa ugt 0x3fb504f3) then
+    mantissa = mantissa - 0x00800000
+    k = k + 1
+  end if
+  call fp_convert(binary32, binary64, mantissa, ieee_nearest, m, e)
+  call fp_from_int(binary64, bits(k, 32), 1, ieee_nearest, exponent, e)
+  call fp_sub(binary64, m, et_one, ieee_nearest, numerator, e)
+  call fp_add(binary64, m, et_one, ieee_nearest, denominator, e)
+  call fp_div(binary64, numerator, denominator, ieee_nearest, z, e)
+  call fp_mul(binary64, z, z, ieee_nearest, square, e)
+  p = et_log_coeff(9)
+  do i = 1, 9
+    call fp_fma(binary64, p, square, et_log_coeff(9 - i), ieee_nearest, next, e)
+    p = next
+  end do
+  call fp_fma(binary64, p, z, exponent, ieee_nearest, wide, e)
+  call fp_convert(binary64, binary32, wide, ieee_to_zero, r, e)
+end function
+
+function et_sin2pi(a) result(r)
+  bits(32), intent(in) :: a
+  bits(32) :: r, fraction, reduced, value
+  bits(64) :: f, angle, square, p, next, wide
+  bits(8) :: e
+  integer :: i
+  fraction = magnitude(et_fraction(a))
+  if (fraction ugt 0x3f400000) then
+    call fp_sub(binary32, fraction, bits(0x3f800000, 32), ieee_nearest, reduced, e)
+  else if (fraction ugt 0x3e800000) then
+    call fp_sub(binary32, bits(0x3f000000, 32), fraction, ieee_nearest, reduced, e)
+  else
+    reduced = fraction
+  end if
+  if (magnitude(reduced) == 0x3e800000) then
+    value = sign_of(reduced) | 0x3f800000
+  else
+    call fp_convert(binary32, binary64, reduced, ieee_nearest, f, e)
+    call fp_mul(binary64, f, et_tau, ieee_nearest, angle, e)
+    call fp_mul(binary64, angle, angle, ieee_nearest, square, e)
+    p = et_sin_coeff(10)
+    do i = 1, 10
+      call fp_fma(binary64, p, square, et_sin_coeff(10 - i), ieee_nearest, next, e)
+      p = next
+    end do
+    call fp_mul(binary64, p, angle, ieee_nearest, wide, e)
+    call fp_convert(binary64, binary32, wide, ieee_to_zero, value, e)
+  end if
+  r = value ^ sign_of(a)
+end function
+
+integer, parameter :: et_approx_flags = 0b110011
+integer, parameter :: et_exp          = 0
+integer, parameter :: et_log          = 1
+integer, parameter :: et_rcp          = 2
+integer, parameter :: et_rsq          = 3
+integer, parameter :: et_sin          = 4
+
+subroutine et_approximate(d, x, enabled, op)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x, enabled
+  integer, intent(in) :: op
+  bits(32) :: a, r
+  bits(64) :: wide, root, reciprocal
+  bits(1) :: da, invalid
+  bits(8) :: e
+  bits(5) :: raised
+  integer :: i
+  do i = 0, 7
+    if (enabled(i) == 1) then
+      call float_operand(binary32, x(i), flat(x), a, da)
+      invalid = is_signalling(binary32, a)
+      if (is_nan(binary32, a) == 1) then
+        r = canonical_nan(binary32, 32)
+      else if (op == et_exp) then
+        r = et_exp2(a)
+      else if (op == et_sin) then
+        if (is_infinite(binary32, a) == 1) then
+          invalid = 1
+          r = canonical_nan(binary32, 32)
+        else
+          r = et_sin2pi(a)
+        end if
+      else if (op == et_rcp) then
+        if (magnitude(a) ugt 0x7e800000) then
+          r = sign_of(a)
+        else
+          call fp_div(binary32, bits(0x3f800000, 32), a, ieee_to_zero, r, e)
+        end if
+      else if (is_zero(a) == 1) then
+        r = sign_of(a) | 0x7f800000
+        if (op == et_log) r = 0xff800000
+      else if (a[31] == 1) then
+        invalid = 1
+        r = canonical_nan(binary32, 32)
+      else if (op == et_log) then
+        if (is_infinite(binary32, a) == 1) then
+          r = a
+        else
+          r = et_log2(a)
+        end if
+      else
+        call fp_convert(binary32, binary64, a, ieee_nearest, wide, e)
+        call fp_sqrt(binary64, wide, ieee_nearest, root, e)
+        call fp_div(binary64, et_one, root, ieee_nearest, reciprocal, e)
+        call fp_convert(binary64, binary32, reciprocal, ieee_to_zero, r, e)
+      end if
+      raised = cat(invalid, bits(0, 4))
+      if (is_subnormal(binary32, r) == 1) then
+        r = sign_of(r)
+        raised = raised | 0b00011
+      end if
+      call deliver(d(i), r, raised, da, et_approx_flags)
+    end if
+  end do
+end subroutine
+
+instruction AIF.FEXP.PS
+  call et_approximate(dst(0), src(0), src(1), et_exp)
+end instruction
+
+instruction AIF.FLOG.PS
+  call et_approximate(dst(0), src(0), src(1), et_log)
+end instruction
+
+instruction AIF.FRCP.PS
+  call et_approximate(dst(0), src(0), src(1), et_rcp)
+end instruction
+
+instruction AIF.FRSQ.PS
+  call et_approximate(dst(0), src(0), src(1), et_rsq)
+end instruction
+
+instruction AIF.FSIN.PS
+  call et_approximate(dst(0), src(0), src(1), et_sin)
+end instruction

@@ -1,5 +1,5 @@
 subroutine task_segment_real(selector, base, limit, attributes)
-  bits(16), intent(in)  :: selector
+  bits(16), intent(in) :: selector
   bits(64), intent(out) :: base
   bits(32), intent(out) :: limit, attributes
   base = zext(selector, 64) << 4
@@ -8,12 +8,12 @@ subroutine task_segment_real(selector, base, limit, attributes)
 end subroutine
 
 subroutine task_data_segment_values(selector, level, ext, address, d, null)
-  bits(16), intent(in)  :: selector
-  bits(2), intent(in)   :: level
-  bits(1), intent(in)   :: ext
+  bits(16), intent(in) :: selector
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: ext
   bits(64), intent(out) :: address, d
-  bits(1), intent(out)  :: null
-  bits(1)  :: found
+  bits(1), intent(out) :: null
+  bits(1) :: found
   bits(64) :: place, low
   place = 0
   low = 0
@@ -33,9 +33,9 @@ subroutine task_data_segment_values(selector, level, ext, address, d, null)
 end subroutine
 
 subroutine load_task_data_segment(number, address, d, null)
-  integer, intent(in)  :: number
+  integer, intent(in) :: number
   bits(64), intent(in) :: address, d
-  bits(1), intent(in)  :: null
+  bits(1), intent(in) :: null
   if (~null) then
     call descriptor_accessed(address, d)
     call write_segment(number, descriptor_base(d), descriptor_limit(d), descriptor_attributes(d) | 1, 1, 0)
@@ -44,18 +44,17 @@ end subroutine
 
 subroutine task_switch(selector, reason, ext, next, saved, gate, coded, error)
   bits(16), intent(in) :: selector
-  integer, intent(in)  :: reason
-  bits(1), intent(in)  :: ext, gate, coded
+  integer, intent(in) :: reason
+  bits(1), intent(in) :: ext, gate, coded
   bits(64), intent(in) :: next
   bits(32), intent(in) :: saved, error
-  bits(1)  :: found, wide, was_wide, watched, virtual, null_stack, paged, pushed, verified
-  bits(1)  :: null_es, null_ds, null_fs, null_gs
-  bits(2)  :: level
+  bits(1) :: found, wide, was_wide, watched, virtual, null_stack, paged, pushed, verified
+  bits(1) :: null_es, null_ds, null_fs, null_gs
+  bits(2) :: level
   bits(16) :: local, code, stack, extra, data, more, last
   bits(32) :: image, counter, page, g0, g1, g2, g3, g4, g5, g6, g7, needed, limit, attributes
   bits(64) :: address, tss, old, new, table, place, low, shadow, fresh, saved_cs, saved_lip, saved_ssp
   bits(64) :: code_at, code_d, stack_at, stack_d, es_at, es_d, ds_at, ds_d, fs_at, fs_d, gs_at, gs_d, wide_base
-
   if (selector[2] | selector_null(selector)) then
     if (reason == 2) fault (invalid_tss, code = error_code(selector, ext))
     fault (general_protection, code = error_code(selector, ext))
@@ -81,7 +80,6 @@ subroutine task_switch(selector, reason, ext, next, saved, gate, coded, error)
   old = TR.BASE
   new = descriptor_base(tss)
   table = gdtr[79:16]
-
   page = 0
   watched = 0
   extra = 0
@@ -168,7 +166,6 @@ subroutine task_switch(selector, reason, ext, next, saved, gate, coded, error)
   end if
   if (reason == 1) linear(new, 2) = tr
   commit
-
   paged = cr0.PG
   tr = selector
   TR.BASE = new
@@ -250,7 +247,6 @@ subroutine task_switch(selector, reason, ext, next, saved, gate, coded, error)
     call load_pdptes(cr3)
     commit
   end if
-
   if (~selector_null(local)) then
     call descriptor_fetch(local, found, place, low)
     if (local[2] | ~found | (low[44:40] != 2) | (low[47] == 0)) fault (invalid_tss, code = error_code(local, ext))
@@ -302,7 +298,6 @@ subroutine task_switch(selector, reason, ext, next, saved, gate, coded, error)
     call load_code_segment(code, code_at, code_d, level)
   end if
   commit
-
   if (virtual & (shadow_stack_at(3) | tracking_at(3))) fault (invalid_tss, code = error_code(selector, ext))
   if (reason == 2) then
     if (verified & ((saved_cs != zext(code, 64)) | (saved_lip != zext(CS.BASE[31:0] + counter, 64)))) then
@@ -340,7 +335,7 @@ end subroutine
 
 subroutine task_error_code(code, ext)
   bits(32), intent(in) :: code
-  bits(1), intent(in)  :: ext
+  bits(1), intent(in) :: ext
   bits(64) :: mask, top
   bits(32) :: size
   mask = 0xFFFF
@@ -366,9 +361,10 @@ end subroutine
 subroutine task_transfer(selector, d, gate, nested)
   bits(16), intent(in) :: selector
   bits(64), intent(in) :: d
-  bits(1), intent(in)  :: gate
-  integer, intent(in)  :: nested
-  if ((d[46:45] ult CPL) | (d[46:45] ult selector[1:0])) fault (general_protection, code = selector_error_code(selector))
+  bits(1), intent(in) :: gate
+  integer, intent(in) :: nested
+  if ((d[46:45] ult CPL) | (d[46:45] ult selector[1:0])) fault (general_protection,
+    code = selector_error_code(selector))
   if (gate) then
     if (d[47] == 0) fault (segment_not_present, code = selector_error_code(selector))
     call task_switch(gate_selector(d), nested, 0, ip, flags[31:0], 0, 0, 0)
@@ -380,8 +376,8 @@ end subroutine
 
 subroutine task_switch_exits(selector, reason, gate, coded, code, resume)
   bits(16), intent(in) :: selector
-  integer, intent(in)  :: reason
-  bits(1), intent(in)  :: gate, coded, resume
+  integer, intent(in) :: reason
+  bits(1), intent(in) :: gate, coded, resume
   bits(32), intent(in) :: code
   bits(64) :: source, info
   if (VMX.NONROOT) then

@@ -45,7 +45,8 @@ end subroutine
 
 function eflags_image() result(image)
   bits(32) :: image
-  image = zext(cat(ID, bits(0, 2), AC, VM, RF, bits(0, 1), NT, IOPL, OF, DF, IF, TF, SF, ZF, bits(0, 1), AF, bits(0, 1), PF, bits(1, 1), CF), 32)
+  image = zext(cat(ID, bits(0, 2), AC, VM, RF, bits(0, 1), NT, IOPL, OF, DF, IF, TF, SF, ZF, bits(0, 1), AF, bits(0, 1),
+    PF, bits(1, 1), CF), 32)
 end function
 
 subroutine eflags_load(image)
@@ -244,7 +245,8 @@ function padlock_tail(base, segment, remaining, total, second) result(block)
     if (at < remaining) block[8 * i + 7:8 * i] = mem(segment, base + bits(at, width(base)), 1)
     if (at == remaining) block[8 * i + 7:8 * i] = 0x80
   end do
-  if ((second == 1) | (remaining < 56)) block[511:448] = cat(length[7:0], length[15:8], length[23:16], length[31:24], length[39:32], length[47:40], length[55:48], length[63:56])
+  if ((second == 1) | (remaining < 56)) block[511:448] = cat(length[7:0], length[15:8], length[23:16], length[31:24],
+    length[39:32], length[47:40], length[55:48], length[63:56])
 end function
 
 bits(64), parameter :: sha512_k(80) = [
@@ -322,7 +324,7 @@ function padlock_words(block) result(x)
   bits(32) :: x(4)
   integer :: i
   do i = 0, 3
-    x(i) = padlock_byte_swapped(block[32 * i + 31 : 32 * i])
+    x(i) = padlock_byte_swapped(block[32 * i + 31:32 * i])
   end do
 end function
 
@@ -331,7 +333,7 @@ function padlock_block(x) result(block)
   bits(128) :: block
   integer :: i
   do i = 0, 3
-    block[32 * i + 31 : 32 * i] = padlock_byte_swapped(x(i))
+    block[32 * i + 31:32 * i] = padlock_byte_swapped(x(i))
   end do
 end function
 
@@ -372,7 +374,7 @@ function padlock_loaded_keys(first, rest) result(keys)
   integer :: i
   keys(0) = first
   do i = 1, 15
-    keys(i) = rest[128 * i - 1 : 128 * i - 128]
+    keys(i) = rest[128 * i - 1:128 * i - 128]
   end do
 end function
 
@@ -385,7 +387,7 @@ function padlock_expanded_keys(key, inverse, n) result(keys)
   bits(8) :: rcon
   integer :: i
   do i = 0, 3
-    w(i) = key[32 * i + 31 : 32 * i]
+    w(i) = key[32 * i + 31:32 * i]
   end do
   rcon = 0x01
   do i = 4, 67
@@ -570,8 +572,10 @@ function sm2_double(q) result(r)
   alpha = sm2_mul(3, sm2_mul(sm2_sub_mod(q(0), delta, p), sm2_add_mod(q(0), delta, p), p), p)
   x3 = sm2_sub_mod(sm2_mul(alpha, alpha, p), sm2_mul(8, beta, p), p)
   r(0) = x3
-  r(1) = sm2_sub_mod(sm2_mul(alpha, sm2_sub_mod(sm2_mul(4, beta, p), x3, p), p), sm2_mul(8, sm2_mul(gamma, gamma, p), p), p)
-  r(2) = sm2_sub_mod(sm2_sub_mod(sm2_mul(sm2_add_mod(q(1), q(2), p), sm2_add_mod(q(1), q(2), p), p), gamma, p), delta, p)
+  r(1) = sm2_sub_mod(sm2_mul(alpha, sm2_sub_mod(sm2_mul(4, beta, p), x3, p), p),
+    sm2_mul(8, sm2_mul(gamma, gamma, p), p), p)
+  r(2) = sm2_sub_mod(sm2_sub_mod(sm2_mul(sm2_add_mod(q(1), q(2), p), sm2_add_mod(q(1), q(2), p), p), gamma, p), delta,
+    p)
 end function
 
 function sm2_sum(q, s) result(r)
@@ -640,7 +644,7 @@ function sm2_octets(v) result(o)
   bits(256) :: o
   integer :: i
   do i = 0, 31
-    o[8 * i + 7 : 8 * i] = v[255 - 8 * i : 248 - 8 * i]
+    o[8 * i + 7:8 * i] = v[255 - 8 * i:248 - 8 * i]
   end do
 end function
 
@@ -676,12 +680,12 @@ function sm2_hash(prefix, plen, segment, address, mlen, suffix, slen) result(d)
       else
         byte = 0
       end if
-      block[8 * j + 7 : 8 * j] = byte
+      block[8 * j + 7:8 * j] = byte
     end do
     h = padlock_sm3_block(h, block)
   end do
   do i = 0, 7
-    d[32 * i + 31 : 32 * i] = padlock_byte_swapped(h(i))
+    d[32 * i + 31:32 * i] = padlock_byte_swapped(h(i))
   end do
 end function
 
@@ -693,7 +697,8 @@ function sm2_identity(segment, address, x, y) result(z)
   bits(16) :: entl
   bits(1536) :: tail
   entl = mem(segment, address, 2)
-  tail = cat(sm2_octets(y), sm2_octets(x), sm2_octets(sm2_curve(5)), sm2_octets(sm2_curve(4)), sm2_octets(sm2_curve(2)), sm2_octets(sm2_curve(1)))
+  tail = cat(sm2_octets(y), sm2_octets(x), sm2_octets(sm2_curve(5)), sm2_octets(sm2_curve(4)), sm2_octets(sm2_curve(2)),
+    sm2_octets(sm2_curve(1)))
   z = sm2_hash(0, 0, segment, address, zext(cat(entl[7:0], entl[15:8]) >> 3, 64) + 2, tail, 192)
 end function
 
@@ -838,7 +843,7 @@ subroutine sm2_stream(z, zlen, segment, target, source, from, count, zero)
     do j = 0, 31
       index = 32 * chunk + j
       if (bits(8 * index, 64) ult count) then
-        m = t[8 * j + 7 : 8 * j]
+        m = t[8 * j + 7:8 * j]
         if (bits(8 * index + 8, 64) ugt count) m = m & ~(bits(0xff, 8) >> trunc(count & 7, 8))
         none = none & (m == 0)
         b = m

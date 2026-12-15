@@ -122,7 +122,7 @@ instruction REP_XRNG2
       if (reg0 ult 8) count = trunc(reg0, 4)
       mem0 = bytes[7:0]
       do i = 1, 7
-        if (bits(i, 4) ult count) mem(mem0%segment, reg3 + i, 1) = bytes[8 * i + 7 : 8 * i]
+        if (bits(i, 4) ult count) mem(mem0%segment, reg3 + i, 1) = bytes[8 * i + 7:8 * i]
       end do
       reg3 = reg3 + zext(count, width(reg3))
       left = reg0 - zext(count, width(reg0))
@@ -250,7 +250,8 @@ instruction SM2
   if (ver) then
     call sm2_integer_at(mem0%segment, reg5 + 2, r, rsize, ok_r)
     call sm2_integer_at(mem0%segment, reg5 + bits(2 + rsize, width(reg5)), s, ssize, ok_s)
-    good = ok_r & ok_s & (mem(mem0%segment, reg5, 1) == 0x30) & (mem(mem0%segment, reg5 + 1, 1) == bits(rsize + ssize, 8))
+    good = ok_r & ok_s & (mem(mem0%segment, reg5, 1) == 0x30) & (mem(mem0%segment, reg5 + 1, 1) == bits(rsize + ssize,
+      8))
     t = sm2_add_mod(r, s, n)
     valid = valid & good & (r != 0) & (r ult n) & (s != 0) & (s ult n) & (t != 0)
   end if
@@ -353,7 +354,8 @@ instruction SM2
         zy = qy
       end if
       if (j == 1) then
-        z_at = address + 2 + trunc(zext(cat(mem(mem0%segment, address, 1), mem(mem0%segment, address + 1, 1)), 64) >> 3, width(reg0))
+        z_at = address + 2 + trunc(zext(cat(mem(mem0%segment, address, 1), mem(mem0%segment, address + 1, 1)), 64) >> 3,
+          width(reg0))
         zx = merge(qx, ox, kx2)
         zy = merge(qy, oy, kx2)
       end if
@@ -410,7 +412,8 @@ instruction SM2
   if (valid & kx & hashed) then
     do j = 0, 2 * uint(zext(hashed, 2)) - 1
       tag = merge(bits(0x02, 8), bits(0x03, 8), ~(kx3 ^ (j == 0)))
-      mem(mem0%segment, reg5 + bits(kbytes + 65 * uint(zext(kx2, 2)) + 32 * j, width(reg5)), 32) = sm2_confirm(tag, vy, h1, mem0%segment, reg5)
+      mem(mem0%segment, reg5 + bits(kbytes + 65 * uint(zext(kx2, 2)) + 32 * j, width(reg5)), 32) = sm2_confirm(tag, vy,
+        h1, mem0%segment, reg5)
     end do
   end if
   failed = ~valid

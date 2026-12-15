@@ -66,14 +66,14 @@ instruction ADCX
   bits(width(dst(0)) + 1) :: sum
   sum = zext(src(0), width(dst(0)) + 1) + zext(src(1), width(dst(0)) + 1) + zext(CF, width(dst(0)) + 1)
   CF = sum[width(dst(0))]
-  dst(0) = sum[width(dst(0)) - 1 : 0]
+  dst(0) = sum[width(dst(0)) - 1:0]
 end instruction
 
 instruction ADOX
   bits(width(dst(0)) + 1) :: sum
   sum = zext(src(0), width(dst(0)) + 1) + zext(src(1), width(dst(0)) + 1) + zext(OF, width(dst(0)) + 1)
   OF = sum[width(dst(0))]
-  dst(0) = sum[width(dst(0)) - 1 : 0]
+  dst(0) = sum[width(dst(0)) - 1:0]
 end instruction
 
 subroutine flags_multiply(product, lost)
@@ -102,12 +102,12 @@ instruction MUL
   use decode, only: nf
   bits(2 * width(src(0))) :: product
   product = zext(src(0), 2 * width(src(0))) * zext(src(1), 2 * width(src(0)))
-  if (nf == 0) call flags_multiply(product, product[2 * width(src(0)) - 1 : width(src(0))] != 0)
+  if (nf == 0) call flags_multiply(product, product[2 * width(src(0)) - 1:width(src(0))] != 0)
   if (width(src(0)) == 8) then
     dst(0) = product
   else
-    dst(0) = product[width(src(0)) - 1 : 0]
-    dst(1) = product[2 * width(src(0)) - 1 : width(src(0))]
+    dst(0) = product[width(src(0)) - 1:0]
+    dst(1) = product[2 * width(src(0)) - 1:width(src(0))]
   end if
 end instruction
 
@@ -115,12 +115,12 @@ instruction IMUL forms IMUL_GPR8*, IMUL_MEM*, IMUL_GPRv, IMUL_GPRv_APX*
   use decode, only: nf
   bits(2 * width(src(0))) :: product
   product = sext(src(0), 2 * width(src(0))) * sext(src(1), 2 * width(src(0)))
-  if (nf == 0) call flags_signed_multiply(product, sext(product[width(src(0)) - 1 : 0], 2 * width(src(0))) != product)
+  if (nf == 0) call flags_signed_multiply(product, sext(product[width(src(0)) - 1:0], 2 * width(src(0))) != product)
   if (width(src(0)) == 8) then
     dst(0) = product
   else
-    dst(0) = product[width(src(0)) - 1 : 0]
-    dst(1) = product[2 * width(src(0)) - 1 : width(src(0))]
+    dst(0) = product[width(src(0)) - 1:0]
+    dst(1) = product[2 * width(src(0)) - 1:width(src(0))]
   end if
 end instruction
 
@@ -128,15 +128,15 @@ instruction IMUL forms IMUL_GPRv_GPRv*, IMUL_GPRv_MEMv*
   use decode, only: nf
   bits(2 * width(dst(0))) :: product
   product = sext(src(0), 2 * width(dst(0))) * sext(src(1), 2 * width(dst(0)))
-  if (nf == 0) call flags_signed_multiply(product, sext(product[width(dst(0)) - 1 : 0], 2 * width(dst(0))) != product)
-  dst(0) = product[width(dst(0)) - 1 : 0]
+  if (nf == 0) call flags_signed_multiply(product, sext(product[width(dst(0)) - 1:0], 2 * width(dst(0))) != product)
+  dst(0) = product[width(dst(0)) - 1:0]
 end instruction
 
 instruction MULX
   bits(2 * width(src(0))) :: product
   product = zext(src(0), 2 * width(src(0))) * zext(src(1), 2 * width(src(0)))
-  dst(1) = product[width(src(0)) - 1 : 0]
-  dst(0) = product[2 * width(src(0)) - 1 : width(src(0))]
+  dst(1) = product[width(src(0)) - 1:0]
+  dst(0) = product[2 * width(src(0)) - 1:width(src(0))]
 end instruction
 
 subroutine flags_divide(quotient, remainder)
@@ -181,15 +181,15 @@ instruction DIV
   else
     quotient = udiv(dividend, divisor)
     remainder = urem(dividend, divisor)
-    if (quotient[2 * width(src(0)) - 1 : width(src(0))] != 0) then
+    if (quotient[2 * width(src(0)) - 1:width(src(0))] != 0) then
       call raise_divide_error()
     else
-      if (nf == 0) call flags_divide(quotient[width(src(0)) - 1 : 0], remainder[width(src(0)) - 1 : 0])
+      if (nf == 0) call flags_divide(quotient[width(src(0)) - 1:0], remainder[width(src(0)) - 1:0])
       if (width(src(0)) == 8) then
         dst(0) = cat(remainder[7:0], quotient[7:0])
       else
-        dst(0) = quotient[width(src(0)) - 1 : 0]
-        dst(1) = remainder[width(src(0)) - 1 : 0]
+        dst(0) = quotient[width(src(0)) - 1:0]
+        dst(1) = remainder[width(src(0)) - 1:0]
       end if
     end if
   end if
@@ -211,17 +211,17 @@ instruction IDIV
   else
     quotient = sdiv(dividend, divisor)
     remainder = srem(dividend, divisor)
-    stored = quotient[width(src(0)) - 1 : 0]
+    stored = quotient[width(src(0)) - 1:0]
     if (sext(stored, 2 * width(src(0))) != quotient | (stored == lowest & signed_divide_refuses_lowest())) then
       call raise_divide_error()
     else
       if (rep in {2, 3} & repeat_negates_quotient()) stored = -stored
-      if (nf == 0) call flags_signed_divide(stored, remainder[width(src(0)) - 1 : 0])
+      if (nf == 0) call flags_signed_divide(stored, remainder[width(src(0)) - 1:0])
       if (width(src(0)) == 8) then
         dst(0) = cat(remainder[7:0], stored)
       else
         dst(0) = stored
-        dst(1) = remainder[width(src(0)) - 1 : 0]
+        dst(1) = remainder[width(src(0)) - 1:0]
       end if
     end if
   end if

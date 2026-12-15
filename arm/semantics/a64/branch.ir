@@ -1,0 +1,320 @@
+instruction B_COND, BC_COND
+  dst(0) = branch(condition(src(0)), src(2), src(1))
+end instruction
+
+instruction B_UNCOND
+  dst(0) = reached(src(1), src(0))
+end instruction
+
+instruction CBZ
+  dst(0) = branch(src(0) == 0, src(2), src(1))
+end instruction
+
+instruction CBNZ
+  dst(0) = branch(src(0) != 0, src(2), src(1))
+end instruction
+
+instruction TBZ
+  dst(0) = branch(~src(0)[uint(src(1))], src(3), src(2))
+end instruction
+
+instruction TBNZ
+  dst(0) = branch(src(0)[uint(src(1))], src(3), src(2))
+end instruction
+
+instruction CBBCC_REGS forms CBBGT_*
+  dst(0) = branch(src(0)[7:0] sgt src(1)[7:0], src(3), src(2))
+end instruction
+
+instruction CBBCC_REGS forms CBBGE_*
+  dst(0) = branch(src(0)[7:0] sge src(1)[7:0], src(3), src(2))
+end instruction
+
+instruction CBBCC_REGS forms CBBHI_*
+  dst(0) = branch(src(0)[7:0] ugt src(1)[7:0], src(3), src(2))
+end instruction
+
+instruction CBBCC_REGS forms CBBHS_*
+  dst(0) = branch(src(0)[7:0] uge src(1)[7:0], src(3), src(2))
+end instruction
+
+instruction CBBCC_REGS forms CBBEQ_*
+  dst(0) = branch(src(0)[7:0] == src(1)[7:0], src(3), src(2))
+end instruction
+
+instruction CBBCC_REGS forms CBBNE_*
+  dst(0) = branch(src(0)[7:0] != src(1)[7:0], src(3), src(2))
+end instruction
+
+instruction CBHCC_REGS forms CBHGT_*
+  dst(0) = branch(src(0)[15:0] sgt src(1)[15:0], src(3), src(2))
+end instruction
+
+instruction CBHCC_REGS forms CBHGE_*
+  dst(0) = branch(src(0)[15:0] sge src(1)[15:0], src(3), src(2))
+end instruction
+
+instruction CBHCC_REGS forms CBHHI_*
+  dst(0) = branch(src(0)[15:0] ugt src(1)[15:0], src(3), src(2))
+end instruction
+
+instruction CBHCC_REGS forms CBHHS_*
+  dst(0) = branch(src(0)[15:0] uge src(1)[15:0], src(3), src(2))
+end instruction
+
+instruction CBHCC_REGS forms CBHEQ_*
+  dst(0) = branch(src(0)[15:0] == src(1)[15:0], src(3), src(2))
+end instruction
+
+instruction CBHCC_REGS forms CBHNE_*
+  dst(0) = branch(src(0)[15:0] != src(1)[15:0], src(3), src(2))
+end instruction
+
+instruction CBCC_REGS, CBCC_IMM forms CBGT_*
+  dst(0) = branch(src(0) sgt zext(src(1), width(src(0))), src(3), src(2))
+end instruction
+
+instruction CBCC_REGS forms CBGE_*
+  dst(0) = branch(src(0) sge src(1), src(3), src(2))
+end instruction
+
+instruction CBCC_IMM forms CBLT_*
+  dst(0) = branch(src(0) slt zext(src(1), width(src(0))), src(3), src(2))
+end instruction
+
+instruction CBCC_REGS, CBCC_IMM forms CBHI_*
+  dst(0) = branch(src(0) ugt zext(src(1), width(src(0))), src(3), src(2))
+end instruction
+
+instruction CBCC_REGS forms CBHS_*
+  dst(0) = branch(src(0) uge src(1), src(3), src(2))
+end instruction
+
+instruction CBCC_IMM forms CBLO_*
+  dst(0) = branch(src(0) ult zext(src(1), width(src(0))), src(3), src(2))
+end instruction
+
+instruction CBCC_REGS, CBCC_IMM forms CBEQ_*
+  dst(0) = branch(src(0) == zext(src(1), width(src(0))), src(3), src(2))
+end instruction
+
+instruction CBCC_REGS, CBCC_IMM forms CBNE_*
+  dst(0) = branch(src(0) != zext(src(1), width(src(0))), src(3), src(2))
+end instruction
+
+function ctl64_gcs_pointer() result(ptr)
+  bits(64) :: ptr
+  select case (PSTATE.EL)
+  case (0)
+    ptr = GCSPR_EL0
+  case (1)
+    ptr = GCSPR_EL1
+  case (2)
+    ptr = GCSPR_EL2
+  case (3)
+    ptr = GCSPR_EL3
+  end select
+end function
+
+subroutine ctl64_set_gcs_pointer(ptr)
+  bits(64), intent(in) :: ptr
+  select case (PSTATE.EL)
+  case (0)
+    GCSPR_EL0 = ptr
+  case (1)
+    GCSPR_EL1 = ptr
+  case (2)
+    GCSPR_EL2 = ptr
+  case (3)
+    GCSPR_EL3 = ptr
+  end select
+end subroutine
+
+subroutine ctl64_push(value)
+  bits(64), intent(in) :: value
+  bits(64) :: ptr
+  ptr = ctl64_gcs_pointer() - 8
+  mem(ptr, 8) = value
+  call ctl64_set_gcs_pointer(ptr)
+end subroutine
+
+function ctl64_return(target, rn, kind) result(address)
+  bits(64), intent(in) :: target
+  integer, intent(in) :: rn, kind
+  bits(64) :: address, ptr
+  bits(1) :: check
+  address = target
+  if (gcs_enabled()) then
+    select case (PSTATE.EL)
+    case (0)
+      check = GCSCRE0_EL1.RVCHKEN
+    case (1)
+      check = GCSCR_EL1.RVCHKEN
+    case (2)
+      check = GCSCR_EL2.RVCHKEN
+    case (3)
+      check = GCSCR_EL3.RVCHKEN
+    end select
+    ptr = ctl64_gcs_pointer()
+    address = mem(ptr, 8)
+    if (check & (address != target)) fault (gcs_fail, code = bits(rn * 32 + kind, 32))
+    call ctl64_set_gcs_pointer(ptr + 8)
+  end if
+  if (feature(bti)) PSTATE.BTYPE = 0
+  address = branch_address(address, PSTATE.EL)
+end function
+
+function ctl64_indirect(target, rn) result(address)
+  bits(64), intent(in) :: target
+  integer, intent(in) :: rn
+  bits(64) :: address
+  if (feature(bti)) then
+    PSTATE.BTYPE = 1
+    if (InGuardedPage & ~(rn in {16, 17})) PSTATE.BTYPE = 3
+  end if
+  address = branch_address(target, PSTATE.EL)
+end function
+
+subroutine ctl64_call(target, next, address, link)
+  bits(64), intent(in) :: target, next
+  bits(64), intent(out) :: address, link
+  bits(64) :: landing
+  landing = branch_address(target, PSTATE.EL)
+  if (gcs_enabled()) call ctl64_push(next)
+  if (feature(bti)) PSTATE.BTYPE = 2
+  link = next
+  address = landing
+end subroutine
+
+instruction BL
+  if (gcs_enabled()) call ctl64_push(src(1))
+  x30 = src(1)
+  dst(0) = reached(src(1), src(0))
+end instruction
+
+instruction BR
+  dst(0) = ctl64_indirect(src(0), operand.Rn%number)
+end instruction
+
+instruction BRA forms BRAAZ_*
+  dst(0) = ctl64_indirect(arm_auth(src(0), 0, 0, 0, 0, 0, 1), operand.Rn%number)
+end instruction
+
+instruction BRA forms BRABZ_*
+  dst(0) = ctl64_indirect(arm_auth(src(0), 0, 0, 0, 0, 1, 1), operand.Rn%number)
+end instruction
+
+instruction BRA forms BRAA_*
+  dst(0) = ctl64_indirect(arm_auth(src(0), src(1), 0, 0, 0, 0, 1), operand.Rn%number)
+end instruction
+
+instruction BRA forms BRAB_*
+  dst(0) = ctl64_indirect(arm_auth(src(0), src(1), 0, 0, 0, 1, 1), operand.Rn%number)
+end instruction
+
+instruction BLR
+  call ctl64_call(src(0), src(1), dst(0), dst(1))
+end instruction
+
+instruction BLRA forms BLRAAZ_*
+  call ctl64_call(arm_auth(src(0), 0, 0, 0, 0, 0, 1), src(1), dst(0), dst(1))
+end instruction
+
+instruction BLRA forms BLRABZ_*
+  call ctl64_call(arm_auth(src(0), 0, 0, 0, 0, 1, 1), src(1), dst(0), dst(1))
+end instruction
+
+instruction BLRA forms BLRAA_*
+  call ctl64_call(arm_auth(src(0), src(1), 0, 0, 0, 0, 1), src(2), dst(0), dst(1))
+end instruction
+
+instruction BLRA forms BLRAB_*
+  call ctl64_call(arm_auth(src(0), src(1), 0, 0, 0, 1, 1), src(2), dst(0), dst(1))
+end instruction
+
+instruction RET
+  dst(0) = ctl64_return(src(0), operand.Rn%number, 0)
+end instruction
+
+function ctl64_authenticated_return(extra, use_extra, key_b) result(address)
+  bits(64), intent(in) :: extra
+  bits(1), intent(in) :: use_extra, key_b
+  bits(64) :: address
+  address = ctl64_return(arm_auth(x30, sp, extra, use_extra, 0, key_b, 1), 30, 2 + uint(key_b))
+end function
+
+instruction RETA forms RETAA_*
+  dst(0) = ctl64_authenticated_return(x16, feature(pauth_lr) & PSTATE.PACM, 0)
+end instruction
+
+instruction RETA forms RETAB_*
+  dst(0) = ctl64_authenticated_return(x16, feature(pauth_lr) & PSTATE.PACM, 1)
+end instruction
+
+instruction RETASPPC_IMM forms RETAASPPC_*
+  dst(0) = ctl64_authenticated_return(reached(src(1), src(0)), 1, 0)
+end instruction
+
+instruction RETASPPC_IMM forms RETABSPPC_*
+  dst(0) = ctl64_authenticated_return(reached(src(1), src(0)), 1, 1)
+end instruction
+
+instruction RETASPPCR_REG forms RETAASPPCR_*
+  dst(0) = ctl64_authenticated_return(src(0), 1, 0)
+end instruction
+
+instruction RETASPPCR_REG forms RETABSPPCR_*
+  dst(0) = ctl64_authenticated_return(src(0), 1, 1)
+end instruction
+
+function ctl64_fgt() result(enabled)
+  bits(1) :: enabled
+  enabled = feature(fgt) & el2_enabled() & (~feature(el3) | SCR_EL3.FGTEn) & ~in_host() & (PSTATE.EL ult 2)
+end function
+
+subroutine ctl64_eret(authenticate, key_b)
+  bits(1), intent(in) :: authenticate, key_b
+  bits(64) :: target, status
+  bits(1) :: intercept, synchronize
+  bits(3) :: nvx
+  if (PSTATE.EL == 0) fault (unknown_reason)
+  status = saved_of(PSTATE.EL)
+  if ((PSTATE.EL == 1) & el2_enabled()) then
+    nvx = nested()
+    intercept = nvx[0]
+    if (nested_tge()) intercept = ~NVHCR_EL2.TGE & ~status[3]
+    if (intercept | (ctl64_fgt() & HFGITR_EL2.ERET)) then
+      call trap_to(2, 0x1A, zext(cat(authenticate, key_b), 25))
+      return
+    end if
+  end if
+  target = link_of(PSTATE.EL)
+  if (authenticate) target = arm_auth(target, sp, 0, 0, 0, key_b, 1)
+  select case (PSTATE.EL)
+  case (1)
+    synchronize = SCTLR_EL1.EOS
+  case (2)
+    synchronize = SCTLR_EL2.EOS
+  case (3)
+    synchronize = SCTLR_EL3.EOS
+  end select
+  if (~feature(exs) | synchronize) fence(context)
+  call exception_return(target, status)
+end subroutine
+
+instruction ERET
+  call ctl64_eret(0, 0)
+end instruction
+
+instruction ERETA forms ERETAA_*
+  call ctl64_eret(1, 0)
+end instruction
+
+instruction ERETA forms ERETAB_*
+  call ctl64_eret(1, 1)
+end instruction
+
+instruction DRPS
+  if (~Halted | (PSTATE.EL == 0)) fault (unknown_reason)
+  call debug_restore()
+end instruction

@@ -1,0 +1,344 @@
+function sve_int_select(pg, active, inactive) result(r)
+  bits(*), intent(in) :: pg, active, inactive
+  bits(width(active)) :: r(lanes(active))
+  bits(1) :: mask(lanes(active))
+  integer :: i
+  do i = 0, lanes(active) - 1
+    mask(i) = pg[i * (width(active) / 8)]
+  end do
+  r = merge(active, inactive, mask)
+end function
+
+function sve_int_sat(x, n, unsigned) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: unsigned
+  bits(n) :: r(lanes(x))
+  integer :: i
+  do i = 0, lanes(x) - 1
+    if (unsigned) then
+      r(i) = trunc(clamp_unsigned(x(i), n), n)
+    else
+      r(i) = trunc(clamp_signed(x(i), n), n)
+    end if
+  end do
+end function
+
+instruction ADD_Z_ZZ
+  dst(0) = src(0) + src(1)
+end instruction
+
+instruction SUB_Z_ZZ
+  dst(0) = src(0) - src(1)
+end instruction
+
+instruction SQADD_Z_ZZ
+  integer :: n
+  n = width(dst(0))
+  dst(0) = sve_int_sat(sext(src(0), n + 1) + sext(src(1), n + 1), n, 0)
+end instruction
+
+instruction SQSUB_Z_ZZ
+  integer :: n
+  n = width(dst(0))
+  dst(0) = sve_int_sat(sext(src(0), n + 1) - sext(src(1), n + 1), n, 0)
+end instruction
+
+instruction UQADD_Z_ZZ
+  integer :: n
+  n = width(dst(0))
+  dst(0) = sve_int_sat(zext(src(0), n + 2) + zext(src(1), n + 2), n, 1)
+end instruction
+
+instruction UQSUB_Z_ZZ
+  dst(0) = merge(src(0) - src(1), 0, src(0) uge src(1))
+end instruction
+
+instruction AND_Z_ZZ
+  dst(0) = src(0) & src(1)
+end instruction
+
+instruction ORR_Z_ZZ
+  dst(0) = src(0) | src(1)
+end instruction
+
+instruction EOR_Z_ZZ
+  dst(0) = src(0) ^ src(1)
+end instruction
+
+instruction BIC_Z_ZZ
+  dst(0) = src(0) & ~src(1)
+end instruction
+
+instruction DUPM_Z_I
+  integer :: i
+  bits(64) :: pattern
+  pattern = logical_immediate(src(0))
+  do i = 0, lanes(dst(0)) - 1
+    dst(0)(i) = pattern
+  end do
+end instruction
+
+instruction ADR_Z_AZ forms adr_z_az_d_s32_scaled
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    dst(0)(i) = src(0)(i) + (sext(src(1)(2 * i), 64) << uint(src(2)))
+  end do
+end instruction
+
+instruction ADR_Z_AZ forms adr_z_az_d_u32_scaled
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    dst(0)(i) = src(0)(i) + (zext(src(1)(2 * i), 64) << uint(src(2)))
+  end do
+end instruction
+
+instruction ADR_Z_AZ forms adr_z_az_sd_same_scaled
+  dst(0) = src(0) + (src(1) << uint(src(2)))
+end instruction
+
+function sve_int_counts(x, amounts) result(counts)
+  bits(*), intent(in) :: x, amounts
+  bits(width(x)) :: counts(lanes(x))
+  bits(width(amounts)) :: limit, amount
+  integer :: i
+  limit = bits(width(x), width(amounts))
+  do i = 0, lanes(x) - 1
+    amount = amounts(i * width(x) / width(amounts))
+    counts(i) = trunc(merge(limit, amount, amount ugt limit), width(x))
+  end do
+end function
+
+instruction ASR_Z_ZW
+  dst(0) = sar(src(0), sve_int_counts(src(0), src(1)))
+end instruction
+
+instruction LSL_Z_ZW
+  dst(0) = src(0) << sve_int_counts(src(0), src(1))
+end instruction
+
+instruction LSR_Z_ZW
+  dst(0) = src(0) >> sve_int_counts(src(0), src(1))
+end instruction
+
+instruction ASR_Z_ZI
+  dst(0) = sar(src(0), uint(src(1)))
+end instruction
+
+instruction LSL_Z_ZI
+  dst(0) = src(0) << uint(src(1))
+end instruction
+
+instruction LSR_Z_ZI
+  dst(0) = src(0) >> uint(src(1))
+end instruction
+
+function sve_int_fp_sign(x, negate) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: negate
+  bits(width(x)) :: r(lanes(x))
+  r = merge(ieee_negated(x), ieee_magnitude(x), negate)
+  if (arm_fp_control()[1]) r = merge(x, r, ieee_is_nan(arm_fmt(width(x)), x))
+end function
+
+instruction FTSSEL_Z_ZZ
+  bits(width(dst(0))) :: x(lanes(dst(0)))
+  integer :: n
+  n = width(dst(0))
+  x = merge(ieee_one(arm_fmt(n), n), src(0), (src(1) & 1) != 0)
+  dst(0) = merge(sve_int_fp_sign(x, 1), x, (src(1) & 2) != 0)
+end instruction
+
+bits(10), parameter :: sve_int_expa_h(32) = [
+  0x000, 0x016, 0x02d, 0x045, 0x05d, 0x075, 0x08e, 0x0a8, 0x0c2, 0x0dc, 0x0f8, 0x114, 0x130, 0x14d, 0x16b, 0x189,
+  0x1a8, 0x1c8, 0x1e8, 0x209, 0x22b, 0x24e, 0x271, 0x295, 0x2ba, 0x2e0, 0x306, 0x32e, 0x356, 0x37f, 0x3a9, 0x3d4]
+
+bits(23), parameter :: sve_int_expa_s(64) = [
+  0x000000, 0x0164d2, 0x02cd87, 0x043a29, 0x05aac3, 0x071f62, 0x08980f, 0x0a14d5,
+  0x0b95c2, 0x0d1adf, 0x0ea43a, 0x1031dc, 0x11c3d3, 0x135a2b, 0x14f4f0, 0x16942d,
+  0x1837f0, 0x19e046, 0x1b8d3a, 0x1d3eda, 0x1ef532, 0x20b051, 0x227043, 0x243516,
+  0x25fed7, 0x27cd94, 0x29a15b, 0x2b7a3a, 0x2d583f, 0x2f3b79, 0x3123f6, 0x3311c4,
+  0x3504f3, 0x36fd92, 0x38fbaf, 0x3aff5b, 0x3d08a4, 0x3f179a, 0x412c4d, 0x4346cd,
+  0x45672a, 0x478d75, 0x49b9be, 0x4bec15, 0x4e248c, 0x506334, 0x52a81e, 0x54f35b,
+  0x5744fd, 0x599d16, 0x5bfbb8, 0x5e60f5, 0x60ccdf, 0x633f89, 0x65b907, 0x68396a,
+  0x6ac0c7, 0x6d4f30, 0x6fe4ba, 0x728177, 0x75257d, 0x77d0df, 0x7a83b3, 0x7d3e0c]
+
+bits(52), parameter :: sve_int_expa_d(64) = [
+  0x0000000000000, 0x02c9a3e778061, 0x059b0d3158574, 0x0874518759bc8,
+  0x0b5586cf9890f, 0x0e3ec32d3d1a2, 0x11301d0125b51, 0x1429aaea92de0,
+  0x172b83c7d517b, 0x1a35beb6fcb75, 0x1d4873168b9aa, 0x2063b88628cd6,
+  0x2387a6e756238, 0x26b4565e27cdd, 0x29e9df51fdee1, 0x2d285a6e4030b,
+  0x306fe0a31b715, 0x33c08b26416ff, 0x371a7373aa9cb, 0x3a7db34e59ff7,
+  0x3dea64c123422, 0x4160a21f72e2a, 0x44e086061892d, 0x486a2b5c13cd0,
+  0x4bfdad5362a27, 0x4f9b2769d2ca7, 0x5342b569d4f82, 0x56f4736b527da,
+  0x5ab07dd485429, 0x5e76f15ad2148, 0x6247eb03a5585, 0x6623882552225,
+  0x6a09e667f3bcd, 0x6dfb23c651a2f, 0x71f75e8ec5f74, 0x75feb564267c9,
+  0x7a11473eb0187, 0x7e2f336cf4e62, 0x82589994cce13, 0x868d99b4492ed,
+  0x8ace5422aa0db, 0x8f1ae99157736, 0x93737b0cdc5e5, 0x97d829fde4e50,
+  0x9c49182a3f090, 0xa0c667b5de565, 0xa5503b23e255d, 0xa9e6b5579fdbf,
+  0xae89f995ad3ad, 0xb33a2b84f15fb, 0xb7f76f2fb5e47, 0xbcc1e904bc1d2,
+  0xc199bdd85529c, 0xc67f12e57d14b, 0xcb720dcef9069, 0xd072d4a07897c,
+  0xd5818dcfba487, 0xda9e603db3285, 0xdfc97337b9b5f, 0xe502ee78b3ff6,
+  0xea4afa2a490da, 0xefa1bee615a27, 0xf50765b6e4540, 0xfa7c1819e90d8]
+
+instruction FEXPA_Z_Z
+  integer :: i
+  bits(width(src(0))) :: x
+  do i = 0, lanes(src(0)) - 1
+    x = src(0)(i)
+    select case (width(x))
+    case (16)
+      dst(0)(i) = cat(bits(0, 1), x[9:5], sve_int_expa_h(uint(x[4:0])))
+    case (32)
+      dst(0)(i) = cat(bits(0, 1), x[13:6], sve_int_expa_s(uint(x[5:0])))
+    case (64)
+      dst(0)(i) = cat(bits(0, 1), x[16:6], sve_int_expa_d(uint(x[5:0])))
+    end select
+  end do
+end instruction
+
+instruction MOVPRFX_Z_Z
+  dst(0) = src(0)
+end instruction
+
+instruction SEL_Z_P_ZZ
+  dst(0) = sve_int_select(src(0), src(1), src(2))
+end instruction
+
+function sve_int_checked(base, offset) result(r)
+  bits(*), intent(in) :: base, offset
+  bits(64) :: r(lanes(base)), ptr, sum
+  bits(1) :: overflow(lanes(base)), check_add, check_mul
+  integer :: i
+  r = base + trunc(offset, 64)
+  check_add = feature(cpa2) & ~Halted & second_control(SCTLR2_EL3.CPTA, SCTLR2_EL2.CPTA, SCTLR2_EL2.CPTA0,
+    SCTLR2_EL1.CPTA, SCTLR2_EL1.CPTA0)
+  if (check_add) then
+    overflow = 0
+    if (width(offset) == 128) then
+      check_mul = second_control(SCTLR2_EL3.CPTM, SCTLR2_EL2.CPTM, SCTLR2_EL2.CPTM0, SCTLR2_EL1.CPTM, SCTLR2_EL1.CPTM0)
+      overflow = check_mul & (offset != sext(trunc(offset, 64), 128))
+    end if
+    do i = 0, lanes(base) - 1
+      ptr = base(i)
+      sum = r(i)
+      if ((sum[63:56] != ptr[63:56]) | (ptr[55] != ptr[54]) | overflow(i)) then
+        r(i) = cat(ptr[63:55], ~ptr[55], sum[53:0])
+      end if
+    end do
+  end if
+end function
+
+instruction ADDPT_Z_ZZ
+  dst(0) = sve_int_checked(src(0), src(1))
+end instruction
+
+instruction SUBPT_Z_ZZ
+  dst(0) = sve_int_checked(src(0), -src(1))
+end instruction
+
+instruction XAR_Z_ZZI
+  dst(0) = ror(src(0) ^ src(1), uint(src(2)))
+end instruction
+
+instruction EOR3_Z_ZZZ
+  dst(0) = src(0) ^ src(1) ^ src(2)
+end instruction
+
+instruction BCAX_Z_ZZZ
+  dst(0) = src(0) ^ (src(1) & ~src(2))
+end instruction
+
+instruction BSL_Z_ZZZ
+  dst(0) = (src(0) & src(2)) | (src(1) & ~src(2))
+end instruction
+
+instruction BSL1N_Z_ZZZ
+  dst(0) = (~src(0) & src(2)) | (src(1) & ~src(2))
+end instruction
+
+instruction BSL2N_Z_ZZZ
+  dst(0) = (src(0) & src(2)) | (~src(1) & ~src(2))
+end instruction
+
+instruction NBSL_Z_ZZZ
+  dst(0) = ~((src(0) & src(2)) | (src(1) & ~src(2)))
+end instruction
+
+instruction MUL_Z_ZZ
+  dst(0) = src(0) * src(1)
+end instruction
+
+instruction PMUL_Z_ZZ
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    dst(0)(i) = trunc(carryless_multiply(src(0)(i), src(1)(i)), 8)
+  end do
+end instruction
+
+function sve_int_mulh(a, b, signed) result(r)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: signed
+  bits(width(a)) :: r(lanes(a))
+  bits(2 * width(a)) :: product(lanes(a))
+  integer :: n
+  n = width(a)
+  if (signed) then
+    product = sext(a, 2 * n) * sext(b, 2 * n)
+  else
+    product = zext(a, 2 * n) * zext(b, 2 * n)
+  end if
+  r = trunc(product >> n, n)
+end function
+
+instruction SMULH_Z_ZZ
+  dst(0) = sve_int_mulh(src(0), src(1), 1)
+end instruction
+
+instruction UMULH_Z_ZZ
+  dst(0) = sve_int_mulh(src(0), src(1), 0)
+end instruction
+
+function sve_int_dmulh(a, b, rounding) result(r)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: rounding
+  bits(width(a)) :: r(lanes(a))
+  bits(2 * width(a)) :: product(lanes(a))
+  integer :: n
+  n = width(a)
+  product = sext(a, 2 * n) * sext(b, 2 * n)
+  if (rounding) product = product + (bits(1, 2 * n) << (n - 2))
+  r = sve_int_sat(sar(product, n - 1), n, 0)
+end function
+
+instruction SQDMULH_Z_ZZ
+  dst(0) = sve_int_dmulh(src(0), src(1), 0)
+end instruction
+
+instruction SQRDMULH_Z_ZZ
+  dst(0) = sve_int_dmulh(src(0), src(1), 1)
+end instruction
+
+instruction ADDQP_Z_ZZ
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: half, i, j, out
+  half = 64 / width(dst(0))
+  do i = 0, lanes(dst(0)) / 2 - 1
+    j = 2 * i
+    out = j - (i % half)
+    r(out) = src(0)(j) + src(0)(j + 1)
+    r(out + half) = src(1)(j) + src(1)(j + 1)
+  end do
+  dst(0) = r
+end instruction
+
+instruction ADDSUBP_Z_ZZ
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  integer :: i, pair
+  do pair = 0, lanes(dst(0)) / 2 - 1
+    i = 2 * pair
+    r(i) = src(0)(i) + src(0)(i + 1)
+    r(i + 1) = src(1)(i) - src(1)(i + 1)
+  end do
+  dst(0) = r
+end instruction

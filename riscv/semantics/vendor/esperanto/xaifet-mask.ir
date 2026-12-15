@@ -1,0 +1,52 @@
+instruction AIF.MASKAND
+  dst(0) = src(0) & src(1)
+end instruction
+
+instruction AIF.MASKOR
+  dst(0) = src(0) | src(1)
+end instruction
+
+instruction AIF.MASKXOR
+  dst(0) = src(0) ^ src(1)
+end instruction
+
+instruction AIF.MASKNOT
+  dst(0) = ~src(0)
+end instruction
+
+instruction AIF.MASKPOPC
+  dst(0) = zext(popcnt(flat(src(0))), width(dst(0)))
+end instruction
+
+instruction AIF.MASKPOPCZ
+  dst(0) = zext(popcnt(~flat(src(0))), width(dst(0)))
+end instruction
+
+instruction AIF.MOV.M.X
+  dst(0) = split(src(0) | src(1), 1)
+end instruction
+
+instruction AIF.MOVA.M.X
+  m0 = src(0)[7:0]
+  m1 = src(0)[15:8]
+  m2 = src(0)[23:16]
+  m3 = src(0)[31:24]
+  m4 = src(0)[39:32]
+  m5 = src(0)[47:40]
+  m6 = src(0)[55:48]
+  m7 = src(0)[63:56]
+end instruction
+
+instruction AIF.MOVA.X.M
+  dst(0) = cat(m7, m6, m5, m4, m3, m2, m1, m0)
+end instruction
+
+subroutine et_write(d, value, enabled)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: value, enabled
+  integer :: i
+  if (width(d) == 32 & flat(enabled) != 0) call dirty()
+  do i = 0, 7
+    if (enabled(i) == 1) d(i) = element_at(value, i)
+  end do
+end subroutine

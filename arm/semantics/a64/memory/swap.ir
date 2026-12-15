@@ -1,0 +1,148 @@
+function atom64_protection(n) result(enabled)
+  integer, intent(in) :: n
+  bits(1) :: enabled, wide, control, pnch
+  control = feature(tcr2) & ~(feature(el3) & ~SCR_EL3.TCR2En)
+  select case (regime_of(PSTATE.EL))
+  case (1)
+    control = control & (~el2_enabled() | (hcrx_enabled() & HCRX_EL2.TCR2En))
+    wide = control & TCR2_EL1.D128
+    pnch = control & TCR2_EL1.PnCH
+  case (2)
+    control = control & el2_enabled()
+    wide = control & in_host() & TCR2_EL2.D128
+    pnch = control & TCR2_EL2.PnCH
+  case (3)
+    wide = TCR_EL3.D128
+    pnch = TCR_EL3.PnCH
+  end select
+  wide = feature(d128) & wide
+  if (wide != (n == 128)) fault (unknown_reason)
+  enabled = wide | pnch
+end function
+
+function atom64_mask(raw, n) result(mask)
+  bits(128), intent(in) :: raw
+  integer, intent(in) :: n
+  bits(n) :: mask
+  mask = trunc(raw, n)
+  if (n == 64) then
+    mask[49:18] = sext(raw[17], 32)
+    mask[0] = 0
+  else
+    mask[55:17] = sext(raw[16], 39)
+    mask[126:125] = 0
+    mask[120:119] = 0
+    mask[107:101] = 0
+    mask[90:56] = 0
+    mask[1:0] = 0
+  end if
+end function
+
+function atom64_rcw(old, updated, protection, soft) result(allowed)
+  bits(*), intent(in) :: old, updated
+  bits(1), intent(in) :: protection, soft
+  bits(width(old)) :: changed, mask
+  bits(1) :: failed, soft_failed, allowed
+  integer :: pbit
+  pbit = merge(114, 52, width(old) == 128)
+  changed = old ^ updated
+  failed = protection & (changed[pbit] | (old[pbit] & changed[0]))
+  if (protection & old[pbit] & old[0]) then
+    mask = atom64_mask(RCWMASK_EL1, width(old))
+    failed = failed | ((changed & ~mask) != 0)
+  end if
+  soft_failed = soft & changed[0] & (old[0] | ~protection | ~old[pbit])
+  if (soft & old[0]) then
+    mask = atom64_mask(RCWSMASK_EL1, width(old))
+    if (protection) mask[pbit] = 0
+    soft_failed = soft_failed | ((changed & ~mask) != 0)
+  end if
+  call flags_set(cat(bits(0, 1), failed, ~soft_failed, bits(0, 1)))
+  allowed = ~(failed | soft_failed)
+end function
+
+function atom64_compare(expected, replacement, rcw, unprivileged) result(old)
+  bits(*), intent(in) :: expected, replacement
+  bits(1), intent(in) :: rcw, unprivileged
+  bits(width(expected)) :: old
+  bits(64) :: address
+  bits(32) :: code
+  bits(1) :: acquire, release, allowed, protection
+  integer :: nbytes
+  code = atom64_encoding()
+  nbytes = width(expected) >> 3
+  acquire = merge(code[23], code[22], rcw) & (operand.Rs%number != 31)
+  release = merge(code[22], code[15], rcw)
+  if (rcw) protection = atom64_protection(width(expected))
+  address = atom64_address(nbytes, 1, unprivileged, rcw)
+  old = atom64_read(address, nbytes, acquire)
+  call atom64_invalidate(address, nbytes)
+  allowed = old == expected
+  if (rcw) then
+    if (allowed) then
+      allowed = atom64_rcw(old, replacement, protection, code[30])
+    else
+      call flags_set(0b1010)
+    end if
+  end if
+  if (allowed) call atom64_write(address, replacement, release)
+  if (acquire) fence({r}, {r, w})
+end function
+
+subroutine atom64_compare_single(rcw, unprivileged)
+  bits(1), intent(in) :: rcw, unprivileged
+  bits(width(mem0)) :: expected, replacement, old
+  expected = trunc(operand.Rs, width(mem0))
+  replacement = trunc(operand.Rt, width(mem0))
+  old = atom64_compare(expected, replacement, rcw, unprivileged)
+  operand.Rs = zext(old, width(operand.Rs))
+end subroutine
+
+subroutine atom64_compare_pair(rcw, unprivileged)
+  bits(1), intent(in) :: rcw, unprivileged
+  bits(width(mem0)) :: expected, replacement, old
+  bits(width(operand.Rs)) :: first, second
+  integer :: s, t
+  s = operand.Rs%number
+  t = operand.Rt%number
+  expected = atom64_pair(operand.Rs, trunc(x(s + 1), width(operand.Rs)))
+  replacement = atom64_pair(operand.Rt, trunc(x(t + 1), width(operand.Rt)))
+  old = atom64_compare(expected, replacement, rcw, unprivileged)
+  call atom64_split(old, first, second)
+  operand.Rs = first
+  x(s + 1) = zext(second, 64)
+end subroutine
+
+instruction CAS, CASB, CASH
+  call atom64_compare_single(0, 0)
+end instruction
+
+instruction CAST
+  call atom64_compare_single(0, 1)
+end instruction
+
+instruction RCWCAS, RCWSCAS
+  call atom64_compare_single(1, 0)
+end instruction
+
+instruction CASP
+  call atom64_compare_pair(0, 0)
+end instruction
+
+instruction CASPT
+  call atom64_compare_pair(0, 1)
+end instruction
+
+instruction RCWCASP, RCWSCASP
+  call atom64_compare_pair(1, 0)
+end instruction
+
+instruction LDCLRP, LDSETP, SWPP, RCWCLRP, RCWSETP, RCWSWPP, RCWSCLRP, RCWSSETP, RCWSSWPP
+  bits(128) :: old
+  old = atom64_modify(atom64_pair(operand.Rt, operand.Rt2), 0, atom64_encoding()[23])
+  call atom64_split(old, operand.Rt, operand.Rt2)
+end instruction
+
+instruction LDTADD, LDTCLR, LDTSET, SWPT
+  call atom64_integer(1)
+end instruction

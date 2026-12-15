@@ -73,8 +73,10 @@ instruction TOP2BF16PS
   do r = 0, 15
     fresh(r) = operand.reg(r)
     if (r < rows) then
-      first = amx_product(amx_lanes(amx_daz(amx_wide(flat(operand.rm)[32 * r + 15:32 * r])), pair), amx_daz(amx_wide(pair[15:0])))
-      second = amx_product(amx_lanes(amx_daz(amx_wide(flat(operand.rm)[32 * r + 31:32 * r + 16])), pair), amx_daz(amx_wide(pair[31:16])))
+      first = amx_product(amx_lanes(amx_daz(amx_wide(flat(operand.rm)[32 * r + 15:32 * r])), pair),
+        amx_daz(amx_wide(pair[15:0])))
+      second = amx_product(amx_lanes(amx_daz(amx_wide(flat(operand.rm)[32 * r + 31:32 * r + 16])), pair),
+        amx_daz(amx_wide(pair[31:16])))
       fresh(r) = flat(amx_sum(split(operand.reg(r), 32), amx_plain_sum(first, second)))
     end if
   end do
@@ -91,7 +93,8 @@ instruction TOP2PHPS
     fresh(r) = operand.reg(r)
     if (r < rows) then
       first = amx_half_product(amx_lanes(amx_half(flat(operand.rm)[32 * r + 15:32 * r]), pair), amx_half(pair[15:0]))
-      second = amx_half_product(amx_lanes(amx_half(flat(operand.rm)[32 * r + 31:32 * r + 16]), pair), amx_half(pair[31:16]))
+      second = amx_half_product(amx_lanes(amx_half(flat(operand.rm)[32 * r + 31:32 * r + 16]), pair),
+        amx_half(pair[31:16]))
       fresh(r) = flat(amx_sum(split(operand.reg(r), 32), amx_plain_sum(first, second)))
     end if
   end do
@@ -144,8 +147,10 @@ instruction TOP4MXBF8PS, TOP4MXBHF8PS, TOP4MXHBF8PS, TOP4MXHF8PS
       total = amx_sum(split(operand.reg(i), 32), amx_fixed_to_single(sum, adjust))
       total = merge((total & 0) | 0x7F800000, total, plus)
       total = merge((total & 0) | 0xFF800000, total, minus)
-      bad = nan | (plus & minus) | ieee_is_nan(binary32, split(operand.reg(i), 32)) | (ascale == 0xFF) | (bscale == 0xFF)
-      bad = bad | (plus & (split(operand.reg(i), 32) == 0xFF800000)) | (minus & (split(operand.reg(i), 32) == 0x7F800000))
+      bad = nan | (plus & minus) | ieee_is_nan(binary32,
+        split(operand.reg(i), 32)) | (ascale == 0xFF) | (bscale == 0xFF)
+      bad = bad | (plus & (split(operand.reg(i), 32) == 0xFF800000)) | (minus
+        & (split(operand.reg(i), 32) == 0x7F800000))
       total = merge((total & 0) | 0xFFC00000, total, bad)
       fresh(i) = flat(total)
     end if
@@ -190,7 +195,8 @@ instruction TOP4BSSD, TOP4BSUD, TOP4BUSD, TOP4BUUD
   rows = amx_rows(operand.reg%number)
   do r = 0, 15
     fresh(r) = operand.reg(r)
-    if (r < rows) fresh(r) = flat(amx_dpbd(split(operand.reg(r), 32), flat(operand.rm)[32 * r + 31:32 * r], split(flat(operand.vvvv), 32), pp / 2, pp % 2))
+    if (r < rows) fresh(r) = flat(amx_dpbd(split(operand.reg(r), 32), flat(operand.rm)[32 * r + 31:32 * r],
+      split(flat(operand.vvvv), 32), pp / 2, pp % 2))
   end do
   operand.reg = fresh
 end instruction

@@ -270,10 +270,12 @@ instruction VCVTFXPNTPS2DQ, VCVTFXPNTPS2UDQ
   integer :: i
   call knc_f32(operand.rm, 16, b, invalid)
   do i = 0, 15
-    call fp_scale(binary32, sse_input(binary32, b(i)), knc_exponent_adjust(uint(operand.imm[6:4])), ieee_nearest, s(i), unused(i))
+    call fp_scale(binary32, sse_input(binary32, b(i)), knc_exponent_adjust(uint(operand.imm[6:4])), ieee_nearest, s(i),
+      unused(i))
   end do
   call fp_to_int(binary32, s, 32, bits(opcode, 8)[0:0], knc_immediate_rounding(operand.imm), r, e)
-  call knc_report(sse_seen(((e >> fp_invalid) & 1) | (((e >> fp_inexact) & ~(e >> fp_invalid) & 1) << 5) | zext(invalid, 8)))
+  call knc_report(sse_seen(((e >> fp_invalid) & 1) | (((e >> fp_inexact) & ~(e >> fp_invalid) & 1) << 5)
+    | zext(invalid, 8)))
   dst(0) = r
 end instruction
 
@@ -300,9 +302,12 @@ instruction VRNDFXPNTPS, VRNDFXPNTPD
   call knc_float_source(format(dst(0)), operand.rm, b, invalid)
   a = sse_input(format(dst(0)), b)
   seen = zext(ieee_is_signalling(format(dst(0)), b) | invalid, 8)
-  seen = seen | (zext(sse_multiple_inexact(format(dst(0)), a, knc_immediate_rounding(operand.imm), knc_exponent_adjust(uint(operand.imm[6:4]))) & ~ieee_is_nan(format(dst(0)), b), 8) << 5)
+  seen = seen | (zext(sse_multiple_inexact(format(dst(0)), a, knc_immediate_rounding(operand.imm),
+    knc_exponent_adjust(uint(operand.imm[6:4]))) & ~ieee_is_nan(format(dst(0)), b), 8) << 5)
   call knc_report(sse_seen(seen))
-  dst(0) = merge(ieee_quieted(format(dst(0)), b), sse_multiple(format(dst(0)), a, knc_immediate_rounding(operand.imm), knc_exponent_adjust(uint(operand.imm[6:4]))), ieee_is_nan(format(dst(0)), b))
+  dst(0) = merge(ieee_quieted(format(dst(0)), b),
+    sse_multiple(format(dst(0)), a, knc_immediate_rounding(operand.imm), knc_exponent_adjust(uint(operand.imm[6:4]))),
+    ieee_is_nan(format(dst(0)), b))
 end instruction
 
 instruction VSCALEPS

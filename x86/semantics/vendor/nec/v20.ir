@@ -44,7 +44,8 @@ instruction ADD4S
   carry = 0
   zero = 1
   do i = 0, ((uint(reg2) + 1) >> 1) - 1
-    call decimal_add_byte(mem(mem0%segment, string_byte(reg0, i), 1), mem(mem1%segment, string_byte(reg1, i), 1), carry, r, next)
+    call decimal_add_byte(mem(mem0%segment, string_byte(reg0, i), 1), mem(mem1%segment, string_byte(reg1, i), 1), carry,
+      r, next)
     mem(mem0%segment, string_byte(reg0, i), 1) = r
     carry = next
     zero = zero & (r == 0)
@@ -65,7 +66,8 @@ instruction SUB4S
   borrow = 0
   zero = 1
   do i = 0, ((uint(reg2) + 1) >> 1) - 1
-    call decimal_subtract_byte(mem(mem0%segment, string_byte(reg0, i), 1), mem(mem1%segment, string_byte(reg1, i), 1), borrow, r, next)
+    call decimal_subtract_byte(mem(mem0%segment, string_byte(reg0, i), 1), mem(mem1%segment, string_byte(reg1, i), 1),
+      borrow, r, next)
     mem(mem0%segment, string_byte(reg0, i), 1) = r
     borrow = next
     zero = zero & (r == 0)
@@ -86,7 +88,8 @@ instruction CMP4S
   borrow = 0
   zero = 1
   do i = 0, ((uint(reg2) + 1) >> 1) - 1
-    call decimal_subtract_byte(mem(mem0%segment, string_byte(reg0, i), 1), mem(mem1%segment, string_byte(reg1, i), 1), borrow, r, next)
+    call decimal_subtract_byte(mem(mem0%segment, string_byte(reg0, i), 1), mem(mem1%segment, string_byte(reg1, i), 1),
+      borrow, r, next)
     borrow = next
     zero = zero & (r == 0)
   end do
@@ -305,7 +308,9 @@ function nec_bank_put(file, bank, offset, w) result(r)
   integer, intent(in) :: offset
   bits(16), intent(in) :: w
   bits(width(file)) :: r
-  r = (file & ~(zext(bits(0xFFFF, 16), width(file)) << nec_bank_bit(bank, offset))) | (zext(w, width(file)) << nec_bank_bit(bank, offset))
+  r = (file
+    & ~(zext(bits(0xFFFF, 16), width(file)) << nec_bank_bit(bank, offset))) | (zext(w,
+    width(file)) << nec_bank_bit(bank, offset))
 end function
 
 function nec_bank_number(x) result(n)

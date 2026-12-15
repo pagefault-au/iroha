@@ -1,0 +1,189 @@
+bits(2), parameter :: ld64_prologue = 0
+bits(2), parameter :: ld64_main     = 1
+bits(2), parameter :: ld64_epilogue = 2
+
+subroutine ld64_check_mops(setting, tagged, source)
+  bits(1), intent(in) :: setting, tagged
+  integer, intent(in) :: source
+  if ((PSTATE.EL ult 2) & el2_enabled() & ~el0_in_host() & ~(hcrx_enabled() & HCRX_EL2.MSCEn)) fault (unknown_reason)
+  if ((PSTATE.EL == 0) & ~merge(SCTLR_EL2.MSCEn, SCTLR_EL1.MSCEn, el0_in_host())) fault (unknown_reason)
+  if (tagged) call ld64_check_tag_instruction()
+  if ((operand.Rd%number == 31) | (operand.Rn%number == 31) | (~setting & (source == 31))) fault (unknown_reason)
+  if ((operand.Rd%number == operand.Rn%number) | (source == operand.Rd%number)
+    | (source == operand.Rn%number)) fault (unknown_reason)
+end subroutine
+
+function ld64_option_b_size(stage, setting, tagged, options, source, maximum) result(size)
+  bits(2), intent(in) :: stage
+  bits(1), intent(in) :: setting, tagged
+  bits(4), intent(in) :: options
+  integer, intent(in) :: source
+  bits(64), intent(in) :: maximum
+  bits(64) :: size
+  bits(32) :: syndrome
+  call ld64_check_mops(setting, tagged, source)
+  size = operand.Rn
+  if (stage == ld64_prologue) then
+    if (size ugt maximum) size = maximum
+  else if (~C | (size ugt maximum) | ((stage == ld64_epilogue) & (size uge 64))) then
+    syndrome = 0
+    syndrome[24:24] = setting
+    syndrome[23:23] = tagged
+    syndrome[22:19] = options
+    syndrome[18:18] = stage == ld64_epilogue
+    syndrome[17:17] = ~C
+    syndrome[14:10] = bits(operand.Rd%number, 5)
+    syndrome[9:5] = bits(source, 5)
+    syndrome[4:0] = bits(operand.Rn%number, 5)
+    fault (mops, code = syndrome)
+  end if
+  if (tagged & (size != 0) & ((size[3:0] != 0) | (operand.Rd[3:0] != 0))) call alignment_fault(1)
+  if (size != operand.Rn) then
+    operand.Rn = size
+    commit
+  end if
+end function
+
+function ld64_stage_bytes(stage, destination, size, backward) result(count)
+  bits(2), intent(in) :: stage
+  bits(64), intent(in) :: destination, size
+  bits(1), intent(in) :: backward
+  integer :: count
+  select case (stage)
+  case (ld64_prologue)
+    count = uint(destination[5:0])
+    if (~backward) count = (64 - count) % 64
+    if (count > uint(size)) count = uint(size)
+  case (ld64_main)
+    count = uint(size) - uint(size[5:0])
+  case (ld64_epilogue)
+    count = uint(size)
+  end select
+end function
+
+subroutine ld64_copy(forward_only)
+  use form, only: encodings
+  bits(1), intent(in) :: forward_only
+  bits(32) :: code
+  bits(2) :: stage
+  bits(4) :: options
+  bits(64) :: source, destination, size, maximum, distance, location
+  bits(1) :: backward
+  bits(8) :: data
+  integer :: i, count
+  code = bits(encodings(0)%match, 32)
+  stage = code[23:22]
+  options = code[15:12]
+  maximum = 0x007FFFFFFFFFFFFF
+  if (forward_only) maximum = 0x7FFFFFFFFFFFFFFF
+  size = ld64_option_b_size(stage, 0, 0, options, operand.Rs%number, maximum)
+  source = operand.Rs
+  destination = operand.Rd
+  backward = ~forward_only & N
+  if (stage == ld64_prologue) then
+    distance = zext(destination[55:0], 64) - zext(source[55:0], 64)
+    backward = ~forward_only & (distance != 0) & (distance ult size)
+    if (backward) then
+      source = source + size
+      destination = destination + size
+    end if
+  end if
+  count = ld64_stage_bytes(stage, destination, size, backward)
+  do i = 0, count - 1
+    if (backward) then
+      source = source - 1
+      destination = destination - 1
+    end if
+    location = ld64_address(source, 1, 0, 1, options[1], 0)
+    if (options[3]) locality(nta, address = location, writing = 0)
+    data = mem(location, 1)
+    location = ld64_address(destination, 1, 1, 1, options[0], 0)
+    if (options[2]) locality(nta, address = location, writing = 1)
+    mem(location, 1) = data
+    if (~backward) then
+      source = source + 1
+      destination = destination + 1
+    end if
+    size = size - 1
+    operand.Rn = size
+    if (~backward | (stage != ld64_prologue)) then
+      operand.Rs = source
+      operand.Rd = destination
+    end if
+    commit
+  end do
+  if (stage == ld64_prologue) then
+    if (backward) then
+      operand.Rs = source
+      operand.Rd = destination
+    end if
+    call flags_set(merge(0b1010, 0b0010, backward))
+  end if
+end subroutine
+
+subroutine ld64_set(tagged, tags_only, source, value)
+  use form, only: encodings
+  bits(1), intent(in) :: tagged, tags_only
+  integer, intent(in) :: source
+  bits(8), intent(in) :: value
+  bits(32) :: code
+  bits(2) :: stage
+  bits(4) :: options
+  bits(64) :: destination, size, maximum, location
+  bits(128) :: fill
+  integer :: i, count, step
+  code = bits(encodings(0)%match, 32)
+  stage = code[15:14]
+  options = zext(code[13:12], 4)
+  options[3:3] = tags_only
+  maximum = 0x7FFFFFFFFFFFFFFF
+  if (tagged) maximum = 0x7FFFFFFFFFFFFFF0
+  size = ld64_option_b_size(stage, 1, tagged, options, source, maximum)
+  destination = operand.Rd
+  count = ld64_stage_bytes(stage, destination, size, 0)
+  step = 1
+  if (tagged) then
+    step = 16
+    if (~tags_only) fill = zext(value, 128) * 0x01010101010101010101010101010101
+  end if
+  do i = 0, count / step - 1
+    if (options[1]) locality(nta, address = destination, writing = 1)
+    if (~tags_only) then
+      location = ld64_address(destination, step, 1, ~tagged, options[0], tagged)
+      if (tagged) then
+        mem(location, 16) = fill
+      else
+        mem(location, 1) = value
+      end if
+    end if
+    if (tagged) call ld64_write_tag(destination, destination[59:56], options[0])
+    destination = destination + bits(step, 64)
+    size = size - bits(step, 64)
+    operand.Rd = destination
+    operand.Rn = size
+    commit
+  end do
+  if (stage == ld64_prologue) call flags_set(0b0010)
+end subroutine
+
+instruction CPYFP, CPYFPWT, CPYFPRT, CPYFPT, CPYFPWN, CPYFPWTWN, CPYFPRTWN, CPYFPTWN, CPYFPRN, CPYFPWTRN, CPYFPRTRN,
+  CPYFPTRN, CPYFPN, CPYFPWTN, CPYFPRTN, CPYFPTN
+  call ld64_copy(1)
+end instruction
+
+instruction CPYP, CPYPWT, CPYPRT, CPYPT, CPYPWN, CPYPWTWN, CPYPRTWN, CPYPTWN, CPYPRN, CPYPWTRN, CPYPRTRN, CPYPTRN,
+  CPYPN, CPYPWTN, CPYPRTN, CPYPTN
+  call ld64_copy(0)
+end instruction
+
+instruction SETP, SETPT, SETPN, SETPTN
+  call ld64_set(0, 0, operand.Rs%number, operand.Rs[7:0])
+end instruction
+
+instruction SETGP, SETGPT, SETGPN, SETGPTN
+  call ld64_set(1, 0, operand.Rs%number, operand.Rs[7:0])
+end instruction
+
+instruction SETGOP, SETGOPT, SETGOPN, SETGOPTN
+  call ld64_set(1, 1, 31, 0)
+end instruction

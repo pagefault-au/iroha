@@ -34,7 +34,8 @@ instruction VSADD.VV
   integer :: i
   any = 0
   do i = 0, lanes(dst(0)) - 1
-    call clip_signed(sext(src(0)(i), width(dst(0)) + 1) + sext(src(1)(i), width(dst(0)) + 1), width(dst(0)), r(i), clipped)
+    call clip_signed(sext(src(0)(i), width(dst(0)) + 1) + sext(src(1)(i), width(dst(0)) + 1), width(dst(0)), r(i),
+      clipped)
     any = any | (clipped & active(i, operand.implicit))
   end do
   call store_elements(dst(0), r, operand.implicit)
@@ -47,7 +48,8 @@ instruction VSADD.VX, VSADD.VI
   integer :: i
   any = 0
   do i = 0, lanes(dst(0)) - 1
-    call clip_signed(sext(src(0)(i), width(dst(0)) + 1) + sext(element_of(src(1), width(dst(0))), width(dst(0)) + 1), width(dst(0)), r(i), clipped)
+    call clip_signed(sext(src(0)(i), width(dst(0)) + 1) + sext(element_of(src(1), width(dst(0))), width(dst(0)) + 1),
+      width(dst(0)), r(i), clipped)
     any = any | (clipped & active(i, operand.implicit))
   end do
   call store_elements(dst(0), r, operand.implicit)
@@ -90,7 +92,8 @@ instruction VSSUB.VV
   integer :: i
   any = 0
   do i = 0, lanes(dst(0)) - 1
-    call clip_signed(sext(src(0)(i), width(dst(0)) + 1) - sext(src(1)(i), width(dst(0)) + 1), width(dst(0)), r(i), clipped)
+    call clip_signed(sext(src(0)(i), width(dst(0)) + 1) - sext(src(1)(i), width(dst(0)) + 1), width(dst(0)), r(i),
+      clipped)
     any = any | (clipped & active(i, operand.implicit))
   end do
   call store_elements(dst(0), r, operand.implicit)
@@ -103,7 +106,8 @@ instruction VSSUB.VX
   integer :: i
   any = 0
   do i = 0, lanes(dst(0)) - 1
-    call clip_signed(sext(src(0)(i), width(dst(0)) + 1) - sext(element_of(src(1), width(dst(0))), width(dst(0)) + 1), width(dst(0)), r(i), clipped)
+    call clip_signed(sext(src(0)(i), width(dst(0)) + 1) - sext(element_of(src(1), width(dst(0))), width(dst(0)) + 1),
+      width(dst(0)), r(i), clipped)
     any = any | (clipped & active(i, operand.implicit))
   end do
   call store_elements(dst(0), r, operand.implicit)
@@ -114,7 +118,8 @@ instruction VAADDU.VV
   bits(width(dst(0))) :: r(lanes(dst(0)))
   integer :: i
   do i = 0, lanes(dst(0)) - 1
-    r(i) = trunc(rounded_shift(zext(src(0)(i), width(dst(0)) + 1) + zext(src(1)(i), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
+    r(i) = trunc(rounded_shift(zext(src(0)(i), width(dst(0)) + 1) + zext(src(1)(i), width(dst(0)) + 1),
+      bits(1, width(dst(0)) + 1)), width(dst(0)))
   end do
   call store_elements(dst(0), r, operand.implicit)
 end instruction
@@ -123,7 +128,8 @@ instruction VAADDU.VX
   bits(width(dst(0))) :: r(lanes(dst(0)))
   integer :: i
   do i = 0, lanes(dst(0)) - 1
-    r(i) = trunc(rounded_shift(zext(src(0)(i), width(dst(0)) + 1) + zext(element_of(src(1), width(dst(0))), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
+    r(i) = trunc(rounded_shift(zext(src(0)(i), width(dst(0)) + 1)
+      + zext(element_of(src(1), width(dst(0))), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
   end do
   call store_elements(dst(0), r, operand.implicit)
 end instruction
@@ -132,7 +138,8 @@ instruction VAADD.VV
   bits(width(dst(0))) :: r(lanes(dst(0)))
   integer :: i
   do i = 0, lanes(dst(0)) - 1
-    r(i) = trunc(rounded_arithmetic_shift(sext(src(0)(i), width(dst(0)) + 1) + sext(src(1)(i), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
+    r(i) = trunc(rounded_arithmetic_shift(sext(src(0)(i), width(dst(0)) + 1) + sext(src(1)(i), width(dst(0)) + 1),
+      bits(1, width(dst(0)) + 1)), width(dst(0)))
   end do
   call store_elements(dst(0), r, operand.implicit)
 end instruction
@@ -141,7 +148,8 @@ instruction VAADD.VX
   bits(width(dst(0))) :: r(lanes(dst(0)))
   integer :: i
   do i = 0, lanes(dst(0)) - 1
-    r(i) = trunc(rounded_arithmetic_shift(sext(src(0)(i), width(dst(0)) + 1) + sext(element_of(src(1), width(dst(0))), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
+    r(i) = trunc(rounded_arithmetic_shift(sext(src(0)(i), width(dst(0)) + 1)
+      + sext(element_of(src(1), width(dst(0))), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
   end do
   call store_elements(dst(0), r, operand.implicit)
 end instruction
@@ -150,7 +158,8 @@ instruction VASUBU.VV
   bits(width(dst(0))) :: r(lanes(dst(0)))
   integer :: i
   do i = 0, lanes(dst(0)) - 1
-    r(i) = trunc(rounded_arithmetic_shift(zext(src(0)(i), width(dst(0)) + 1) - zext(src(1)(i), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
+    r(i) = trunc(rounded_arithmetic_shift(zext(src(0)(i), width(dst(0)) + 1) - zext(src(1)(i), width(dst(0)) + 1),
+      bits(1, width(dst(0)) + 1)), width(dst(0)))
   end do
   call store_elements(dst(0), r, operand.implicit)
 end instruction
@@ -159,7 +168,8 @@ instruction VASUBU.VX
   bits(width(dst(0))) :: r(lanes(dst(0)))
   integer :: i
   do i = 0, lanes(dst(0)) - 1
-    r(i) = trunc(rounded_arithmetic_shift(zext(src(0)(i), width(dst(0)) + 1) - zext(element_of(src(1), width(dst(0))), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
+    r(i) = trunc(rounded_arithmetic_shift(zext(src(0)(i), width(dst(0)) + 1)
+      - zext(element_of(src(1), width(dst(0))), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
   end do
   call store_elements(dst(0), r, operand.implicit)
 end instruction
@@ -168,7 +178,8 @@ instruction VASUB.VV
   bits(width(dst(0))) :: r(lanes(dst(0)))
   integer :: i
   do i = 0, lanes(dst(0)) - 1
-    r(i) = trunc(rounded_arithmetic_shift(sext(src(0)(i), width(dst(0)) + 1) - sext(src(1)(i), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
+    r(i) = trunc(rounded_arithmetic_shift(sext(src(0)(i), width(dst(0)) + 1) - sext(src(1)(i), width(dst(0)) + 1),
+      bits(1, width(dst(0)) + 1)), width(dst(0)))
   end do
   call store_elements(dst(0), r, operand.implicit)
 end instruction
@@ -177,7 +188,8 @@ instruction VASUB.VX
   bits(width(dst(0))) :: r(lanes(dst(0)))
   integer :: i
   do i = 0, lanes(dst(0)) - 1
-    r(i) = trunc(rounded_arithmetic_shift(sext(src(0)(i), width(dst(0)) + 1) - sext(element_of(src(1), width(dst(0))), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
+    r(i) = trunc(rounded_arithmetic_shift(sext(src(0)(i), width(dst(0)) + 1)
+      - sext(element_of(src(1), width(dst(0))), width(dst(0)) + 1), bits(1, width(dst(0)) + 1)), width(dst(0)))
   end do
   call store_elements(dst(0), r, operand.implicit)
 end instruction
@@ -188,7 +200,8 @@ instruction VSMUL.VV
   integer :: i
   any = 0
   do i = 0, lanes(dst(0)) - 1
-    call clip_signed(rounded_arithmetic_shift(sext(src(0)(i), 2 * width(dst(0))) * sext(src(1)(i), 2 * width(dst(0))), bits(width(dst(0)) - 1, 2 * width(dst(0)))), width(dst(0)), r(i), clipped)
+    call clip_signed(rounded_arithmetic_shift(sext(src(0)(i), 2 * width(dst(0))) * sext(src(1)(i), 2 * width(dst(0))),
+      bits(width(dst(0)) - 1, 2 * width(dst(0)))), width(dst(0)), r(i), clipped)
     any = any | (clipped & active(i, operand.implicit))
   end do
   call store_elements(dst(0), r, operand.implicit)
@@ -201,7 +214,9 @@ instruction VSMUL.VX
   integer :: i
   any = 0
   do i = 0, lanes(dst(0)) - 1
-    call clip_signed(rounded_arithmetic_shift(sext(src(0)(i), 2 * width(dst(0))) * sext(element_of(src(1), width(dst(0))), 2 * width(dst(0))), bits(width(dst(0)) - 1, 2 * width(dst(0)))), width(dst(0)), r(i), clipped)
+    call clip_signed(rounded_arithmetic_shift(sext(src(0)(i),
+      2 * width(dst(0))) * sext(element_of(src(1), width(dst(0))), 2 * width(dst(0))),
+      bits(width(dst(0)) - 1, 2 * width(dst(0)))), width(dst(0)), r(i), clipped)
     any = any | (clipped & active(i, operand.implicit))
   end do
   call store_elements(dst(0), r, operand.implicit)
@@ -239,7 +254,8 @@ instruction VSSRA.VX, VSSRA.VI
   bits(width(dst(0))) :: r(lanes(dst(0)))
   integer :: i
   do i = 0, lanes(dst(0)) - 1
-    r(i) = rounded_arithmetic_shift(src(0)(i), element_of_unsigned(src(1), width(dst(0))) & bits(width(dst(0)) - 1, width(dst(0))))
+    r(i) = rounded_arithmetic_shift(src(0)(i),
+      element_of_unsigned(src(1), width(dst(0))) & bits(width(dst(0)) - 1, width(dst(0))))
   end do
   call store_elements(dst(0), r, operand.implicit)
 end instruction
@@ -250,7 +266,8 @@ instruction VNCLIPU.WV
   integer :: i
   any = 0
   do i = 0, lanes(dst(0)) - 1
-    call clip_unsigned(rounded_shift(src(0)(i), zext(src(1)(i), width(src(0))) & bits(width(src(0)) - 1, width(src(0)))), width(dst(0)), r(i), clipped)
+    call clip_unsigned(rounded_shift(src(0)(i),
+      zext(src(1)(i), width(src(0))) & bits(width(src(0)) - 1, width(src(0)))), width(dst(0)), r(i), clipped)
     any = any | (clipped & active(i, operand.implicit))
   end do
   call store_elements(dst(0), r, operand.implicit)
@@ -263,7 +280,9 @@ instruction VNCLIPU.WX, VNCLIPU.WI
   integer :: i
   any = 0
   do i = 0, lanes(dst(0)) - 1
-    call clip_unsigned(rounded_shift(src(0)(i), element_of_unsigned(src(1), width(src(0))) & bits(width(src(0)) - 1, width(src(0)))), width(dst(0)), r(i), clipped)
+    call clip_unsigned(rounded_shift(src(0)(i),
+      element_of_unsigned(src(1), width(src(0))) & bits(width(src(0)) - 1, width(src(0)))), width(dst(0)), r(i),
+      clipped)
     any = any | (clipped & active(i, operand.implicit))
   end do
   call store_elements(dst(0), r, operand.implicit)
@@ -276,7 +295,8 @@ instruction VNCLIP.WV
   integer :: i
   any = 0
   do i = 0, lanes(dst(0)) - 1
-    call clip_signed(rounded_arithmetic_shift(src(0)(i), zext(src(1)(i), width(src(0))) & bits(width(src(0)) - 1, width(src(0)))), width(dst(0)), r(i), clipped)
+    call clip_signed(rounded_arithmetic_shift(src(0)(i),
+      zext(src(1)(i), width(src(0))) & bits(width(src(0)) - 1, width(src(0)))), width(dst(0)), r(i), clipped)
     any = any | (clipped & active(i, operand.implicit))
   end do
   call store_elements(dst(0), r, operand.implicit)
@@ -289,7 +309,9 @@ instruction VNCLIP.WX, VNCLIP.WI
   integer :: i
   any = 0
   do i = 0, lanes(dst(0)) - 1
-    call clip_signed(rounded_arithmetic_shift(src(0)(i), element_of_unsigned(src(1), width(src(0))) & bits(width(src(0)) - 1, width(src(0)))), width(dst(0)), r(i), clipped)
+    call clip_signed(rounded_arithmetic_shift(src(0)(i),
+      element_of_unsigned(src(1), width(src(0))) & bits(width(src(0)) - 1, width(src(0)))), width(dst(0)), r(i),
+      clipped)
     any = any | (clipped & active(i, operand.implicit))
   end do
   call store_elements(dst(0), r, operand.implicit)

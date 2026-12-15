@@ -1,0 +1,200 @@
+function thv_round_shift(x, shift, signed) result(value)
+  bits(*), intent(in) :: x, shift
+  bits(1), intent(in) :: signed
+  bits(width(x)) :: value, low, half
+  bits(1) :: increment
+  value = merge(sar(x, shift), x >> shift, signed)
+  if (shift != 0) then
+    low = x & ~(~bits(0, width(x)) << shift)
+    half = bits(1, width(x)) << (shift - 1)
+    increment = 0
+    if (th.vxrm == 0) then
+      increment = low uge half
+    else if (th.vxrm == 1) then
+      increment = low ugt half | (low == half & value[0] == 1)
+    else if (th.vxrm == 3) then
+      increment = low != 0 & value[0] == 0
+    end if
+    value = value + zext(increment, width(x))
+  end if
+end function
+
+subroutine thv_saturating(d, a, b, signed, subtract, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, b, m
+  bits(1), intent(in) :: signed, subtract
+  bits(width(d)) :: x, y, r(lanes(d))
+  bits(width(d) + 1) :: left, right
+  bits(1) :: clipped, any
+  integer :: i
+  any = 0
+  do i = 0, lanes(d) - 1
+    if (thv_active(i, m) == 1) then
+      x = a(i)
+      y = element_of(element_at(b, i), width(d))
+      if (signed == 1) then
+        left = sext(x, width(d) + 1)
+        right = sext(y, width(d) + 1)
+        call clip_signed(merge(left - right, left + right, subtract), width(d), r(i), clipped)
+      else if (subtract == 1) then
+        clipped = x ult y
+        r(i) = merge(bits(0, width(d)), x - y, clipped)
+      else
+        call clip_unsigned(zext(x, width(d) + 1) + zext(y, width(d) + 1), width(d), r(i), clipped)
+      end if
+      any = any | clipped
+    end if
+  end do
+  th.vxsat = th.vxsat | any
+  call thv_store(d, r, m)
+end subroutine
+
+subroutine thv_average(d, a, b, subtract, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, b, m
+  bits(1), intent(in) :: subtract
+  bits(width(d) + 1) :: left, right, sum
+  bits(width(d)) :: r(lanes(d))
+  integer :: i
+  do i = 0, lanes(d) - 1
+    left = sext(a(i), width(sum))
+    right = sext(element_of(element_at(b, i), width(d)), width(sum))
+    sum = merge(left - right, left + right, subtract)
+    r(i) = trunc(thv_round_shift(sum, bits(1, width(sum)), 1), width(d))
+  end do
+  call thv_store(d, r, m)
+end subroutine
+
+subroutine thv_scale(d, a, b, signed, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, b, m
+  bits(1), intent(in) :: signed
+  bits(width(a)) :: shift, value
+  bits(width(d)) :: r(lanes(d))
+  bits(1) :: clipped, any
+  integer :: i
+  any = 0
+  do i = 0, lanes(d) - 1
+    if (thv_active(i, m) == 1) then
+      shift = element_of_unsigned(element_at(b, i), width(a)) & bits(width(a) - 1, width(a))
+      value = thv_round_shift(a(i), shift, signed)
+      if (width(a) == width(d)) then
+        r(i) = value
+      else
+        if (signed == 1) then
+          call clip_signed(value, width(d), r(i), clipped)
+        else
+          call clip_unsigned(value, width(d), r(i), clipped)
+        end if
+        any = any | clipped
+      end if
+    end if
+  end do
+  if (width(a) > width(d)) th.vxsat = th.vxsat | any
+  call thv_store(d, r, m)
+end subroutine
+
+subroutine thv_scaled_mac(d, acc, a, b, sx, sy, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: acc, a, b, m
+  bits(1), intent(in) :: sx, sy
+  bits(width(b)) :: x
+  bits(width(d)) :: left, right, scaled, r(lanes(d))
+  bits(width(d) + 1) :: sum
+  bits(1) :: clipped, any
+  integer :: i
+  any = 0
+  do i = 0, lanes(d) - 1
+    if (thv_active(i, m) == 1) then
+      x = element_of(element_at(a, i), width(b))
+      left = merge(sext(x, width(d)), zext(x, width(d)), sx)
+      right = merge(sext(b(i), width(d)), zext(b(i), width(d)), sy)
+      scaled = thv_round_shift(left * right, bits(width(b) >> 1, width(d)), sx | sy)
+      if ((sx | sy) == 1) then
+        sum = sext(acc(i), width(sum)) + sext(scaled, width(sum))
+        call clip_signed(sum, width(d), r(i), clipped)
+      else
+        sum = zext(acc(i), width(sum)) + zext(scaled, width(sum))
+        call clip_unsigned(sum, width(d), r(i), clipped)
+      end if
+      any = any | clipped
+    end if
+  end do
+  th.vxsat = th.vxsat | any
+  call thv_store(d, r, m)
+end subroutine
+
+instruction TH.VSMUL.VV, TH.VSMUL.VX
+  bits(width(dst(0))) :: x, r(lanes(dst(0)))
+  bits(2 * width(dst(0))) :: product, scaled
+  bits(1) :: clipped, any
+  integer :: i
+  any = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (thv_active(i, operand.implicit) == 1) then
+      x = element_of(element_at(src(1), i), width(dst(0)))
+      product = sext(src(0)(i), width(product)) * sext(x, width(product))
+      scaled = thv_round_shift(product, bits(width(dst(0)) - 1, width(product)), 1)
+      call clip_signed(scaled, width(dst(0)), r(i), clipped)
+      any = any | clipped
+    end if
+  end do
+  th.vxsat = th.vxsat | any
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VSADDU.VV, TH.VSADDU.VX, TH.VSADDU.VI
+  call thv_saturating(dst(0), src(0), src(1), 0, 0, operand.implicit)
+end instruction
+
+instruction TH.VSADD.VV, TH.VSADD.VX, TH.VSADD.VI
+  call thv_saturating(dst(0), src(0), src(1), 1, 0, operand.implicit)
+end instruction
+
+instruction TH.VSSUBU.VV, TH.VSSUBU.VX
+  call thv_saturating(dst(0), src(0), src(1), 0, 1, operand.implicit)
+end instruction
+
+instruction TH.VSSUB.VV, TH.VSSUB.VX
+  call thv_saturating(dst(0), src(0), src(1), 1, 1, operand.implicit)
+end instruction
+
+instruction TH.VAADD.VV, TH.VAADD.VX, TH.VAADD.VI
+  call thv_average(dst(0), src(0), src(1), 0, operand.implicit)
+end instruction
+
+instruction TH.VASUB.VV, TH.VASUB.VX
+  call thv_average(dst(0), src(0), src(1), 1, operand.implicit)
+end instruction
+
+instruction TH.VSSRL.VV, TH.VSSRL.VX, TH.VSSRL.VI
+  call thv_scale(dst(0), src(0), src(1), 0, operand.implicit)
+end instruction
+
+instruction TH.VSSRA.VV, TH.VSSRA.VX, TH.VSSRA.VI
+  call thv_scale(dst(0), src(0), src(1), 1, operand.implicit)
+end instruction
+
+instruction TH.VNCLIPU.VV, TH.VNCLIPU.VX, TH.VNCLIPU.VI
+  call thv_scale(dst(0), src(0), src(1), 0, operand.implicit)
+end instruction
+
+instruction TH.VNCLIP.VV, TH.VNCLIP.VX, TH.VNCLIP.VI
+  call thv_scale(dst(0), src(0), src(1), 1, operand.implicit)
+end instruction
+
+instruction TH.VWSMACCU.VV, TH.VWSMACCU.VX
+  call thv_scaled_mac(dst(0), src(0), src(1), src(2), 0, 0, operand.implicit)
+end instruction
+
+instruction TH.VWSMACC.VV, TH.VWSMACC.VX
+  call thv_scaled_mac(dst(0), src(0), src(1), src(2), 1, 1, operand.implicit)
+end instruction
+
+instruction TH.VWSMACCSU.VV, TH.VWSMACCSU.VX
+  call thv_scaled_mac(dst(0), src(0), src(1), src(2), 1, 0, operand.implicit)
+end instruction
+
+instruction TH.VWSMACCUS.VX
+  call thv_scaled_mac(dst(0), src(0), src(1), src(2), 0, 1, operand.implicit)
+end instruction

@@ -64,7 +64,8 @@ instruction VFMSUB231PS, VFMSUB231PD, VFMSUB231SS, VFMSUB231SD, VFMSUB231PH, VFM
   end if
 end instruction
 
-instruction VFNMADD132PS, VFNMADD132PD, VFNMADD132SS, VFNMADD132SD, VFNMADD132PH, VFNMADD132SH, VFNMADD132BF16 forms *[!C]
+instruction VFNMADD132PS, VFNMADD132PD, VFNMADD132SS, VFNMADD132SD, VFNMADD132PH, VFNMADD132SH,
+  VFNMADD132BF16 forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   if (format(dst(0)) == bfloat16) then
@@ -75,7 +76,8 @@ instruction VFNMADD132PS, VFNMADD132PD, VFNMADD132SS, VFNMADD132SD, VFNMADD132PH
   end if
 end instruction
 
-instruction VFNMADD213PS, VFNMADD213PD, VFNMADD213SS, VFNMADD213SD, VFNMADD213PH, VFNMADD213SH, VFNMADD213BF16 forms *[!C]
+instruction VFNMADD213PS, VFNMADD213PD, VFNMADD213SS, VFNMADD213SD, VFNMADD213PH, VFNMADD213SH,
+  VFNMADD213BF16 forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   if (format(dst(0)) == bfloat16) then
@@ -86,7 +88,8 @@ instruction VFNMADD213PS, VFNMADD213PD, VFNMADD213SS, VFNMADD213SD, VFNMADD213PH
   end if
 end instruction
 
-instruction VFNMADD231PS, VFNMADD231PD, VFNMADD231SS, VFNMADD231SD, VFNMADD231PH, VFNMADD231SH, VFNMADD231BF16 forms *[!C]
+instruction VFNMADD231PS, VFNMADD231PD, VFNMADD231SS, VFNMADD231SD, VFNMADD231PH, VFNMADD231SH,
+  VFNMADD231BF16 forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   if (format(dst(0)) == bfloat16) then
@@ -97,7 +100,8 @@ instruction VFNMADD231PS, VFNMADD231PD, VFNMADD231SS, VFNMADD231SD, VFNMADD231PH
   end if
 end instruction
 
-instruction VFNMSUB132PS, VFNMSUB132PD, VFNMSUB132SS, VFNMSUB132SD, VFNMSUB132PH, VFNMSUB132SH, VFNMSUB132BF16 forms *[!C]
+instruction VFNMSUB132PS, VFNMSUB132PD, VFNMSUB132SS, VFNMSUB132SD, VFNMSUB132PH, VFNMSUB132SH,
+  VFNMSUB132BF16 forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   if (format(dst(0)) == bfloat16) then
@@ -108,7 +112,8 @@ instruction VFNMSUB132PS, VFNMSUB132PD, VFNMSUB132SS, VFNMSUB132SD, VFNMSUB132PH
   end if
 end instruction
 
-instruction VFNMSUB213PS, VFNMSUB213PD, VFNMSUB213SS, VFNMSUB213SD, VFNMSUB213PH, VFNMSUB213SH, VFNMSUB213BF16 forms *[!C]
+instruction VFNMSUB213PS, VFNMSUB213PD, VFNMSUB213SS, VFNMSUB213SD, VFNMSUB213PH, VFNMSUB213SH,
+  VFNMSUB213BF16 forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   if (format(dst(0)) == bfloat16) then
@@ -119,7 +124,8 @@ instruction VFNMSUB213PS, VFNMSUB213PD, VFNMSUB213SS, VFNMSUB213SD, VFNMSUB213PH
   end if
 end instruction
 
-instruction VFNMSUB231PS, VFNMSUB231PD, VFNMSUB231SS, VFNMSUB231SD, VFNMSUB231PH, VFNMSUB231SH, VFNMSUB231BF16 forms *[!C]
+instruction VFNMSUB231PS, VFNMSUB231PD, VFNMSUB231SS, VFNMSUB231SD, VFNMSUB231PH, VFNMSUB231SH,
+  VFNMSUB231BF16 forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   if (format(dst(0)) == bfloat16) then
@@ -318,7 +324,8 @@ subroutine block_fma(negate)
   n = operand.vvvv%number
   t = operand.reg
   do j = 0, 3
-    call fused(binary32, merge(operand.vvvv, split(zmm(n - n % 4 + j), 32), n % 4 == j), mem0(j), t, negate, 0, r, raised)
+    call fused(binary32, merge(operand.vvvv, split(zmm(n - n % 4 + j), 32), n % 4 == j), mem0(j), t, negate, 0, r,
+      raised)
     call sse_report(sse_seen(raised))
     commit
     t = r
@@ -334,7 +341,8 @@ subroutine block_fma_scalar(negate)
   n = operand.vvvv%number
   t = operand.reg
   do j = 0, 3
-    call fused(binary32, merge(operand.vvvv, trunc(xmm(n - n % 4 + j), 32), n % 4 == j), mem0(j), t, negate, 0, r, raised)
+    call fused(binary32, merge(operand.vvvv, trunc(xmm(n - n % 4 + j), 32), n % 4 == j), mem0(j), t, negate, 0, r,
+      raised)
     call sse_report(sse_seen(raised))
     commit
     t = r
@@ -366,7 +374,8 @@ subroutine block_dot(saturate)
   t = operand.reg
   do j = 0, 3
     m = mem0(j)
-    t = dot_accumulate(t, merge(operand.vvvv, split(zmm(n - n % 4 + j), 16), n % 4 == j), split(flat(m), 16), 2, 1, 1, saturate)
+    t = dot_accumulate(t, merge(operand.vvvv, split(zmm(n - n % 4 + j), 16), n % 4 == j), split(flat(m), 16), 2, 1, 1,
+      saturate)
   end do
   dst(0) = t
 end subroutine

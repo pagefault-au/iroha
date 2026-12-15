@@ -8,9 +8,11 @@ instruction ENCLS
   third = zext(reg3, 64)
   if (SMM | ~CPUID.12.0.EAX[0]) then
     fault (invalid_opcode)
-  else if (VMX.NONROOT & VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[15] & sgx_exiting(VMCS.ENCLS_EXITING_BITMAP, leaf)) then
+  else if (VMX.NONROOT & VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31]
+    & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[15] & sgx_exiting(VMCS.ENCLS_EXITING_BITMAP, leaf)) then
     call vm_exit(60, 0)
-  else if (~MSR.FEATURE_CONTROL[0] | ~MSR.FEATURE_CONTROL[18] | ~encls_supported(leaf) | ~cr0.PG | (~code64() & DS.EXPAND_DOWN)) then
+  else if (~MSR.FEATURE_CONTROL[0] | ~MSR.FEATURE_CONTROL[18] | ~encls_supported(leaf) | ~cr0.PG
+    | (~code64() & DS.EXPAND_DOWN)) then
     fault (general_protection, code = 0)
   else if (encls_misaligned(leaf, first, second, third)) then
     fault (general_protection, code = 0)
@@ -56,11 +58,14 @@ instruction ENCLV
   third = zext(reg3, 64)
   if (SMM | ~CPUID.12.0.EAX[5]) then
     fault (invalid_opcode)
-  else if (VMX.NONROOT & ~(VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[28])) then
+  else if (VMX.NONROOT
+    & ~(VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31]
+    & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[28])) then
     fault (invalid_opcode)
   else if (VMX.NONROOT & sgx_exiting(VMCS.ENCLV_EXITING_BITMAP, leaf)) then
     call vm_exit(70, 0)
-  else if (~MSR.FEATURE_CONTROL[0] | ~MSR.FEATURE_CONTROL[18] | (leaf ugt 2) | ~cr0.PG | (~code64() & DS.EXPAND_DOWN)) then
+  else if (~MSR.FEATURE_CONTROL[0] | ~MSR.FEATURE_CONTROL[18] | (leaf ugt 2) | ~cr0.PG
+    | (~code64() & DS.EXPAND_DOWN)) then
     fault (general_protection, code = 0)
   else if (enclv_misaligned(leaf, first, second, third)) then
     fault (general_protection, code = 0)
@@ -100,25 +105,31 @@ instruction GETSEC
         fault (general_protection, code = 0)
       end if
     case (2)
-      if (VMX.OPERATION | ~cr0.PE | cr0.CD | cr0.NW | ~cr0.NE | (CPL != 0) | VM | ~MSR.APIC_BASE[8] | ~SMX.CAPABILITIES[0] | SMX.ACMODEFLAG | SMM | msr(0x17A)[2] | SMX.IERR) then
+      if (VMX.OPERATION | ~cr0.PE | cr0.CD | cr0.NW | ~cr0.NE | (CPL != 0) | VM | ~MSR.APIC_BASE[8]
+        | ~SMX.CAPABILITIES[0] | SMX.ACMODEFLAG | SMM | msr(0x17A)[2] | SMX.IERR) then
         fault (general_protection, code = 0)
       else if (smx_leaf(leaf)) then
         fault (general_protection, code = 0)
       end if
     case (3)
-      if (VMX.OPERATION | (code64() & ~canonical(reg8)) | ~cr0.PE | (CPL != 0) | VM | ~SMX.ACMODEFLAG | SMM | (reg3 != 0)) then
+      if (VMX.OPERATION | (code64() & ~canonical(reg8)) | ~cr0.PE | (CPL != 0) | VM | ~SMX.ACMODEFLAG | SMM
+        | (reg3 != 0)) then
         fault (general_protection, code = 0)
       else if (smx_leaf(leaf)) then
         fault (general_protection, code = 0)
       end if
     case (4)
-      if (VMX.OPERATION | ~cr0.PE | cr0.CD | cr0.NW | ~cr0.NE | (CPL != 0) | VM | ~MSR.APIC_BASE[8] | ~SMX.CAPABILITIES[0] | SMX.SENTERFLAG | SMX.ACMODEFLAG | SMM | ~SMX.TPM_PRESENT | (reg3 != (SMX.SENTER_EDX_MASK & reg3)) | ~MSR.FEATURE_CONTROL[0] | ~MSR.FEATURE_CONTROL[15] | ((MSR.FEATURE_CONTROL[14:8] & reg3[6:0]) != reg3[6:0])) then
+      if (VMX.OPERATION | ~cr0.PE | cr0.CD | cr0.NW | ~cr0.NE | (CPL != 0) | VM | ~MSR.APIC_BASE[8]
+        | ~SMX.CAPABILITIES[0] | SMX.SENTERFLAG | SMX.ACMODEFLAG | SMM | ~SMX.TPM_PRESENT
+        | (reg3 != (SMX.SENTER_EDX_MASK & reg3)) | ~MSR.FEATURE_CONTROL[0] | ~MSR.FEATURE_CONTROL[15]
+        | ((MSR.FEATURE_CONTROL[14:8] & reg3[6:0]) != reg3[6:0])) then
         fault (general_protection, code = 0)
       else if (smx_leaf(leaf)) then
         fault (general_protection, code = 0)
       end if
     case (5)
-      if (VMX.OPERATION | ~cr0.PE | (CPL != 0) | VM | ~MSR.APIC_BASE[8] | ~SMX.TPM_PRESENT | ~SMX.SENTERFLAG | SMX.ACMODEFLAG | SMM) then
+      if (VMX.OPERATION | ~cr0.PE | (CPL != 0) | VM | ~MSR.APIC_BASE[8] | ~SMX.TPM_PRESENT | ~SMX.SENTERFLAG
+        | SMX.ACMODEFLAG | SMM) then
         fault (general_protection, code = 0)
       else
         call smx_signal(leaf)
@@ -131,7 +142,8 @@ instruction GETSEC
         SMX.NMI_MASKED = 0
       end if
     case default
-      if (~cr0.PE | (CPL != 0) | VM | ~SMX.SENTERFLAG | SMX.ACMODEFLAG | SMM | VMX.OPERATION | ~MSR.APIC_BASE[8] | ~SMX.TPM_PRESENT) then
+      if (~cr0.PE | (CPL != 0) | VM | ~SMX.SENTERFLAG | SMX.ACMODEFLAG | SMM | VMX.OPERATION | ~MSR.APIC_BASE[8]
+        | ~SMX.TPM_PRESENT) then
         fault (general_protection, code = 0)
       else
         call smx_signal(leaf)

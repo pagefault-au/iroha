@@ -1,0 +1,242 @@
+subroutine struct_ld_fp_words(address, first, count, wide)
+  use form, only: category
+  bits(32), intent(in) :: address
+  integer, intent(in) :: first, count
+  bits(1), intent(in) :: wide
+  integer :: i, word, low
+  bits(32) :: at
+  call check_aligned32(address, 4, 1, category == fp_store)
+  at = address
+  do i = 0, count - 1
+    word = first + i
+    if (wide & PSTATE.E) word = word ^ 1
+    low = 32 * (word % 4)
+    if (category == fp_store) then
+      mem(zext(at, 64), 4) = v(word / 4)[low + 31:low]
+    else
+      v(word / 4)[low + 31:low] = word_at(at)
+    end if
+    at = at + 4
+  end do
+end subroutine
+
+subroutine struct_ld_fp_list(first, words, wide, extra, decrement, writeback)
+  use decode, only: space
+  integer, intent(in) :: first, words, extra
+  bits(1), intent(in) :: wide, decrement, writeback
+  bits(32) :: base, offset, address
+  base = read_core(operand.Rn, operand.Rn%number, space == a32, 0)
+  offset = bits(4 * (words + extra), 32)
+  address = merge(base - offset, base, decrement)
+  call struct_ld_fp_words(address, first, words, wide)
+  if (writeback) operand.Rn = merge(address, base + offset, decrement)
+end subroutine
+
+instruction VLDM, VSTM forms *DB_?2
+  call struct_ld_fp_list(operand.Sd%number, uint(imm0), 0, 0, 1, 1)
+end instruction
+
+instruction VLDM, VSTM forms V?DM_?2, VSTM_?2
+  use decode, only: W
+  call struct_ld_fp_list(operand.Sd%number, uint(imm0), 0, 0, 0, bits(W, 1))
+end instruction
+
+instruction VLDM, VSTM forms *DB_?1
+  call struct_ld_fp_list(2 * operand.Dd%number, 2 * uint(imm0), 1, 0, 1, 1)
+end instruction
+
+instruction VLDM, VSTM forms V?DM_?1, VSTM_?1
+  use decode, only: W
+  call struct_ld_fp_list(2 * operand.Dd%number, 2 * uint(imm0), 1, 0, 0, bits(W, 1))
+end instruction
+
+instruction FLDMX, FSTMX forms *DBX_*
+  call struct_ld_fp_list(2 * operand.Dd%number, 2 * uint(imm0), 1, 1, 1, 1)
+end instruction
+
+instruction FLDMX, FSTMX forms *IAX_*
+  use decode, only: W
+  call struct_ld_fp_list(2 * operand.Dd%number, 2 * uint(imm0), 1, 1, 0, bits(W, 1))
+end instruction
+
+function struct_ld_fp_offset(base, scale) result(address)
+  use decode, only: imm8
+  bits(32), intent(in) :: base
+  integer, intent(in) :: scale
+  bits(32) :: address
+  address = offset_address(base, bits(imm8 * scale, 32), imm0)
+end function
+
+subroutine struct_ld_fp_half(base)
+  use form, only: category
+  bits(32), intent(in) :: base
+  bits(32) :: address
+  address = struct_ld_fp_offset(base, 2)
+  call check_aligned32(address, 2, 1, category == fp_store)
+  if (category == fp_store) then
+    mem(zext(address, 64), 2) = operand.Sd[15:0]
+  else
+    operand.Sd = zext(mem(zext(address, 64), 2), 32)
+  end if
+end subroutine
+
+instruction VSTR, VLDR_I forms *_H
+  use decode, only: space
+  call struct_ld_fp_half(read_core(operand.Rn, operand.Rn%number, space == a32, 0))
+end instruction
+
+instruction VSTR, VLDR_I forms *_S
+  use decode, only: space
+  bits(32) :: base
+  base = read_core(operand.Rn, operand.Rn%number, space == a32, 0)
+  call struct_ld_fp_words(struct_ld_fp_offset(base, 4), operand.Sd%number, 1, 0)
+end instruction
+
+instruction VSTR, VLDR_I forms *_D
+  use decode, only: space
+  bits(32) :: base
+  base = read_core(operand.Rn, operand.Rn%number, space == a32, 0)
+  call struct_ld_fp_words(struct_ld_fp_offset(base, 4), 2 * operand.Dd%number, 2, 1)
+end instruction
+
+instruction VLDR_L forms *_H
+  use decode, only: space
+  call struct_ld_fp_half(word_aligned(pc_value(reg1, space == a32, 0)))
+end instruction
+
+instruction VLDR_L forms *_S
+  use decode, only: space
+  bits(32) :: base
+  base = word_aligned(pc_value(reg1, space == a32, 0))
+  call struct_ld_fp_words(struct_ld_fp_offset(base, 4), operand.Sd%number, 1, 0)
+end instruction
+
+instruction VLDR_L forms *_D
+  use decode, only: space
+  bits(32) :: base
+  base = word_aligned(pc_value(reg1, space == a32, 0))
+  call struct_ld_fp_words(struct_ld_fp_offset(base, 4), 2 * operand.Dd%number, 2, 1)
+end instruction
+
+instruction VMOV_SS forms VMOV_toss_*
+  integer :: m, low
+  m = operand.Sm%number
+  low = 32 * (m % 4)
+  v(m / 4)[low + 31:low] = operand.Rt
+  low = 32 * ((m + 1) % 4)
+  v((m + 1) / 4)[low + 31:low] = operand.Rt2
+end instruction
+
+instruction VMOV_SS forms VMOV_ss_*
+  integer :: m, low
+  m = operand.Sm%number
+  low = 32 * (m % 4)
+  operand.Rt = v(m / 4)[low + 31:low]
+  low = 32 * ((m + 1) % 4)
+  operand.Rt2 = v((m + 1) / 4)[low + 31:low]
+end instruction
+
+instruction VMOV_D forms VMOV_tod_*
+  operand.Dm = cat(operand.Rt2, operand.Rt)
+end instruction
+
+instruction VMOV_D forms VMOV_d_*
+  operand.Rt = operand.Dm[31:0]
+  operand.Rt2 = operand.Dm[63:32]
+end instruction
+
+instruction VMOV_H forms VMOV_toh_*
+  operand.Sn = zext(operand.Rt[15:0], 32)
+end instruction
+
+instruction VMOV_H forms VMOV_h_*
+  operand.Rt = zext(operand.Sn[15:0], 32)
+end instruction
+
+instruction VMOV_S forms VMOV_tos_*
+  operand.Sn = operand.Rt
+end instruction
+
+instruction VMOV_S forms VMOV_s_*
+  operand.Rt = operand.Sn
+end instruction
+
+function struct_ld_move_width() result(n)
+  use decode, only: opc1, opc2
+  integer :: n
+  n = merge(8, merge(16, 32, (opc2 & 1) == 1), opc1 >= 2)
+end function
+
+instruction VMOV_RS
+  integer :: low, n
+  bits(64) :: data
+  n = struct_ld_move_width()
+  low = n * uint(imm0)
+  data = flat(operand.Dd)
+  data[low + n - 1:low] = trunc(operand.Rt, n)
+  operand.Dd = split(data, n)
+end instruction
+
+instruction VMOV_SR
+  use decode, only: U
+  integer :: low, n
+  bits(64) :: data
+  n = struct_ld_move_width()
+  low = n * uint(imm0)
+  data = flat(operand.Dn)
+  operand.Rt = merge(zext(data[low + n - 1:low], 32), sext(data[low + n - 1:low], 32), U == 1)
+end instruction
+
+instruction VDUP_R
+  use decode, only: B, E
+  integer :: n
+  n = merge(8, merge(16, 32, E == 1), B == 1)
+  dst(0) = struct_ld_repeat(trunc(operand.Rt, n), width(dst(0)))
+end instruction
+
+function struct_ld_fpscr_mask() result(mask)
+  bits(32) :: mask
+  mask = 0xFFC0009F
+  if (feature(fp16)) mask = mask | 0x00080000
+  if (aarch32.MVFR0.FPTrap != 0) mask = mask | 0x00009F00
+  if (aarch32.MVFR0.FPShVec != 0) mask = mask | 0x00370000
+end function
+
+function struct_ld_fpexc_mask() result(mask)
+  bits(32) :: mask
+  mask = 0x40000000
+  if (aarch32.MVFR0.FPTrap != 0) mask = mask | 0x2000009F
+  if (aarch32.MVFR0.FPShVec != 0) mask = mask | 0x20000000
+end function
+
+instruction VMSR
+  if (imm0 == 1) then
+    aarch32.FPSCR = operand.Rt & struct_ld_fpscr_mask()
+  else if (imm0 == 8) then
+    aarch32.FPEXC = (aarch32.FPEXC & 0x04000000) | (operand.Rt & struct_ld_fpexc_mask()) | 0x700
+  end if
+end instruction
+
+instruction VMRS
+  bits(32) :: data
+  select case (imm0)
+  case (0)
+    data = aarch32.FPSID
+  case (1)
+    data = aarch32.FPSCR & struct_ld_fpscr_mask()
+  case (5)
+    data = aarch32.MVFR2
+  case (6)
+    data = aarch32.MVFR1
+  case (7)
+    data = aarch32.MVFR0
+  case (8)
+    data = (aarch32.FPEXC & struct_ld_fpexc_mask()) | 0x700
+    if (aarch32.MVFR0.FPTrap != 0) data[26:26] = (aarch32.MVFR0.FPShVec == 0) | aarch32.FPEXC.TFV
+  end select
+  if (operand.Rt%number == 15) then
+    call flags_set(data[31:28])
+  else
+    operand.Rt = data
+  end if
+end instruction

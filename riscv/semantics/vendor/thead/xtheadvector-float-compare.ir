@@ -1,0 +1,73 @@
+subroutine thv_compare(d, a, b, outcomes, loud, m)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, b, m
+  bits(4), intent(in) :: outcomes
+  integer, intent(in) :: loud
+  integer, parameter :: fmt = element_format(width(a) >> 5)
+  bits(width(d)) :: r(lanes(d))
+  bits(width(a)) :: y
+  bits(1) :: less, equal, greater, unordered
+  bits(5) :: flags, raised
+  integer :: i
+  flags = 0
+  do i = 0, lanes(d) - 1
+    if (thv_active(i, m) == 1) then
+      y = element_at(b, i)
+      call element_compare(a(i), y, loud, less, equal, raised)
+      unordered = is_nan(fmt, a(i)) | is_nan(fmt, y)
+      greater = ~(less | equal | unordered)
+      r(i) = zext((cat(unordered, greater, equal, less) & outcomes) != 0, width(d))
+      flags = flags | raised
+    end if
+  end do
+  call flags_invalid(flags)
+  call thv_store(d, r, m)
+end subroutine
+
+instruction TH.VMFEQ.VV
+  call thv_compare(dst(0), src(0), src(1), 0b0010, 0, operand.implicit)
+end instruction
+
+instruction TH.VMFEQ.VF
+  call thv_compare(dst(0), src(0), scalar_element(src(1), src(1)%register), 0b0010, 0, operand.implicit)
+end instruction
+
+instruction TH.VMFNE.VV
+  call thv_compare(dst(0), src(0), src(1), 0b1101, 0, operand.implicit)
+end instruction
+
+instruction TH.VMFNE.VF
+  call thv_compare(dst(0), src(0), scalar_element(src(1), src(1)%register), 0b1101, 0, operand.implicit)
+end instruction
+
+instruction TH.VMFORD.VV
+  call thv_compare(dst(0), src(0), src(1), 0b0111, 0, operand.implicit)
+end instruction
+
+instruction TH.VMFORD.VF
+  call thv_compare(dst(0), src(0), scalar_element(src(1), src(1)%register), 0b0111, 0, operand.implicit)
+end instruction
+
+instruction TH.VMFLT.VV
+  call thv_compare(dst(0), src(0), src(1), 0b0001, 1, operand.implicit)
+end instruction
+
+instruction TH.VMFLT.VF
+  call thv_compare(dst(0), src(0), scalar_element(src(1), src(1)%register), 0b0001, 1, operand.implicit)
+end instruction
+
+instruction TH.VMFLE.VV
+  call thv_compare(dst(0), src(0), src(1), 0b0011, 1, operand.implicit)
+end instruction
+
+instruction TH.VMFLE.VF
+  call thv_compare(dst(0), src(0), scalar_element(src(1), src(1)%register), 0b0011, 1, operand.implicit)
+end instruction
+
+instruction TH.VMFGT.VF
+  call thv_compare(dst(0), src(0), scalar_element(src(1), src(1)%register), 0b0100, 1, operand.implicit)
+end instruction
+
+instruction TH.VMFGE.VF
+  call thv_compare(dst(0), src(0), scalar_element(src(1), src(1)%register), 0b0110, 1, operand.implicit)
+end instruction

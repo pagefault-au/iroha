@@ -1,0 +1,366 @@
+subroutine vfp_rotate(x, y, rot, re, im)
+  bits(*), intent(in) :: x, y
+  bits(9), intent(in) :: rot
+  bits(*), intent(out) :: re, im
+  select case (rot)
+  case (0)
+    re = x
+    im = y
+  case (90)
+    re = ieee_negated(y)
+    im = x
+  case (180)
+    re = ieee_negated(x)
+    im = ieee_negated(y)
+  case (270)
+    re = y
+    im = ieee_negated(x)
+  end select
+end subroutine
+
+instruction VCADD
+  bits(width(src(0))) :: re, im, r(lanes(src(0)))
+  integer :: pair, i
+  do pair = 0, lanes(src(0)) / 2 - 1
+    i = 2 * pair
+    call vfp_rotate(src(1)(i), src(1)(i + 1), src(2), re, im)
+    r(i) = arm_fadd(src(0)(i), re)
+    r(i + 1) = arm_fadd(src(0)(i + 1), im)
+  end do
+  dst(0) = r
+end instruction
+
+function vfp_cmla(acc, x, y, rot, index) result(r)
+  bits(*), intent(in) :: acc, x, y
+  bits(9), intent(in) :: rot
+  integer, intent(in) :: index
+  bits(width(x)) :: re, im, a, r(lanes(x))
+  integer :: pair, i, j, component
+  component = uint((rot == 90) | (rot == 270))
+  do pair = 0, lanes(x) / 2 - 1
+    i = 2 * pair
+    j = i
+    if (index >= 0) j = 2 * index
+    call vfp_rotate(y(j), y(j + 1), rot, re, im)
+    a = x(i + component)
+    r(i) = arm_fma(a, re, acc(i))
+    r(i + 1) = arm_fma(a, im, acc(i + 1))
+  end do
+end function
+
+instruction VCMLA
+  dst(0) = vfp_cmla(src(0), src(1), src(2), src(3), -1)
+end instruction
+
+instruction VCMLA_S forms *H
+  dst(0) = flat(vfp_cmla(split(src(0), 16), split(src(1), 16), split(src(2), 16), src(4), uint(src(3))))
+end instruction
+
+instruction VCMLA_S forms *S
+  dst(0) = flat(vfp_cmla(split(src(0), 32), split(src(1), 32), split(src(2), 32), src(3), 0))
+end instruction
+
+function vfp_widen_half(x) result(r)
+  bits(16), intent(in) :: x
+  bits(32) :: r
+  bits(8) :: exc
+  call fp_convert(binary16, binary32, arm_fp_input(binary16, x), ieee_nearest, r, exc)
+  call arm_fp_flags(exc)
+end function
+
+function vfp_mlal(acc, x, y, subtract, index) result(result_bits)
+  bits(*), intent(in) :: acc, x, y
+  bits(1), intent(in) :: subtract
+  integer, intent(in) :: index
+  bits(width(acc)) :: result_bits
+  bits(32) :: r(width(acc) / 32), a, b
+  bits(16) :: left(width(x) / 16), right(width(y) / 16)
+  integer :: i
+  left = split(x, 16)
+  right = split(y, 16)
+  r = split(acc, 32)
+  if (index >= 0) b = vfp_widen_half(right(index))
+  do i = 0, lanes(r) - 1
+    a = vfp_widen_half(left(i))
+    if (subtract) a = ieee_negated(a)
+    if (index < 0) b = vfp_widen_half(right(i))
+    r(i) = arm_fma(a, b, r(i))
+  end do
+  result_bits = flat(r)
+end function
+
+instruction VFMAL
+  dst(0) = vfp_mlal(src(0), src(1), src(2), 0, -1)
+end instruction
+
+instruction VFMSL
+  dst(0) = vfp_mlal(src(0), src(1), src(2), 1, -1)
+end instruction
+
+instruction VFMAL_S
+  dst(0) = vfp_mlal(src(0), src(1), src(2), 0, uint(src(3)))
+end instruction
+
+instruction VFMSL_S
+  dst(0) = vfp_mlal(src(0), src(1), src(2), 1, uint(src(3)))
+end instruction
+
+function vfp_bfma(acc, x, y, part, index) result(result_bits)
+  bits(128), intent(in) :: acc, x
+  bits(*), intent(in) :: y
+  integer, intent(in) :: part, index
+  bits(128) :: result_bits
+  bits(32) :: r(4), a, b
+  bits(16) :: left(8), right(width(y) / 16)
+  integer :: i, j
+  left = split(x, 16)
+  right = split(y, 16)
+  r = split(acc, 32)
+  do i = 0, 3
+    j = 2 * i + part
+    a = cat(left(j), bits(0, 16))
+    if (index >= 0) j = index
+    b = cat(right(j), bits(0, 16))
+    r(i) = arm_fma(a, b, r(i))
+  end do
+  result_bits = flat(r)
+end function
+
+instruction VFMA_BF
+  use decode, only: Q
+  dst(0) = vfp_bfma(src(0), src(1), src(2), uint(Q), -1)
+end instruction
+
+instruction VFMA_BFS
+  use decode, only: Q
+  dst(0) = vfp_bfma(src(0), src(1), src(2), uint(Q), uint(src(3)))
+end instruction
+
+function vfp_bf_input(x) result(r)
+  bits(32), intent(in) :: x
+  bits(32) :: r
+  r = merge(ieee_signed_zero(x), x, ieee_is_subnormal(binary32, x))
+end function
+
+function vfp_bf_op(x, y, multiply) result(r)
+  bits(32), intent(in) :: x, y
+  bits(1), intent(in) :: multiply
+  bits(32) :: r
+  bits(8) :: exc
+  if (multiply) then
+    call fp_mul(binary32, vfp_bf_input(x), vfp_bf_input(y), ieee_to_odd, r, exc)
+  else
+    call fp_add(binary32, vfp_bf_input(x), vfp_bf_input(y), ieee_to_odd, r, exc)
+  end if
+  if (exc[fp_tiny_before]) r = ieee_signed_zero(r)
+  if (exc[fp_overflow]) r = ieee_signed_zero(r) | ieee_infinity(binary32, 32)
+  if (ieee_is_nan(binary32, r)) r = ieee_quiet_nan(binary32, 32)
+end function
+
+integer, parameter :: vfp_ss = 0
+integer, parameter :: vfp_uu = 1
+integer, parameter :: vfp_us = 2
+integer, parameter :: vfp_su = 3
+integer, parameter :: vfp_bf = 4
+
+function vfp_dot_group(acc, x, y, kind) result(r)
+  bits(32), intent(in) :: acc, x, y
+  integer, intent(in) :: kind
+  bits(32) :: r, a, b
+  bits(8) :: left(4), right(4)
+  integer :: i
+  if (kind == vfp_bf) then
+    a = vfp_bf_op(x << 16, y << 16, 1)
+    b = vfp_bf_op(x & 0xffff0000, y & 0xffff0000, 1)
+    r = vfp_bf_op(acc, vfp_bf_op(a, b, 0), 0)
+  else
+    left = split(x, 8)
+    right = split(y, 8)
+    r = acc
+    do i = 0, 3
+      a = merge(sext(left(i), 32), zext(left(i), 32), (kind == vfp_ss) | (kind == vfp_su))
+      b = merge(sext(right(i), 32), zext(right(i), 32), (kind == vfp_ss) | (kind == vfp_us))
+      r = r + a * b
+    end do
+  end if
+end function
+
+function vfp_dot(acc, x, y, kind, index) result(result_bits)
+  bits(*), intent(in) :: acc, x, y
+  integer, intent(in) :: kind, index
+  bits(width(acc)) :: result_bits
+  bits(32) :: r(width(acc) / 32), left(width(x) / 32), right(width(y) / 32)
+  integer :: i, j
+  r = split(acc, 32)
+  left = split(x, 32)
+  right = split(y, 32)
+  do i = 0, lanes(r) - 1
+    j = i
+    if (index >= 0) j = index
+    r(i) = vfp_dot_group(r(i), left(i), right(j), kind)
+  end do
+  result_bits = flat(r)
+end function
+
+function vfp_matrix(acc, x, y, kind) result(result_bits)
+  bits(128), intent(in) :: acc, x, y
+  integer, intent(in) :: kind
+  bits(128) :: result_bits
+  bits(32) :: r(4), left(4), right(4)
+  integer :: i, j, k
+  r = split(acc, 32)
+  left = split(x, 32)
+  right = split(y, 32)
+  do i = 0, 1
+    do j = 0, 1
+      do k = 0, 1
+        r(2 * i + j) = vfp_dot_group(r(2 * i + j), left(2 * i + k), right(2 * j + k), kind)
+      end do
+    end do
+  end do
+  result_bits = flat(r)
+end function
+
+instruction VMMLA
+  dst(0) = vfp_matrix(src(0), src(1), src(2), vfp_bf)
+end instruction
+
+instruction VSMMLA
+  dst(0) = vfp_matrix(src(0), src(1), src(2), vfp_ss)
+end instruction
+
+instruction VUMMLA
+  dst(0) = vfp_matrix(src(0), src(1), src(2), vfp_uu)
+end instruction
+
+instruction VUSMMLA
+  dst(0) = vfp_matrix(src(0), src(1), src(2), vfp_us)
+end instruction
+
+instruction VDOT
+  dst(0) = vfp_dot(src(0), src(1), src(2), vfp_bf, -1)
+end instruction
+
+instruction VSDOT
+  dst(0) = vfp_dot(src(0), src(1), src(2), vfp_ss, -1)
+end instruction
+
+instruction VUDOT
+  dst(0) = vfp_dot(src(0), src(1), src(2), vfp_uu, -1)
+end instruction
+
+instruction VUSDOT
+  dst(0) = vfp_dot(src(0), src(1), src(2), vfp_us, -1)
+end instruction
+
+instruction VDOT_S
+  dst(0) = vfp_dot(src(0), src(1), src(2), vfp_bf, uint(src(3)))
+end instruction
+
+instruction VSDOT_S
+  dst(0) = vfp_dot(src(0), src(1), src(2), vfp_ss, uint(src(3)))
+end instruction
+
+instruction VUDOT_S
+  dst(0) = vfp_dot(src(0), src(1), src(2), vfp_uu, uint(src(3)))
+end instruction
+
+instruction VUSDOT_S
+  dst(0) = vfp_dot(src(0), src(1), src(2), vfp_us, uint(src(3)))
+end instruction
+
+instruction VSUDOT_S
+  dst(0) = vfp_dot(src(0), src(1), src(2), vfp_su, uint(src(3)))
+end instruction
+
+instruction VSEL forms VSELEQ_*_H
+  dst(0) = zext(merge(src(0)[15:0], src(1)[15:0], condition(0)), 32)
+end instruction
+
+instruction VSEL forms VSELEQ_*_[SD]
+  dst(0) = merge(src(0), src(1), condition(0))
+end instruction
+
+instruction VSEL forms VSELVS_*_H
+  dst(0) = zext(merge(src(0)[15:0], src(1)[15:0], condition(6)), 32)
+end instruction
+
+instruction VSEL forms VSELVS_*_[SD]
+  dst(0) = merge(src(0), src(1), condition(6))
+end instruction
+
+instruction VSEL forms VSELGE_*_H
+  dst(0) = zext(merge(src(0)[15:0], src(1)[15:0], condition(10)), 32)
+end instruction
+
+instruction VSEL forms VSELGE_*_[SD]
+  dst(0) = merge(src(0), src(1), condition(10))
+end instruction
+
+instruction VSEL forms VSELGT_*_H
+  dst(0) = zext(merge(src(0)[15:0], src(1)[15:0], condition(12)), 32)
+end instruction
+
+instruction VSEL forms VSELGT_*_[SD]
+  dst(0) = merge(src(0), src(1), condition(12))
+end instruction
+
+instruction VMOVX
+  dst(0) = zext(src(0)[31:16], 32)
+end instruction
+
+instruction VINS
+  dst(0) = cat(src(1)[15:0], src(0)[15:0])
+end instruction
+
+instruction VRINTA_VFP forms *_H
+  dst(0) = zext(vfp_rint(src(0)[15:0], ieee_away, 0), 32)
+end instruction
+
+instruction VRINTA_VFP forms *_[SD]
+  dst(0) = vfp_rint(src(0), ieee_away, 0)
+end instruction
+
+instruction VRINTN_VFP forms *_H
+  dst(0) = zext(vfp_rint(src(0)[15:0], ieee_nearest, 0), 32)
+end instruction
+
+instruction VRINTN_VFP forms *_[SD]
+  dst(0) = vfp_rint(src(0), ieee_nearest, 0)
+end instruction
+
+instruction VRINTP_VFP forms *_H
+  dst(0) = zext(vfp_rint(src(0)[15:0], ieee_up, 0), 32)
+end instruction
+
+instruction VRINTP_VFP forms *_[SD]
+  dst(0) = vfp_rint(src(0), ieee_up, 0)
+end instruction
+
+instruction VRINTM_VFP forms *_H
+  dst(0) = zext(vfp_rint(src(0)[15:0], ieee_down, 0), 32)
+end instruction
+
+instruction VRINTM_VFP forms *_[SD]
+  dst(0) = vfp_rint(src(0), ieee_down, 0)
+end instruction
+
+instruction VCVTA_VFP
+  use decode, only: op
+  dst(0) = vfp_integer(src(0), 32, op, ieee_away, 0)
+end instruction
+
+instruction VCVTN_VFP
+  use decode, only: op
+  dst(0) = vfp_integer(src(0), 32, op, ieee_nearest, 0)
+end instruction
+
+instruction VCVTP_VFP
+  use decode, only: op
+  dst(0) = vfp_integer(src(0), 32, op, ieee_up, 0)
+end instruction
+
+instruction VCVTM_VFP
+  use decode, only: op
+  dst(0) = vfp_integer(src(0), 32, op, ieee_down, 0)
+end instruction

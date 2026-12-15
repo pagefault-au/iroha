@@ -1,0 +1,327 @@
+instruction VMOV_R
+  dst(0) = src(0)
+end instruction
+
+instruction VSQRT forms *_H
+  dst(0) = zext(arm_fsqrt(src(0)[15:0]), 32)
+end instruction
+
+instruction VSQRT forms *_[SD]
+  dst(0) = arm_fsqrt(src(0))
+end instruction
+
+instruction VCVTB forms *_[SD]H
+  dst(0) = arm_fcvt(src(0)[15:0], binary16, arm_fmt(width(dst(0))), arm_round())
+end instruction
+
+instruction VCVTT forms *_[SD]H
+  dst(0) = arm_fcvt(src(0)[31:16], binary16, arm_fmt(width(dst(0))), arm_round())
+end instruction
+
+instruction VCVTB forms *_H[SD]
+  dst(0) = cat(src(0)[31:16], arm_fcvt(src(1), arm_fmt(width(src(1))), binary16, arm_round()))
+end instruction
+
+instruction VCVTT forms *_H[SD]
+  dst(0) = cat(arm_fcvt(src(1), arm_fmt(width(src(1))), binary16, arm_round()), src(0)[15:0])
+end instruction
+
+instruction VCVTB_BFS
+  dst(0) = cat(src(0)[31:16], arm_fcvt(src(1), binary32, bfloat16, arm_round()))
+end instruction
+
+instruction VCVTT_BFS
+  dst(0) = cat(arm_fcvt(src(1), binary32, bfloat16, arm_round()), src(0)[15:0])
+end instruction
+
+subroutine vfp_compare(x, y, signal_all)
+  bits(*), intent(in) :: x, y
+  bits(1), intent(in) :: signal_all
+  integer :: fmt
+  bits(8) :: exc
+  bits(1) :: lt, eq, gt, unordered
+  fmt = arm_fmt(width(x))
+  call fp_compare(fmt, arm_fp_input(fmt, x), arm_fp_input(fmt, y), lt, eq, gt, unordered, exc)
+  exc[fp_invalid] = exc[fp_invalid] | (signal_all & unordered)
+  call arm_fp_flags(exc)
+  aarch32.FPSCR[31:28] = cat(lt, eq, eq | gt | unordered, unordered)
+end subroutine
+
+instruction VCMP forms *_A1_H
+  call vfp_compare(src(0)[15:0], src(1)[15:0], 0)
+end instruction
+
+instruction VCMP forms *_A1_[SD]
+  call vfp_compare(src(0), src(1), 0)
+end instruction
+
+instruction VCMP forms *_A2_H
+  call vfp_compare(src(0)[15:0], bits(0, 16), 0)
+end instruction
+
+instruction VCMP forms *_A2_[SD]
+  call vfp_compare(src(0), bits(0, width(src(0))), 0)
+end instruction
+
+instruction VCMPE forms *_A1_H
+  call vfp_compare(src(0)[15:0], src(1)[15:0], 1)
+end instruction
+
+instruction VCMPE forms *_A1_[SD]
+  call vfp_compare(src(0), src(1), 1)
+end instruction
+
+instruction VCMPE forms *_A2_H
+  call vfp_compare(src(0)[15:0], bits(0, 16), 1)
+end instruction
+
+instruction VCMPE forms *_A2_[SD]
+  call vfp_compare(src(0), bits(0, width(src(0))), 1)
+end instruction
+
+function vfp_rint(x, mode, exact) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: mode
+  bits(1), intent(in) :: exact
+  bits(width(x)) :: r
+  bits(8) :: exc
+  integer :: fmt
+  fmt = arm_fmt(width(x))
+  call fp_rint(fmt, arm_fp_input(fmt, x), mode, r, exc)
+  exc[fp_inexact] = exc[fp_inexact] & exact
+  r = arm_fp_result(fmt, r, exc)
+end function
+
+instruction VRINTR_VFP forms *_H
+  dst(0) = zext(vfp_rint(src(0)[15:0], arm_round(), 0), 32)
+end instruction
+
+instruction VRINTR_VFP forms *_[SD]
+  dst(0) = vfp_rint(src(0), arm_round(), 0)
+end instruction
+
+instruction VRINTX_VFP forms *_H
+  dst(0) = zext(vfp_rint(src(0)[15:0], arm_round(), 1), 32)
+end instruction
+
+instruction VRINTX_VFP forms *_[SD]
+  dst(0) = vfp_rint(src(0), arm_round(), 1)
+end instruction
+
+instruction VRINTZ_VFP forms *_H
+  dst(0) = zext(vfp_rint(src(0)[15:0], ieee_to_zero, 0), 32)
+end instruction
+
+instruction VRINTZ_VFP forms *_[SD]
+  dst(0) = vfp_rint(src(0), ieee_to_zero, 0)
+end instruction
+
+instruction VCVT_DS
+  dst(0) = arm_fcvt(src(0), arm_fmt(width(src(0))), arm_fmt(width(dst(0))), arm_round())
+end instruction
+
+instruction VCVT_VI
+  use decode, only: op
+  bits(width(dst(0))) :: r
+  bits(8) :: exc
+  integer :: fmt
+  fmt = arm_fmt(width(dst(0)))
+  call fp_from_int(fmt, src(0), op, arm_round(), r, exc)
+  dst(0)%register = zext(arm_fp_result(fmt, r, exc), width(dst(0)%register))
+end instruction
+
+instruction VJCVT
+  bits(64) :: x, significand
+  bits(32) :: r
+  bits(8) :: exc
+  bits(1) :: exact
+  integer :: exponent
+  x = arm_fp_input(binary64, src(0))
+  call fp_to_int(binary64, x, 32, 1, ieee_to_zero, r, exc)
+  if (exc[fp_invalid]) then
+    exponent = uint(x[62:52]) - 1023
+    significand = cat(bits(1, 12), x[51:0])
+    r = 0
+    if (exponent >= 31 & exponent < 52) r = trunc(significand >> (52 - exponent), 32)
+    if (exponent >= 52 & exponent < 84) r = trunc(significand << (exponent - 52), 32)
+    if (x[63]) r = -r
+  end if
+  call arm_fp_flags(exc)
+  exact = ~(exc[fp_invalid] | exc[fp_inexact] | (ieee_is_zero(binary64, x) & (src(0) != 0)))
+  aarch32.FPSCR[31:28] = cat(bits(0, 1), exact, bits(0, 2))
+  dst(0) = r
+end instruction
+
+function vfp_integer(x, n, signed, mode, fraction) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: signed
+  integer, intent(in) :: n, mode, fraction
+  bits(n) :: r
+  bits(width(x)) :: a
+  bits(64) :: wide, scaled
+  bits(8) :: exc, unused
+  integer :: fmt
+  fmt = arm_fmt(width(x))
+  a = arm_fp_input(fmt, x)
+  if (fraction == 0) then
+    call fp_to_int(fmt, a, n, signed, mode, r, exc)
+  else
+    if (fmt == binary64) then
+      wide = a
+    else
+      call fp_convert(fmt, binary64, a, ieee_nearest, wide, unused)
+    end if
+    call fp_scale(binary64, wide, fraction, ieee_nearest, scaled, unused)
+    call fp_to_int(binary64, scaled, n, signed, mode, r, exc)
+  end if
+  if (exc[fp_invalid]) then
+    r = merge(ieee_sign_mask(n), bits(0, n), signed)
+    if (~ieee_sign(a)) r = ~r
+    if (ieee_is_nan(fmt, a)) r = 0
+    exc[fp_inexact] = 0
+  end if
+  call arm_fp_flags(exc)
+end function
+
+instruction VCVTR_IV forms *_siv_*_H
+  dst(0) = vfp_integer(src(0)[15:0], 32, 1, arm_round(), 0)
+end instruction
+
+instruction VCVTR_IV forms *_uiv_*_H
+  dst(0) = vfp_integer(src(0)[15:0], 32, 0, arm_round(), 0)
+end instruction
+
+instruction VCVTR_IV forms *_siv_*_[SD]
+  dst(0) = vfp_integer(src(0), 32, 1, arm_round(), 0)
+end instruction
+
+instruction VCVTR_IV forms *_uiv_*_[SD]
+  dst(0) = vfp_integer(src(0), 32, 0, arm_round(), 0)
+end instruction
+
+instruction VCVT_IV forms *_siv_*_H
+  dst(0) = vfp_integer(src(0)[15:0], 32, 1, ieee_to_zero, 0)
+end instruction
+
+instruction VCVT_IV forms *_uiv_*_H
+  dst(0) = vfp_integer(src(0)[15:0], 32, 0, ieee_to_zero, 0)
+end instruction
+
+instruction VCVT_IV forms *_siv_*_[SD]
+  dst(0) = vfp_integer(src(0), 32, 1, ieee_to_zero, 0)
+end instruction
+
+instruction VCVT_IV forms *_uiv_*_[SD]
+  dst(0) = vfp_integer(src(0), 32, 0, ieee_to_zero, 0)
+end instruction
+
+function vfp_fixed(x, fpbits, n, fraction, unsigned, to_fixed) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: unsigned, to_fixed
+  integer, intent(in) :: fpbits, n, fraction
+  bits(width(x)) :: r
+  bits(n) :: fixed
+  bits(64) :: wide, scaled
+  bits(fpbits) :: rounded
+  bits(8) :: unused, exc
+  if (fraction < 0) then
+    r = undefined
+  else if (to_fixed) then
+    fixed = vfp_integer(trunc(x, fpbits), n, ~unsigned, ieee_to_zero, fraction)
+    r = merge(zext(fixed, width(x)), sext(fixed, width(x)), unsigned)
+  else
+    call fp_from_int(binary64, trunc(x, n), ~unsigned, ieee_nearest, wide, unused)
+    call fp_scale(binary64, wide, -fraction, ieee_nearest, scaled, unused)
+    if (fpbits == 64) then
+      r = scaled
+    else
+      call fp_convert(binary64, arm_fmt(fpbits), scaled, ieee_nearest, rounded, exc)
+      r = zext(arm_fp_result(arm_fmt(fpbits), rounded, exc), width(x))
+    end if
+  end if
+end function
+
+instruction VCVT_XV forms *_toxv_*_H
+  use decode, only: sx, U, imm4, i
+  integer :: n
+  n = 16 << uint(sx)
+  dst(0)%register = vfp_fixed(src(0)%register, 16, n, n - uint(cat(imm4, i)), U, 0)
+end instruction
+
+instruction VCVT_XV forms *_xv_*_H
+  use decode, only: sx, U, imm4, i
+  integer :: n
+  n = 16 << uint(sx)
+  dst(0)%register = vfp_fixed(src(0)%register, 16, n, n - uint(cat(imm4, i)), U, 1)
+end instruction
+
+instruction VCVT_XV forms *_toxv_*_[SD]
+  use decode, only: sx, U, imm4, i
+  integer :: n
+  n = 16 << uint(sx)
+  dst(0)%register = vfp_fixed(src(0)%register, width(src(0)%register), n, n - uint(cat(imm4, i)), U, 0)
+end instruction
+
+instruction VCVT_XV forms *_xv_*_[SD]
+  use decode, only: sx, U, imm4, i
+  integer :: n
+  n = 16 << uint(sx)
+  dst(0)%register = vfp_fixed(src(0)%register, width(src(0)%register), n, n - uint(cat(imm4, i)), U, 1)
+end instruction
+
+function vfp_mla(acc, x, y, subtract) result(r)
+  bits(*), intent(in) :: acc, x, y
+  bits(1), intent(in) :: subtract
+  bits(width(acc)) :: r, product
+  product = arm_fmul(x, y)
+  if (subtract) product = ieee_negated(product)
+  r = arm_fadd(acc, product)
+end function
+
+instruction VNMLA forms *_H
+  dst(0) = zext(vfp_mla(ieee_negated(src(0)[15:0]), src(1)[15:0], src(2)[15:0], 1), 32)
+end instruction
+
+instruction VNMLA forms *_[SD]
+  dst(0) = vfp_mla(ieee_negated(src(0)), src(1), src(2), 1)
+end instruction
+
+instruction VNMLS forms *_H
+  dst(0) = zext(vfp_mla(ieee_negated(src(0)[15:0]), src(1)[15:0], src(2)[15:0], 0), 32)
+end instruction
+
+instruction VNMLS forms *_[SD]
+  dst(0) = vfp_mla(ieee_negated(src(0)), src(1), src(2), 0)
+end instruction
+
+instruction VNMUL forms *_H
+  dst(0) = zext(ieee_negated(arm_fmul(src(0)[15:0], src(1)[15:0])), 32)
+end instruction
+
+instruction VNMUL forms *_[SD]
+  dst(0) = ieee_negated(arm_fmul(src(0), src(1)))
+end instruction
+
+instruction VDIV forms *_H
+  dst(0) = zext(arm_fdiv(src(0)[15:0], src(1)[15:0]), 32)
+end instruction
+
+instruction VDIV forms *_[SD]
+  dst(0) = arm_fdiv(src(0), src(1))
+end instruction
+
+instruction VFNMA forms *_H
+  dst(0) = zext(arm_fma(ieee_negated(src(1)[15:0]), src(2)[15:0], ieee_negated(src(0)[15:0])), 32)
+end instruction
+
+instruction VFNMA forms *_[SD]
+  dst(0) = arm_fma(ieee_negated(src(1)), src(2), ieee_negated(src(0)))
+end instruction
+
+instruction VFNMS forms *_H
+  dst(0) = zext(arm_fma(src(1)[15:0], src(2)[15:0], ieee_negated(src(0)[15:0])), 32)
+end instruction
+
+instruction VFNMS forms *_[SD]
+  dst(0) = arm_fma(src(1), src(2), ieee_negated(src(0)))
+end instruction

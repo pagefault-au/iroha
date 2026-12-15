@@ -4,10 +4,9 @@ instruction DMINT
   if ((CPL != 0) | ((GEODE.DMI_CTL[0] == 0) & (SMM == 0) & (GEODE.DMM == 0))) fault (invalid_opcode)
   t = geode_dmm_temporaries()
   limit = GEODE.DMM_BASE[63:32]
-  GEODE.DMM_HEADER = cat(trunc(dr6, 32), trunc(dr7, 32), GEODE.XDR6, GEODE.XDR7,
-                         SS.ATTR[15:0] & 0xF0FF, ss, CS.ATTR[15:0] & 0xF0FF, cs, CS.BASE[31:0], CS.LIMIT,
-                         src(0) - zext(CPU.INSTRUCTION_LENGTH, 32), src(0), trunc(cr0, 32), eflags_image(),
-                         (t[95:64] & 0xFFFF_FF00) | 0x08, t[63:32], t[31:0])
+  GEODE.DMM_HEADER = cat(trunc(dr6, 32), trunc(dr7, 32), GEODE.XDR6, GEODE.XDR7, SS.ATTR[15:0] & 0xF0FF, ss,
+    CS.ATTR[15:0] & 0xF0FF, cs, CS.BASE[31:0], CS.LIMIT, src(0) - zext(CPU.INSTRUCTION_LENGTH, 32), src(0),
+    trunc(cr0, 32), eflags_image(), (t[95:64] & 0xFFFF_FF00) | 0x08, t[63:32], t[31:0])
   if (GEODE.DMI_CTL[5]) then
     call widened_to(bits(0x6000_0010, 32), cr0)
   else

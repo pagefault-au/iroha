@@ -1,13 +1,12 @@
 integer, parameter :: element_format(3) = [binary16, binary32, binary64]
-
-integer, parameter :: arithmetic_flags = 0b10111
-integer, parameter :: divide_flags     = 0b11111
-integer, parameter :: root_flags       = 0b10001
-integer, parameter :: invalid_flags    = 0b10000
-integer, parameter :: to_integer_flags = 0b10001
-integer, parameter :: inexact_flags    = 0b00001
-integer, parameter :: overflow_flags   = 0b00101
-integer, parameter :: estimate_flags   = 0b11101
+integer, parameter :: arithmetic_flags  = 0b10111
+integer, parameter :: divide_flags      = 0b11111
+integer, parameter :: root_flags        = 0b10001
+integer, parameter :: invalid_flags     = 0b10000
+integer, parameter :: to_integer_flags  = 0b10001
+integer, parameter :: inexact_flags     = 0b00001
+integer, parameter :: overflow_flags    = 0b00101
+integer, parameter :: estimate_flags    = 0b11101
 
 integer, parameter :: root_estimate(128) = [
   52, 51, 50, 48, 47, 46, 44, 43, 42, 41, 40, 39, 38, 36, 35, 34,
@@ -349,7 +348,7 @@ subroutine load_pieces(d, address, size, first, count, pieces)
     if (i >= first & i < count) then
       vstart = bits(i, width(vstart))
       commit
-      d[8 * size * i + 8 * size - 1 : 8 * size * i] = mem(address + bits(i * size, width(address)), size)
+      d[8 * size * i + 8 * size - 1:8 * size * i] = mem(address + bits(i * size, width(address)), size)
       commit
     end if
   end do
@@ -363,7 +362,7 @@ subroutine store_pieces(x, address, size, first, count, pieces)
     if (i >= first & i < count) then
       vstart = bits(i, width(vstart))
       commit
-      mem(address + bits(i * size, width(address)), size) = x[8 * size * i + 8 * size - 1 : 8 * size * i]
+      mem(address + bits(i * size, width(address)), size) = x[8 * size * i + 8 * size - 1:8 * size * i]
       commit
     end if
   end do
@@ -420,7 +419,7 @@ function setting_refused(setting, limit) result(bad)
   elen = bits(limit, 64)
   fraction = elen >> (8 - zext(setting[2:0], 64))
   bad = 0
-  if (setting[width(setting) - 1 : 8] != 0) bad = 1
+  if (setting[width(setting) - 1:8] != 0) bad = 1
   if (setting[2:0] == 4) bad = 1
   if (sew ugt elen) bad = 1
   if (setting[2] == 1 & setting[1:0] != 0) then
@@ -750,7 +749,8 @@ subroutine element_reciprocal_root(a, r, raised)
   low = exponent % 2
   if (exponent < 0) low = (0 - exponent) % 2
   index = low * 64 + uint(significand >> (fraction - 6))
-  r = bits((3 * bias - 1 - exponent) >> 1, width(a)) << fraction | bits(root_estimate(index), width(a)) << (fraction - 7)
+  r = bits((3 * bias - 1 - exponent) >> 1, width(a)) << fraction | bits(root_estimate(index),
+    width(a)) << (fraction - 7)
   raised = 0
   if (is_nan(fmt, a) == 1) then
     r = canonical_nan(fmt, width(a))

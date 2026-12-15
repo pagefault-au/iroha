@@ -1,0 +1,240 @@
+integer, parameter :: qarma_cells(16) = [13, 6, 11, 0, 7, 12, 1, 10, 8, 3, 14, 5, 2, 9, 4, 15]
+integer, parameter :: qarma_tweaks(16) = [4, 5, 6, 7, 11, 2, 3, 8, 12, 13, 14, 15, 0, 1, 10, 9]
+bits(4), parameter :: qarma_s3(16) = [10, 13, 14, 6, 15, 7, 3, 5, 9, 8, 0, 12, 11, 1, 2, 4]
+bits(4), parameter :: qarma_s5(16) = [11, 6, 8, 15, 12, 0, 9, 14, 3, 7, 4, 5, 13, 2, 1, 10]
+bits(4), parameter :: qarma_inv5(16) = [5, 14, 13, 8, 10, 11, 1, 9, 2, 6, 15, 0, 4, 12, 7, 3]
+bits(64), parameter :: qarma_rc(5) = [0, 0x13198a2e03707344, 0xa4093822299f31d0, 0x082efa98ec4e6c89, 0x452821e638d01377]
+
+function qarma_permute(block, inverse) result(value)
+  bits(64), intent(in) :: block
+  bits(1), intent(in) :: inverse
+  bits(64) :: value
+  bits(4) :: x(16), y(16)
+  integer :: i
+  x = split(block, 4)
+  do i = 0, 15
+    if (inverse) then
+      y(qarma_cells(i)) = x(i)
+    else
+      y(i) = x(qarma_cells(i))
+    end if
+  end do
+  value = flat(y)
+end function
+
+function qarma_mix(block) result(value)
+  bits(64), intent(in) :: block
+  bits(64) :: value
+  bits(4) :: x(16), y(16)
+  integer :: i
+  x = split(block, 4)
+  do i = 0, 15
+    y(i) = rol(x((i + 4) % 16) ^ x((i + 12) % 16), 1) ^ rol(x((i + 8) % 16), 2)
+  end do
+  value = flat(y)
+end function
+
+function qarma_sub(block, inverse, short) result(value)
+  bits(64), intent(in) :: block
+  bits(1), intent(in) :: inverse, short
+  bits(64) :: value
+  bits(4) :: y(16)
+  integer :: i, k
+  do i = 0, 15
+    k = uint(block[4 * i + 3:4 * i])
+    if (short) then
+      y(i) = qarma_s3(k)
+    else if (inverse) then
+      y(i) = qarma_inv5(k)
+    else
+      y(i) = qarma_s5(k)
+    end if
+  end do
+  value = flat(y)
+end function
+
+function qarma_tweak(block) result(value)
+  bits(64), intent(in) :: block
+  bits(64) :: value
+  bits(4) :: x(16), y(16), cell
+  integer :: i
+  x = split(block, 4)
+  do i = 0, 15
+    cell = x(qarma_tweaks(i))
+    if (i in {2, 4, 7, 11, 12, 14, 15}) cell = cat(cell[0] ^ cell[1], cell[3:1])
+    y(i) = cell
+  end do
+  value = flat(y)
+end function
+
+service implementation_pac(pointer, modifier, extra, use_extra, high, low) result(code)
+  bits(64), intent(in) :: pointer, modifier, extra, high, low
+  bits(1), intent(in) :: use_extra
+  bits(64) :: code
+end service
+
+function arm_pac(pointer, modifier, extra, use_extra, high, low) result(code)
+  bits(64), intent(in) :: pointer, modifier, extra, high, low
+  bits(1), intent(in) :: use_extra
+  bits(64) :: code, tweak(6), whitening, x
+  bits(1) :: short
+  integer :: i, r, rounds
+  if (feature(pacimp)) then
+    code = implementation_pac(pointer, modifier, extra, use_extra, high, low)
+    return
+  end if
+  short = feature(pacqarma3)
+  rounds = merge(3, 5, short)
+  whitening = ror(high, 1) ^ (high >> 63)
+  tweak(0) = merge(cat(extra[36:5], modifier[35:4]), modifier, use_extra)
+  x = pointer ^ high
+  do i = 0, rounds - 1
+    x = x ^ low ^ tweak(i) ^ qarma_rc(i)
+    if (i != 0) x = qarma_mix(qarma_permute(x, 0))
+    x = qarma_sub(x, 0, short)
+    tweak(i + 1) = qarma_tweak(tweak(i))
+  end do
+  x = qarma_sub(qarma_mix(qarma_permute(x ^ whitening ^ tweak(rounds), 0)), 0, short)
+  x = qarma_permute(qarma_mix(qarma_permute(x, 0)) ^ low, 1)
+  x = qarma_permute(qarma_mix(qarma_sub(x, 1, short)), 1) ^ high ^ tweak(rounds)
+  do i = 0, rounds - 1
+    r = rounds - 1 - i
+    x = qarma_sub(x, 1, short)
+    if (r != 0) x = qarma_permute(qarma_mix(x), 1)
+    x = x ^ qarma_rc(r) ^ low ^ tweak(r) ^ 0xc0ac29b7c97c50dd
+  end do
+  code = x ^ whitening
+end function
+
+function arm_pac_enabled(data_key, key_b) result(enabled)
+  bits(1), intent(in) :: data_key, key_b
+  bits(1) :: enabled
+  bits(64) :: control
+  select case (regime_of(PSTATE.EL))
+  case (1)
+    control = SCTLR_EL1
+  case (2)
+    control = SCTLR_EL2
+  case (3)
+    control = SCTLR_EL3
+  end select
+  enabled = merge(merge(control[13], control[27], key_b), merge(control[30], control[31], key_b), data_key)
+end function
+
+function arm_pac_keyed(pointer, modifier, extra, use_extra, data_key, key_b) result(code)
+  bits(64), intent(in) :: pointer, modifier, extra
+  bits(1), intent(in) :: use_extra, data_key, key_b
+  bits(64) :: code, high, low
+  if (data_key) then
+    high = merge(APDBKeyHi_EL1, APDAKeyHi_EL1, key_b)
+    low = merge(APDBKeyLo_EL1, APDAKeyLo_EL1, key_b)
+  else
+    high = merge(APIBKeyHi_EL1, APIAKeyHi_EL1, key_b)
+    low = merge(APIBKeyLo_EL1, APIAKeyLo_EL1, key_b)
+  end if
+  code = arm_pac(pointer, modifier, extra, use_extra, high, low)
+end function
+
+subroutine arm_pac_layout(pointer, data_key, signing, original, mask, tagged)
+  bits(64), intent(in) :: pointer
+  bits(1), intent(in) :: data_key, signing
+  bits(64), intent(out) :: original, mask
+  bits(1), intent(out) :: tagged
+  bits(64) :: control, field
+  bits(1) :: two_ranges, upper, selector, mtx, large, ds, d128, granule64
+  bits(2) :: regime
+  integer :: size, minimum, maximum
+  regime = regime_of(PSTATE.EL)
+  two_ranges = (regime == 1) | in_host()
+  tagged = top_byte_ignored(pointer, ~data_key, PSTATE.EL)
+  selector = pointer[55]
+  if (signing & ~tagged & ~feature(constpacfield)) then
+    if (~two_ranges | ~top_byte_ignored(pointer ^ 0x0080000000000000, ~data_key, PSTATE.EL)) selector = pointer[63]
+  end if
+  upper = two_ranges & selector
+  select case (regime)
+  case (1)
+    control = TCR_EL1
+    d128 = TCR2_EL1.D128
+  case (2)
+    control = TCR_EL2
+    d128 = in_host() & TCR2_EL2.D128
+  case (3)
+    control = TCR_EL3
+    d128 = TCR_EL3.D128
+  end select
+  mtx = data_key & feature(mte_no_address_tags) & merge(merge(control[61], control[60], pointer[55]), control[33],
+    two_ranges)
+  ds = feature(lpa2) & merge(control[59], control[32], two_ranges)
+  granule64 = merge(control[31:30] == 3, control[15:14] == 1, upper)
+  minimum = merge(12, 16, feature(lva) & (granule64 | ds | (feature(d128) & d128)))
+  if (feature(lva3) & d128) minimum = merge(9, 8, two_ranges)
+  maximum = merge(merge(47, 48, granule64), 39, feature(ttst))
+  size = uint(merge(control[21:16], control[5:0], upper))
+  if (size < minimum) size = minimum
+  if (size > maximum) size = maximum
+  large = (regime == 3) & feature(lva3) & (size < 12)
+  field = bits(-1, 64) << (64 - size)
+  if (tagged) then
+    field = field & 0x00ffffffffffffff
+  else if (mtx) then
+    field = field & 0xf0ffffffffffffff
+  end if
+  original = (pointer & ~field) | (sext(selector & ~large, 64) & field)
+  mask = field
+  if (~large) mask[55] = 0
+end subroutine
+
+function arm_strip(pointer, data_key) result(original)
+  bits(64), intent(in) :: pointer
+  bits(1), intent(in) :: data_key
+  bits(64) :: original, mask
+  bits(1) :: tagged
+  call arm_pac_layout(pointer, data_key, 0, original, mask, tagged)
+end function
+
+function arm_sign(pointer, modifier, extra, use_extra, data_key, key_b) result(value)
+  bits(64), intent(in) :: pointer, modifier, extra
+  bits(1), intent(in) :: use_extra, data_key, key_b
+  bits(64) :: value, original, mask, code, extension
+  bits(1) :: tagged
+  value = pointer
+  if (~arm_pac_enabled(data_key, key_b)) return
+  call arm_pac_layout(pointer, data_key, 1, original, mask, tagged)
+  code = arm_pac_keyed(original, modifier, extra, use_extra, data_key, key_b)
+  if (feature(pauth2)) then
+    code = code ^ pointer
+  else
+    extension = mask | 0x0080000000000000
+    if (((pointer & extension) != 0) & ((pointer & extension) != extension)) then
+      code = code ^ merge(0x0040000000000000, 0x4000000000000000, tagged)
+    end if
+  end if
+  value = (original & ~mask) | (code & mask)
+end function
+
+function arm_auth(pointer, modifier, extra, use_extra, data_key, key_b, combined) result(value)
+  bits(64), intent(in) :: pointer, modifier, extra
+  bits(1), intent(in) :: use_extra, data_key, key_b, combined
+  bits(64) :: value, original, mask, code
+  bits(1) :: tagged
+  value = pointer
+  if (~arm_pac_enabled(data_key, key_b)) return
+  call arm_pac_layout(pointer, data_key, 0, original, mask, tagged)
+  code = arm_pac_keyed(original, modifier, extra, use_extra, data_key, key_b)
+  if (feature(pauth2)) then
+    value = pointer ^ (code & mask)
+    if ((value != original) & (feature(fpaccombine) | (feature(fpac) & ~combined))) then
+      fault (pac_fail, code = zext(cat(data_key, key_b), 32))
+    end if
+  else
+    value = original
+    if (((code ^ pointer) & mask) != 0) then
+      if (tagged) then
+        value[54:53] = cat(key_b, ~key_b)
+      else
+        value[62:61] = cat(key_b, ~key_b)
+      end if
+    end if
+  end if
+end function

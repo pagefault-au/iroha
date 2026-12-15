@@ -1,0 +1,228 @@
+function atom64_load_exclusive(nbytes, acquire, unprivileged) result(data)
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: acquire, unprivileged
+  bits(8 * nbytes) :: data
+  bits(64) :: address
+  address = atom64_address(nbytes, 0, unprivileged, 0)
+  call mark_exclusive(address, nbytes)
+  data = atom64_read(address, nbytes, acquire)
+  if (acquire) fence({r}, {r, w})
+end function
+
+subroutine atom64_store_exclusive(data, unprivileged)
+  bits(*), intent(in) :: data
+  bits(1), intent(in) :: unprivileged
+  bits(1) :: passed
+  bits(64) :: address
+  integer :: nbytes
+  nbytes = width(data) >> 3
+  address = atom64_address(nbytes, 1, unprivileged, 0)
+  call exclusive_pass(address, nbytes, passed)
+  if (passed) call atom64_write(address, data, atom64_encoding()[15])
+  operand.Rs = zext(~passed, 32)
+end subroutine
+
+instruction LDXR, LDXRB, LDXRH, LDAXR, LDAXRB, LDAXRH, LDTXR, LDATXR
+  bits(32) :: code
+  bits(1) :: acquire
+  code = atom64_encoding()
+  acquire = code[15] & (operand.Rt%number != 31)
+  operand.Rt = zext(atom64_load_exclusive(width(mem0) >> 3, acquire, code[24]), width(operand.Rt))
+end instruction
+
+instruction LDXP, LDAXP
+  bits(width(mem0)) :: data
+  bits(1) :: acquire
+  acquire = atom64_encoding()[15] & ((operand.Rt%number != 31) | (operand.Rt2%number != 31))
+  data = atom64_load_exclusive(width(mem0) >> 3, acquire, 0)
+  call atom64_split(data, operand.Rt, operand.Rt2)
+end instruction
+
+instruction STXR, STXRB, STXRH, STLXR, STLXRB, STLXRH, STTXR, STLTXR
+  call atom64_store_exclusive(trunc(operand.Rt, width(mem0)), atom64_encoding()[24])
+end instruction
+
+instruction STXP, STLXP
+  call atom64_store_exclusive(atom64_pair(operand.Rt, operand.Rt2), 0)
+end instruction
+
+function atom64_ordered_address(base, nbytes, writing, writeback) result(address)
+  bits(64), intent(in) :: base
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: writing, writeback
+  bits(1) :: relaxed, aligned, checked
+  bits(64) :: address
+  select case (regime_of(PSTATE.EL))
+  case (1)
+    relaxed = SCTLR_EL1.nAA
+  case (2)
+    relaxed = SCTLR_EL2.nAA
+  case (3)
+    relaxed = SCTLR_EL3.nAA
+  end select
+  aligned = ~feature(lse2) | (~relaxed & (uint(base[3:0]) + nbytes > 16))
+  checked = writeback | (operand.Rn%number != 31)
+  address = ld64_address(base, nbytes, writing, checked, 0, aligned)
+end function
+
+integer, parameter :: atom64_rcsc = 0
+integer, parameter :: atom64_rcpc = 1
+integer, parameter :: atom64_lor  = 2
+
+subroutine atom64_ordered_load(offset, writeback, signed, order)
+  use form, only: category
+  bits(64), intent(in) :: offset
+  bits(1), intent(in) :: writeback, signed
+  integer, intent(in) :: order
+  bits(64) :: base, address
+  bits(width(mem0)) :: data
+  bits(1) :: acquire
+  integer :: nbytes
+  nbytes = width(mem0) >> 3
+  base = ld64_base(operand.Rn, operand.Rn%number)
+  address = atom64_ordered_address(base + offset, nbytes, 0, writeback)
+  acquire = (category == fp_load) | (operand.Rt%number != 31)
+  if ((order == atom64_lor) & LORC_EL1.EN) then
+    data = ld64_endian(mem(address, nbytes))
+    if (acquire) fence({r}, {r, w}, address, LORC_EL1.DS)
+  else
+    data = atom64_read(address, nbytes, acquire & (order != atom64_rcpc))
+    if (acquire) fence({r}, {r, w})
+  end if
+  if (category == fp_load) then
+    v(operand.Rt%number) = zext(data, 128)
+  else
+    operand.Rt = merge(sext(data, width(operand.Rt)), zext(data, width(operand.Rt)), signed)
+  end if
+  if (writeback) operand.Rn = base + bits(nbytes, 64)
+end subroutine
+
+subroutine atom64_ordered_store(offset, writeback, limited)
+  bits(64), intent(in) :: offset
+  bits(1), intent(in) :: writeback, limited
+  bits(64) :: base, address
+  bits(width(mem0)) :: data
+  integer :: nbytes
+  nbytes = width(mem0) >> 3
+  base = ld64_base(operand.Rn, operand.Rn%number) + offset
+  address = atom64_ordered_address(base, nbytes, 1, writeback)
+  data = trunc(operand.Rt, width(mem0))
+  call atom64_invalidate(address, nbytes)
+  if (limited & LORC_EL1.EN) then
+    fence({r, w}, {w}, address, LORC_EL1.DS)
+    mem(address, nbytes) = ld64_endian(data)
+  else
+    call atom64_write(address, data, 1)
+  end if
+  if (writeback) operand.Rn = base
+end subroutine
+
+instruction LDAR, LDARB, LDARH
+  call atom64_ordered_load(0, 0, 0, atom64_rcsc)
+end instruction
+
+instruction LDLAR, LDLARB, LDLARH
+  call atom64_ordered_load(0, 0, 0, atom64_lor)
+end instruction
+
+instruction LDAPR, LDAPRB, LDAPRH forms *_memop
+  call atom64_ordered_load(0, 0, 0, atom64_rcpc)
+end instruction
+
+instruction LDAPR forms *_ldapstl_writeback
+  call atom64_ordered_load(0, 1, 0, atom64_rcpc)
+end instruction
+
+instruction LDAPUR_GEN, LDAPURB, LDAPURH, LDAPUR_FPSIMD
+  use decode, only: imm9
+  call atom64_ordered_load(sext(bits(imm9, 9), 64), 0, 0, atom64_rcpc)
+end instruction
+
+instruction LDAPURSB, LDAPURSH, LDAPURSW
+  use decode, only: imm9
+  call atom64_ordered_load(sext(bits(imm9, 9), 64), 0, 1, atom64_rcpc)
+end instruction
+
+instruction STLR, STLRB, STLRH forms *_ldstord
+  call atom64_ordered_store(0, 0, 0)
+end instruction
+
+instruction STLLR, STLLRB, STLLRH
+  call atom64_ordered_store(0, 0, 1)
+end instruction
+
+instruction STLR forms *_ldapstl_writeback
+  call atom64_ordered_store(-bits(width(mem0) >> 3, 64), 1, 0)
+end instruction
+
+instruction STLURB, STLURH, STLUR_GEN, STLUR_FPSIMD
+  use decode, only: imm9
+  call atom64_ordered_store(sext(bits(imm9, 9), 64), 0, 0)
+end instruction
+
+subroutine atom64_ordered_pair(writing, writeback, rcpc)
+  bits(1), intent(in) :: writing, writeback, rcpc
+  bits(64) :: base, first, second
+  bits(width(operand.Rt)) :: low, high
+  bits(1) :: single, ordered, acquire
+  integer :: nbytes
+  nbytes = width(operand.Rt) >> 3
+  base = ld64_base(operand.Rn, operand.Rn%number)
+  if (writeback & writing) base = base - bits(2 * nbytes, 64)
+  first = atom64_ordered_address(base, nbytes, writing, writeback)
+  second = atom64_ordered_address(base + bits(nbytes, 64), nbytes, writing, writeback)
+  single = feature(lse2) & (uint(first[3:0]) + 2 * nbytes <= 16)
+  ordered = ~atom64_encoding()[14]
+  if (writing) then
+    call atom64_invalidate(first, 2 * nbytes)
+    fence({r, w}, {w})
+    low = ld64_endian(operand.Rt)
+    high = ld64_endian(operand.Rt2)
+    if (single) then
+      mem(first, 2 * nbytes) = cat(high, low)
+    else if (writeback) then
+      mem(second, nbytes) = high
+      fence({w}, {w})
+      mem(first, nbytes) = low
+    else
+      mem(first, nbytes) = low
+      if (ordered) fence({w}, {w})
+      mem(second, nbytes) = high
+    end if
+  else
+    acquire = ~ordered | (operand.Rt%number != 31) | (operand.Rt2%number != 31)
+    if (acquire & ~rcpc) fence({w}, {r})
+    if (single) then
+      call atom64_split(ld64_endian(mem(first, 2 * nbytes)), low, high)
+    else
+      low = ld64_endian(mem(first, nbytes))
+      if (ordered) fence({r}, {r})
+      high = ld64_endian(mem(second, nbytes))
+    end if
+    if (acquire) fence({r}, {r, w})
+    operand.Rt = low
+    operand.Rt2 = high
+    if (writeback) base = base + bits(2 * nbytes, 64)
+  end if
+  if (writeback) operand.Rn = base
+end subroutine
+
+instruction STILP forms STILP_32SE_*, STILP_64SS_*
+  call atom64_ordered_pair(1, 1, 0)
+end instruction
+
+instruction STILP, STLP_GEN forms STILP_32S_*, STILP_64S_*, STLP_64_*
+  call atom64_ordered_pair(1, 0, 0)
+end instruction
+
+instruction LDIAPP forms LDIAPP_32LE_*, LDIAPP_64LS_*
+  call atom64_ordered_pair(0, 1, 1)
+end instruction
+
+instruction LDIAPP, LDAPP_GEN forms LDIAPP_32L_*, LDIAPP_64L_*, LDAPP_64_*
+  call atom64_ordered_pair(0, 0, 1)
+end instruction
+
+instruction LDAP_GEN
+  call atom64_ordered_pair(0, 0, 0)
+end instruction

@@ -1,0 +1,207 @@
+subroutine sme_dot_index_mac(za, rv, offset, a, b, index, kind, subtract, out)
+  bits(*), intent(in) :: za, rv, offset, a, b, index
+  integer, intent(in) :: kind
+  bits(1), intent(in) :: subtract
+  bits(*), intent(out) :: out
+  integer, parameter :: groups = lanes(a) / lanes(b)
+  integer, parameter :: span = width(za) / width(a)
+  integer, parameter :: elements = lanes(b) / span
+  integer, parameter :: segment = 128 / width(za)
+  integer, parameter :: stride = lanes(za) / elements / groups
+  bits(width(a)) :: x(1), y(1)
+  integer :: base, r, e, i, k
+  base = (uint(rv) + uint(offset)) % stride
+  base = base - base % span
+  out = za
+  do r = 0, groups - 1
+    do e = 0, elements - 1
+      y(0) = b((e - e % segment) * span + uint(index))
+      do i = 0, span - 1
+        x(0) = a(r * lanes(b) + e * span + i)
+        k = (base + r * stride + i) * elements + e
+        out(k) = sme_dot_accumulate(za(k), x, y, kind, subtract)
+      end do
+    end do
+  end do
+end subroutine
+
+function sme_dot_gather(a, groups, count, r, e, vertical) result(x)
+  bits(*), intent(in) :: a
+  integer, intent(in) :: groups, count, r, e
+  bits(1), intent(in) :: vertical
+  bits(width(a)) :: x(count)
+  integer :: i
+  do i = 0, count - 1
+    if (vertical) then
+      x(i) = a(i * (lanes(a) / count) + e * groups + r)
+    else
+      x(i) = a(r * (lanes(a) / groups) + e * count + i)
+    end if
+  end do
+end function
+
+subroutine sme_dot_index_dot(za, rv, offset, a, b, index, kind, vertical, top, out)
+  bits(*), intent(in) :: za, rv, offset, a, b, index
+  integer, intent(in) :: kind, top
+  bits(1), intent(in) :: vertical
+  bits(*), intent(out) :: out
+  integer, parameter :: span = width(za) / width(a)
+  integer, parameter :: groups = merge(span, lanes(a) / lanes(b), vertical)
+  integer, parameter :: count = merge(lanes(a) / lanes(b), span, vertical)
+  integer, parameter :: elements = lanes(b) / span
+  integer, parameter :: segment = 128 / width(za)
+  integer, parameter :: stride = lanes(za) / elements / groups
+  bits(width(a)) :: x(count), y(count)
+  integer :: base, r, e, i, k, s
+  base = (uint(rv) + uint(offset)) % stride
+  out = za
+  do e = 0, elements - 1
+    s = (e - e % segment + uint(index)) * span + top * count
+    do i = 0, count - 1
+      y(i) = b(s + i)
+    end do
+    do r = 0, groups - 1
+      x = sme_dot_gather(a, groups, count, r, e, vertical)
+      k = (base + r * stride) * elements + e
+      out(k) = sme_dot_accumulate(za(k), x, y, kind, 0)
+    end do
+  end do
+end subroutine
+
+subroutine sme_dot_mixed_index(za, rv, offset, a, b, index, scales, vertical, out)
+  bits(*), intent(in) :: za, rv, offset, a, b, index, scales
+  bits(1), intent(in) :: vertical
+  bits(*), intent(out) :: out
+  integer, parameter :: stride = lanes(za) / lanes(b) / 2
+  bits(8) :: x(2)
+  bits(16) :: y(2)
+  integer :: base, r, e, k, s
+  base = (uint(rv) + uint(offset)) % stride
+  out = za
+  do e = 0, lanes(b) - 1
+    s = e - e % 8 + uint(index) * 2
+    y(0) = b(s)
+    y(1) = b(s + 1)
+    do r = 0, 1
+      x = sme_dot_gather(a, 2, 2, r, e, vertical)
+      k = (base + r * stride) * lanes(b) + e
+      out(k) = sme_dot_scaled(za(k), x, y, uint(scales(2 * e + r)) - 127)
+    end do
+  end do
+end subroutine
+
+instruction SMLALL_ZA_ZZI, SMLAL_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(4), src(5), src(6), sme_dot_ss, 0, dst(0))
+end instruction
+
+instruction SMLSLL_ZA_ZZI, SMLSL_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(4), src(5), src(6), sme_dot_ss, 1, dst(0))
+end instruction
+
+instruction UMLALL_ZA_ZZI, UMLAL_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(4), src(5), src(6), sme_dot_uu, 0, dst(0))
+end instruction
+
+instruction UMLSLL_ZA_ZZI, UMLSL_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(4), src(5), src(6), sme_dot_uu, 1, dst(0))
+end instruction
+
+instruction SUMLALL_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(4), src(5), src(6), sme_dot_su, 0, dst(0))
+end instruction
+
+instruction USMLALL_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(4), src(5), src(6), sme_dot_us, 0, dst(0))
+end instruction
+
+instruction FMLALL_ZA32_Z8Z8I, FMLAL_ZA_Z8Z8I, FMLAL_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(4), src(5), src(6), sme_dot_fp, 0, dst(0))
+end instruction
+
+instruction FMLSL_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(4), src(5), src(6), sme_dot_fp, 1, dst(0))
+end instruction
+
+instruction BFMLAL_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(4), src(5), src(6), sme_dot_bf, 0, dst(0))
+end instruction
+
+instruction BFMLSL_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(4), src(5), src(6), sme_dot_bf, 1, dst(0))
+end instruction
+
+instruction FMLA_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_fp, 0, dst(0))
+end instruction
+
+instruction FMLS_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_fp, 1, dst(0))
+end instruction
+
+instruction BFMLA_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_bf, 0, dst(0))
+end instruction
+
+instruction BFMLS_ZA_ZZI
+  call sme_dot_index_mac(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_bf, 1, dst(0))
+end instruction
+
+instruction SDOT_ZA_ZZI, SDOT_ZA32_ZZI
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_ss, 0, 0, dst(0))
+end instruction
+
+instruction UDOT_ZA_ZZI, UDOT_ZA32_ZZI
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_uu, 0, 0, dst(0))
+end instruction
+
+instruction SUDOT_ZA_ZZI
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_su, 0, 0, dst(0))
+end instruction
+
+instruction USDOT_ZA_ZZI
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_us, 0, 0, dst(0))
+end instruction
+
+instruction SVDOT_ZA_ZZI, SVDOT_ZA32_ZZI
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_ss, 1, 0, dst(0))
+end instruction
+
+instruction UVDOT_ZA_ZZI, UVDOT_ZA32_ZZI
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_uu, 1, 0, dst(0))
+end instruction
+
+instruction SUVDOT_ZA_ZZI
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_su, 1, 0, dst(0))
+end instruction
+
+instruction USVDOT_ZA_ZZI
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_us, 1, 0, dst(0))
+end instruction
+
+instruction FDOT_ZA_ZZI, FDOT_ZA_Z8Z8I, FDOT_ZA32_Z8Z8I
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_fp, 0, 0, dst(0))
+end instruction
+
+instruction FVDOT_ZA_ZZI, FVDOT_ZA_Z8Z8I, FVDOTB_ZA32_Z8Z8I
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_fp, 1, 0, dst(0))
+end instruction
+
+instruction FVDOTT_ZA32_Z8Z8I
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_fp, 1, 1, dst(0))
+end instruction
+
+instruction BFDOT_ZA_ZZI
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_bf, 0, 0, dst(0))
+end instruction
+
+instruction BFVDOT_ZA_ZZI
+  call sme_dot_index_dot(src(0), src(1), src(2), src(3), src(4), src(5), sme_dot_bf, 1, 0, dst(0))
+end instruction
+
+instruction FDOT_ZA16_ZZ8I_2XI
+  call sme_dot_mixed_index(src(0), src(1), src(2), src(3), src(4), src(5), src(6), 0, dst(0))
+end instruction
+
+instruction FVDOT_ZA16_ZZ8I_2XI
+  call sme_dot_mixed_index(src(0), src(1), src(2), src(3), src(4), src(5), src(6), 1, dst(0))
+end instruction

@@ -33,9 +33,11 @@ instruction TMMULTF32PS, TTMMULTF32PS
     do k = 0, 15
       if (k < depth) then
         if (pp == 1) then
-          acc = amx_fma(acc, amx_lanes(amx_tf32(operand.rm(m)[32 * k + 31:32 * k]), acc), amx_tf32(split(operand.vvvv(k), 32)))
+          acc = amx_fma(acc, amx_lanes(amx_tf32(operand.rm(m)[32 * k + 31:32 * k]), acc),
+            amx_tf32(split(operand.vvvv(k), 32)))
         else
-          acc = amx_fma(acc, amx_lanes(amx_tf32(operand.rm(k)[32 * m + 31:32 * m]), acc), amx_tf32(split(operand.vvvv(k), 32)))
+          acc = amx_fma(acc, amx_lanes(amx_tf32(operand.rm(k)[32 * m + 31:32 * m]), acc),
+            amx_tf32(split(operand.vvvv(k), 32)))
         end if
       end if
     end do
@@ -117,7 +119,8 @@ instruction TTCMMIMFP16PS, TTCMMRLFP16PS, TCONJTCMMIMFP16PS
   TILECFG[15:8] = 0
 end instruction
 
-instruction T2RPNTLVWZ0, T2RPNTLVWZ0T1, T2RPNTLVWZ0RS, T2RPNTLVWZ0RST1, T2RPNTLVWZ1, T2RPNTLVWZ1T1, T2RPNTLVWZ1RS, T2RPNTLVWZ1RST1
+instruction T2RPNTLVWZ0, T2RPNTLVWZ0T1, T2RPNTLVWZ0RS, T2RPNTLVWZ0RST1, T2RPNTLVWZ1, T2RPNTLVWZ1T1, T2RPNTLVWZ1RS,
+  T2RPNTLVWZ1RST1
   use decode, only: pp
   bits(width(mem0%base)) :: base, stride
   bits(8192) :: tile0, tile1
@@ -149,8 +152,11 @@ instruction T2RPNTLVWZ0, T2RPNTLVWZ0T1, T2RPNTLVWZ0RS, T2RPNTLVWZ0RST1, T2RPNTLV
           if (d < total) data[32 * d + 31:32 * d] = mem(mem0%segment, base + bits(s, width(base)) * stride + 4 * d, 4)
         end do
       end if
-      tile0[512 * (s >> 1) + 511:512 * (s >> 1)] = amx_interleaved(tile0[512 * (s >> 1) + 511:512 * (s >> 1)], data, s % 2, 0, bytes0)
-      if (bytes1 > 0) tile1[512 * (s >> 1) + 511:512 * (s >> 1)] = amx_interleaved(tile1[512 * (s >> 1) + 511:512 * (s >> 1)], data, s % 2, bytes0 >> 2, bytes1)
+      tile0[512 * (s >> 1) + 511:512 * (s >> 1)] = amx_interleaved(tile0[512 * (s >> 1) + 511:512 * (s >> 1)], data,
+        s % 2, 0, bytes0)
+      if (bytes1 > 0) tile1[512 * (s >> 1)
+        + 511:512 * (s >> 1)] = amx_interleaved(tile1[512 * (s >> 1) + 511:512 * (s >> 1)], data, s % 2, bytes0 >> 2,
+        bytes1)
       tmm(first) = tile0
       tmm(first + 1) = tile1
       TILECFG[15:8] = bits(s + 1, 8)

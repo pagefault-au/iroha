@@ -1,0 +1,399 @@
+space et_shire_l2(address, nbytes)
+space et_global_coherence(address, nbytes)
+
+integer, parameter :: et_normal = 0
+integer, parameter :: et_local  = 1
+integer, parameter :: et_global = 2
+
+subroutine et_align(address, size, writing)
+  bits(*), intent(in) :: address
+  integer, intent(in) :: size, writing
+  if ((address & bits(size - 1, width(address))) != 0) then
+    if (writing == 1) fault (store_access_fault, code = address)
+    fault (load_access_fault, code = address)
+  end if
+end subroutine
+
+function et_read(scope, address, size) result(value)
+  bits(*), intent(in) :: address
+  integer, intent(in) :: scope, size
+  bits(8 * size) :: value
+  if (scope == et_local) then
+    value = et_shire_l2(address, size)
+  else if (scope == et_global) then
+    value = et_global_coherence(address, size)
+  else
+    value = mem(address, size)
+  end if
+end function
+
+subroutine et_store(scope, address, value)
+  bits(*), intent(in) :: address, value
+  integer, intent(in) :: scope
+  integer, parameter :: size = width(value) >> 3
+  if (scope == et_local) then
+    et_shire_l2(address, size) = value
+  else if (scope == et_global) then
+    et_global_coherence(address, size) = value
+  else
+    mem(address, size) = value
+  end if
+end subroutine
+
+subroutine et_load_words(d, base, enabled, scope)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: base, enabled
+  integer, intent(in) :: scope
+  integer :: i
+  if (flat(enabled) != 0) then
+    if (scope != et_normal) call et_align(base, 32, 0)
+    do i = 0, 7
+      if (enabled(i) == 1) d(i) = et_read(scope, base + bits(4 * i, width(base)), 4)
+    end do
+    call dirty()
+  end if
+end subroutine
+
+subroutine et_store_words(value, base, enabled, scope)
+  bits(*), intent(in) :: value, base, enabled
+  integer, intent(in) :: scope
+  integer :: i
+  if (flat(enabled) != 0) then
+    if (scope != et_normal) call et_align(base, 32, 1)
+    do i = 0, 7
+      if (enabled(i) == 1) call et_store(scope, base + bits(4 * i, width(base)), value(i))
+    end do
+  end if
+end subroutine
+
+instruction AIF.FLWL.PS
+  call et_load_words(dst(0), mem0%address, src(1), et_local)
+end instruction
+
+instruction AIF.FLWG.PS
+  call et_load_words(dst(0), mem0%address, src(1), et_global)
+end instruction
+
+instruction AIF.FSWL.PS
+  call et_store_words(src(0), mem0%address, src(1), et_local)
+end instruction
+
+instruction AIF.FSWG.PS
+  call et_store_words(src(0), mem0%address, src(1), et_global)
+end instruction
+
+subroutine et_begin_element(i, base, offset, scope, size, writing, address)
+  integer, intent(in) :: i, scope, size, writing
+  bits(*), intent(in) :: base, offset
+  bits(*), intent(out) :: address
+  aif.gsc_progress = bits(i, 3)
+  commit
+  address = base + sext(offset, width(base))
+  if (scope != et_normal) call et_align(address, size, writing)
+end subroutine
+
+subroutine et_gather(d, offsets, base, enabled, size, scope)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: offsets, base, enabled
+  integer, intent(in) :: size, scope
+  bits(width(base)) :: address
+  integer :: i
+  do i = uint(aif.gsc_progress), 7
+    if (enabled(i) == 1) then
+      call et_begin_element(i, base, offsets(i), scope, size, 0, address)
+      d(i) = sext(et_read(scope, address, size), 32)
+      call dirty()
+      commit
+    end if
+  end do
+  aif.gsc_progress = 0
+end subroutine
+
+subroutine et_scatter(value, offsets, base, enabled, size, scope)
+  bits(*), intent(in) :: value, offsets, base, enabled
+  integer, intent(in) :: size, scope
+  bits(width(base)) :: address
+  integer :: i
+  do i = uint(aif.gsc_progress), 7
+    if (enabled(i) == 1) then
+      call et_begin_element(i, base, offsets(i), scope, size, 1, address)
+      call et_store(scope, address, trunc(value(i), 8 * size))
+      commit
+    end if
+  end do
+  aif.gsc_progress = 0
+end subroutine
+
+instruction AIF.FGWL.PS, AIF.FGHL.PS, AIF.FGBL.PS
+  call et_gather(dst(0), src(0), mem0%base, src(2), width(mem0) >> 3, et_local)
+end instruction
+
+instruction AIF.FGWG.PS, AIF.FGHG.PS, AIF.FGBG.PS
+  call et_gather(dst(0), src(0), mem0%base, src(2), width(mem0) >> 3, et_global)
+end instruction
+
+instruction AIF.FSCWL.PS, AIF.FSCHL.PS, AIF.FSCBL.PS
+  call et_scatter(src(0), src(1), mem0%base, src(2), width(mem0) >> 3, et_local)
+end instruction
+
+instruction AIF.FSCWG.PS, AIF.FSCHG.PS, AIF.FSCBG.PS
+  call et_scatter(src(0), src(1), mem0%base, src(2), width(mem0) >> 3, et_global)
+end instruction
+
+integer, parameter :: et_swap = 0
+integer, parameter :: et_add  = 1
+integer, parameter :: et_and  = 2
+integer, parameter :: et_or   = 3
+integer, parameter :: et_xor  = 4
+integer, parameter :: et_min  = 5
+integer, parameter :: et_max  = 6
+integer, parameter :: et_minu = 7
+integer, parameter :: et_maxu = 8
+integer, parameter :: et_fmin = 9
+integer, parameter :: et_fmax = 10
+
+subroutine et_rmw(scope, address, value, op, d)
+  integer, intent(in) :: scope, op
+  bits(*), intent(in) :: address, value
+  bits(*), intent(out) :: d
+  bits(width(value)) :: old, updated
+  bits(5) :: ignored
+  old = et_read(scope, address, width(value) >> 3)
+  if (op == et_swap) then
+    updated = value
+  else if (op == et_add) then
+    updated = old + value
+  else if (op == et_and) then
+    updated = old & value
+  else if (op == et_or) then
+    updated = old | value
+  else if (op == et_xor) then
+    updated = old ^ value
+  else if (op == et_min) then
+    updated = merge(old, value, old slt value)
+  else if (op == et_max) then
+    updated = merge(old, value, old sgt value)
+  else if (op == et_minu) then
+    updated = merge(old, value, old ult value)
+  else if (op == et_maxu) then
+    updated = merge(old, value, old ugt value)
+  else
+    call element_extreme(old, value, op - et_fmin, updated, ignored)
+  end if
+  call et_store(scope, address, updated)
+  d = sext(old, width(d))
+end subroutine
+
+subroutine et_packed_amo(d, value, offsets, base, enabled, scope, op)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: value, offsets, base, enabled
+  integer, intent(in) :: scope, op
+  bits(width(base)) :: address
+  integer :: i
+  do i = uint(aif.gsc_progress), 7
+    if (enabled(i) == 1) then
+      call et_begin_element(i, base, offsets(i), scope, 4, 1, address)
+      call et_rmw(scope, address, value(i), op, d(i))
+      call dirty()
+      commit
+    end if
+  end do
+  aif.gsc_progress = 0
+end subroutine
+
+instruction AIF.FAMOADDL.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_local, et_add)
+end instruction
+
+instruction AIF.FAMOADDG.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_global, et_add)
+end instruction
+
+instruction AIF.FAMOSWAPL.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_local, et_swap)
+end instruction
+
+instruction AIF.FAMOSWAPG.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_global, et_swap)
+end instruction
+
+instruction AIF.FAMOANDL.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_local, et_and)
+end instruction
+
+instruction AIF.FAMOANDG.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_global, et_and)
+end instruction
+
+instruction AIF.FAMOORL.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_local, et_or)
+end instruction
+
+instruction AIF.FAMOORG.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_global, et_or)
+end instruction
+
+instruction AIF.FAMOXORL.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_local, et_xor)
+end instruction
+
+instruction AIF.FAMOXORG.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_global, et_xor)
+end instruction
+
+instruction AIF.FAMOMINL.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_local, et_min)
+end instruction
+
+instruction AIF.FAMOMING.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_global, et_min)
+end instruction
+
+instruction AIF.FAMOMAXL.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_local, et_max)
+end instruction
+
+instruction AIF.FAMOMAXG.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_global, et_max)
+end instruction
+
+instruction AIF.FAMOMINUL.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_local, et_minu)
+end instruction
+
+instruction AIF.FAMOMINUG.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_global, et_minu)
+end instruction
+
+instruction AIF.FAMOMAXUL.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_local, et_maxu)
+end instruction
+
+instruction AIF.FAMOMAXUG.PI
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_global, et_maxu)
+end instruction
+
+instruction AIF.FAMOMINL.PS
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_local, et_fmin)
+end instruction
+
+instruction AIF.FAMOMING.PS
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_global, et_fmin)
+end instruction
+
+instruction AIF.FAMOMAXL.PS
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_local, et_fmax)
+end instruction
+
+instruction AIF.FAMOMAXG.PS
+  call et_packed_amo(dst(0), src(0), src(1), mem0%base, src(3), et_global, et_fmax)
+end instruction
+
+subroutine et_scalar_amo(d, value, address, scope, op)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: value, address
+  integer, intent(in) :: scope, op
+  call et_align(address, width(value) >> 3, 1)
+  call et_rmw(scope, address, value, op, d)
+end subroutine
+
+instruction AIF.AMOSWAPL.W, AIF.AMOSWAPL.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_local, et_swap)
+end instruction
+
+instruction AIF.AMOSWAPG.W, AIF.AMOSWAPG.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_global, et_swap)
+end instruction
+
+instruction AIF.AMOADDL.W, AIF.AMOADDL.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_local, et_add)
+end instruction
+
+instruction AIF.AMOADDG.W, AIF.AMOADDG.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_global, et_add)
+end instruction
+
+instruction AIF.AMOXORL.W, AIF.AMOXORL.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_local, et_xor)
+end instruction
+
+instruction AIF.AMOXORG.W, AIF.AMOXORG.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_global, et_xor)
+end instruction
+
+instruction AIF.AMOANDL.W, AIF.AMOANDL.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_local, et_and)
+end instruction
+
+instruction AIF.AMOANDG.W, AIF.AMOANDG.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_global, et_and)
+end instruction
+
+instruction AIF.AMOORL.W, AIF.AMOORL.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_local, et_or)
+end instruction
+
+instruction AIF.AMOORG.W, AIF.AMOORG.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_global, et_or)
+end instruction
+
+instruction AIF.AMOMINL.W, AIF.AMOMINL.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_local, et_min)
+end instruction
+
+instruction AIF.AMOMING.W, AIF.AMOMING.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_global, et_min)
+end instruction
+
+instruction AIF.AMOMAXL.W, AIF.AMOMAXL.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_local, et_max)
+end instruction
+
+instruction AIF.AMOMAXG.W, AIF.AMOMAXG.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_global, et_max)
+end instruction
+
+instruction AIF.AMOMINUL.W, AIF.AMOMINUL.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_local, et_minu)
+end instruction
+
+instruction AIF.AMOMINUG.W, AIF.AMOMINUG.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_global, et_minu)
+end instruction
+
+instruction AIF.AMOMAXUL.W, AIF.AMOMAXUL.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_local, et_maxu)
+end instruction
+
+instruction AIF.AMOMAXUG.W, AIF.AMOMAXUG.D
+  call et_scalar_amo(dst(0), src(0), mem0%address, et_global, et_maxu)
+end instruction
+
+subroutine et_cas(d, value, expected, address, scope)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: value, expected, address
+  integer, intent(in) :: scope
+  bits(width(value)) :: old
+  call et_align(address, width(value) >> 3, 1)
+  old = et_read(scope, address, width(value) >> 3)
+  if (old == expected) call et_store(scope, address, value)
+  d = sext(old, width(d))
+end subroutine
+
+instruction AIF.AMOCMPSWAPL.W, AIF.AMOCMPSWAPL.D
+  call et_cas(dst(0), src(0), src(2), mem0%address, et_local)
+end instruction
+
+instruction AIF.AMOCMPSWAPG.W, AIF.AMOCMPSWAPG.D
+  call et_cas(dst(0), src(0), src(2), mem0%address, et_global)
+end instruction
+
+instruction AIF.SBL, AIF.SHL
+  call et_align(mem0%address, width(src(0)) >> 3, 1)
+  call et_store(et_local, mem0%address, src(0))
+end instruction
+
+instruction AIF.SBG, AIF.SHG
+  call et_align(mem0%address, width(src(0)) >> 3, 1)
+  call et_store(et_global, mem0%address, src(0))
+end instruction

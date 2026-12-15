@@ -5,7 +5,9 @@ instruction VGHSH.VV
   key = flat(src(1))
   block = flat(src(2))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    r[128 * g + 127 : 128 * g] = reverse_bits_in_bytes(ghash_product(reverse_bits_in_bytes(hash[128 * g + 127 : 128 * g] ^ block[128 * g + 127 : 128 * g]), reverse_bits_in_bytes(key[128 * g + 127 : 128 * g])))
+    r[128 * g
+      + 127:128 * g] = reverse_bits_in_bytes(ghash_product(reverse_bits_in_bytes(hash[128 * g + 127:128 * g]
+      ^ block[128 * g + 127:128 * g]), reverse_bits_in_bytes(key[128 * g + 127:128 * g])))
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction
@@ -16,7 +18,9 @@ instruction VGMUL.VV
   left = flat(src(0))
   right = flat(src(1))
   do g = 0, (lanes(dst(0)) >> 2) - 1
-    r[128 * g + 127 : 128 * g] = reverse_bits_in_bytes(ghash_product(reverse_bits_in_bytes(left[128 * g + 127 : 128 * g]), reverse_bits_in_bytes(right[128 * g + 127 : 128 * g])))
+    r[128 * g
+      + 127:128 * g] = reverse_bits_in_bytes(ghash_product(reverse_bits_in_bytes(left[128 * g + 127:128 * g]),
+      reverse_bits_in_bytes(right[128 * g + 127:128 * g])))
   end do
   call store_all_elements(dst(0), split(r, 32))
 end instruction

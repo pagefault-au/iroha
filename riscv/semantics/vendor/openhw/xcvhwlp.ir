@@ -1,0 +1,93 @@
+subroutine cv_loop_write(index, value, first, second)
+  bits(1), intent(in) :: index
+  bits(*), intent(in) :: value
+  bits(32), intent(out) :: first, second
+  if (index == 0) then
+    first = bits(uint(value), 32)
+  else
+    second = bits(uint(value), 32)
+  end if
+end subroutine
+
+function cv_loop_address(next, size, offset) result(address)
+  bits(*), intent(in) :: next, offset
+  integer, intent(in) :: size
+  bits(32) :: address
+  address = trunc(instruction_address(next, size), 32) + bits(uint(offset), 32)
+end function
+
+instruction CV.STARTI forms CV.STARTI
+  use decode, only: length
+  call cv_loop_write(src(0), cv_loop_address(src(2), length, src(1)), cv.lpstart0, cv.lpstart1)
+end instruction
+
+instruction CV.STARTI forms *_V1
+  use decode, only: length
+  call cv_loop_write(src(0), cv_loop_address(src(2), length, src(1)), lpstart0, lpstart1)
+end instruction
+
+instruction CV.START
+  call cv_loop_write(src(0), src(1)[31:0] & 0xfffffffc, cv.lpstart0, cv.lpstart1)
+end instruction
+
+instruction CV.ENDI forms CV.ENDI
+  use decode, only: length
+  call cv_loop_write(src(0), cv_loop_address(src(2), length, src(1)), cv.lpend0, cv.lpend1)
+end instruction
+
+instruction CV.ENDI forms *_V1
+  use decode, only: length
+  call cv_loop_write(src(0), cv_loop_address(src(2), length, src(1)), lpend0, lpend1)
+end instruction
+
+instruction CV.END
+  call cv_loop_write(src(0), src(1)[31:0] & 0xfffffffc, cv.lpend0, cv.lpend1)
+end instruction
+
+instruction CV.COUNT, CV.COUNTI forms CV.COUNT, CV.COUNTI
+  call cv_loop_write(src(0), src(1), cv.lpcount0, cv.lpcount1)
+end instruction
+
+instruction CV.COUNT, CV.COUNTI forms *_V1
+  call cv_loop_write(src(0), src(1), lpcount0, lpcount1)
+end instruction
+
+instruction CV.SETUP, CV.SETUPI forms CV.SETUP, CV.SETUPI
+  use decode, only: length
+  call cv_loop_write(src(0), src(3), cv.lpstart0, cv.lpstart1)
+  call cv_loop_write(src(0), cv_loop_address(src(3), length, src(2)), cv.lpend0, cv.lpend1)
+  call cv_loop_write(src(0), src(1), cv.lpcount0, cv.lpcount1)
+end instruction
+
+instruction CV.SETUP, CV.SETUPI forms *_V1
+  use decode, only: length
+  call cv_loop_write(src(0), src(3), lpstart0, lpstart1)
+  call cv_loop_write(src(0), cv_loop_address(src(3), length, src(2)), lpend0, lpend1)
+  call cv_loop_write(src(0), src(1), lpcount0, lpcount1)
+end instruction
+
+procedure cv_loop_retire()
+  use decode, only: length
+  bits(32) :: here
+  if (feature(xcvhwlp)) then
+    if (cv.lpcount0 != 0 & pc[31:0] == cv.lpend0) then
+      if (cv.lpcount0 ugt 1) pc = zext(cv.lpstart0, width(pc))
+      cv.lpcount0 = cv.lpcount0 - 1
+    else if (cv.lpcount1 != 0 & pc[31:0] == cv.lpend1) then
+      if (cv.lpcount1 ugt 1) pc = zext(cv.lpstart1, width(pc))
+      cv.lpcount1 = cv.lpcount1 - 1
+    end if
+  else
+    here = trunc(instruction_address(pc, length), 32)
+    if (lpcount0 != 0 & here == lpend0) then
+      if (lpcount0 ugt 1) pc = zext(lpstart0, width(pc))
+      lpcount0 = lpcount0 - 1
+    else if (lpcount1 != 0 & here == lpend1) then
+      if (lpcount1 ugt 1) pc = zext(lpstart1, width(pc))
+      lpcount1 = lpcount1 - 1
+    end if
+  end if
+end procedure
+
+stage after cv_loop_retire when (feature(xcvhwlp)
+  | feature(xcorev)) & (form.category in {system, jump, stack}) == 0 & (form.group in {jump}) == 0

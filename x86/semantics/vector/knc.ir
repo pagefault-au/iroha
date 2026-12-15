@@ -218,7 +218,8 @@ instruction VGETEXPPS forms *_KNC
   bits(1) :: invalid(16)
   call knc_f32(operand.rm, 16, b, invalid)
   r = exponent_result(binary32, b, sse_input(binary32, b))
-  call knc_report(sse_seen(zext(ieee_is_signalling(binary32, b) | invalid, 8) | (zext(sse_denormal(binary32, b, b), 8) << 1)))
+  call knc_report(sse_seen(zext(ieee_is_signalling(binary32, b) | invalid, 8)
+    | (zext(sse_denormal(binary32, b, b), 8) << 1)))
   dst(0) = split(flat(r), width(dst(0)))
 end instruction
 
@@ -239,11 +240,13 @@ end instruction
 
 instruction VCMPPS, VCMPPD forms *_KNC
   bits(width(src(0))) :: b(lanes(src(0)))
-  bits(1) :: invalid(lanes(src(0))), less(lanes(src(0))), equal(lanes(src(0))), greater(lanes(src(0))), unordered(lanes(src(0))), hit(lanes(src(0)))
+  bits(1) :: invalid(lanes(src(0))), less(lanes(src(0))), equal(lanes(src(0))), greater(lanes(src(0))),
+    unordered(lanes(src(0))), hit(lanes(src(0)))
   bits(1) :: loud
   bits(8) :: e(lanes(src(0)))
   call knc_float_source(format(src(0)), src(1), b, invalid)
-  call fp_compare(format(src(0)), sse_input(format(src(0)), src(0)), sse_input(format(src(0)), b), less, equal, greater, unordered, e)
+  call fp_compare(format(src(0)), sse_input(format(src(0)), src(0)), sse_input(format(src(0)), b), less, equal, greater,
+    unordered, e)
   select case (uint(src(2)[2:0]))
   case (0)
     hit = equal

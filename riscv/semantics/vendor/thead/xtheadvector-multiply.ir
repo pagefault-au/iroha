@@ -1,0 +1,190 @@
+instruction TH.VDIVU.VV, TH.VDIVU.VX
+  bits(width(dst(0))) :: r(lanes(dst(0))), divisor
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    divisor = element_of(element_at(src(1), i), width(dst(0)))
+    if (divisor == 0) then
+      r(i) = ~bits(0, width(dst(0)))
+    else
+      r(i) = udiv(src(0)(i), divisor)
+    end if
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VDIV.VV, TH.VDIV.VX
+  bits(width(dst(0))) :: r(lanes(dst(0))), divisor
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    divisor = element_of(element_at(src(1), i), width(dst(0)))
+    if (divisor == 0) then
+      r(i) = ~bits(0, width(dst(0)))
+    else
+      r(i) = sdiv(src(0)(i), divisor)
+    end if
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VREMU.VV, TH.VREMU.VX
+  bits(width(dst(0))) :: r(lanes(dst(0))), divisor
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    divisor = element_of(element_at(src(1), i), width(dst(0)))
+    if (divisor == 0) then
+      r(i) = src(0)(i)
+    else
+      r(i) = urem(src(0)(i), divisor)
+    end if
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VREM.VV, TH.VREM.VX
+  bits(width(dst(0))) :: r(lanes(dst(0))), divisor
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    divisor = element_of(element_at(src(1), i), width(dst(0)))
+    if (divisor == 0) then
+      r(i) = src(0)(i)
+    else
+      r(i) = srem(src(0)(i), divisor)
+    end if
+  end do
+  call thv_store(dst(0), r, operand.implicit)
+end instruction
+
+instruction TH.VMUL.VV
+  call thv_store(dst(0), src(0) * src(1), operand.implicit)
+end instruction
+
+instruction TH.VMUL.VX
+  call thv_store(dst(0), src(0) * element_of(src(1), width(src(0))), operand.implicit)
+end instruction
+
+instruction TH.VMULH.VV
+  call thv_store(dst(0),
+    trunc((sext(src(0), 2 * width(dst(0))) * sext(src(1), 2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))),
+    width(dst(0))), operand.implicit)
+end instruction
+
+instruction TH.VMULH.VX
+  call thv_store(dst(0),
+    trunc((sext(src(0), 2 * width(dst(0))) * sext(element_of(src(1), width(src(0))),
+    2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction TH.VWMUL.VV
+  call thv_store(dst(0), sext(src(0), width(dst(0))) * sext(src(1), width(dst(0))), operand.implicit)
+end instruction
+
+instruction TH.VWMUL.VX
+  call thv_store(dst(0), sext(src(0), width(dst(0))) * sext(element_of(src(1), width(src(0))), width(dst(0))),
+    operand.implicit)
+end instruction
+
+instruction TH.VMULHU.VV
+  call thv_store(dst(0),
+    trunc((zext(src(0), 2 * width(dst(0))) * zext(src(1), 2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))),
+    width(dst(0))), operand.implicit)
+end instruction
+
+instruction TH.VMULHU.VX
+  call thv_store(dst(0),
+    trunc((zext(src(0), 2 * width(dst(0))) * zext(element_of(src(1), width(src(0))),
+    2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction TH.VWMULU.VV
+  call thv_store(dst(0), zext(src(0), width(dst(0))) * zext(src(1), width(dst(0))), operand.implicit)
+end instruction
+
+instruction TH.VWMULU.VX
+  call thv_store(dst(0), zext(src(0), width(dst(0))) * zext(element_of(src(1), width(src(0))), width(dst(0))),
+    operand.implicit)
+end instruction
+
+instruction TH.VMULHSU.VV
+  call thv_store(dst(0),
+    trunc((sext(src(0), 2 * width(dst(0))) * zext(src(1), 2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))),
+    width(dst(0))), operand.implicit)
+end instruction
+
+instruction TH.VMULHSU.VX
+  call thv_store(dst(0),
+    trunc((sext(src(0), 2 * width(dst(0))) * zext(element_of(src(1), width(src(0))),
+    2 * width(dst(0)))) >> bits(width(dst(0)), 2 * width(dst(0))), width(dst(0))), operand.implicit)
+end instruction
+
+instruction TH.VWMULSU.VV
+  call thv_store(dst(0), sext(src(0), width(dst(0))) * zext(src(1), width(dst(0))), operand.implicit)
+end instruction
+
+instruction TH.VWMULSU.VX
+  call thv_store(dst(0), sext(src(0), width(dst(0))) * zext(element_of(src(1), width(src(0))), width(dst(0))),
+    operand.implicit)
+end instruction
+
+instruction TH.VMADD.VV
+  call thv_store(dst(0), src(0) * src(1) + src(2), operand.implicit)
+end instruction
+
+instruction TH.VMADD.VX
+  call thv_store(dst(0), src(0) * element_of(src(1), width(src(0))) + src(2), operand.implicit)
+end instruction
+
+instruction TH.VNMSUB.VV
+  call thv_store(dst(0), src(2) - src(0) * src(1), operand.implicit)
+end instruction
+
+instruction TH.VNMSUB.VX
+  call thv_store(dst(0), src(2) - src(0) * element_of(src(1), width(src(0))), operand.implicit)
+end instruction
+
+instruction TH.VMACC.VV
+  call thv_store(dst(0), src(2) * src(1) + src(0), operand.implicit)
+end instruction
+
+instruction TH.VMACC.VX
+  call thv_store(dst(0), src(2) * element_of(src(1), width(src(0))) + src(0), operand.implicit)
+end instruction
+
+instruction TH.VNMSAC.VV
+  call thv_store(dst(0), src(0) - src(2) * src(1), operand.implicit)
+end instruction
+
+instruction TH.VNMSAC.VX
+  call thv_store(dst(0), src(0) - src(2) * element_of(src(1), width(src(0))), operand.implicit)
+end instruction
+
+instruction TH.VWMACC.VV
+  call thv_store(dst(0), sext(src(2), width(dst(0))) * sext(src(1), width(dst(0))) + src(0), operand.implicit)
+end instruction
+
+instruction TH.VWMACC.VX
+  call thv_store(dst(0), sext(src(2), width(dst(0))) * sext(element_of(src(1), width(src(2))), width(dst(0))) + src(0),
+    operand.implicit)
+end instruction
+
+instruction TH.VWMACCU.VV
+  call thv_store(dst(0), zext(src(2), width(dst(0))) * zext(src(1), width(dst(0))) + src(0), operand.implicit)
+end instruction
+
+instruction TH.VWMACCU.VX
+  call thv_store(dst(0), zext(src(2), width(dst(0))) * zext(element_of(src(1), width(src(2))), width(dst(0))) + src(0),
+    operand.implicit)
+end instruction
+
+instruction TH.VWMACCSU.VV
+  call thv_store(dst(0), zext(src(2), width(dst(0))) * sext(src(1), width(dst(0))) + src(0), operand.implicit)
+end instruction
+
+instruction TH.VWMACCSU.VX
+  call thv_store(dst(0), zext(src(2), width(dst(0))) * sext(element_of(src(1), width(src(2))), width(dst(0))) + src(0),
+    operand.implicit)
+end instruction
+
+instruction TH.VWMACCUS.VX
+  call thv_store(dst(0), sext(src(2), width(dst(0))) * zext(element_of(src(1), width(src(2))), width(dst(0))) + src(0),
+    operand.implicit)
+end instruction

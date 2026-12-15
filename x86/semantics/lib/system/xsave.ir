@@ -1,12 +1,8 @@
 function xcr0_refused(value) result(refused)
   bits(64), intent(in) :: value
   bits(1) :: refused
-  refused = ((value & ~XCR0.SUPPORTED) != 0
-    | ~value[0]
-    | (value[2] & ~value[1])
-    | (value[3] ^ value[4])
-    | ((value[5] | value[6] | value[7]) & ~(value[5] & value[6] & value[7] & value[2]))
-    | (value[17] ^ value[18]))
+  refused = ((value & ~XCR0.SUPPORTED) != 0 | ~value[0] | (value[2] & ~value[1]) | (value[3] ^ value[4])
+    | ((value[5] | value[6] | value[7]) & ~(value[5] & value[6] & value[7] & value[2])) | (value[17] ^ value[18]))
 end function
 
 function x87_abridged_tags() result(tags)
@@ -14,7 +10,7 @@ function x87_abridged_tags() result(tags)
   integer :: j
   tags = 0
   do j = 0, 7
-    tags[j:j] = FTW[2 * j + 1 : 2 * j] != 3
+    tags[j:j] = FTW[2 * j + 1:2 * j] != 3
   end do
 end function
 
@@ -79,7 +75,8 @@ end function
 function bndcfg_loaded(value) result(loaded)
   bits(64), intent(in) :: value
   bits(64) :: loaded
-  loaded = sar((value & ~bits(0xFFC, 64)) << (64 - uint(CPUID.MAXLINADDR)), 64 - uint(CPUID.MAXLINADDR)) & ~bits(0xFFC, 64)
+  loaded = sar((value & ~bits(0xFFC, 64)) << (64 - uint(CPUID.MAXLINADDR)), 64 - uint(CPUID.MAXLINADDR)) & ~bits(0xFFC,
+    64)
   loaded = loaded | (value & 3)
 end function
 
@@ -94,7 +91,8 @@ subroutine xsave_user(segment, base, compacted, layout, saved, initial)
   if (saved[2]) then
     place = xsave_place(2, compacted, layout)
     do i = 0, 15
-      if (i < 8 | bitness == 64) mem(segment, xsave_at(base, place, 16 * i), 16) = merge(bits(0, 128), zmm(i)[255:128], initial[2])
+      if (i < 8 | bitness == 64) mem(segment, xsave_at(base, place, 16 * i), 16) = merge(bits(0, 128), zmm(i)[255:128],
+        initial[2])
     end do
   end if
   if (saved[3]) then
@@ -117,7 +115,8 @@ subroutine xsave_user(segment, base, compacted, layout, saved, initial)
   if (saved[6]) then
     place = xsave_place(6, compacted, layout)
     do i = 0, 15
-      if (i < 8 | bitness == 64) mem(segment, xsave_at(base, place, 32 * i), 32) = merge(bits(0, 256), zmm(i)[511:256], initial[6])
+      if (i < 8 | bitness == 64) mem(segment, xsave_at(base, place, 32 * i), 32) = merge(bits(0, 256), zmm(i)[511:256],
+        initial[6])
     end do
   end if
   if (saved[7] & bitness == 64) then
@@ -160,7 +159,8 @@ subroutine xrstor_user(segment, base, compacted, layout, requested, present)
   if (requested[2]) then
     place = xsave_place(2, compacted, layout)
     do i = 0, 15
-      if (i < 8 | bitness == 64) zmm(i)[255:128] = merge(mem(segment, xsave_at(base, place, 16 * i), 16), bits(0, 128), present[2])
+      if (i < 8 | bitness == 64) zmm(i)[255:128] = merge(mem(segment, xsave_at(base, place, 16 * i), 16), bits(0, 128),
+        present[2])
     end do
   end if
   if (requested[3]) then
@@ -183,7 +183,8 @@ subroutine xrstor_user(segment, base, compacted, layout, requested, present)
   if (requested[6]) then
     place = xsave_place(6, compacted, layout)
     do i = 0, 15
-      if (i < 8 | bitness == 64) zmm(i)[511:256] = merge(mem(segment, xsave_at(base, place, 32 * i), 32), bits(0, 256), present[6])
+      if (i < 8 | bitness == 64) zmm(i)[511:256] = merge(mem(segment, xsave_at(base, place, 32 * i), 32), bits(0, 256),
+        present[6])
     end do
   end if
   if (requested[7] & bitness == 64) then
@@ -334,7 +335,8 @@ subroutine xrstor_supervisor(segment, base, layout, requested, present)
     pointer = mem(segment, xsave_at(base, place, 24), 8)
     table = mem(segment, xsave_at(base, place, 40), 8)
     if (present[14]) then
-      if (~linear_canonical(handler) | ~linear_canonical(adjust) | ~linear_canonical(pointer) | ~linear_canonical(table)) then
+      if (~linear_canonical(handler) | ~linear_canonical(adjust) | ~linear_canonical(pointer)
+        | ~linear_canonical(table)) then
         fault (general_protection, code = 0)
       end if
       if (misc[62:40] != 0 | pointer[5:0] != 0 | table[3:1] != 0) fault (general_protection, code = 0)
@@ -358,9 +360,12 @@ subroutine xrstor_supervisor(segment, base, layout, requested, present)
     msr(0x1E0) = merge(mem(segment, xsave_at(base, place, 32), 8), bits(0, 64), present[15])
     do i = 0, 31
       if (uint(depth) > i) then
-        msr(0x1500 + i) = merge(mem(segment, xsave_at(base, place, 40 + 24 * i), 8), bits(0, 64), present[15] & stored == depth)
-        msr(0x1600 + i) = merge(mem(segment, xsave_at(base, place, 48 + 24 * i), 8), bits(0, 64), present[15] & stored == depth)
-        msr(0x1200 + i) = merge(mem(segment, xsave_at(base, place, 56 + 24 * i), 8), bits(0, 64), present[15] & stored == depth)
+        msr(0x1500 + i) = merge(mem(segment, xsave_at(base, place, 40 + 24 * i), 8), bits(0, 64),
+          present[15] & stored == depth)
+        msr(0x1600 + i) = merge(mem(segment, xsave_at(base, place, 48 + 24 * i), 8), bits(0, 64),
+          present[15] & stored == depth)
+        msr(0x1200 + i) = merge(mem(segment, xsave_at(base, place, 56 + 24 * i), 8), bits(0, 64),
+          present[15] & stored == depth)
       end if
     end do
   end if

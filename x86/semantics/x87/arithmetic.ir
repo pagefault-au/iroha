@@ -1,7 +1,8 @@
 instruction FADD forms FADD_*X87*
   bits(80) :: r
   bits(1) :: done
-  call x87_arithmetic(0, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r, done)
+  call x87_arithmetic(0, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r,
+    done)
   if (done) call x87_result(r)
 end instruction
 
@@ -31,7 +32,8 @@ end instruction
 instruction FMUL forms FMUL_*X87*
   bits(80) :: r
   bits(1) :: done
-  call x87_arithmetic(2, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r, done)
+  call x87_arithmetic(2, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r,
+    done)
   if (done) call x87_result(r)
 end instruction
 
@@ -61,7 +63,8 @@ end instruction
 instruction FSUB forms FSUB_*X87*
   bits(80) :: r
   bits(1) :: done
-  call x87_arithmetic(1, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r, done)
+  call x87_arithmetic(1, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r,
+    done)
   if (done) call x87_result(r)
 end instruction
 
@@ -91,7 +94,8 @@ end instruction
 instruction FSUBR forms FSUBR_*X87*
   bits(80) :: r
   bits(1) :: done
-  call x87_arithmetic(1, src(1), src(0), x87_empty(bits(src(1)%number, 3)), x87_empty(bits(src(0)%number, 3)), 0, r, done)
+  call x87_arithmetic(1, src(1), src(0), x87_empty(bits(src(1)%number, 3)), x87_empty(bits(src(0)%number, 3)), 0, r,
+    done)
   if (done) call x87_result(r)
 end instruction
 
@@ -121,7 +125,8 @@ end instruction
 instruction FDIV forms FDIV_*X87*
   bits(80) :: r
   bits(1) :: done
-  call x87_arithmetic(3, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r, done)
+  call x87_arithmetic(3, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r,
+    done)
   if (done) call x87_result(r)
 end instruction
 
@@ -151,7 +156,8 @@ end instruction
 instruction FDIVR forms FDIVR_*X87*
   bits(80) :: r
   bits(1) :: done
-  call x87_arithmetic(3, src(1), src(0), x87_empty(bits(src(1)%number, 3)), x87_empty(bits(src(0)%number, 3)), 0, r, done)
+  call x87_arithmetic(3, src(1), src(0), x87_empty(bits(src(1)%number, 3)), x87_empty(bits(src(0)%number, 3)), 0, r,
+    done)
   if (done) call x87_result(r)
 end instruction
 
@@ -288,7 +294,8 @@ instruction FSCALE
         c1 = e[fp_rounded_up]
       else if (goal < 1) then
         if (goal < 0 - 80) goal = 0 - 80
-        call fp_mul(extended80, cat(a[79], bits(1, 15), m), cat(bits(0, 1), bits(0x3FFE + goal, 15), bits(0x8000000000000000, 64)), x87_rounding(), r, e)
+        call fp_mul(extended80, cat(a[79], bits(1, 15), m),
+          cat(bits(0, 1), bits(0x3FFE + goal, 15), bits(0x8000000000000000, 64)), x87_rounding(), r, e)
         raised = raised | x87_numeric(e)
         c1 = e[fp_rounded_up]
       else
@@ -455,7 +462,8 @@ instruction FPATAN
   c1 = 0
   if (proceed) then
     r = x87_arctangent(x87_canonical(y), x87_canonical(x))
-    raised = raised | x87_transcendental_flags(r, 0, merge(1, x87_transcendental_inexact(), kx in {1, 2} & ky in {1, 2}))
+    raised = raised | x87_transcendental_flags(r, 0,
+      merge(1, x87_transcendental_inexact(), kx in {1, 2} & ky in {1, 2}))
     c1 = x87_transcendental_c1(FSW.C1)
     r = x87_delivered(r, raised)
   end if
@@ -502,7 +510,8 @@ instruction FYL2X
       r = cat(y[79] ^ (x[78:64] ult 0x3FFF), bits(0, 79))
     else
       r = x87_log2_times(x87_canonical(y), x87_canonical(x))
-      raised = raised | x87_transcendental_flags(r, 0, merge(1, x87_transcendental_inexact(), ky != 0 & x[78:64] != 0 & x[62:0] != 0))
+      raised = raised | x87_transcendental_flags(r, 0,
+        merge(1, x87_transcendental_inexact(), ky != 0 & x[78:64] != 0 & x[62:0] != 0))
       c1 = x87_transcendental_c1(FSW.C1)
       r = x87_delivered(r, raised)
     end if
@@ -534,7 +543,8 @@ instruction FYL2XP1
       r = cat(y[79] ^ x[79], bits(0x7FFF, 15), bits(0x8000000000000000, 64))
     else
       r = x87_log2_plus_one_times(x87_canonical(y), x87_canonical(x))
-      raised = raised | x87_transcendental_flags(r, 0, merge(1, x87_transcendental_inexact(), kx in {1, 2} & ky in {1, 2} & x[78:64] ult 0x3FFE))
+      raised = raised | x87_transcendental_flags(r, 0,
+        merge(1, x87_transcendental_inexact(), kx in {1, 2} & ky in {1, 2} & x[78:64] ult 0x3FFE))
       c1 = x87_transcendental_c1(FSW.C1)
       r = x87_delivered(r, raised)
     end if
@@ -559,7 +569,8 @@ instruction F2XM1
     r = a
     if (ca != 0) then
       r = x87_exp2_minus_one(x87_canonical(a))
-      raised = raised | x87_transcendental_flags(r, a[78:63] == 0, merge(x87_transcendental_inexact(), 1, a[78:0] == 0x3FFF8000000000000000))
+      raised = raised | x87_transcendental_flags(r, a[78:63] == 0,
+        merge(x87_transcendental_inexact(), 1, a[78:0] == 0x3FFF8000000000000000))
       c1 = x87_transcendental_c1(FSW.C1)
       r = x87_delivered(r, raised)
     end if

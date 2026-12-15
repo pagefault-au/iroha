@@ -5,15 +5,25 @@ instruction SVDC
   if (~cyrix_smm_allowed()) fault (invalid_opcode)
   select case (reg)
   case (0)
-    base = ES.BASE; limit = ES.LIMIT; attributes = ES.ATTR
+    base = ES.BASE
+    limit = ES.LIMIT
+    attributes = ES.ATTR
   case (2)
-    base = SS.BASE; limit = SS.LIMIT; attributes = SS.ATTR
+    base = SS.BASE
+    limit = SS.LIMIT
+    attributes = SS.ATTR
   case (3)
-    base = DS.BASE; limit = DS.LIMIT; attributes = DS.ATTR
+    base = DS.BASE
+    limit = DS.LIMIT
+    attributes = DS.ATTR
   case (4)
-    base = FS.BASE; limit = FS.LIMIT; attributes = FS.ATTR
+    base = FS.BASE
+    limit = FS.LIMIT
+    attributes = FS.ATTR
   case default
-    base = GS.BASE; limit = GS.LIMIT; attributes = GS.ATTR
+    base = GS.BASE
+    limit = GS.LIMIT
+    attributes = GS.ATTR
   end select
   dst(0) = cat(src(0), cyrix_descriptor(base, limit, attributes))
 end instruction
@@ -25,15 +35,25 @@ instruction RSDC
   image = src(0)
   select case (reg)
   case (0)
-    ES.BASE = descriptor_base(image[63:0]); ES.LIMIT = descriptor_limit(image[63:0]); ES.ATTR = descriptor_attributes(image[63:0])
+    ES.BASE = descriptor_base(image[63:0])
+    ES.LIMIT = descriptor_limit(image[63:0])
+    ES.ATTR = descriptor_attributes(image[63:0])
   case (2)
-    SS.BASE = descriptor_base(image[63:0]); SS.LIMIT = descriptor_limit(image[63:0]); SS.ATTR = descriptor_attributes(image[63:0])
+    SS.BASE = descriptor_base(image[63:0])
+    SS.LIMIT = descriptor_limit(image[63:0])
+    SS.ATTR = descriptor_attributes(image[63:0])
   case (3)
-    DS.BASE = descriptor_base(image[63:0]); DS.LIMIT = descriptor_limit(image[63:0]); DS.ATTR = descriptor_attributes(image[63:0])
+    DS.BASE = descriptor_base(image[63:0])
+    DS.LIMIT = descriptor_limit(image[63:0])
+    DS.ATTR = descriptor_attributes(image[63:0])
   case (4)
-    FS.BASE = descriptor_base(image[63:0]); FS.LIMIT = descriptor_limit(image[63:0]); FS.ATTR = descriptor_attributes(image[63:0])
+    FS.BASE = descriptor_base(image[63:0])
+    FS.LIMIT = descriptor_limit(image[63:0])
+    FS.ATTR = descriptor_attributes(image[63:0])
   case default
-    GS.BASE = descriptor_base(image[63:0]); GS.LIMIT = descriptor_limit(image[63:0]); GS.ATTR = descriptor_attributes(image[63:0])
+    GS.BASE = descriptor_base(image[63:0])
+    GS.LIMIT = descriptor_limit(image[63:0])
+    GS.ATTR = descriptor_attributes(image[63:0])
   end select
   dst(0) = image[79:64]
 end instruction
@@ -91,10 +111,11 @@ subroutine cyrix_smint_enter(next)
   bits(32) :: base
   bits(1) :: writable
   base = cat(CYRIX.ARR3[23:4], bits(0, 12))
-  if (SMM | (CPL != 0) | ~CYRIX.CCR1[1:1] | ~CYRIX.CCR1[2:2] | (CYRIX.ARR3[3:0] == 0) | ~cyrix_smint_sm3(CYRIX.CCR1[7:7])) fault (invalid_opcode)
+  if (SMM | (CPL != 0) | ~CYRIX.CCR1[1:1] | ~CYRIX.CCR1[2:2] | (CYRIX.ARR3[3:0] == 0)
+    | ~cyrix_smint_sm3(CYRIX.CCR1[7:7])) fault (invalid_opcode)
   writable = (CS.ATTR[3] == 0) & CS.ATTR[1]
-  CYRIX.SMM_HEADER = cat(dr7[31:0], eflags_image(), cr0[31:0], next - zext(CPU.INSTRUCTION_LENGTH, 32), next, zext(cs, 32),
-                         cyrix_descriptor(CS.BASE, CS.LIMIT, CS.ATTR), cyrix_smint_flags(writable), cyrix_smint_io_fields())
+  CYRIX.SMM_HEADER = cat(dr7[31:0], eflags_image(), cr0[31:0], next - zext(CPU.INSTRUCTION_LENGTH, 32), next,
+    zext(cs, 32), cyrix_descriptor(CS.BASE, CS.LIMIT, CS.ATTR), cyrix_smint_flags(writable), cyrix_smint_io_fields())
   cr0 = cyrix_smm_entry_cr0(cr0)
   dr7 = 0x400
   call eflags_load(2)
@@ -124,16 +145,16 @@ instruction SMINT forms SMINT_0F7E
   dst(0) = 0
 end instruction
 
-bits(32), parameter :: gx_l1_bb0_base = 0xFFFFFF0C
-bits(32), parameter :: gx_l1_bb1_base = 0xFFFFFF1C
+bits(32), parameter :: gx_l1_bb0_base    = 0xFFFFFF0C
+bits(32), parameter :: gx_l1_bb1_base    = 0xFFFFFF1C
 bits(32), parameter :: gx_l1_bb0_pointer = 0xFFFFFF2C
 bits(32), parameter :: gx_l1_bb1_pointer = 0xFFFFFF3C
-bits(32), parameter :: gx_pm_base = 0xFFFFFF6C
-bits(32), parameter :: gx_pm_mask = 0xFFFFFF7C
-bits(16), parameter :: gx_base_field = 0x0FFF
-bits(16), parameter :: gx_index_field = 0x0FF0
-bits(32), parameter :: gx_pm_base_field = 0x0FFFFFFC
-bits(32), parameter :: gx_pm_mask_field = 0x0FFFFFFF
+bits(32), parameter :: gx_pm_base        = 0xFFFFFF6C
+bits(32), parameter :: gx_pm_mask        = 0xFFFFFF7C
+bits(16), parameter :: gx_base_field     = 0x0FFF
+bits(16), parameter :: gx_index_field    = 0x0FF0
+bits(32), parameter :: gx_pm_base_field  = 0x0FFFFFFC
+bits(32), parameter :: gx_pm_mask_field  = 0x0FFFFFFF
 
 subroutine mediagx_scratchpad_enabled()
   if (GX.GCR[3:2] == 0) fault (invalid_opcode)

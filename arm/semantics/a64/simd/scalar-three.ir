@@ -1,0 +1,320 @@
+instruction DUP_ADVSIMD_ELT forms *_asisdone_only
+  dst(0) = src(0)(uint(src(1)))
+end instruction
+
+instruction DUP_ADVSIMD_ELT forms *_asimdins_DV_v
+  bits(width(dst(0))) :: y(lanes(dst(0)))
+  integer :: i
+  do i = 0, lanes(dst(0)) - 1
+    y(i) = src(0)(uint(src(1)))
+  end do
+  dst(0) = y
+end instruction
+
+instruction ADDP_ADVSIMD_PAIR
+  dst(0) = src(0)(0) + src(0)(1)
+end instruction
+
+instruction FADDP_ADVSIMD_PAIR
+  dst(0) = arm_fadd(src(0)(0), src(0)(1))
+end instruction
+
+instruction FMAXP_ADVSIMD_PAIR
+  dst(0) = arm_fminmax(src(0)(0), src(0)(1), 1, 0)
+end instruction
+
+instruction FMINP_ADVSIMD_PAIR
+  dst(0) = arm_fminmax(src(0)(0), src(0)(1), 0, 0)
+end instruction
+
+instruction FMAXNMP_ADVSIMD_PAIR
+  dst(0) = arm_fminmax(src(0)(0), src(0)(1), 1, 1)
+end instruction
+
+instruction FMINNMP_ADVSIMD_PAIR
+  dst(0) = arm_fminmax(src(0)(0), src(0)(1), 0, 1)
+end instruction
+
+instruction FCMEQ_ADVSIMD_REG
+  call ascalar_merge(ascalar_compare(src(0), src(1), 0b010), operand.Rd%number, operand.Rm%number)
+end instruction
+
+instruction FCMGT_ADVSIMD_REG
+  call ascalar_merge(ascalar_compare(src(0), src(1), 0b001), operand.Rd%number, operand.Rm%number)
+end instruction
+
+instruction FCMGE_ADVSIMD_REG
+  call ascalar_merge(ascalar_compare(src(0), src(1), 0b011), operand.Rd%number, operand.Rm%number)
+end instruction
+
+instruction FACGT_ADVSIMD
+  call ascalar_merge(ascalar_compare(ieee_magnitude(src(0)), ieee_magnitude(src(1)), 0b001), operand.Rd%number,
+    operand.Rm%number)
+end instruction
+
+instruction FACGE_ADVSIMD
+  call ascalar_merge(ascalar_compare(ieee_magnitude(src(0)), ieee_magnitude(src(1)), 0b011), operand.Rd%number,
+    operand.Rm%number)
+end instruction
+
+instruction FMULX_ADVSIMD_VEC
+  bits(width(src(0))) :: y(lanes(src(0)))
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    y(i) = arm_fmulx(src(0)(i), src(1)(i))
+  end do
+  call ascalar_merge(y, operand.Rd%number, operand.Rn%number)
+end instruction
+
+instruction FABD_ADVSIMD
+  bits(width(src(0))) :: y(lanes(src(0))), diff
+  integer :: i, f
+  f = arm_fmt(width(src(0)))
+  do i = 0, lanes(src(0)) - 1
+    diff = arm_fsub(src(0)(i), src(1)(i))
+    y(i) = merge(diff, ieee_magnitude(diff), arm_fp_control()[1] & ieee_is_nan(f, diff))
+  end do
+  call ascalar_merge(y, operand.Rd%number, operand.Rn%number)
+end instruction
+
+function ascalar_step(a, b, root) result(y)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: root
+  bits(width(a)) :: y, x, z, addend, r, scaled, one
+  bits(8) :: exc, unused
+  integer :: f, mode
+  f = arm_fmt(width(a))
+  x = ascalar_recip_input(f, a)
+  z = ascalar_recip_input(f, b)
+  if (~(arm_fp_control()[1] & ieee_is_nan(f, x))) x = ieee_negated(x)
+  mode = merge(ieee_nearest, arm_round(), arm_fp_control()[1])
+  one = ieee_one(f, width(a))
+  addend = merge(one | ieee_quiet_bit(f, width(a)), ieee_power_of_two(f, 1, width(a)), root)
+  exc = 0
+  if (ieee_is_nan(f, x) | ieee_is_nan(f, z)) then
+    r = arm_nan_pair(f, x, z, addend)
+    exc[fp_invalid] = ieee_is_signalling(f, x) | ieee_is_signalling(f, z)
+  else if ((ieee_is_zero(f, x) & ieee_is_infinite(f, z)) | (ieee_is_infinite(f, x) & ieee_is_zero(f, z))) then
+    r = addend
+  else if (~root) then
+    call fp_fma(f, x, z, addend, mode, r, exc)
+  else if (ieee_magnitude(x) uge one) then
+    call fp_scale(f, x, -1, mode, scaled, unused)
+    call fp_fma(f, scaled, z, addend, mode, r, exc)
+  else if (ieee_magnitude(z) uge one) then
+    call fp_scale(f, z, -1, mode, scaled, unused)
+    call fp_fma(f, x, scaled, addend, mode, r, exc)
+  else
+    call fp_fma(f, x, z, ieee_power_of_two(f, 1, width(a)) | ieee_quiet_bit(f, width(a)), mode, scaled, exc)
+    call fp_scale(f, scaled, -1, mode, r, unused)
+  end if
+  y = ascalar_recip_result(f, r, exc)
+end function
+
+instruction FRECPS_ADVSIMD
+  bits(width(src(0))) :: y(lanes(src(0)))
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    y(i) = ascalar_step(src(0)(i), src(1)(i), 0)
+  end do
+  call ascalar_merge(y, operand.Rd%number, operand.Rn%number)
+end instruction
+
+instruction FRSQRTS_ADVSIMD
+  bits(width(src(0))) :: y(lanes(src(0)))
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    y(i) = ascalar_step(src(0)(i), src(1)(i), 1)
+  end do
+  call ascalar_merge(y, operand.Rd%number, operand.Rn%number)
+end instruction
+
+instruction ADD_ADVSIMD
+  dst(0) = src(0) + src(1)
+end instruction
+
+instruction SUB_ADVSIMD
+  dst(0) = src(0) - src(1)
+end instruction
+
+instruction CMGT_ADVSIMD_REG
+  dst(0) = sext(src(0) sgt src(1), width(dst(0)))
+end instruction
+
+instruction CMGE_ADVSIMD_REG
+  dst(0) = sext(src(0) sge src(1), width(dst(0)))
+end instruction
+
+instruction CMHI_ADVSIMD
+  dst(0) = sext(src(0) ugt src(1), width(dst(0)))
+end instruction
+
+instruction CMHS_ADVSIMD
+  dst(0) = sext(src(0) uge src(1), width(dst(0)))
+end instruction
+
+instruction CMEQ_ADVSIMD_REG
+  dst(0) = sext(src(0) == src(1), width(dst(0)))
+end instruction
+
+instruction CMTST_ADVSIMD
+  dst(0) = sext((src(0) & src(1)) != 0, width(dst(0)))
+end instruction
+
+function ascalar_add(a, b, signed, subtract) result(y)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: signed, subtract
+  bits(width(a) + 2) :: x(lanes(a)), z(lanes(a))
+  bits(width(a)) :: y(lanes(a))
+  x = ascalar_extend(a, width(a) + 2, signed)
+  z = ascalar_extend(b, width(a) + 2, signed)
+  y = ascalar_sat(x + merge(-z, z, subtract), width(a), signed)
+end function
+
+instruction SQADD_ADVSIMD
+  dst(0) = ascalar_add(src(0), src(1), 1, 0)
+end instruction
+
+instruction SQSUB_ADVSIMD
+  dst(0) = ascalar_add(src(0), src(1), 1, 1)
+end instruction
+
+instruction UQADD_ADVSIMD
+  dst(0) = ascalar_add(src(0), src(1), 0, 0)
+end instruction
+
+instruction UQSUB_ADVSIMD
+  dst(0) = ascalar_add(src(0), src(1), 0, 1)
+end instruction
+
+function ascalar_shift(a, b, signed, rounding, saturating) result(y)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: signed, rounding, saturating
+  bits(width(a)) :: y(lanes(a))
+  integer :: i, shift, n
+  n = width(a)
+  do i = 0, lanes(a) - 1
+    shift = sint(b(i)[7:0])
+    if (shift < 0) then
+      if (shift < -n - 1) shift = -n - 1
+      y(i) = trunc(ascalar_right(a(i), -shift, signed, rounding), n)
+    else if (saturating) then
+      if (shift > n) shift = n
+      y(i) = ascalar_left(a(i), shift, signed, signed)
+    else
+      y(i) = a(i) << shift
+    end if
+  end do
+end function
+
+instruction SSHL_ADVSIMD
+  dst(0) = ascalar_shift(src(0), src(1), 1, 0, 0)
+end instruction
+
+instruction USHL_ADVSIMD
+  dst(0) = ascalar_shift(src(0), src(1), 0, 0, 0)
+end instruction
+
+instruction SRSHL_ADVSIMD
+  dst(0) = ascalar_shift(src(0), src(1), 1, 1, 0)
+end instruction
+
+instruction URSHL_ADVSIMD
+  dst(0) = ascalar_shift(src(0), src(1), 0, 1, 0)
+end instruction
+
+instruction SQSHL_ADVSIMD_REG
+  dst(0) = ascalar_shift(src(0), src(1), 1, 0, 1)
+end instruction
+
+instruction UQSHL_ADVSIMD_REG
+  dst(0) = ascalar_shift(src(0), src(1), 0, 0, 1)
+end instruction
+
+instruction SQRSHL_ADVSIMD
+  dst(0) = ascalar_shift(src(0), src(1), 1, 1, 1)
+end instruction
+
+instruction UQRSHL_ADVSIMD
+  dst(0) = ascalar_shift(src(0), src(1), 0, 1, 1)
+end instruction
+
+function ascalar_long(a, b, elements) result(y)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: elements
+  bits(2 * width(a) + 1) :: product(elements)
+  bits(2 * width(a)) :: y(elements)
+  integer :: i, j, n
+  n = 2 * width(a) + 1
+  do i = 0, elements - 1
+    j = lanes(a) - elements + i
+    product(i) = (sext(a(j), n) * sext(b(j % lanes(b)), n)) << 1
+  end do
+  y = ascalar_sat(product, n - 1, 1)
+end function
+
+instruction SQDMULL_ADVSIMD_VEC
+  dst(0) = ascalar_long(src(0), src(1), lanes(dst(0)))
+end instruction
+
+instruction SQDMLAL_ADVSIMD_VEC
+  dst(0) = ascalar_add(src(0), ascalar_long(src(1), src(2), lanes(dst(0))), 1, 0)
+end instruction
+
+instruction SQDMLSL_ADVSIMD_VEC
+  dst(0) = ascalar_add(src(0), ascalar_long(src(1), src(2), lanes(dst(0))), 1, 1)
+end instruction
+
+instruction SQDMLAL_ADVSIMD_ELT
+  dst(0) = ascalar_add(src(0), ascalar_long(src(1), src(2)(uint(src(3))), lanes(dst(0))), 1, 0)
+end instruction
+
+instruction SQDMLSL_ADVSIMD_ELT
+  dst(0) = ascalar_add(src(0), ascalar_long(src(1), src(2)(uint(src(3))), lanes(dst(0))), 1, 1)
+end instruction
+
+function ascalar_high(a, b, acc, subtract, rounding) result(y)
+  bits(*), intent(in) :: a, b, acc
+  bits(1), intent(in) :: subtract, rounding
+  bits(2 * width(a) + 1) :: product(lanes(a)), sum(lanes(a))
+  bits(width(a)) :: y(lanes(a))
+  integer :: n, wide
+  n = width(a)
+  wide = 2 * n + 1
+  product = (sext(a, wide) * sext(b, wide)) << 1
+  sum = (sext(acc, wide) << n) + merge(-product, product, subtract)
+  if (rounding) sum = sum + (bits(1, wide) << (n - 1))
+  y = ascalar_sat(sar(sum, n), n, 1)
+end function
+
+instruction SQDMULH_ADVSIMD_VEC
+  dst(0) = ascalar_high(src(0), src(1), bits(0, width(dst(0))), 0, 0)
+end instruction
+
+instruction SQRDMULH_ADVSIMD_VEC
+  dst(0) = ascalar_high(src(0), src(1), bits(0, width(dst(0))), 0, 1)
+end instruction
+
+instruction SQDMULH_ADVSIMD_ELT
+  dst(0) = ascalar_high(src(0), src(1)(uint(src(2))), bits(0, width(dst(0))), 0, 0)
+end instruction
+
+instruction SQRDMULH_ADVSIMD_ELT
+  dst(0) = ascalar_high(src(0), src(1)(uint(src(2))), bits(0, width(dst(0))), 0, 1)
+end instruction
+
+instruction SQRDMLAH_ADVSIMD_VEC
+  dst(0) = ascalar_high(src(1), src(2), src(0), 0, 1)
+end instruction
+
+instruction SQRDMLSH_ADVSIMD_VEC
+  dst(0) = ascalar_high(src(1), src(2), src(0), 1, 1)
+end instruction
+
+instruction SQRDMLAH_ADVSIMD_ELT
+  dst(0) = ascalar_high(src(1), src(2)(uint(src(3))), src(0), 0, 1)
+end instruction
+
+instruction SQRDMLSH_ADVSIMD_ELT
+  dst(0) = ascalar_high(src(1), src(2)(uint(src(3))), src(0), 1, 1)
+end instruction

@@ -438,7 +438,8 @@ function sse_raised(f, e, denormal) result(x)
   inexact = (e >> fp_inexact) & 1
   flushed = tiny & zext(sse_ftz(f), 8)
   x = ((e >> fp_invalid) & 1) | ((zext(denormal, 8) & ~early & 1) << 1) | (((e >> fp_divide_by_zero) & 1) << 2)
-  x = x | (((e >> fp_overflow) & 1) << 3) | ((tiny & (inexact | flushed | zext(~mxcsr[11:11], 8))) << 4) | ((inexact | flushed) << 5)
+  x = x | (((e >> fp_overflow) & 1) << 3) | ((tiny & (inexact | flushed | zext(~mxcsr[11:11], 8))) << 4) | ((inexact
+    | flushed) << 5)
 end function
 
 function sse_flags(e, denormal) result(x)
@@ -509,7 +510,8 @@ function fma_denormal(f, x, y, z) result(d)
   integer, intent(in) :: f
   bits(*), intent(in) :: x, y, z
   bits(1) :: d(lanes(x))
-  d = (ieee_is_subnormal(f, x) | ieee_is_subnormal(f, y) | ieee_is_subnormal(f, z)) & ~(ieee_is_nan(f, x) | ieee_is_nan(f, y) | ieee_is_nan(f, z)) & ~sse_daz(f)
+  d = (ieee_is_subnormal(f, x) | ieee_is_subnormal(f, y) | ieee_is_subnormal(f, z)) & ~(ieee_is_nan(f, x)
+    | ieee_is_nan(f, y) | ieee_is_nan(f, z)) & ~sse_daz(f)
 end function
 
 subroutine half_product(a, b, r, raised)
@@ -553,7 +555,8 @@ function sse_compare_flags(f, a, b, unordered, loud) result(x)
   integer, intent(in) :: f
   bits(*), intent(in) :: a, b, unordered, loud
   bits(8) :: x(lanes(a))
-  x = zext(ieee_is_signalling(f, a) | ieee_is_signalling(f, b) | (unordered & loud), 8) | (zext(sse_denormal(f, a, b), 8) << 1)
+  x = zext(ieee_is_signalling(f, a) | ieee_is_signalling(f, b) | (unordered & loud),
+    8) | (zext(sse_denormal(f, a, b), 8) << 1)
 end function
 
 function sse_immediate_rounding(control) result(mode)
@@ -605,7 +608,8 @@ subroutine sse_round(f, x, control, m, to)
   bits(8) :: seen(lanes(x))
   a = sse_input(f, x)
   r = sse_multiple(f, a, sse_immediate_rounding(control), m)
-  seen = zext(ieee_is_signalling(f, x), 8) | (zext(sse_multiple_inexact(f, a, sse_immediate_rounding(control), m) & ~control[3:3], 8) << 5)
+  seen = zext(ieee_is_signalling(f, x),
+    8) | (zext(sse_multiple_inexact(f, a, sse_immediate_rounding(control), m) & ~control[3:3], 8) << 5)
   call sse_report(sse_seen(seen))
   to = merge(ieee_quieted(f, x), r, ieee_is_nan(f, x))
 end subroutine
@@ -621,7 +625,8 @@ subroutine sse_reduce(f, x, control, m, to)
   a = sse_input(f, x)
   call fp_sub(f, a, sse_multiple(f, a, sse_immediate_rounding(control), m), sse_immediate_rounding(control), d, e)
   r = merge(a & 0, d, ieee_is_infinite(f, a))
-  inexact = sse_multiple_inexact(f, a, sse_immediate_rounding(control), m) | ((((e >> fp_inexact) & 1) != 0) & ~ieee_is_infinite(f, a))
+  inexact = sse_multiple_inexact(f, a, sse_immediate_rounding(control),
+    m) | ((((e >> fp_inexact) & 1) != 0) & ~ieee_is_infinite(f, a))
   seen = zext(ieee_is_signalling(f, x), 8) | (zext(inexact & ~control[3:3], 8) << 5)
   call sse_report(sse_seen(seen))
   to = merge(ieee_quieted(f, x), r, ieee_is_nan(f, x))
@@ -733,7 +738,8 @@ function class_hits(f, x, daz, control) result(hit)
   negative = ieee_sign(x)
   infinite = ieee_is_infinite(f, x)
   hit = (ieee_is_quiet(f, x) & control[0:0]) | (zero & ~negative & control[1:1]) | (zero & negative & control[2:2])
-  hit = hit | (infinite & ~negative & control[3:3]) | (infinite & negative & control[4:4]) | (tiny & ~daz & control[5:5])
+  hit = hit | (infinite & ~negative & control[3:3]) | (infinite & negative & control[4:4]) | (tiny & ~daz
+    & control[5:5])
   hit = hit | (negative & ieee_is_finite(f, x) & ~zero & control[6:6]) | (ieee_is_signalling(f, x) & control[7:7])
 end function
 
@@ -743,18 +749,22 @@ function range_result(f, x, y, a, b, control) result(v)
   bits(8), intent(in) :: control
   bits(width(x)) :: v(lanes(x)), t(lanes(x))
   bits(1) :: less(lanes(x)), equal(lanes(x)), greater(lanes(x)), unordered(lanes(x)), pick(lanes(x))
-  bits(1) :: mless(lanes(x)), mequal(lanes(x)), mgreater(lanes(x)), munordered(lanes(x)), sa(lanes(x)), sb(lanes(x)), s(lanes(x))
+  bits(1) :: mless(lanes(x)), mequal(lanes(x)), mgreater(lanes(x)), munordered(lanes(x)), sa(lanes(x)), sb(lanes(x)),
+    s(lanes(x))
   bits(8) :: e(lanes(x)), me(lanes(x))
   call fp_compare(f, a, b, less, equal, greater, unordered, e)
   call fp_compare(f, ieee_magnitude(a), ieee_magnitude(b), mless, mequal, mgreater, munordered, me)
   sa = ieee_sign(a)
   sb = ieee_sign(b)
-  pick = (~control[1:1] & ~control[0:0] & (less | (equal & (sa | ~sb)))) | (~control[1:1] & control[0:0] & (greater | (equal & (~sa | sb))))
-  pick = pick | (control[1:1] & ~control[0:0] & (mless | (mequal & (sa | ~sb)))) | (control[1:1] & control[0:0] & (mgreater | (mequal & (~sa | sb))))
+  pick = (~control[1:1] & ~control[0:0] & (less | (equal & (sa | ~sb)))) | (~control[1:1] & control[0:0]
+    & (greater | (equal & (~sa | sb))))
+  pick = pick | (control[1:1] & ~control[0:0] & (mless | (mequal & (sa | ~sb)))) | (control[1:1] & control[0:0]
+    & (mgreater | (mequal & (~sa | sb))))
   t = merge(a, b, pick)
   t = merge(b, t, ieee_is_quiet(f, x))
   t = merge(a, t, ieee_is_quiet(f, y))
-  s = (control[3:3] & control[2:2]) | (~control[3:3] & control[2:2] & ieee_sign(t)) | (~control[3:3] & ~control[2:2] & ieee_sign(x))
+  s = (control[3:3] & control[2:2]) | (~control[3:3] & control[2:2] & ieee_sign(t)) | (~control[3:3] & ~control[2:2]
+    & ieee_sign(x))
   v = ieee_magnitude(t) | (zext(s, width(x)) << (width(x) - 1))
   v = merge(ieee_quieted(f, y), v, ieee_is_signalling(f, y))
   v = merge(ieee_quieted(f, x), v, ieee_is_signalling(f, x))
@@ -767,7 +777,8 @@ subroutine sse_range(f, x, y, control, to)
   bits(*), intent(out) :: to
   bits(1) :: snan(lanes(x)), d(lanes(x))
   snan = ieee_is_signalling(f, x) | ieee_is_signalling(f, y)
-  d = ((ieee_is_subnormal(f, x) & ~ieee_is_quiet(f, y)) | (ieee_is_subnormal(f, y) & ~ieee_is_quiet(f, x))) & ~snan & ~sse_daz(f)
+  d = ((ieee_is_subnormal(f, x) & ~ieee_is_quiet(f, y))
+    | (ieee_is_subnormal(f, y) & ~ieee_is_quiet(f, x))) & ~snan & ~sse_daz(f)
   call sse_report(sse_seen(zext(snan, 8) | (zext(d, 8) << 1)))
   to = range_result(f, x, y, sse_input(f, x), sse_input(f, y), control)
 end subroutine
@@ -778,7 +789,8 @@ function minmax_result(f, x, y, a, b, control) result(v)
   bits(8), intent(in) :: control
   bits(width(x)) :: v(lanes(x)), t(lanes(x)), lowest(lanes(x)), highest(lanes(x)), first(lanes(x))
   bits(1) :: less(lanes(x)), equal(lanes(x)), greater(lanes(x)), unordered(lanes(x))
-  bits(1) :: mless(lanes(x)), mequal(lanes(x)), mgreater(lanes(x)), munordered(lanes(x)), nx(lanes(x)), ny(lanes(x)), s(lanes(x))
+  bits(1) :: mless(lanes(x)), mequal(lanes(x)), mgreater(lanes(x)), munordered(lanes(x)), nx(lanes(x)), ny(lanes(x)),
+    s(lanes(x))
   bits(8) :: e(lanes(x)), me(lanes(x))
   call fp_compare(f, a, b, less, equal, greater, unordered, e)
   call fp_compare(f, ieee_magnitude(a), ieee_magnitude(b), mless, mequal, mgreater, munordered, me)
@@ -793,7 +805,8 @@ function minmax_result(f, x, y, a, b, control) result(v)
   s = (control[3:3] & control[2:2]) | (~control[3:3] & control[2:2] & ieee_sign(t))
   s = s | (~control[3:3] & ~control[2:2] & merge(ieee_sign(t), ieee_sign(x), nx))
   v = ieee_magnitude(t) | (zext(s, width(x)) << (width(x) - 1))
-  first = merge(ieee_quieted(f, x), merge(ieee_quieted(f, y), merge(x, y, nx), ieee_is_signalling(f, y)), ieee_is_signalling(f, x))
+  first = merge(ieee_quieted(f, x), merge(ieee_quieted(f, y), merge(x, y, nx), ieee_is_signalling(f, y)),
+    ieee_is_signalling(f, x))
   v = merge(first, v, (nx | ny) & (~control[4:4] | (nx & ny)))
 end function
 
@@ -843,7 +856,8 @@ subroutine sse_fixup(f, old, x, t, control, to)
   v = merge(right_angle, v, response == 13)
   v = merge(greatest, v, response == 14)
   v = merge(greatest | sign, v, response == 15)
-  seen = zext((zero & control[1:1]) | (unit & control[3:3]) | (snan & control[4:4]) | (down & control[5:5]) | (negative & control[6:6]) | (up & control[7:7]), 8)
+  seen = zext((zero & control[1:1]) | (unit & control[3:3]) | (snan & control[4:4]) | (down & control[5:5])
+    | (negative & control[6:6]) | (up & control[7:7]), 8)
   seen = seen | (zext((zero & control[0:0]) | (unit & control[2:2]), 8) << 2)
   call sse_record(seen)
   to = v
@@ -950,7 +964,7 @@ subroutine er28_emulate(kind, i, z, r, e, negative)
     else
       row = er28_rsqrt(i)
     end if
-    a =zext(row[75:40], 64) << 20
+    a = zext(row[75:40], 64) << 20
     b = (zext(row[39:16], 64) - 0x400000) << 3
     c = zext(row[15:0], 64) << 3
   end if

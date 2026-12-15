@@ -1,28 +1,32 @@
 instruction ADDPS, ADDPD, ADDSS, ADDSD, VADDPS, VADDPD, VADDSS, VADDSD, VADDPH, VADDSH forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: e(lanes(dst(0)))
-  call fp_add(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r, e)
+  call fp_add(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r,
+    e)
   call sse_deliver(format(dst(0)), src(0), src(1), r, e, dst(0))
 end instruction
 
 instruction SUBPS, SUBPD, SUBSS, SUBSD, VSUBPS, VSUBPD, VSUBSS, VSUBSD, VSUBPH, VSUBSH forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: e(lanes(dst(0)))
-  call fp_sub(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r, e)
+  call fp_sub(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r,
+    e)
   call sse_deliver(format(dst(0)), src(0), src(1), r, e, dst(0))
 end instruction
 
 instruction MULPS, MULPD, MULSS, MULSD, VMULPS, VMULPD, VMULSS, VMULSD, VMULPH, VMULSH forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: e(lanes(dst(0)))
-  call fp_mul(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r, e)
+  call fp_mul(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r,
+    e)
   call sse_deliver(format(dst(0)), src(0), src(1), r, e, dst(0))
 end instruction
 
 instruction DIVPS, DIVPD, DIVSS, DIVSD, VDIVPS, VDIVPD, VDIVSS, VDIVSD, VDIVPH, VDIVSH forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: e(lanes(dst(0)))
-  call fp_div(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r, e)
+  call fp_div(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), r,
+    e)
   call sse_deliver(format(dst(0)), src(0), src(1), r, e, dst(0))
 end instruction
 
@@ -45,8 +49,10 @@ instruction ADDSUBPS, ADDSUBPD, VADDSUBPS, VADDSUBPD
   bits(width(dst(0))) :: sum(lanes(dst(0))), difference(lanes(dst(0))), r(lanes(dst(0)))
   bits(8) :: added(lanes(dst(0))), subtracted(lanes(dst(0))), e(lanes(dst(0)))
   integer :: i
-  call fp_add(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), sum, added)
-  call fp_sub(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), difference, subtracted)
+  call fp_add(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(), sum,
+    added)
+  call fp_sub(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), sse_rounding(),
+    difference, subtracted)
   do i = 0, lanes(dst(0)) - 1
     if (i % 2 == 0) then
       r(i) = difference(i)
@@ -96,7 +102,8 @@ end instruction
 instruction RCPPS, RCPSS, VRCPPS, VRCPSS
   bits(32) :: r(lanes(dst(0)))
   r = reciprocal_estimate(operand.rm)
-  r = merge(ieee_infinity(binary32, 32) | ieee_signed_zero(operand.rm), r, ieee_is_zero(binary32, operand.rm) | ieee_is_subnormal(binary32, operand.rm))
+  r = merge(ieee_infinity(binary32, 32) | ieee_signed_zero(operand.rm), r,
+    ieee_is_zero(binary32, operand.rm) | ieee_is_subnormal(binary32, operand.rm))
   r = merge(ieee_signed_zero(operand.rm), r, ieee_is_infinite(binary32, operand.rm))
   dst(0) = merge(ieee_quieted(binary32, operand.rm), r, ieee_is_nan(binary32, operand.rm))
 end instruction
@@ -105,7 +112,8 @@ instruction RSQRTPS, RSQRTSS, VRSQRTPS, VRSQRTSS
   bits(32) :: r(lanes(dst(0)))
   r = root_estimate(operand.rm)
   r = merge((operand.rm & 0) | sse_default_nan(binary32, 32), r, ieee_sign(operand.rm))
-  r = merge(ieee_infinity(binary32, 32) | ieee_signed_zero(operand.rm), r, ieee_is_zero(binary32, operand.rm) | ieee_is_subnormal(binary32, operand.rm))
+  r = merge(ieee_infinity(binary32, 32) | ieee_signed_zero(operand.rm), r,
+    ieee_is_zero(binary32, operand.rm) | ieee_is_subnormal(binary32, operand.rm))
   r = merge(operand.rm & 0, r, ieee_is_infinite(binary32, operand.rm) & ~ieee_sign(operand.rm))
   dst(0) = merge(ieee_quieted(binary32, operand.rm), r, ieee_is_nan(binary32, operand.rm))
 end instruction
@@ -170,7 +178,8 @@ end instruction
 
 instruction VGETEXPPS, VGETEXPPD, VGETEXPSS, VGETEXPSD, VGETEXPPH, VGETEXPSH forms *[!C]
   bits(8) :: seen(lanes(dst(0)))
-  seen = zext(ieee_is_signalling(format(dst(0)), operand.rm), 8) | (zext(sse_denormal(format(dst(0)), operand.rm, operand.rm), 8) << 1)
+  seen = zext(ieee_is_signalling(format(dst(0)), operand.rm),
+    8) | (zext(sse_denormal(format(dst(0)), operand.rm, operand.rm), 8) << 1)
   call sse_report(sse_seen(seen))
   dst(0) = exponent_result(format(dst(0)), operand.rm, sse_input(format(dst(0)), operand.rm))
 end instruction
@@ -181,8 +190,10 @@ instruction VGETMANTPS, VGETMANTPD, VGETMANTSS, VGETMANTSD, VGETMANTPH, VGETMANT
   bits(8) :: seen(lanes(dst(0)))
   a = sse_input(format(dst(0)), operand.rm)
   zero = ieee_is_zero(format(dst(0)), a)
-  seen = zext(ieee_is_signalling(format(dst(0)), operand.rm) | (significand_refused(operand.rm, zero, imm0) & ~ieee_is_nan(format(dst(0)), operand.rm)), 8)
-  seen = seen | (zext(sse_denormal(format(dst(0)), operand.rm, operand.rm) & ~(ieee_sign(operand.rm) & imm0[3:3]), 8) << 1)
+  seen = zext(ieee_is_signalling(format(dst(0)), operand.rm)
+    | (significand_refused(operand.rm, zero, imm0) & ~ieee_is_nan(format(dst(0)), operand.rm)), 8)
+  seen = seen | (zext(sse_denormal(format(dst(0)), operand.rm, operand.rm) & ~(ieee_sign(operand.rm) & imm0[3:3]),
+    8) << 1)
   call sse_report(sse_seen(seen))
   dst(0) = significand_result(format(dst(0)), operand.rm, a, zero, imm0)
 end instruction
@@ -197,9 +208,11 @@ end instruction
 
 instruction VMINMAXPS, VMINMAXPD, VMINMAXSS, VMINMAXSD, VMINMAXPH, VMINMAXSH
   bits(8) :: seen(lanes(dst(0)))
-  seen = zext(ieee_is_signalling(format(dst(0)), src(0)) | ieee_is_signalling(format(dst(0)), src(1)), 8) | (zext(sse_denormal(format(dst(0)), src(0), src(1)), 8) << 1)
+  seen = zext(ieee_is_signalling(format(dst(0)), src(0)) | ieee_is_signalling(format(dst(0)), src(1)),
+    8) | (zext(sse_denormal(format(dst(0)), src(0), src(1)), 8) << 1)
   call sse_report(sse_seen(seen))
-  dst(0) = minmax_result(format(dst(0)), src(0), src(1), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), src(1)), imm0)
+  dst(0) = minmax_result(format(dst(0)), src(0), src(1), sse_input(format(dst(0)), src(0)),
+    sse_input(format(dst(0)), src(1)), imm0)
 end instruction
 
 instruction VFIXUPIMMPS, VFIXUPIMMPD, VFIXUPIMMSS, VFIXUPIMMSD forms *[!C]
@@ -266,8 +279,13 @@ instruction VDPPHPS
   call fp_fma(binary32, ae, be, s, ieee_nearest, r, e2)
   r = merge(ieee_signed_zero(r), r, ieee_is_subnormal(binary32, r))
   r = merge((r & 0) | sse_default_nan(binary32, 32), r, (((e1 | e2) >> fp_invalid) & 1) != 0)
-  first = merge(ae, merge(be, merge(ao, merge(bo, ieee_quieted(binary32, operand.reg), ieee_is_nan(binary32, bo)), ieee_is_nan(binary32, ao)), ieee_is_nan(binary32, be)), ieee_is_nan(binary32, ae))
-  dst(0) = merge(first, r, ieee_is_nan(binary32, ae) | ieee_is_nan(binary32, be) | ieee_is_nan(binary32, ao) | ieee_is_nan(binary32, bo) | ieee_is_nan(binary32, operand.reg))
+  first = merge(ae,
+    merge(be,
+    merge(ao, merge(bo, ieee_quieted(binary32, operand.reg), ieee_is_nan(binary32, bo)), ieee_is_nan(binary32, ao)),
+    ieee_is_nan(binary32, be)), ieee_is_nan(binary32, ae))
+  dst(0) = merge(first, r,
+    ieee_is_nan(binary32, ae) | ieee_is_nan(binary32, be) | ieee_is_nan(binary32, ao) | ieee_is_nan(binary32, bo)
+    | ieee_is_nan(binary32, operand.reg))
 end instruction
 
 instruction VADDBF16
@@ -335,7 +353,8 @@ instruction VSCALEFBF16
   a = bf16_input(src(0))
   b = bf16_input(src(1))
   call scaled_by_floor(bfloat16, a, b, ieee_nearest, r, e)
-  dst(0) = fixed_flushed(scale_result(bfloat16, src(0), src(1), a, b, r), merge(e, e & 0, scale_computed(bfloat16, a, b)))
+  dst(0) = fixed_flushed(scale_result(bfloat16, src(0), src(1), a, b, r),
+    merge(e, e & 0, scale_computed(bfloat16, a, b)))
 end instruction
 
 instruction VGETEXPBF16
@@ -351,11 +370,13 @@ instruction VREDUCEBF16
   bits(8) :: e(lanes(dst(0)))
   a = bf16_input(operand.rm)
   call fp_sub(bfloat16, a, sse_multiple(bfloat16, a, ieee_nearest, uint(imm0[7:4])), ieee_nearest, d, e)
-  dst(0) = merge(ieee_quieted(bfloat16, operand.rm), fixed_flushed(merge(a & 0, d, ieee_is_infinite(bfloat16, a)), e), ieee_is_nan(bfloat16, operand.rm))
+  dst(0) = merge(ieee_quieted(bfloat16, operand.rm), fixed_flushed(merge(a & 0, d, ieee_is_infinite(bfloat16, a)), e),
+    ieee_is_nan(bfloat16, operand.rm))
 end instruction
 
 instruction VRNDSCALEBF16
-  dst(0) = merge(ieee_quieted(bfloat16, operand.rm), sse_multiple(bfloat16, bf16_input(operand.rm), ieee_nearest, uint(imm0[7:4])), ieee_is_nan(bfloat16, operand.rm))
+  dst(0) = merge(ieee_quieted(bfloat16, operand.rm),
+    sse_multiple(bfloat16, bf16_input(operand.rm), ieee_nearest, uint(imm0[7:4])), ieee_is_nan(bfloat16, operand.rm))
 end instruction
 
 instruction VRCPBF16

@@ -1,0 +1,15 @@
+instruction MIPS.MTLBWR
+  bits(width(src(0))) :: pte
+  if (src(1) != 0 | mipsconfig5.XATP == 3) fault (illegal_instruction)
+  pte = src(0)
+  pte[5] = pte[5] | mipsconfig5.G
+  if (mipsconfig5.XATP == 0) then
+    translation(insert, address = mtval, asid = satp.ASID, pte = pte, level = mipsconfig5.LEVEL, replacement = random)
+  else if (mipsconfig5.XATP == 1) then
+    translation(insert, address = mtval, asid = vsatp.ASID, vmid = hgatp.VMID, pte = pte, level = mipsconfig5.LEVEL,
+      replacement = random)
+  else
+    translation(insert, address = guest_address(mtval2), vmid = hgatp.VMID, pte = pte, level = mipsconfig5.LEVEL,
+      replacement = random)
+  end if
+end instruction

@@ -34,12 +34,8 @@ function smm_shutdown(cr0_, cr4_, efer, flags_, level, code64_) result(refused)
   bits(2), intent(in) :: level
   bits(1), intent(in) :: code64_
   bits(1) :: refused
-  refused = ((cr4_ & ~CR4.SUPPORTED) != 0
-    | cr4_[13]
-    | (cr0_[31] & ~cr0_[0])
-    | (cr0_[29] & ~cr0_[30])
-    | (cr4_[17] & ~efer[10])
-    | (cr4_[23] & ~cr0_[16])
+  refused = ((cr4_ & ~CR4.SUPPORTED) != 0 | cr4_[13] | (cr0_[31] & ~cr0_[0]) | (cr0_[29] & ~cr0_[30])
+    | (cr4_[17] & ~efer[10]) | (cr4_[23] & ~cr0_[16])
     | (cr4_[32] & (~efer[10] | level == 1 | level == 2 | (level == 0 & ~code64_) | (level == 3 & flags_[13:12] != 0))))
 end function
 
@@ -146,7 +142,8 @@ subroutine rsm_intel(base, wide)
   end if
   cr4_ = SMM.SAVED.CR4
   level = SMM.SAVED.SS.ATTR[6:5]
-  if (smm_shutdown(cr0_, cr4_, efer, flags_, level, SMM.SAVED.CS.ATTR[13]) | (smbase_alignment() & SMBASE[14:0] != 0)) CPU.SHUTDOWN = 1
+  if (smm_shutdown(cr0_, cr4_, efer, flags_, level, SMM.SAVED.CS.ATTR[13])
+    | (smbase_alignment() & SMBASE[14:0] != 0)) CPU.SHUTDOWN = 1
   if (SMM.SAVED.VMX_OPERATION) then
     cr4_[13] = SMM.SAVED.VMXE
     unrestricted = SMM.SAVED.VMX_NONROOT & SMM.SAVED.UNRESTRICTED_GUEST
@@ -179,7 +176,8 @@ subroutine rsm_intel(base, wide)
   end if
   if (wide) then
     if (feature(cet_ss)) ssp = sign_extended(physical(base + 0x7EC8, 8), cr4_[12])
-    if (feature(mpx)) MSR.BNDCFGS = cat(sign_extended(physical(base + 0x7ED0, 8), cr4_[12])[63:12], bits(0, 10), physical(base + 0x7ED0, 8)[1:0])
+    if (feature(mpx)) MSR.BNDCFGS = cat(sign_extended(physical(base + 0x7ED0, 8), cr4_[12])[63:12], bits(0, 10),
+      physical(base + 0x7ED0, 8)[1:0])
     if (feature(sgx)) SMM.INCIDENT_TO_ENCLAVE = physical(base + 0x7EE0, 4)[1]
     EFER = efer
   end if
@@ -239,11 +237,10 @@ subroutine rsm_amd(base)
   efer[10] = lma
   flags_[17] = flags_[17] & cr0_[0] & ~lma
   level = merge(0b11, merge(attributes(2)[6:5], 0b00, cr0_[0]), flags_[17])
-  if ((cr0_[31] & ~cr0_[0]) | (cr0_[29] & ~cr0_[30]) | (cr4_[23] & ~cr0_[16])
-      | cr0_[63:32] != 0 | (cr4_ & ~CR4.SUPPORTED) != 0 | debug6[63:32] != 0 | debug7[63:32] != 0
-      | (efer[8] & cr0_[31] & ~cr4_[5]) | (efer[8] & cr0_[31] & cr4_[5] & attributes(1)[13] & attributes(1)[14])
-      | (flags_[17] & cr4_[23] & msr(0x6A0)[0])
-      | (cr4_[17] & (~efer[8] | ~cr0_[31] | ~cr4_[5]))) CPU.SHUTDOWN = 1
+  if ((cr0_[31] & ~cr0_[0]) | (cr0_[29] & ~cr0_[30]) | (cr4_[23] & ~cr0_[16]) | cr0_[63:32] != 0
+    | (cr4_ & ~CR4.SUPPORTED) != 0 | debug6[63:32] != 0 | debug7[63:32] != 0 | (efer[8] & cr0_[31] & ~cr4_[5])
+    | (efer[8] & cr0_[31] & cr4_[5] & attributes(1)[13] & attributes(1)[14]) | (flags_[17] & cr4_[23] & msr(0x6A0)[0])
+    | (cr4_[17] & (~efer[8] | ~cr0_[31] | ~cr4_[5]))) CPU.SHUTDOWN = 1
   do i = 0, 15
     gpr64(i) = g(i)
   end do

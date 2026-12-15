@@ -9,8 +9,8 @@ instruction PCLMULQDQ, VPCLMULQDQ
   a = src(0)
   b = src(1)
   do k = 0, (lanes(src(0)) >> 1) - 1
-    r[128 * k + 127 : 128 * k] = carryless_multiply(merge(a(2 * k + 1), a(2 * k), src(2)[0]),
-                                                    merge(b(2 * k + 1), b(2 * k), src(2)[4]))
+    r[128 * k + 127:128 * k] = carryless_multiply(merge(a(2 * k + 1), a(2 * k), src(2)[0]),
+      merge(b(2 * k + 1), b(2 * k), src(2)[4]))
   end do
   call put_flat(r, dst(0))
 end instruction
@@ -60,24 +60,24 @@ instruction VPMLDSABFLYDQ
   third = flat(src(2))
   do j = 0, (width(dst(0)) * lanes(dst(0)) >> 6) - 1
     if (src(3)[3:2] == 0) then
-      a = first[64 * j + 24 : 64 * j]
-      b = second[64 * j + 24 : 64 * j]
+      a = first[64 * j + 24:64 * j]
+      b = second[64 * j + 24:64 * j]
     else if (src(3)[3:2] == 1) then
-      a = first[64 * j + 56 : 64 * j + 32]
-      b = second[64 * j + 56 : 64 * j + 32]
+      a = first[64 * j + 56:64 * j + 32]
+      b = second[64 * j + 56:64 * j + 32]
     else if (src(3)[3:2] == 2) then
-      a = second[128 * (j >> 1) + 32 * (j % 2) + 24 : 128 * (j >> 1) + 32 * (j % 2)]
-      b = second[128 * (j >> 1) + 32 * (j % 2) + 88 : 128 * (j >> 1) + 32 * (j % 2) + 64]
+      a = second[128 * (j >> 1) + 32 * (j % 2) + 24:128 * (j >> 1) + 32 * (j % 2)]
+      b = second[128 * (j >> 1) + 32 * (j % 2) + 88:128 * (j >> 1) + 32 * (j % 2) + 64]
     else
-      a = second[64 * j + 24 : 64 * j]
-      b = second[64 * j + 56 : 64 * j + 32]
+      a = second[64 * j + 24:64 * j]
+      b = second[64 * j + 56:64 * j + 32]
     end if
     if (src(3)[1:0] == 1) then
-      z = third[128 * (j >> 1) + 88 : 128 * (j >> 1) + 64]
+      z = third[128 * (j >> 1) + 88:128 * (j >> 1) + 64]
     else if (src(3)[1:0] == 2) then
-      z = third[64 * j + 24 : 64 * j]
+      z = third[64 * j + 24:64 * j]
     else
-      z = third[128 * (j >> 1) + 24 : 128 * (j >> 1)]
+      z = third[128 * (j >> 1) + 24:128 * (j >> 1)]
     end if
     if (src(3)[4] == 0) then
       product = mldsa_montgomery(sext(b, 26), z)
@@ -88,8 +88,8 @@ instruction VPMLDSABFLYDQ
       upper = sext(a, 26) + sext(b, 26)
       lower = sext(product, 26)
     end if
-    r[64 * j + 31 : 64 * j] = mldsa_fold(upper)
-    r[64 * j + 63 : 64 * j + 32] = mldsa_fold(lower)
+    r[64 * j + 31:64 * j] = mldsa_fold(upper)
+    r[64 * j + 63:64 * j + 32] = mldsa_fold(lower)
   end do
   call put_flat(r, dst(0))
 end instruction

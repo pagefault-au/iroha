@@ -80,7 +80,8 @@ instruction TILESTORED
   do r = 0, 15
     if ((r >= start) & (r < rows)) then
       do j = 0, 15
-        if (j < words) mem(mem0%segment, base + bits(r, width(base)) * stride + 4 * j, 4) = operand.reg(r)[32 * j + 31:32 * j]
+        if (j < words) mem(mem0%segment, base + bits(r, width(base)) * stride + 4 * j,
+          4) = operand.reg(r)[32 * j + 31:32 * j]
       end do
       TILECFG[15:8] = bits(r + 1, 8)
       commit
@@ -191,7 +192,8 @@ instruction TDPBF8PS, TDPBHF8PS, TDPHBF8PS, TDPHF8PS
     total = merge(ieee_signed_zero(r), r, ieee_is_subnormal(binary32, r))
     total = merge((total & 0) | 0x7F800000, total, plus)
     total = merge((total & 0) | 0xFF800000, total, minus)
-    bad = nan | (plus & minus) | ieee_is_nan(binary32, acc) | (plus & (acc == 0xFF800000)) | (minus & (acc == 0x7F800000))
+    bad = nan | (plus & minus) | ieee_is_nan(binary32,
+      acc) | (plus & (acc == 0xFF800000)) | (minus & (acc == 0x7F800000))
     total = merge((total & 0) | 0xFFC00000, total, bad)
     fresh(m) = amx_written(total, m, rows, columns)
   end do
@@ -301,7 +303,8 @@ instruction TILEMOVROW forms *_ZMMu8_TMMu8_*
   if (feature(ace)) then
     dst(0) = split(amx_picked(operand.rm, index), 8)
   else
-    dst(0) = split(amx_written(amx_picked(operand.rm, index), index, amx_rows(operand.rm%number), amx_colsb(operand.rm%number)), 8)
+    dst(0) = split(amx_written(amx_picked(operand.rm, index), index, amx_rows(operand.rm%number),
+      amx_colsb(operand.rm%number)), 8)
     TILECFG[15:8] = 0
   end if
 end instruction

@@ -1,0 +1,430 @@
+integer, parameter :: sme_dot_ss     = 0
+integer, parameter :: sme_dot_su     = 1
+integer, parameter :: sme_dot_us     = 2
+integer, parameter :: sme_dot_uu     = 3
+integer, parameter :: sme_dot_binary = 4
+integer, parameter :: sme_dot_fp     = 5
+integer, parameter :: sme_dot_bf     = 6
+
+function sme_dot_input(fmt, x) result(v)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v
+  bits(32) :: control
+  bits(1) :: flush
+  control = arm_fp_control()
+  flush = merge(control[19], control[0] | (control[24] & ~control[1]), fmt == binary16)
+  v = merge(ieee_signed_zero(x), x, flush & ieee_is_subnormal(fmt, x))
+end function
+
+function sme_dot_default_nan(fmt, x) result(v)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v
+  v = x
+  if (ieee_is_nan(fmt, x)) then
+    v = ieee_quiet_nan(fmt, width(x))
+    if (arm_fp_control()[1]) v = ieee_negated(v)
+  end if
+end function
+
+function sme_dot_result(fmt, x, exc) result(v)
+  integer, intent(in) :: fmt
+  bits(*), intent(in) :: x
+  bits(8), intent(in) :: exc
+  bits(width(x)) :: v
+  bits(32) :: control
+  bits(1) :: flush, tiny
+  control = arm_fp_control()
+  flush = merge(control[19], control[24], fmt == binary16)
+  tiny = merge(exc[fp_tiny_after], exc[fp_tiny_before], control[1])
+  v = sme_dot_default_nan(fmt, x)
+  if (flush & tiny) v = ieee_signed_zero(x)
+end function
+
+function sme_dot_fma(sum, a, b, bf) result(v)
+  bits(*), intent(in) :: sum, a, b
+  bits(1), intent(in) :: bf
+  bits(width(sum)) :: v, x, y, r
+  bits(8) :: exc
+  integer :: fmt, srcfmt
+  srcfmt = merge(bfloat16, arm_fmt(width(a)), bf)
+  if (width(sum) == width(a)) then
+    fmt = srcfmt
+    x = sme_dot_input(fmt, a)
+    y = sme_dot_input(fmt, b)
+  else
+    fmt = binary32
+    call fp_convert(srcfmt, fmt, sme_dot_input(srcfmt, a), ieee_nearest, x, exc)
+    call fp_convert(srcfmt, fmt, sme_dot_input(srcfmt, b), ieee_nearest, y, exc)
+  end if
+  call fp_fma(fmt, x, y, sme_dot_input(fmt, sum), arm_round(), r, exc)
+  v = sme_dot_result(fmt, r, exc)
+end function
+
+function sme_dot_bf_standard(a, b, multiply) result(v)
+  bits(32), intent(in) :: a, b
+  bits(1), intent(in) :: multiply
+  bits(32) :: v, x, y, r
+  bits(8) :: exc
+  x = merge(ieee_signed_zero(a), a, ieee_is_subnormal(binary32, a))
+  y = merge(ieee_signed_zero(b), b, ieee_is_subnormal(binary32, b))
+  if (multiply) then
+    call fp_mul(binary32, x, y, ieee_to_odd, r, exc)
+  else
+    call fp_add(binary32, x, y, ieee_to_odd, r, exc)
+  end if
+  v = sme_dot_default_nan(binary32, r)
+  if (exc[fp_tiny_before]) v = ieee_signed_zero(r)
+  if (exc[fp_overflow]) v = ieee_signed_zero(r) | ieee_infinity(binary32, 32)
+end function
+
+function sme_dot_pair(sum, a, b, bf) result(v)
+  bits(32), intent(in) :: sum
+  bits(16), intent(in) :: a, b
+  bits(1), intent(in) :: bf
+  bits(32) :: v, prod, r, parts(2)
+  bits(64) :: x, y, terms(2), wide
+  bits(8) :: exc
+  integer :: fmt, mode, i
+  if (bf & ~(feature(ebf16) & FPCR.EBF)) then
+    do i = 0, 1
+      parts(i) = sme_dot_bf_standard(cat(a(i), bits(0, 16)), cat(b(i), bits(0, 16)), 1)
+    end do
+    prod = sme_dot_bf_standard(parts(0), parts(1), 0)
+    v = sme_dot_bf_standard(sum, prod, 0)
+  else
+    fmt = merge(bfloat16, binary16, bf)
+    mode = arm_round()
+    do i = 0, 1
+      call fp_convert(fmt, binary64, sme_dot_input(fmt, a(i)), ieee_nearest, x, exc)
+      call fp_convert(fmt, binary64, sme_dot_input(fmt, b(i)), ieee_nearest, y, exc)
+      call fp_mul(binary64, x, y, ieee_nearest, terms(i), exc)
+    end do
+    call fp_add(binary64, terms(0), terms(1), merge(ieee_down, ieee_to_odd, mode == ieee_down), wide, exc)
+    call fp_convert(binary64, binary32, wide, mode, r, exc)
+    prod = sme_dot_result(binary32, r, exc)
+    call fp_add(binary32, sme_dot_input(binary32, sum), sme_dot_input(binary32, prod), mode, r, exc)
+    v = sme_dot_result(binary32, r, exc)
+  end if
+end function
+
+function sme_dot_wide_operand(x, encoding) result(v)
+  bits(*), intent(in) :: x
+  bits(3), intent(in) :: encoding
+  bits(16) :: half
+  bits(128) :: v
+  bits(8) :: exc
+  if (width(x) == 8) then
+    half = arm_f8_widen(x, encoding, 16)
+  else
+    half = x
+  end if
+  call fp_convert(binary16, binary128, half, ieee_nearest, v, exc)
+end function
+
+function sme_dot_scaled(sum, a, b, scale) result(v)
+  bits(*), intent(in) :: sum, a, b
+  integer, intent(in) :: scale
+  bits(width(sum)) :: v, r
+  bits(128) :: x, y, products, next, scaled, addend, wide
+  bits(8) :: exc
+  integer :: fmt, i
+  fmt = arm_fmt(width(sum))
+  do i = 0, lanes(a) - 1
+    x = sme_dot_wide_operand(a(i), FPMR.F8S1)
+    y = sme_dot_wide_operand(b(i), FPMR.F8S2)
+    if (i == 0) then
+      call fp_mul(binary128, x, y, ieee_nearest, products, exc)
+    else
+      call fp_fma(binary128, x, y, products, ieee_nearest, next, exc)
+      products = next
+    end if
+  end do
+  call fp_scale(binary128, products, scale, ieee_nearest, scaled, exc)
+  call fp_convert(fmt, binary128, sum, ieee_nearest, addend, exc)
+  call fp_add(binary128, addend, scaled, ieee_to_odd, wide, exc)
+  call fp_convert(binary128, fmt, wide, ieee_nearest, r, exc)
+  v = sme_dot_default_nan(fmt, r)
+  if (FPMR.OSM & exc[fp_overflow]) v = ieee_signed_zero(r) | ieee_greatest(fmt, width(sum))
+end function
+
+function sme_dot_accumulate(sum, a, b, kind, subtract) result(v)
+  bits(*), intent(in) :: sum, a, b
+  integer, intent(in) :: kind
+  bits(1), intent(in) :: subtract
+  bits(width(sum)) :: v, x, y, delta
+  bits(width(a)) :: left(lanes(a))
+  integer :: i, scale
+  if (kind == sme_dot_fp & width(a) == 8) then
+    scale = uint(FPMR.LSCALE)
+    if (width(sum) == 16) scale = uint(FPMR.LSCALE[3:0])
+    v = sme_dot_scaled(sum, a, b, 0 - scale)
+  else if (kind == sme_dot_fp | kind == sme_dot_bf) then
+    left = a
+    if (subtract) left = ieee_negated(a)
+    if (lanes(a) == 1) then
+      v = sme_dot_fma(sum, flat(left), flat(b), kind == sme_dot_bf)
+    else
+      v = sme_dot_pair(sum, left, b, kind == sme_dot_bf)
+    end if
+  else
+    if (kind == sme_dot_binary) then
+      delta = popcnt(~(flat(a) ^ flat(b)))
+    else
+      delta = 0
+      do i = 0, lanes(a) - 1
+        x = merge(sext(a(i), width(sum)), zext(a(i), width(sum)), kind == sme_dot_ss | kind == sme_dot_su)
+        y = merge(sext(b(i), width(sum)), zext(b(i), width(sum)), kind == sme_dot_ss | kind == sme_dot_us)
+        delta = delta + x * y
+      end do
+    end if
+    v = merge(sum - delta, sum + delta, subtract)
+  end if
+end function
+
+subroutine sme_dot_outer(za, pn, pm, a, b, kind, subtract, out)
+  bits(*), intent(in) :: za, pn, pm, a, b
+  integer, intent(in) :: kind
+  bits(1), intent(in) :: subtract
+  bits(*), intent(out) :: out
+  integer, parameter :: count = width(za) / width(a)
+  integer, parameter :: dim = lanes(a) / count
+  bits(width(a)) :: x(count), y(count)
+  bits(1) :: negate, active, enabled(count)
+  integer :: row, col, i, j, k
+  negate = subtract & (kind == sme_dot_fp | kind == sme_dot_bf)
+  do row = 0, dim - 1
+    do i = 0, count - 1
+      j = row * count + i
+      enabled(i) = pn[j * (width(a) / 8)]
+      x(i) = merge(merge(ieee_negated(a(j)), a(j), negate), 0, enabled(i))
+    end do
+    do col = 0, dim - 1
+      active = 0
+      do i = 0, count - 1
+        j = col * count + i
+        y(i) = 0
+        if (pm[j * (width(b) / 8)]) then
+          y(i) = b(j)
+          active = active | enabled(i)
+        end if
+      end do
+      k = row * dim + col
+      if (active) then
+        out(k) = sme_dot_accumulate(za(k), x, y, kind, subtract & ~negate)
+      else
+        out(k) = za(k)
+      end if
+    end do
+  end do
+end subroutine
+
+subroutine sme_dot_quarters(za, a, b, kind, subtract, out)
+  bits(*), intent(in) :: za, a, b
+  integer, intent(in) :: kind
+  bits(1), intent(in) :: subtract
+  bits(*), intent(out) :: out
+  integer, parameter :: count = width(za) / width(a)
+  bits(width(a)) :: x(count), y(count)
+  integer :: dim, row, col, i, n, m, k
+  dim = lanes(a) / count
+  if (dim * dim != lanes(za)) dim = dim / 2
+  do row = 0, dim - 1
+    do col = 0, dim - 1
+      n = row * count + (col * 2 / dim) * (lanes(a) - dim * count)
+      m = col * count + (row * 2 / dim) * (lanes(b) - dim * count)
+      do i = 0, count - 1
+        x(i) = a(n + i)
+        y(i) = b(m + i)
+      end do
+      k = row * dim + col
+      out(k) = sme_dot_accumulate(za(k), x, y, kind, subtract)
+    end do
+  end do
+end subroutine
+
+subroutine sme_dot_sparse(za, a, b, ctrl, index, kind, out)
+  bits(*), intent(in) :: za, a, b, ctrl, index
+  integer, intent(in) :: kind
+  bits(*), intent(out) :: out
+  integer, parameter :: count = width(za) / width(a)
+  integer, parameter :: dim = lanes(b) / count
+  bits(width(a)) :: x(count), y(count)
+  integer :: row, col, i, j, k, selected, base
+  do col = 0, dim - 1
+    base = (uint(index) * dim + col) * count * 2
+    do i = 0, count - 1
+      y(i) = b(col * count + i)
+    end do
+    do row = 0, dim - 1
+      x = 0
+      selected = 0
+      do j = 0, 2 * count - 1
+        if (count == 4 & j == 4) selected = 2
+        if (ctrl[base + j] & selected < count & (count != 4 | j >= 4 | selected < 2)) then
+          x(selected) = a((j / count * dim + row) * count + j % count)
+          selected = selected + 1
+        end if
+      end do
+      k = row * dim + col
+      out(k) = sme_dot_accumulate(za(k), x, y, kind, 0)
+    end do
+  end do
+end subroutine
+
+subroutine sme_dot_mixed_outer(za, a, b, scales, top, out)
+  bits(*), intent(in) :: za, a, b, scales
+  integer, intent(in) :: top
+  bits(*), intent(out) :: out
+  bits(16) :: x(2)
+  bits(8) :: y(2)
+  integer :: row, col, dim, k
+  dim = lanes(b) / 2
+  do row = 0, dim - 1
+    x(0) = a(row)
+    x(1) = a(dim + row)
+    do col = 0, dim - 1
+      y(0) = b(2 * col)
+      y(1) = b(2 * col + 1)
+      k = row * dim + col
+      out(k) = sme_dot_scaled(za(k), x, y, uint(scales(2 * col + top)) - 127)
+    end do
+  end do
+end subroutine
+
+instruction FMOPA_ZA_PP_ZZ, FMOPA_ZA32_PP_ZZ, FMOPA_ZA16_PP_Z8Z8, FMOPA_ZA32_PP_Z8Z8
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_fp, 0, dst(0))
+end instruction
+
+instruction FMOPS_ZA_PP_ZZ, FMOPS_ZA32_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_fp, 1, dst(0))
+end instruction
+
+instruction BFMOPA_ZA_PP_ZZ, BFMOPA_ZA32_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_bf, 0, dst(0))
+end instruction
+
+instruction BFMOPS_ZA_PP_ZZ, BFMOPS_ZA32_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_bf, 1, dst(0))
+end instruction
+
+instruction SMOPA_ZA_PP_ZZ, SMOPA_ZA32_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_ss, 0, dst(0))
+end instruction
+
+instruction SMOPS_ZA_PP_ZZ, SMOPS_ZA32_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_ss, 1, dst(0))
+end instruction
+
+instruction UMOPA_ZA_PP_ZZ, UMOPA_ZA32_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_uu, 0, dst(0))
+end instruction
+
+instruction UMOPS_ZA_PP_ZZ, UMOPS_ZA32_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_uu, 1, dst(0))
+end instruction
+
+instruction SUMOPA_ZA_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_su, 0, dst(0))
+end instruction
+
+instruction SUMOPS_ZA_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_su, 1, dst(0))
+end instruction
+
+instruction USMOPA_ZA_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_us, 0, dst(0))
+end instruction
+
+instruction USMOPS_ZA_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_us, 1, dst(0))
+end instruction
+
+instruction BMOPA_ZA_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_binary, 0, dst(0))
+end instruction
+
+instruction BMOPS_ZA_PP_ZZ
+  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_binary, 1, dst(0))
+end instruction
+
+instruction FMOP4A_ZA_ZZ, FMOP4A_ZA32_ZZ, FMOP4A_ZA16_Z8Z8, FMOP4A_ZA32_Z8Z8
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_fp, 0, dst(0))
+end instruction
+
+instruction FMOP4S_ZA_ZZ, FMOP4S_ZA32_ZZ
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_fp, 1, dst(0))
+end instruction
+
+instruction BFMOP4A_ZA_ZZ, BFMOP4A_ZA32_ZZ
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_bf, 0, dst(0))
+end instruction
+
+instruction BFMOP4S_ZA_ZZ, BFMOP4S_ZA32_ZZ
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_bf, 1, dst(0))
+end instruction
+
+instruction SMOP4A_ZA_ZZ, SMOP4A_ZA32_ZZ
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_ss, 0, dst(0))
+end instruction
+
+instruction SMOP4S_ZA_ZZ, SMOP4S_ZA32_ZZ
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_ss, 1, dst(0))
+end instruction
+
+instruction UMOP4A_ZA_ZZ, UMOP4A_ZA32_ZZ
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_uu, 0, dst(0))
+end instruction
+
+instruction UMOP4S_ZA_ZZ, UMOP4S_ZA32_ZZ
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_uu, 1, dst(0))
+end instruction
+
+instruction SUMOP4A_ZA_ZZ
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_su, 0, dst(0))
+end instruction
+
+instruction SUMOP4S_ZA_ZZ
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_su, 1, dst(0))
+end instruction
+
+instruction USMOP4A_ZA_ZZ
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_us, 0, dst(0))
+end instruction
+
+instruction USMOP4S_ZA_ZZ
+  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_us, 1, dst(0))
+end instruction
+
+instruction FTMOPA_ZA_ZZZI, FTMOPA_ZA32_ZZZI, FTMOPA_ZA16_Z8Z8ZI, FTMOPA_ZA32_Z8Z8ZI
+  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_fp, dst(0))
+end instruction
+
+instruction BFTMOPA_ZA_ZZZI, BFTMOPA_ZA32_ZZZI
+  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_bf, dst(0))
+end instruction
+
+instruction STMOPA_ZA_ZZZI, STMOPA_ZA32_ZZZI
+  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_ss, dst(0))
+end instruction
+
+instruction UTMOPA_ZA_ZZZI, UTMOPA_ZA32_ZZZI
+  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_uu, dst(0))
+end instruction
+
+instruction SUTMOPA_ZA_ZZZI
+  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_su, dst(0))
+end instruction
+
+instruction USTMOPA_ZA_ZZZI
+  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_us, dst(0))
+end instruction
+
+instruction FMOPAB_ZA16_ZZ8Z
+  call sme_dot_mixed_outer(src(0), src(1), src(2), src(3), 0, dst(0))
+end instruction
+
+instruction FMOPAT_ZA16_ZZ8Z
+  call sme_dot_mixed_outer(src(0), src(1), src(2), src(3), 1, dst(0))
+end instruction

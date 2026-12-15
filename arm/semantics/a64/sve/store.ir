@@ -1,0 +1,152 @@
+subroutine sve_mem_store_whole(data, base, alignment)
+  bits(*), intent(in) :: data
+  bits(64), intent(in) :: base
+  integer, intent(in) :: alignment
+  bits(64) :: address
+  integer :: i
+  address = sve_mem_whole(base, width(data) >> 3, alignment, 1)
+  do i = 0, (width(data) >> 3) - 1
+    mem(address + bits(i, 64), 1) = data[i * 8 + 7:i * 8]
+  end do
+end subroutine
+
+instruction STR_P_BI
+  call sve_mem_store_whole(reg0, reg1, 2)
+end instruction
+
+instruction STR_Z_BI
+  call sve_mem_store_whole(reg0, reg1, 16)
+end instruction
+
+instruction STLRO_Z_BI
+  bits(64) :: address
+  address = sve_mem_octaword(reg1, width(reg0), 1)
+  fence({r, w}, {w})
+  mem(address, 32) = reg0[255:0]
+end instruction
+
+subroutine sve_mem_write(data, address, msize)
+  bits(*), intent(in) :: data
+  bits(64), intent(in) :: address
+  integer, intent(in) :: msize
+  if (sve_mem_misaligned(address, msize >> 3)) call alignment_fault(1)
+  mem(address, msize >> 3) = trunc(data, msize)
+end subroutine
+
+subroutine sve_mem_store(data, pg, base, msize)
+  bits(*), intent(in) :: data, pg
+  bits(64), intent(in) :: base
+  integer, intent(in) :: msize
+  integer :: i
+  do i = 0, lanes(data) - 1
+    if (pg[i * (width(data) >> 3)]) then
+      call sve_mem_write(data(i), base + bits(i * (msize >> 3), 64), msize)
+    end if
+  end do
+end subroutine
+
+instruction ST1B_Z_P_BI, ST1H_Z_P_BI, ST1W_Z_P_BI, ST1D_Z_P_BI
+  call sve_mem_store(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), width(mem0), 1), width(mem0))
+end instruction
+
+instruction ST1B_Z_P_BR, ST1H_Z_P_BR, ST1W_Z_P_BR, ST1D_Z_P_BR
+  call sve_mem_store(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), width(mem0), reg3), width(mem0))
+end instruction
+
+instruction STNT1B_Z_P_BI, STNT1H_Z_P_BI, STNT1W_Z_P_BI, STNT1D_Z_P_BI
+  locality(nta)
+  call sve_mem_store(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), width(mem0), 1), width(mem0))
+end instruction
+
+instruction STNT1B_Z_P_BR, STNT1H_Z_P_BR, STNT1W_Z_P_BR, STNT1D_Z_P_BR
+  locality(nta)
+  call sve_mem_store(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), width(mem0), reg3), width(mem0))
+end instruction
+
+subroutine sve_mem_scatter(data, pg, base, offsets, offset_bits, xs, scale, msize)
+  bits(*), intent(in) :: data, pg, offsets
+  bits(64), intent(in) :: base
+  integer, intent(in) :: offset_bits, scale, msize
+  bits(1), intent(in) :: xs
+  bits(64) :: address
+  integer :: i
+  do i = 0, lanes(data) - 1
+    if (pg[i * (width(data) >> 3)]) then
+      address = sve_mem_indexed(base, offsets, i, width(data), offset_bits, xs, scale)
+      call sve_mem_write(data(i), address, msize)
+    end if
+  end do
+end subroutine
+
+instruction ST1B_Z_P_BZ, ST1H_Z_P_BZ, ST1W_Z_P_BZ, ST1D_Z_P_BZ forms *_x32_unscaled
+  call sve_mem_scatter(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 32, imm0, 1, width(mem0))
+end instruction
+
+instruction ST1H_Z_P_BZ, ST1W_Z_P_BZ, ST1D_Z_P_BZ forms *_x32_scaled
+  call sve_mem_scatter(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 32, imm0, width(mem0) >> 3,
+    width(mem0))
+end instruction
+
+instruction ST1B_Z_P_BZ, ST1H_Z_P_BZ, ST1W_Z_P_BZ, ST1D_Z_P_BZ forms *_64_unscaled
+  call sve_mem_scatter(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 64, 0, 1, width(mem0))
+end instruction
+
+instruction ST1H_Z_P_BZ, ST1W_Z_P_BZ, ST1D_Z_P_BZ forms *_64_scaled
+  call sve_mem_scatter(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 64, 0, width(mem0) >> 3, width(mem0))
+end instruction
+
+instruction ST1B_Z_P_AI, ST1H_Z_P_AI, ST1W_Z_P_AI, ST1D_Z_P_AI
+  call sve_mem_scatter(reg0, reg1, zext(mem0%disp, 64), reg2, width(reg2), 0, 1, width(mem0))
+end instruction
+
+instruction STNT1B_Z_P_AR, STNT1H_Z_P_AR, STNT1W_Z_P_AR, STNT1D_Z_P_AR
+  locality(nta)
+  call sve_mem_scatter(reg0, reg1, reg3, reg2, width(reg2), 0, 1, width(mem0))
+end instruction
+
+instruction ST1Q_Z_P_AR
+  call sve_mem_scatter(reg0, reg1, reg3, reg2, 64, 0, 1, 128)
+end instruction
+
+subroutine sve_mem_interleave(pg, base, esize, count)
+  use decode, only: Zt
+  bits(*), intent(in) :: pg
+  bits(64), intent(in) :: base
+  integer, intent(in) :: esize, count
+  bits(64) :: address
+  integer :: i, j, nbytes
+  nbytes = esize >> 3
+  do i = 0, width(pg) / nbytes - 1
+    if (pg[i * nbytes]) then
+      address = base + bits(i * count * nbytes, 64)
+      if (sve_mem_misaligned(address, nbytes)) call alignment_fault(1)
+      do j = 0, count - 1
+        mem(address + bits(j * nbytes, 64), nbytes) = z((Zt + j) % 32)[(i + 1) * esize - 1:i * esize]
+      end do
+    end if
+  end do
+end subroutine
+
+instruction ST2B_Z_P_BI, ST2H_Z_P_BI, ST2W_Z_P_BI, ST2D_Z_P_BI, ST2Q_Z_P_BI
+  call sve_mem_interleave(reg1, sve_mem_immediate(reg2, reg1, width(mem0), width(mem0), 2), width(mem0), 2)
+end instruction
+
+instruction ST3B_Z_P_BI, ST3H_Z_P_BI, ST3W_Z_P_BI, ST3D_Z_P_BI, ST3Q_Z_P_BI
+  call sve_mem_interleave(reg1, sve_mem_immediate(reg2, reg1, width(mem0), width(mem0), 3), width(mem0), 3)
+end instruction
+
+instruction ST4B_Z_P_BI, ST4H_Z_P_BI, ST4W_Z_P_BI, ST4D_Z_P_BI, ST4Q_Z_P_BI
+  call sve_mem_interleave(reg1, sve_mem_immediate(reg2, reg1, width(mem0), width(mem0), 4), width(mem0), 4)
+end instruction
+
+instruction ST2B_Z_P_BR, ST2H_Z_P_BR, ST2W_Z_P_BR, ST2D_Z_P_BR, ST2Q_Z_P_BR
+  call sve_mem_interleave(reg1, sve_mem_register(reg2, reg1, width(mem0), width(mem0), reg3), width(mem0), 2)
+end instruction
+
+instruction ST3B_Z_P_BR, ST3H_Z_P_BR, ST3W_Z_P_BR, ST3D_Z_P_BR, ST3Q_Z_P_BR
+  call sve_mem_interleave(reg1, sve_mem_register(reg2, reg1, width(mem0), width(mem0), reg3), width(mem0), 3)
+end instruction
+
+instruction ST4B_Z_P_BR, ST4H_Z_P_BR, ST4W_Z_P_BR, ST4D_Z_P_BR, ST4Q_Z_P_BR
+  call sve_mem_interleave(reg1, sve_mem_register(reg2, reg1, width(mem0), width(mem0), reg3), width(mem0), 4)
+end instruction

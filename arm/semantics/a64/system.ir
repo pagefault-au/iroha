@@ -1,0 +1,1031 @@
+subroutine ctl64_conditional_fault(taken, reason, flag_test)
+  bits(1), intent(in) :: taken, flag_test
+  bits(*), intent(in) :: reason
+  if (PSTATE.EL == 0) then
+    if (~second_control(0, 0, SCTLR2_EL2.EnCF0, 0, SCTLR2_EL1.EnCF0)) fault (unknown_reason)
+  end if
+  if (taken) call trap_to(uint(routed_level(0x0B)), 0x0B, cat(flag_test, zext(reason, 24)))
+end subroutine
+
+instruction CFLT_REGS, CFLT_IMM forms CFLTGT_*
+  call ctl64_conditional_fault(src(1) sgt sext(src(2), width(src(1))), src(0), 0)
+end instruction
+
+instruction CFLT_REGS forms CFLTGE_*
+  call ctl64_conditional_fault(src(1) sge src(2), src(0), 0)
+end instruction
+
+instruction CFLT_IMM forms CFLTLT_*
+  call ctl64_conditional_fault(src(1) slt sext(src(2), width(src(1))), src(0), 0)
+end instruction
+
+instruction CFLT_REGS, CFLT_IMM forms CFLTHI_*
+  call ctl64_conditional_fault(src(1) ugt zext(src(2), width(src(1))), src(0), 0)
+end instruction
+
+instruction CFLT_REGS forms CFLTHS_*
+  call ctl64_conditional_fault(src(1) uge src(2), src(0), 0)
+end instruction
+
+instruction CFLT_IMM forms CFLTLO_*
+  call ctl64_conditional_fault(src(1) ult zext(src(2), width(src(1))), src(0), 0)
+end instruction
+
+instruction CFLT_REGS, CFLT_IMM forms CFLTEQ_*
+  call ctl64_conditional_fault(src(1) == sext(src(2), width(src(1))), src(0), 0)
+end instruction
+
+instruction CFLT_REGS, CFLT_IMM forms CFLTNE_*
+  call ctl64_conditional_fault(src(1) != sext(src(2), width(src(1))), src(0), 0)
+end instruction
+
+instruction TFLTZ
+  call ctl64_conditional_fault(~src(1)[uint(src(2))], src(0), 0)
+end instruction
+
+instruction TFLTNZ
+  call ctl64_conditional_fault(src(1)[uint(src(2))], src(0), 0)
+end instruction
+
+instruction FLT
+  call ctl64_conditional_fault(condition(src(0)), src(1), 1)
+end instruction
+
+subroutine ctl64_syscall(class, immediate)
+  integer, intent(in) :: class
+  bits(16), intent(in) :: immediate
+  bits(2) :: level
+  level = routed_level(class)
+  if (feature(pauth_lr)) PSTATE.PACM = 0
+  if (MDSCR_EL1.SS & debug_exceptions_from(PSTATE.EL, secure_at(PSTATE.EL), PSTATE.D)) PSTATE.SS = 0
+  if (Halted) then
+    call take_exception_halted(level, bits(class, 6), zext(immediate, 25), 0, 0)
+  else
+    call take_exception(level, bits(class, 6), zext(immediate, 25), 0, 0, pc, 0, 0)
+  end if
+end subroutine
+
+instruction SVC
+  bits(1) :: intercept
+  intercept = merge(~EL1.aarch32 & HFGITR_EL2.SVC_EL0, HFGITR_EL2.SVC_EL1, PSTATE.EL == 0)
+  if (ctl64_fgt() & intercept) then
+    call trap_to(2, 0x15, zext(src(0), 25))
+  else
+    call ctl64_syscall(0x15, src(0))
+  end if
+end instruction
+
+instruction HVC
+  if ((PSTATE.EL == 0) | ((PSTATE.EL == 1) & ~el2_enabled())) fault (unknown_reason)
+  if (merge(~SCR_EL3.HCE, HCR_EL2.HCD, feature(el3))) fault (unknown_reason)
+  call ctl64_syscall(0x16, src(0))
+end instruction
+
+instruction SMC
+  if (PSTATE.EL == 0) fault (unknown_reason)
+  if ((PSTATE.EL == 1) & el2_enabled() & HCR_EL2.TSC) then
+    call trap_to(2, 0x17, zext(src(0), 25))
+  else
+    if (~feature(el3) | SCR_EL3.SMD) fault (unknown_reason)
+    call ctl64_syscall(0x17, src(0))
+  end if
+end instruction
+
+instruction BRK
+  if ((PSTATE.EL ult 2) & el2_enabled() & (HCR_EL2.TGE | MDCR_EL2.TDE)) then
+    call trap_to(2, 0x3C, zext(src(0), 25))
+  else
+    fault (brk64, code = zext(src(0), 32))
+  end if
+end instruction
+
+instruction UDF_PERM_UNDEF
+  fault (unknown_reason)
+end instruction
+
+instruction HLT
+  if (~EDSCR.HDE | ~HaltingAllowed) fault (unknown_reason)
+  DLR_EL0 = here(pc)
+  DSPSR_EL0 = saved_status()
+  EDSCR.ITE = 1
+  EDSCR.ITO = 0
+  EDSCR.MA = 0
+  EDSCR.EL = PSTATE.EL
+  if (feature(s1poe2)) DPOCR_EL0.DPOE2 = 0
+  PSTATE.SS = unknown_bit()
+  if (feature(ssbs)) PSTATE.SSBS = unknown_bit()
+  PSTATE.D = unknown_bit()
+  PSTATE.A = unknown_bit()
+  PSTATE.I = unknown_bit()
+  PSTATE.F = unknown_bit()
+  PSTATE.IL = 0
+  if (feature(mte)) PSTATE.TCO = 1
+  if (feature(bti)) PSTATE.BTYPE = 0
+  if (feature(pauth_lr)) PSTATE.PACM = 0
+  if (feature(uinj)) PSTATE.UINJ = 0
+  EDSCR.STATUS = 0b101111
+  Halted = 1
+  wait({debug})
+end instruction
+
+instruction DCPS1
+  if (~Halted) fault (unknown_reason)
+  call debug_change_level(1)
+end instruction
+
+instruction DCPS2
+  if (~Halted) fault (unknown_reason)
+  call debug_change_level(2)
+end instruction
+
+instruction DCPS3
+  if (~Halted) fault (unknown_reason)
+  call debug_change_level(3)
+end instruction
+
+service ctl64_broadcast_event()
+end service
+
+instruction SEV
+  EventRegister = 1
+  call ctl64_broadcast_event()
+end instruction
+
+instruction SEVL
+  EventRegister = 1
+end instruction
+
+function ctl64_wait_trap(event_wait) result(level)
+  bits(1), intent(in) :: event_wait
+  bits(2) :: level
+  bits(1) :: os_trap
+  level = 0
+  if (PSTATE.EL == 0) then
+    os_trap = ~merge(SCTLR_EL1.nTWE, SCTLR_EL1.nTWI, event_wait)
+    if (el0_in_host()) os_trap = ~merge(SCTLR_EL2.nTWE, SCTLR_EL2.nTWI, event_wait)
+    if (os_trap) level = 1
+  end if
+  if ((level == 0) & (PSTATE.EL ult 2) & el2_enabled() & ~in_host()) then
+    if (merge(HCR_EL2.TWE, HCR_EL2.TWI, event_wait)) level = 2
+  end if
+  if ((level == 0) & feature(el3) & (PSTATE.EL != 3)) then
+    if (merge(SCR_EL3.TWE, SCR_EL3.TWI, event_wait)) level = 3
+  end if
+end function
+
+subroutine ctl64_wait(event_wait, timed, timeout, rd)
+  bits(1), intent(in) :: event_wait, timed
+  bits(64), intent(in) :: timeout
+  integer, intent(in) :: rd
+  bits(2) :: level
+  bits(25) :: syndrome
+  bits(4) :: exponent
+  bits(1) :: delayed
+  bits(64) :: limit
+  if (event_wait & EventRegister) then
+    EventRegister = 0
+    return
+  end if
+  if (~event_wait & (ISR_EL1.I | ISR_EL1.F | ISR_EL1.A)) return
+  if (timed & (CNTVCT_EL0 uge timeout)) return
+  level = ctl64_wait_trap(event_wait)
+  if (level != 0) then
+    if (event_wait & feature(twed)) then
+      select case (level)
+      case (1)
+        delayed = merge(SCTLR_EL2.TWEDEn, SCTLR_EL1.TWEDEn, el0_in_host())
+        exponent = merge(SCTLR_EL2.TWEDEL, SCTLR_EL1.TWEDEL, el0_in_host())
+      case (2)
+        delayed = HCR_EL2.TWEDEn
+        exponent = HCR_EL2.TWEDEL
+      case (3)
+        delayed = SCR_EL3.TWEDEn
+        exponent = SCR_EL3.TWEDEL
+      end select
+      if (delayed) then
+        limit = CNTVCT_EL0 + (bits(256, 64) << uint(exponent))
+        if (timed & (timeout ult limit)) limit = timeout
+        wait({event, interrupt, deadline = limit})
+        if (EventRegister) then
+          EventRegister = 0
+          return
+        end if
+        if (timed & (CNTVCT_EL0 uge timeout)) return
+      end if
+    end if
+    if ((level == 1) & el2_enabled() & HCR_EL2.TGE) level = 2
+    syndrome = zext(cat(timed, timed, event_wait), 25)
+    if (timed) syndrome[9:5] = bits(rd, 5)
+    call trap_to(uint(level), 1, syndrome)
+  else if (event_wait) then
+    if (timed) then
+      wait({event, interrupt, deadline = timeout})
+    else
+      wait({event, interrupt})
+    end if
+    EventRegister = 0
+  else if (timed) then
+    wait({interrupt, deadline = timeout})
+  else
+    wait({interrupt})
+  end if
+end subroutine
+
+instruction WFE
+  call ctl64_wait(1, 0, 0, 0)
+end instruction
+
+instruction WFET
+  call ctl64_wait(1, 1, src(0), operand.Rd%number)
+end instruction
+
+instruction WFI
+  call ctl64_wait(0, 0, 0, 0)
+end instruction
+
+instruction WFIT
+  call ctl64_wait(0, 1, src(0), operand.Rd%number)
+end instruction
+
+instruction NOP, HINT, HINTE
+end instruction
+
+instruction YIELD
+  wait({yield})
+end instruction
+
+instruction DGH
+  fence(gathering)
+end instruction
+
+service ctl64_physical_serror(pending, masked, syndrome)
+  bits(1), intent(out) :: pending, masked
+  bits(25), intent(out) :: syndrome
+  reads PSTATE.EL, PSTATE.A, Halted, SCR_EL3, HCR_EL2, ISR_EL1
+  writes ISR_EL1.A
+end service
+
+instruction ESB
+  bits(1) :: pending, masked, virtual, delegated, amo, tge, tmea
+  bits(25) :: syndrome
+  fence(errors)
+  call ctl64_physical_serror(pending, masked, syndrome)
+  if (pending & masked) DISR_EL1 = 0x80000000 | zext(syndrome, 64)
+  tge = el2_enabled() & HCR_EL2.TGE
+  amo = el2_enabled() & merge(~e2h(), HCR_EL2.AMO, tge)
+  tmea = hcrx_enabled() & feature(doublefault2) & HCRX_EL2.TMEA
+  virtual = (PSTATE.EL ult 2) & el2_enabled() & ~tge & (amo | tmea) & HCR_EL2.VSE
+  if (virtual & (PSTATE.A | Halted)) then
+    VDISR_EL2 = 0x80000000 | zext(VSESR_EL2[24:0], 64)
+    HCR_EL2.VSE = 0
+  else if (feature(e3dse) & (PSTATE.EL != 3) & SCR_EL3.EnDSE & SCR_EL3.DSE) then
+    delegated = merge((~tge & ~amo) | PSTATE.A, ~amo & PSTATE.A & ~tmea, PSTATE.EL == 2)
+    if (delegated | Halted) then
+      VDISR_EL3 = 0x80000000 | zext(VSESR_EL3[24:0], 64)
+      SCR_EL3.DSE = 0
+    end if
+  end if
+  fence(errors, interrupt)
+end instruction
+
+instruction PSB
+  if (ctl64_fgt() & HFGITR_EL2.PSBCSYNC) then
+    call trap_to(2, 0x18, system_access_syndrome(0, 3, 1, 2, 2, 31, 0))
+  else
+    fence(profiling)
+  end if
+end instruction
+
+instruction TSB
+  if (feature(fgt2) & el2_enabled() & ~in_host() & (PSTATE.EL ult 2) & (~feature(el3) | SCR_EL3.FGTEn2)
+    & HFGITR2_EL2.TSBCSYNC) then
+    call trap_to(2, 0x18, system_access_syndrome(0, 3, 2, 2, 2, 31, 0))
+  else
+    fence(trace)
+  end if
+end instruction
+
+instruction GCSB
+  fence(gcs, complete)
+end instruction
+
+instruction CSDB
+  fence(speculation, consumption)
+end instruction
+
+instruction CLRBHB
+  cache(invalidate, branch_history)
+end instruction
+
+instruction BTI
+  bits(2) :: targets
+  targets = src(0)[2:1]
+  if (InGuardedPage & ~Halted & (PSTATE.BTYPE != 0)) then
+    if ((targets == 0) | ((PSTATE.BTYPE == 2) & ~targets[0]) | ((PSTATE.BTYPE == 3) & ~targets[1])) then
+      fault (branch_target, code = zext(PSTATE.BTYPE, 32))
+    end if
+  end if
+  PSTATE.BTYPE = 0
+end instruction
+
+instruction PACM
+  PSTATE.PACM = pacm_enabled_at(PSTATE.EL)
+end instruction
+
+instruction CHKFEAT
+  x16 = x16 & ~zext(gcs_enabled(), 64)
+end instruction
+
+instruction STSHH
+  locality(store_shared, stream = src(0)[0])
+end instruction
+
+instruction SHUH
+  locality(shared_update, priority = src(0)[0])
+end instruction
+
+instruction STCPH
+  locality(store_concurrent_priority)
+end instruction
+
+instruction SRLS
+  fence(scope_release, stream = src(0)[0])
+end instruction
+
+instruction SLBND
+  fence(scope_release_boundary)
+end instruction
+
+instruction CLREX
+  ExclusiveMonitor = 0
+end instruction
+
+subroutine ctl64_barrier(option, sync, nxs)
+  bits(4), intent(in) :: option
+  bits(1), intent(in) :: sync, nxs
+  bits(2) :: domain
+  domain = option[3:2]
+  if (option[1:0] == 0) domain = 3
+  select case (option[1:0])
+  case (1)
+    fence({r}, {r, w}, domain = domain, complete = sync, nxs = nxs)
+  case (2)
+    fence({w}, {w}, domain = domain, complete = sync, nxs = nxs)
+  case default
+    fence({r, w}, {r, w}, domain = domain, complete = sync, nxs = nxs)
+  end select
+end subroutine
+
+instruction DMB
+  call ctl64_barrier(src(0), 0, 0)
+end instruction
+
+instruction DSB forms DSB_BO_barriers
+  bits(1) :: nxs
+  if (src(1) in {0, 4}) then
+    fence(speculation, store_bypass, physical = src(1)[2])
+  else
+    nxs = feature(xs) & (PSTATE.EL ult 2) & hcrx_enabled() & HCRX_EL2.FnXS
+    call ctl64_barrier(src(0), 1, nxs)
+  end if
+end instruction
+
+instruction DSB forms DSB_BOn_barriers
+  call ctl64_barrier(cat(src(0), bits(3, 2)), 1, 1)
+end instruction
+
+instruction ISB
+  fence(context)
+end instruction
+
+instruction SB
+  fence(speculation)
+end instruction
+
+instruction CFINV
+  C = ~C
+end instruction
+
+instruction XAFLAG
+  call flags_set(cat(~C & ~Z, Z & C, C | Z, ~C & Z))
+end instruction
+
+instruction AXFLAG
+  call flags_set(cat(bits(0, 1), Z | V, C & ~V, bits(0, 1)))
+end instruction
+
+subroutine ctl64_set_daif(value)
+  bits(4), intent(in) :: value
+  PSTATE.D = value[3]
+  PSTATE.A = value[2]
+  PSTATE.I = value[1]
+  PSTATE.F = value[0]
+end subroutine
+
+subroutine ctl64_svcr(fields, values)
+  bits(2), intent(in) :: fields, values
+  bits(2) :: level
+  level = 0
+  if (((PSTATE.EL == 0) & ~in_host() & (CPACR_EL1.SMEN != 3)) | ((PSTATE.EL == 1) & ~CPACR_EL1.SMEN[0])) then
+    level = routed_level(0x1D)
+  else if ((PSTATE.EL != 3) & el2_enabled()
+    & merge(~CPTR_EL2.SMEN[0] | (el0_in_host() & (PSTATE.EL == 0) & ~CPTR_EL2.SMEN[1]), CPTR_EL2.TSM, e2h())) then
+    level = 2
+  else if (feature(el3) & ~CPTR_EL3.ESM) then
+    level = 3
+  end if
+  if (level != 0) then
+    call trap_to(uint(level), 0x1D, 0)
+  else
+    if (fields[0]) call set_streaming_mode(values[0])
+    if (fields[1]) call set_za_storage(values[1])
+  end if
+end subroutine
+
+instruction MSR_IMM
+  use decode, only: op1, op2, CRm
+  bits(1) :: value
+  bits(4) :: masks
+  value = src(1)[0]
+  if ((op1 < 3) & (PSTATE.EL == 0)) fault (unknown_reason)
+  if (op1 == 1) then
+    if (src(0) == 1) then
+      PSTATE.PM = value
+    else if ((PSTATE.EL == 1) & hcrx_enabled() & HCRX_EL2.TALLINT & value) then
+      call trap_to(2, 0x18, system_access_syndrome(0, op1, op2, bits(CRm, 4), 4, 31, 0))
+    else
+      PSTATE.ALLINT = value
+    end if
+  else if ((op1 == 3) & (op2 == 3)) then
+    call ctl64_svcr(src(0)[1:0], cat(value, value))
+  else
+    select case (src(0))
+    case (3)
+      PSTATE.UAO = value
+    case (4)
+      PSTATE.PAN = value
+    case (5)
+      PSTATE.SP = value
+    case (25)
+      PSTATE.SSBS = value
+    case (26)
+      PSTATE.DIT = value
+    case (28)
+      PSTATE.TCO = value
+    case (30, 31)
+      if ((PSTATE.EL == 0) & (~SCTLR_EL1.UMA | in_host())) then
+        call trap_to(uint(routed_level(0x18)), 0x18, system_access_syndrome(0, op1, op2, bits(CRm, 4), 4, 31, 0))
+      else
+        masks = cat(PSTATE.D, PSTATE.A, PSTATE.I, PSTATE.F)
+        call ctl64_set_daif(merge(masks | src(1), masks & ~src(1), src(0) == 30))
+      end if
+    end select
+  end if
+end instruction
+
+instruction MSR_REG
+  select case (0x8000 | operand.sysreg%number)
+  case (0xC210)
+    PSTATE.SP = src(0)[0]
+  case (0xC213)
+    PSTATE.PAN = src(0)[22]
+  case (0xC214)
+    PSTATE.UAO = src(0)[23]
+  case (0xC218)
+    PSTATE.ALLINT = src(0)[13]
+  case (0xDA10)
+    call flags_set(src(0)[31:28])
+  case (0xDA11)
+    call ctl64_set_daif(src(0)[9:6])
+  case (0xDA12)
+    call ctl64_svcr(3, src(0)[1:0])
+  case (0xDA15)
+    PSTATE.DIT = src(0)[24]
+  case (0xDA16)
+    PSTATE.SSBS = src(0)[12]
+  case (0xDA17)
+    PSTATE.TCO = src(0)[25]
+  case default
+    if (width(dst(0)) > 64) then
+      dst(0)[63:0] = src(0)
+    else
+      dst(0) = trunc(src(0), width(dst(0)))
+    end if
+  end select
+end instruction
+
+instruction MRS
+  bits(3) :: nvx
+  select case (0x8000 | operand.sysreg%number)
+  case (0xC210)
+    dst(0) = zext(PSTATE.SP, 64)
+  case (0xC212)
+    nvx = nested()
+    dst(0) = zext(merge(bits(2, 2), PSTATE.EL, (PSTATE.EL == 1) & nvx[0]), 64) << 2
+  case (0xC213)
+    dst(0) = zext(PSTATE.PAN, 64) << 22
+  case (0xC214)
+    dst(0) = zext(PSTATE.UAO, 64) << 23
+  case (0xC218)
+    dst(0) = zext(PSTATE.ALLINT, 64) << 13
+  case (0xDA10)
+    dst(0) = zext(cat(N, Z, C, V), 64) << 28
+  case (0xDA11)
+    dst(0) = zext(cat(PSTATE.D, PSTATE.A, PSTATE.I, PSTATE.F), 64) << 6
+  case (0xDA12)
+    dst(0) = zext(cat(PSTATE.ZA, PSTATE.SM), 64)
+  case (0xDA15)
+    dst(0) = zext(PSTATE.DIT, 64) << 24
+  case (0xDA16)
+    dst(0) = zext(PSTATE.SSBS, 64) << 12
+  case (0xDA17)
+    dst(0) = zext(PSTATE.TCO, 64) << 25
+  case default
+    if (width(src(0)) > 64) then
+      dst(0) = src(0)[63:0]
+    else
+      dst(0) = zext(src(0), 64)
+    end if
+  end select
+end instruction
+
+instruction MSRR
+  bits(64) :: high
+  high = 0
+  if (operand.Rt%number != 30) high = x(operand.Rt%number + 1)
+  dst(0) = cat(high, src(0))
+end instruction
+
+instruction MRRS
+  dst(0) = src(0)[63:0]
+  if (operand.Rt%number != 30) x(operand.Rt%number + 1) = src(0)[127:64]
+end instruction
+
+function ctl64_sysop(op1, crn, crm, op2) result(number)
+  bits(3), intent(in) :: op1, op2
+  bits(4), intent(in) :: crn, crm
+  bits(16) :: number
+  number = cat(bits(1, 2), op1, crn, crm, op2)
+end function
+
+subroutine ctl64_sys_trap(level, op, rt, reading)
+  bits(2), intent(in) :: level
+  bits(16), intent(in) :: op
+  integer, intent(in) :: rt, reading
+  call trap_to(uint(level), 0x18,
+    system_access_syndrome(1, uint(op[13:11]), uint(op[2:0]), op[6:3], uint(op[10:7]), rt, reading))
+end subroutine
+
+subroutine ctl64_gcs_exception(op, rt)
+  bits(16), intent(in) :: op
+  integer, intent(in) :: rt
+  bits(64) :: ptr, recorded
+  bits(32) :: detail
+  if (~feature(gcs) | (PSTATE.EL == 0)) fault (unknown_reason)
+  ptr = ctl64_gcs_pointer()
+  if (op == 0x43BC) then
+    mem(ptr - 8, 8) = x30
+    mem(ptr - 16, 8) = saved_of(PSTATE.EL)
+    mem(ptr - 24, 8) = link_of(PSTATE.EL)
+    mem(ptr - 32, 8) = bits(9, 64)
+    call ctl64_set_gcs_pointer(ptr - 32)
+    PSTATE.EXLOCK = 0
+  else
+    detail = merge(bits(8, 32), bits(rt * 32 + 9, 32), op == 0x43BD)
+    if (mem(ptr, 8) != 9) fault (gcs_fail, code = detail)
+    recorded = mem(ptr + 8, 8)
+    if ((op == 0x43BD) & (recorded != link_of(PSTATE.EL))) fault (gcs_fail, code = detail)
+    recorded = mem(ptr + 16, 8)
+    if ((op == 0x43BD) & (recorded != saved_of(PSTATE.EL))) fault (gcs_fail, code = detail)
+    recorded = mem(ptr + 24, 8)
+    if ((op == 0x43BD) & (recorded != x30)) fault (gcs_fail, code = detail)
+    call ctl64_set_gcs_pointer(ptr + 32)
+    if (op == 0x43BD) PSTATE.EXLOCK = lock_enabled()
+  end if
+end subroutine
+
+function ctl64_gcs_access(op, rt, reading) result(allowed)
+  bits(16), intent(in) :: op
+  integer, intent(in) :: rt, reading
+  bits(1) :: allowed
+  bits(2) :: level
+  if (~feature(gcs)) fault (unknown_reason)
+  level = 0
+  if (op == 0x5BB8) then
+    select case (PSTATE.EL)
+    case (0)
+      if (~GCSCRE0_EL1.PUSHMEn) level = routed_level(0x18)
+    case (1)
+      if (~GCSCR_EL1.PUSHMEn) level = 1
+      if ((level == 0) & ctl64_fgt() & ~HFGITR_EL2.nGCSPUSHM_EL1) level = 2
+    case (2)
+      if (~GCSCR_EL2.PUSHMEn) level = 2
+    case (3)
+      if (~GCSCR_EL3.PUSHMEn) level = 3
+    end select
+  end if
+  if ((PSTATE.EL == 0) & feature(s1poe2)) then
+    if ((FGDTState.nGCS == 3) | ((FGDTState.nGCS == 2) & (op != 0x5BB9))
+      | ((FGDTState.nGCS == 1) & (op == 0x5BB8))) level = routed_level(0x18)
+  end if
+  allowed = level == 0
+  if (~allowed) call ctl64_sys_trap(level, op, rt, reading)
+end function
+
+service ctl64_gic(op, value) result(response)
+  bits(16), intent(in) :: op
+  bits(64), intent(in) :: value
+  bits(64) :: response
+  reads PSTATE.EL, SCR_EL3, HCR_EL2
+end service
+
+service ctl64_translate(op, address) result(par)
+  bits(16), intent(in) :: op
+  bits(64), intent(in) :: address
+  bits(128) :: par
+  reads PSTATE.EL, PSTATE.PAN, SCR_EL3, HCR_EL2, TCR_EL1, TCR_EL2, TCR_EL3, TTBR0_EL1, TTBR1_EL1, TTBR0_EL2, TTBR1_EL2,
+    TTBR0_EL3, VTTBR_EL2, VTCR_EL2, mem
+end service
+
+subroutine ctl64_invalidate(op, value)
+  bits(16), intent(in) :: op
+  bits(*), intent(in) :: value
+  bits(3) :: op1, op2
+  bits(4) :: crm, crn
+  bits(1) :: pair, allowed, common, ranged
+  op1 = op[13:11]
+  crn = op[10:7]
+  crm = op[6:3]
+  op2 = op[2:0]
+  pair = width(value) == 128
+  if ((PSTATE.EL == 0) | ((op1 == 6) & (PSTATE.EL != 3))) fault (unknown_reason)
+  if ((op1 == 4) & (PSTATE.EL == 1) & ~nested()[0]) fault (unknown_reason)
+  if (crn == 10) then
+    if (pair | ~feature(s1poe2) | ~(crm[2:0] in {1, 3, 7})) fault (unknown_reason)
+    allowed = ((op1 == 0) & (op2 ult 4)) | ((op1 == 4) & (op2 in {0, 1, 4})) | ((op1 == 6) & (op2 ult 2))
+    if (~allowed) fault (unknown_reason)
+    translation(invalidate, permissions, operation = op, operand = value, nxs = crm[3])
+  else
+    if (~(crn in {8, 9}) | ((crn == 9) & ~feature(xs))) fault (unknown_reason)
+    common = crm in {1, 3, 7}
+    ranged = crm in {2, 5, 6}
+    allowed = 0
+    select case (op1)
+    case (0)
+      allowed = ((common | ranged) & op2[0]) | (common & ~pair & (op2 in {0, 2}))
+    case (4)
+      allowed = ((common | ranged) & (op2 in {1, 5})) | (crm == 4) | ((crm == 0) & (op2 in {1, 2, 5, 6}))
+      if (~pair) allowed = allowed | (common & (op2 in {0, 4, 6})) | (ranged & (op2 == 2))
+    case (6)
+      allowed = (common | ranged) & (op2 in {1, 5})
+      if (~pair) allowed = allowed | (common & (op2 == 0)) | ((crn == 8)
+        & (((crm in {1, 7}) & (op2 == 4)) | ((crm == 4) & (op2 in {3, 7}))))
+    end select
+    if (~allowed) fault (unknown_reason)
+    translation(invalidate, operation = op, operand = value, nxs = crn[0])
+  end if
+end subroutine
+
+subroutine ctl64_zero_block(op, address)
+  bits(16), intent(in) :: op
+  bits(64), intent(in) :: address
+  integer :: size, i
+  bits(64) :: base
+  if ((op != 0x5BA1) & ~feature(mte)) fault (unknown_reason)
+  size = 4 << uint(DCZID_EL0.BS)
+  if (op in {0x5BA5, 0x5BA7}) then
+    if (~feature(mtetc)) fault (unknown_reason)
+    size = 4 << uint(DCZID_EL0.TBS)
+  end if
+  base = address & ~bits(size - 1, 64)
+  if (op in {0x5BA1, 0x5BA4, 0x5BA5}) cache(zero, base, nbytes = size)
+  if ((op != 0x5BA1) & arm_mte_enabled(PSTATE.EL)) then
+    do i = 0, (size - 1) / 16
+      tag(base + bits(16 * i, 64)) = address[59:56]
+    end do
+  end if
+end subroutine
+
+instruction SYS
+  bits(16) :: op
+  bits(64) :: value, token, response
+  bits(1) :: enabled
+  integer :: rt
+  op = ctl64_sysop(src(0), src(1), src(2), src(3))
+  value = src(4)
+  rt = operand.Rt%number
+  if ((PSTATE.EL == 0) & (src(0) != 3)) fault (unknown_reason)
+  if ((src(0) == 6) & (PSTATE.EL != 3)) fault (unknown_reason)
+  if ((src(0) == 4) & (PSTATE.EL == 1) & ~nested()[0]) fault (unknown_reason)
+  if (src(1) in {8, 9, 10}) then
+    if ((PSTATE.EL == 1) & el2_enabled() & HCR_EL2.TTLB & (src(1) != 10)) then
+      call ctl64_sys_trap(2, op, rt, 0)
+    else
+      call ctl64_invalidate(op, value)
+    end if
+    return
+  end if
+  select case (op)
+  case (0x43BC, 0x43BD, 0x43BE)
+    call ctl64_gcs_exception(op, rt)
+  case (0x5BB8)
+    if (ctl64_gcs_access(op, rt, 0)) call ctl64_push(value)
+  case (0x5BBA)
+    if (ctl64_gcs_access(op, rt, 0)) then
+      if (value[2:0] != 0) call alignment_fault(1)
+      token = cat(value[63:12], bits(1, 12))
+      if (mem(value, 8) != token) fault (gcs_fail, code = bits(rt * 32 + 4, 32))
+      mem(value, 8) = ctl64_gcs_pointer() | 5
+      call ctl64_set_gcs_pointer(value)
+    end if
+  case (0x43C0, 0x43C1, 0x43C2, 0x43C3, 0x43C8, 0x43C9, 0x43CA, 0x63C0, 0x63C1, 0x63C4, 0x63C5, 0x63C6, 0x63C7, 0x63CA,
+    0x73C0, 0x73C1, 0x73CA)
+    if ((PSTATE.EL == 1) & el2_enabled() & HCR_EL2.AT) then
+      call ctl64_sys_trap(2, op, rt, 0)
+    else
+      PAR_EL1 = ctl64_translate(op, value)
+    end if
+  case (0x5BA1, 0x5BA3, 0x5BA4, 0x5BA5, 0x5BA7)
+    enabled = merge(SCTLR_EL2.DZE, SCTLR_EL1.DZE, el0_in_host())
+    if ((PSTATE.EL == 0) & ~enabled) then
+      call ctl64_sys_trap(routed_level(0x18), op, rt, 0)
+    else if ((PSTATE.EL == 0) & ~in_host() & el2_enabled() & HCR_EL2.TDZ) then
+      call ctl64_sys_trap(2, op, rt, 0)
+    else
+      call ctl64_zero_block(op, value)
+    end if
+  case (0x4388, 0x43A8)
+    cache(invalidate, all, instruction, operation = op)
+  case (0x5BA9)
+    cache(invalidate, value, instruction, to = unification)
+  case (0x43B1, 0x43B2, 0x43B3, 0x43B4, 0x43B5, 0x43B6)
+    cache(invalidate, value, operation = op)
+  case (0x43D2, 0x43D4, 0x43D6, 0x5BD1, 0x5BD3, 0x5BD5, 0x5BD8, 0x5BD9, 0x5BDF, 0x5BE1, 0x5BE3, 0x5BE5, 0x5BE9, 0x5BEB,
+    0x5BED)
+    cache(clean, value, operation = op)
+  case (0x43F2, 0x43F4, 0x43F6, 0x43F9, 0x43FD, 0x5BF1, 0x5BF3, 0x5BF5, 0x5BF8, 0x5BFF, 0x63F0, 0x63F7, 0x73F1, 0x73F5)
+    cache(clean_invalidate, value, operation = op)
+  case (0x5B9C, 0x5B9D, 0x5B9E, 0x5B9F)
+    if (~feature(specres) | ((op == 0x5B9E) & ~feature(specres2))) fault (unknown_reason)
+    fence(speculation, operation = op, context = value)
+  case (0x7380)
+    if (~feature(rme_gpc3)) fault (unknown_reason)
+    translation(associate, address = value)
+  case (0x4B94, 0x4B95, 0x5B97)
+    if (~merge(feature(ite), feature(brbe), op == 0x5B97)) fault (unknown_reason)
+    call ctl64_trace(op, value)
+  case (0x4600, 0x4601, 0x4608, 0x4609, 0x460A, 0x460B, 0x460C, 0x460D, 0x460F, 0x4610, 0x4611, 0x6608, 0x6609, 0x660A,
+    0x660B, 0x660C, 0x660D, 0x6610, 0x6611, 0x7608, 0x7609, 0x760A, 0x760B, 0x760C, 0x760D, 0x7610, 0x7611)
+    if (~feature(gcie)) fault (unknown_reason)
+    response = ctl64_gic(op, value)
+  case default
+    fault (unknown_reason)
+  end select
+end instruction
+
+service ctl64_trace(op, value)
+  bits(16), intent(in) :: op
+  bits(64), intent(in) :: value
+  reads PSTATE.EL, BRBINFINJ_EL1, BRBSRCINJ_EL1, BRBTGTINJ_EL1
+end service
+
+instruction SYSL
+  bits(16) :: op
+  bits(64) :: ptr, value, outgoing
+  integer :: rt
+  op = ctl64_sysop(src(0), src(1), src(2), src(3))
+  rt = operand.Rt%number
+  select case (op)
+  case (0x5BB9, 0x5BBB)
+    if (~ctl64_gcs_access(op, rt, 1)) return
+    ptr = ctl64_gcs_pointer()
+    value = mem(ptr, 8)
+    if (op == 0x5BB9) then
+      if (value[1:0] != 0) fault (gcs_fail, code = bits(rt * 32 + 1, 32))
+      call ctl64_set_gcs_pointer(ptr + 8)
+      dst(0) = value
+    else
+      if (value[2:0] != 5) fault (gcs_fail, code = bits(5, 32))
+      outgoing = (value & ~bits(7, 64)) - 8
+      mem(outgoing, 8) = cat(outgoing[63:12], bits(1, 12))
+      call ctl64_set_gcs_pointer(ptr + 8)
+      fence(gcs, complete)
+      dst(0) = outgoing
+    end if
+  case (0x4618, 0x4619)
+    if (~feature(gcie) | (PSTATE.EL == 0)) fault (unknown_reason)
+    dst(0) = ctl64_gic(op, 0)
+  case default
+    fault (unknown_reason)
+  end select
+end instruction
+
+instruction SYSP
+  bits(64) :: upper
+  upper = src(5)
+  if (operand.Rt%number == 31) upper = 0
+  call ctl64_invalidate(ctl64_sysop(src(0), src(1), src(2), src(3)), cat(upper, src(4)))
+end instruction
+
+service ctl64_fetch_overlay(address, pot_index, trap_change)
+  bits(64), intent(in) :: address
+  bits(7), intent(out) :: pot_index
+  bits(1), intent(out) :: trap_change
+  reads PSTATE.EL, TINDEX_EL0, TINDEX_EL1, TINDEX_EL2, TINDEX_EL3, IRTBRU_EL1, IRTBRU_EL2, IRTBRP_EL1, IRTBRP_EL2,
+    IRTBRP_EL3, mem
+end service
+
+subroutine ctl64_overlay_context(irt, table, current)
+  bits(64), intent(out) :: irt, table
+  bits(7), intent(out) :: current
+  bits(1) :: enabled
+  select case (PSTATE.EL)
+  case (0)
+    irt = merge(IRTBRU_EL2, IRTBRU_EL1, el0_in_host())
+    table = merge(TTTBRU_EL2, TTTBRU_EL1, el0_in_host())
+    current = TINDEX_EL0.TIndex
+  case (1)
+    irt = IRTBRP_EL1
+    table = TTTBRP_EL1
+    current = TINDEX_EL1.TIndex
+  case (2)
+    irt = IRTBRP_EL2
+    table = TTTBRP_EL2
+    current = TINDEX_EL2.TIndex
+  case (3)
+    irt = IRTBRP_EL3
+    table = TTTBRP_EL3
+    current = TINDEX_EL3.TIndex
+  end select
+  enabled = ~feature(el3) | (SCR_EL3.TCR2En & SCR_EL3.POE2En)
+  select case (regime_of(PSTATE.EL))
+  case (1)
+    enabled = enabled & SCTLR_EL1.M & TCR2_EL1.POE2F
+    if (el2_enabled()) enabled = enabled & ~HCR_EL2.DC & ~HCR_EL2.TGE & hcrx_enabled() & HCRX_EL2.TCR2En & HCRX_EL2.POE2En
+  case (2)
+    enabled = enabled & e2h() & SCTLR_EL2.M & TCR2_EL2.POE2F
+  case (3)
+    enabled = SCTLR_EL3.M & TCR_EL3.POE2F
+  end select
+  if (~enabled | ~irt[0]) fault (unknown_reason)
+end subroutine
+
+subroutine ctl64_set_index(target)
+  bits(7), intent(in) :: target
+  select case (PSTATE.EL)
+  case (0)
+    TINDEX_EL0.TIndex = target
+  case (1)
+    TINDEX_EL1.TIndex = target
+  case (2)
+    TINDEX_EL2.TIndex = target
+  case (3)
+    TINDEX_EL3.TIndex = target
+  end select
+end subroutine
+
+subroutine ctl64_check_transition(value, kind, current, barrier)
+  bits(64), intent(in) :: value
+  bits(3), intent(in) :: kind
+  bits(7), intent(out) :: current
+  bits(1), intent(out) :: barrier
+  integer :: tiw
+  bits(64) :: irt, table, address
+  bits(7) :: target, pot_index
+  bits(8) :: entry
+  bits(1) :: privileged, trap_change
+  bits(32) :: detail
+  integer :: index, shift, permission
+  call ctl64_overlay_context(irt, table, current)
+  privileged = 0
+  if (PSTATE.EL != 0) privileged = vector_base(PSTATE.EL)[0]
+  if (kind[1] & ~privileged) fault (unknown_reason)
+  target = value[6:0]
+  tiw = uint(irt[3:1])
+  detail = zext(cat(target, kind), 32)
+  call ctl64_fetch_overlay(here(pc), pot_index, trap_change)
+  if (~kind[1] & trap_change & ~Halted) fault (illegal_tindex, code = detail | 0x1000000, address = here(pc))
+  if ((value[31:7] != 0) | ((uint(target) >> tiw) != 0)) fault (illegal_tindex, code = detail | 0x400,
+    address = here(pc))
+  index = (uint(pot_index) << tiw) + uint(target)
+  shift = 6 + tiw + uint(privileged)
+  address = (table & ~bits((1 << shift) - 1, 64)) + bits(index >> uint(~privileged), 64)
+  entry = mem(address, 1)
+  if (~privileged) entry = zext(merge(entry[7:4], entry[3:0], (index % 2) == 1), 8)
+  permission = 4 * uint(kind[1]) + uint(~kind[0])
+  if (~entry[permission]) fault (illegal_tindex, code = detail, address = here(pc))
+  barrier = entry[2]
+end subroutine
+
+function ctl64_change(value, control, register_form) result(previous)
+  bits(64), intent(in) :: value
+  bits(3), intent(in) :: control
+  bits(1), intent(in) :: register_form
+  bits(64) :: previous
+  bits(7) :: current
+  bits(1) :: barrier
+  call ctl64_check_transition(value, cat(register_form, bits(0, 1), control[1]), current, barrier)
+  call ctl64_set_index(value[6:0])
+  previous = zext(current, 64)
+  locality(tindex, unbalanced = control[0])
+  if (barrier) fence(speculation)
+end function
+
+instruction TCHANGEF_IMM, TCHANGEB_IMM
+  dst(0) = ctl64_change(zext(src(0), 64), src(1), 0)
+end instruction
+
+instruction TCHANGEF_REG, TCHANGEB_REG
+  dst(0) = ctl64_change(src(0), src(1), 1)
+end instruction
+
+function ctl64_entry_vector(target) result(address)
+  bits(7), intent(in) :: target
+  bits(64) :: address, base
+  bits(2) :: tg
+  integer :: shift
+  base = vector_base(PSTATE.EL)
+  select case (PSTATE.EL)
+  case (1)
+    tg = merge(TCR_EL1.TG1 ^ 2, TCR_EL1.TG0, base[55])
+  case (2)
+    tg = merge(TCR_EL2.TG1 ^ 2, TCR_EL2.TG0, base[55] & el2_in_host())
+  case (3)
+    tg = TCR_EL3.TG0
+  end select
+  shift = 12
+  if (tg == 1) shift = 16
+  if (tg in {2, 3}) shift = 14
+  base = base & ~bits((1 << shift) - 1, 64)
+  address = base + (zext(target, 64) << shift) + 0x800 + (zext(PSTATE.SP, 64) << 7)
+end function
+
+instruction TENTER
+  bits(64) :: vector
+  bits(7) :: current
+  bits(1) :: barrier, sync
+  if (PSTATE.EL == 0) fault (unknown_reason)
+  call ctl64_check_transition(zext(src(0), 64), 2, current, barrier)
+  vector = ctl64_entry_vector(src(0))
+  select case (PSTATE.EL)
+  case (1)
+    STINDEX_EL1 = TINDEX_EL1
+  case (2)
+    STINDEX_EL2 = TINDEX_EL2
+  case (3)
+    STINDEX_EL3 = TINDEX_EL3
+  end select
+  call ctl64_set_index(src(0))
+  locality(tindex, unbalanced = src(1)[0])
+  if (barrier) fence(speculation)
+  sync = second_control(SCTLR2_EL3.TEIS, SCTLR2_EL2.TEIS, 0, SCTLR2_EL1.TEIS, 0)
+  if (~feature(exs) | sync) fence(context)
+  call take_exception(PSTATE.EL, 0, 0, 0, 0, pc, 0, 1)
+  pc = vector
+end instruction
+
+instruction TEXIT
+  bits(64) :: saved, status
+  bits(7) :: current
+  bits(3) :: nvx
+  bits(2) :: level
+  bits(1) :: barrier, illegal, sync
+  bits(64) :: target, unknown
+  if (PSTATE.EL == 0) fault (unknown_reason)
+  select case (PSTATE.EL)
+  case (1)
+    saved = STINDEX_EL1
+  case (2)
+    saved = STINDEX_EL2
+  case (3)
+    saved = STINDEX_EL3
+  end select
+  call ctl64_check_transition(zext(saved[6:0], 64), 3, current, barrier)
+  status = saved_of(PSTATE.EL)
+  nvx = nested()
+  if ((PSTATE.EL == 1) & (status[3:2] == 2) & ((nvx[1:0] == 1) | (nvx == 7))) status[3:2] = 1
+  call return_target(status, illegal, level)
+  if (~illegal & (level == PSTATE.EL)) then
+    call ctl64_set_index(saved[6:0])
+    locality(tindex, unbalanced = src(0)[0])
+    if (barrier) fence(speculation)
+  end if
+  sync = second_control(SCTLR2_EL3.TEOS, SCTLR2_EL2.TEOS, 0, SCTLR2_EL1.TEOS, 0)
+  if (~feature(exs) | sync) fence(context)
+  target = link_of(PSTATE.EL)
+  if (illegal | (level == PSTATE.EL)) then
+    call exception_return(target, status)
+  else
+    PSTATE.SS = step_after_return(status, PSTATE.EL)
+    call restore_controls(status, 1, PSTATE.EL)
+    call restore_flags_and_masks(status, 1)
+    ExclusiveMonitor = 0
+    EventRegister = 1
+    if (status[4]) then
+      unknown = unknown_register()
+      dst(0) = cat(unknown[63:32], target[31:2], unknown[1:0])
+    else
+      dst(0) = branch_address(target, PSTATE.EL)
+    end if
+  end if
+end instruction

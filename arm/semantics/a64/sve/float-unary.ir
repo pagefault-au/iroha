@@ -1,0 +1,717 @@
+function sve_fp_default_nan(f) result(v)
+  integer, intent(in) :: f
+  bits(arm_fp_width(f)) :: v
+  v = ieee_quiet_nan(f, arm_fp_width(f))
+  if (arm_fp_control()[1]) v = ieee_negated(v)
+end function
+
+function sve_fp_flush(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v
+  v = merge(ieee_signed_zero(x), x, ieee_is_subnormal(f, x))
+end function
+
+function sve_fp_integral_input(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v
+  if (arm_fp_control()[1]) then
+    v = x
+    if (merge(FPCR.FZ16, FPCR.FIZ, f == binary16)) v = sve_fp_flush(f, x)
+  else
+    v = arm_fp_input(f, x)
+  end if
+end function
+
+function sve_fp_integral(x, mode, exact, limit) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: mode, limit
+  bits(1), intent(in) :: exact
+  bits(width(x)) :: v, rounded, bound
+  bits(8) :: e
+  integer :: f
+  f = arm_fmt(width(x))
+  call fp_rint(f, sve_fp_integral_input(f, x), mode, rounded, e)
+  if (~exact) e[fp_inexact] = 0
+  if (limit != 0) then
+    bound = ieee_power_of_two(f, limit - 1, width(x))
+    if ((ieee_magnitude(rounded) uge bound) & (rounded != ieee_negated(bound))) then
+      rounded = ieee_negated(bound)
+      e = bits(1, 8) << fp_invalid
+    end if
+  else if (ieee_is_nan(f, x)) then
+    rounded = ieee_quieted(f, x)
+  end if
+  v = arm_fp_result(f, rounded, e)
+end function
+
+subroutine sve_fp_round(d, old, pg, x, mode, exact, limit)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: old, pg, x
+  integer, intent(in) :: mode, limit
+  bits(1), intent(in) :: exact
+  integer :: i
+  d = old
+  do i = 0, lanes(x) - 1
+    if (pg[i * width(x) / 8]) d(i) = sve_fp_integral(x(i), mode, exact, limit)
+  end do
+end subroutine
+
+instruction FRINTA_Z_P_Z forms frintn_z_p_z_z
+  call sve_fp_round(dst(0), 0, src(0), src(1), ieee_nearest, 0, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frintn_z_p_z_m
+  call sve_fp_round(dst(0), src(0), src(1), src(2), ieee_nearest, 0, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frintp_z_p_z_z
+  call sve_fp_round(dst(0), 0, src(0), src(1), ieee_up, 0, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frintp_z_p_z_m
+  call sve_fp_round(dst(0), src(0), src(1), src(2), ieee_up, 0, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frintm_z_p_z_z
+  call sve_fp_round(dst(0), 0, src(0), src(1), ieee_down, 0, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frintm_z_p_z_m
+  call sve_fp_round(dst(0), src(0), src(1), src(2), ieee_down, 0, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frintz_z_p_z_z
+  call sve_fp_round(dst(0), 0, src(0), src(1), ieee_to_zero, 0, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frintz_z_p_z_m
+  call sve_fp_round(dst(0), src(0), src(1), src(2), ieee_to_zero, 0, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frinta_z_p_z_z
+  call sve_fp_round(dst(0), 0, src(0), src(1), ieee_away, 0, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frinta_z_p_z_m
+  call sve_fp_round(dst(0), src(0), src(1), src(2), ieee_away, 0, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frintx_z_p_z_z
+  call sve_fp_round(dst(0), 0, src(0), src(1), arm_round(), 1, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frintx_z_p_z_m
+  call sve_fp_round(dst(0), src(0), src(1), src(2), arm_round(), 1, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frinti_z_p_z_z
+  call sve_fp_round(dst(0), 0, src(0), src(1), arm_round(), 0, 0)
+end instruction
+
+instruction FRINTA_Z_P_Z forms frinti_z_p_z_m
+  call sve_fp_round(dst(0), src(0), src(1), src(2), arm_round(), 0, 0)
+end instruction
+
+instruction FRINT32Z_Z_P_Z forms *_z
+  call sve_fp_round(dst(0), 0, src(0), src(1), ieee_to_zero, 1, 32)
+end instruction
+
+instruction FRINT32Z_Z_P_Z forms *_m
+  call sve_fp_round(dst(0), src(0), src(1), src(2), ieee_to_zero, 1, 32)
+end instruction
+
+instruction FRINT32X_Z_P_Z forms *_z
+  call sve_fp_round(dst(0), 0, src(0), src(1), arm_round(), 1, 32)
+end instruction
+
+instruction FRINT32X_Z_P_Z forms *_m
+  call sve_fp_round(dst(0), src(0), src(1), src(2), arm_round(), 1, 32)
+end instruction
+
+instruction FRINT64Z_Z_P_Z forms *_z
+  call sve_fp_round(dst(0), 0, src(0), src(1), ieee_to_zero, 1, 64)
+end instruction
+
+instruction FRINT64Z_Z_P_Z forms *_m
+  call sve_fp_round(dst(0), src(0), src(1), src(2), ieee_to_zero, 1, 64)
+end instruction
+
+instruction FRINT64X_Z_P_Z forms *_z
+  call sve_fp_round(dst(0), 0, src(0), src(1), arm_round(), 1, 64)
+end instruction
+
+instruction FRINT64X_Z_P_Z forms *_m
+  call sve_fp_round(dst(0), src(0), src(1), src(2), arm_round(), 1, 64)
+end instruction
+
+function sve_fp_to_int(x, n, signed) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: signed
+  bits(n) :: v, low
+  bits(8) :: e
+  integer :: f
+  f = arm_fmt(width(x))
+  call fp_to_int(f, sve_fp_integral_input(f, x), n, signed, ieee_to_zero, v, e)
+  if (e[fp_invalid]) then
+    low = merge(ieee_sign_mask(n), bits(0, n), signed)
+    v = merge(low, ~low, ieee_sign(x))
+    if (ieee_is_nan(f, x)) v = 0
+    e[fp_inexact] = 0
+  end if
+  call arm_fp_flags(e)
+end function
+
+function sve_fp_from_int(x, n, signed) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: signed
+  bits(n) :: v, rounded
+  bits(8) :: e
+  integer :: f
+  f = arm_fmt(n)
+  call fp_from_int(f, x, signed, arm_round(), rounded, e)
+  v = arm_fp_result(f, rounded, e)
+end function
+
+function sve_fp_change_precision(x, n, odd) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: odd
+  bits(n) :: v, rounded
+  bits(8) :: e
+  integer :: f, g
+  f = arm_fmt(width(x))
+  g = arm_fmt(n)
+  if (odd) then
+    call fp_convert(f, g, arm_fp_input(f, x), ieee_to_zero, rounded, e)
+    if (e[fp_inexact]) rounded[0] = 1
+    v = arm_fp_result(g, rounded, e)
+  else if (f == binary16) then
+    call fp_convert(f, g, x, arm_round(), rounded, e)
+    v = arm_fp_result(g, rounded, e)
+  else if (g == binary16) then
+    call fp_convert(f, g, arm_fp_input(f, x), arm_round(), v, e)
+    if (FPCR.DN & ieee_is_nan(g, v)) v = sve_fp_default_nan(g)
+    call arm_fp_flags(e)
+  else
+    v = arm_fcvt(x, f, g, arm_round())
+  end if
+end function
+
+function sve_fp_to_bfloat(x) result(v)
+  bits(32), intent(in) :: x
+  bits(16) :: v, rounded
+  bits(8) :: e
+  if (arm_fp_control()[1]) then
+    call fp_convert(binary32, bfloat16, sve_fp_flush(binary32, x), ieee_nearest, rounded, e)
+    v = sve_fp_flush(bfloat16, rounded)
+    if (FPCR.DN & ieee_is_nan(bfloat16, v)) v = sve_fp_default_nan(bfloat16)
+  else
+    v = arm_fcvt(x, binary32, bfloat16, arm_round())
+  end if
+end function
+
+integer, parameter :: sve_fp_convert        = 0
+integer, parameter :: sve_fp_odd            = 1
+integer, parameter :: sve_fp_bf             = 2
+integer, parameter :: sve_fp_signed_to_fp   = 3
+integer, parameter :: sve_fp_unsigned_to_fp = 4
+integer, parameter :: sve_fp_fp_to_signed   = 5
+integer, parameter :: sve_fp_fp_to_unsigned = 6
+
+subroutine sve_fp_resize(d, old, pg, x, kind, top, clear)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: old, pg, x
+  integer, intent(in) :: kind, top
+  bits(1), intent(in) :: clear
+  bits(width(x)) :: a
+  bits(width(d)) :: value
+  integer :: i, j, k, size, n
+  n = width(d)
+  size = merge(n, width(x), n > width(x))
+  d = old
+  do i = 0, lanes(x) * width(x) / size - 1
+    j = i * (size / n)
+    if (pg[i * size / 8]) then
+      k = i * (size / width(x))
+      if (width(x) < n) k = k + top
+      a = x(k)
+      select case (kind)
+      case (sve_fp_signed_to_fp, sve_fp_unsigned_to_fp)
+        value = sve_fp_from_int(a, n, kind == sve_fp_signed_to_fp)
+      case (sve_fp_fp_to_signed, sve_fp_fp_to_unsigned)
+        value = sve_fp_to_int(a, n, kind == sve_fp_fp_to_signed)
+      case (sve_fp_bf)
+        value = sve_fp_to_bfloat(a)
+      case default
+        value = sve_fp_change_precision(a, n, kind == sve_fp_odd)
+      end select
+      if (width(x) > n) then
+        d(j + top) = value
+        if (top == 0) then
+          do k = 1, size / n - 1
+            d(j + k) = merge(~bits(0, n), bits(0, n), (kind == sve_fp_fp_to_signed) & value[n - 1])
+          end do
+        end if
+      else
+        d(j) = value
+      end if
+    else if (clear) then
+      d(j + 1) = 0
+    end if
+  end do
+end subroutine
+
+instruction FCVT_Z_P_Z forms *z
+  call sve_fp_resize(dst(0), 0, src(0), src(1), sve_fp_convert, 0, 0)
+end instruction
+
+instruction FCVT_Z_P_Z forms *[!z]
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_convert, 0, 0)
+end instruction
+
+instruction FCVTLT_Z_P_Z forms *z
+  call sve_fp_resize(dst(0), 0, src(0), src(1), sve_fp_convert, 1, 0)
+end instruction
+
+instruction FCVTLT_Z_P_Z forms *[!z]
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_convert, 1, 0)
+end instruction
+
+instruction FCVTNT_Z_P_Z forms *z
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_convert, 1, 1)
+end instruction
+
+instruction FCVTNT_Z_P_Z forms *[!z]
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_convert, 1, 0)
+end instruction
+
+instruction FCVTX_Z_P_Z forms *z
+  call sve_fp_resize(dst(0), 0, src(0), src(1), sve_fp_odd, 0, 0)
+end instruction
+
+instruction FCVTX_Z_P_Z forms *[!z]
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_odd, 0, 0)
+end instruction
+
+instruction FCVTXNT_Z_P_Z forms *z
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_odd, 1, 1)
+end instruction
+
+instruction FCVTXNT_Z_P_Z forms *[!z]
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_odd, 1, 0)
+end instruction
+
+instruction BFCVT_Z_P_Z forms *z
+  call sve_fp_resize(dst(0), 0, src(0), src(1), sve_fp_bf, 0, 0)
+end instruction
+
+instruction BFCVT_Z_P_Z forms *[!z]
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_bf, 0, 0)
+end instruction
+
+instruction BFCVTNT_Z_P_Z forms *z
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_bf, 1, 1)
+end instruction
+
+instruction BFCVTNT_Z_P_Z forms *[!z]
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_bf, 1, 0)
+end instruction
+
+instruction SCVTF_Z_P_Z forms *z
+  call sve_fp_resize(dst(0), 0, src(0), src(1), sve_fp_signed_to_fp, 0, 0)
+end instruction
+
+instruction SCVTF_Z_P_Z forms *[!z]
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_signed_to_fp, 0, 0)
+end instruction
+
+instruction UCVTF_Z_P_Z forms *z
+  call sve_fp_resize(dst(0), 0, src(0), src(1), sve_fp_unsigned_to_fp, 0, 0)
+end instruction
+
+instruction UCVTF_Z_P_Z forms *[!z]
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_unsigned_to_fp, 0, 0)
+end instruction
+
+instruction FCVTZS_Z_P_Z forms *z
+  call sve_fp_resize(dst(0), 0, src(0), src(1), sve_fp_fp_to_signed, 0, 0)
+end instruction
+
+instruction FCVTZS_Z_P_Z forms *[!z]
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_fp_to_signed, 0, 0)
+end instruction
+
+instruction FCVTZU_Z_P_Z forms *z
+  call sve_fp_resize(dst(0), 0, src(0), src(1), sve_fp_fp_to_unsigned, 0, 0)
+end instruction
+
+instruction FCVTZU_Z_P_Z forms *[!z]
+  call sve_fp_resize(dst(0), src(0), src(1), src(2), sve_fp_fp_to_unsigned, 0, 0)
+end instruction
+
+subroutine sve_fp_widen_int(d, x, top, signed)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x
+  integer, intent(in) :: top
+  bits(1), intent(in) :: signed
+  integer :: i
+  do i = 0, lanes(d) - 1
+    d(i) = sve_fp_from_int(x(2 * i + top), width(d), signed)
+  end do
+end subroutine
+
+instruction SCVTF_Z_Z
+  call sve_fp_widen_int(dst(0), src(0), 0, 1)
+end instruction
+
+instruction SCVTFLT_Z_Z
+  call sve_fp_widen_int(dst(0), src(0), 1, 1)
+end instruction
+
+instruction UCVTF_Z_Z
+  call sve_fp_widen_int(dst(0), src(0), 0, 0)
+end instruction
+
+instruction UCVTFLT_Z_Z
+  call sve_fp_widen_int(dst(0), src(0), 1, 0)
+end instruction
+
+subroutine sve_fp_narrow_int(d, pair, signed)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: pair
+  bits(1), intent(in) :: signed
+  integer :: i, count
+  count = lanes(d) / 2
+  do i = 0, count - 1
+    d(2 * i) = sve_fp_to_int(pair(i), width(d), signed)
+    d(2 * i + 1) = sve_fp_to_int(pair(i + count), width(d), signed)
+  end do
+end subroutine
+
+instruction FCVTZSN_Z_MZ2
+  call sve_fp_narrow_int(dst(0), src(0), 1)
+end instruction
+
+instruction FCVTZUN_Z_MZ2
+  call sve_fp_narrow_int(dst(0), src(0), 0)
+end instruction
+
+function sve_fp_estimate_input(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v
+  if (arm_fp_control()[1]) then
+    v = x
+    if ((f != binary16) | FPCR.FZ16) v = sve_fp_flush(f, x)
+  else
+    v = arm_fp_input(f, x)
+  end if
+end function
+
+function sve_fp_table(fraction, exp, root, high) result(v)
+  bits(*), intent(in) :: fraction
+  integer, intent(in) :: exp
+  bits(1), intent(in) :: root, high
+  bits(width(fraction)) :: v
+  integer :: input_bits, output_bits, frac_bits, a, b, limit, step, trial, i
+  input_bits = merge(11, 8, high)
+  output_bits = merge(12, 8, high)
+  frac_bits = ieee_stored(arm_fmt(width(fraction)))
+  a = (1 << input_bits) + uint(fraction >> (frac_bits - input_bits))
+  if (root) then
+    if ((exp & 1) == 1) then
+      a = (a / 2) * 2 + 1
+    else
+      a = ((a / 2) * 2 + 1) * 2
+    end if
+    limit = 1 << merge(39, 28, high)
+    b = 1 << (output_bits + 1)
+    do i = 0, output_bits
+      step = 1 << (output_bits - i)
+      trial = b + step
+      if (a * trial * trial < limit) b = trial
+    end do
+  else
+    b = (1 << merge(26, 19, high)) / (2 * a + 1)
+  end if
+  v = bits((b + 1) / 2, width(fraction)) << (frac_bits - output_bits)
+end function
+
+function sve_fp_estimate(a, root, exponent_only) result(v)
+  bits(*), intent(in) :: a
+  bits(1), intent(in) :: root, exponent_only
+  bits(width(a)) :: v, x, exponent, fraction, estimate, sign
+  bits(1) :: alt, flush, to_inf
+  bits(8) :: e
+  integer :: f, bias, n, exp, output_exp, mode
+  n = width(a)
+  f = arm_fmt(n)
+  bias = ieee_bias(f)
+  alt = arm_fp_control()[1]
+  flush = merge(FPCR.FZ16, FPCR.FZ | alt, n == 16)
+  x = sve_fp_estimate_input(f, a)
+  sign = ieee_signed_zero(x)
+  e = 0
+  if (ieee_is_nan(f, x)) then
+    v = merge(sve_fp_default_nan(f), ieee_quieted(f, x), FPCR.DN)
+    e[fp_invalid] = ieee_is_signalling(f, x)
+  else if (exponent_only) then
+    exp = uint(ieee_magnitude(x) >> ieee_stored(f))
+    output_exp = 2 * bias + 1 - merge(1, exp, exp == 0)
+    v = sign | (bits(output_exp, n) << ieee_stored(f))
+  else if (ieee_is_zero(f, x)) then
+    v = sign | ieee_infinity(f, n)
+    e[fp_divide_by_zero] = 1
+  else if (root & ieee_sign(x)) then
+    v = sve_fp_default_nan(f)
+    e[fp_invalid] = 1
+  else if (ieee_is_infinite(f, x)) then
+    v = sign
+  else
+    call ieee_normalized(f, x, exponent, fraction)
+    exp = sint(exponent)
+    output_exp = 2 * bias - 1 - exp
+    if (root) output_exp = (3 * bias - 1 - exp) / 2
+    if (output_exp > 2 * bias) then
+      mode = merge(ieee_nearest, arm_round(), alt)
+      to_inf = (mode == ieee_nearest) | ((mode == ieee_up) & ~ieee_sign(x)) | ((mode == ieee_down) & ieee_sign(x))
+      v = sign | merge(ieee_infinity(f, n), ieee_greatest(f, n), to_inf)
+      e[fp_overflow] = 1
+      e[fp_inexact] = 1
+    else if (flush & (output_exp <= 0)) then
+      v = sign
+      if (~alt) FPSR.UFC = 1
+    else
+      estimate = sve_fp_table(fraction, exp, root, (n == 32) & alt & feature(rpres))
+      if (output_exp <= 0) then
+        v = sign | (estimate >> (1 - output_exp))
+      else
+        v = sign | ((bits(output_exp - 1, n) << ieee_stored(f)) + estimate)
+      end if
+    end if
+  end if
+  if (~alt) call arm_fp_flags(e)
+end function
+
+instruction FRECPE_Z_Z
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    dst(0)(i) = sve_fp_estimate(src(0)(i), 0, 0)
+  end do
+end instruction
+
+instruction FRSQRTE_Z_Z
+  integer :: i
+  do i = 0, lanes(src(0)) - 1
+    dst(0)(i) = sve_fp_estimate(src(0)(i), 1, 0)
+  end do
+end instruction
+
+function sve_fp_logb(a) result(v)
+  bits(*), intent(in) :: a
+  bits(width(a)) :: x, v
+  integer :: f
+  f = arm_fmt(width(a))
+  x = arm_fp_input(f, a)
+  if (ieee_is_nan(f, x) | ieee_is_zero(f, x)) then
+    call arm_fp_signal(1)
+    v = ieee_sign_mask(width(a))
+  else if (ieee_is_infinite(f, x)) then
+    v = ~ieee_sign_mask(width(a))
+  else
+    v = ieee_exponent_of(f, x)
+  end if
+end function
+
+instruction FSQRT_Z_P_Z forms *_z
+  integer :: i
+  dst(0) = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (src(0)[i * width(dst(0)) / 8]) dst(0)(i) = arm_fsqrt(src(1)(i))
+  end do
+end instruction
+
+instruction FSQRT_Z_P_Z forms *_m
+  integer :: i
+  dst(0) = src(0)
+  do i = 0, lanes(dst(0)) - 1
+    if (src(1)[i * width(dst(0)) / 8]) dst(0)(i) = arm_fsqrt(src(2)(i))
+  end do
+end instruction
+
+instruction FLOGB_Z_P_Z forms *_z
+  integer :: i
+  dst(0) = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (src(0)[i * width(dst(0)) / 8]) dst(0)(i) = sve_fp_logb(src(1)(i))
+  end do
+end instruction
+
+instruction FLOGB_Z_P_Z forms *_m
+  integer :: i
+  dst(0) = src(0)
+  do i = 0, lanes(dst(0)) - 1
+    if (src(1)[i * width(dst(0)) / 8]) dst(0)(i) = sve_fp_logb(src(2)(i))
+  end do
+end instruction
+
+instruction FRECPX_Z_P_Z forms *_z
+  integer :: i
+  dst(0) = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (src(0)[i * width(dst(0)) / 8]) dst(0)(i) = sve_fp_estimate(src(1)(i), 0, 1)
+  end do
+end instruction
+
+instruction FRECPX_Z_P_Z forms *_m
+  integer :: i
+  dst(0) = src(0)
+  do i = 0, lanes(dst(0)) - 1
+    if (src(1)[i * width(dst(0)) / 8]) dst(0)(i) = sve_fp_estimate(src(2)(i), 0, 1)
+  end do
+end instruction
+
+subroutine sve_fp_expand8(d, x, f, top, second)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x
+  integer, intent(in) :: f, top
+  bits(1), intent(in) :: second
+  bits(3) :: encoding
+  bits(8) :: a, e
+  bits(32) :: wide, scaled
+  bits(16) :: value
+  integer :: i, scale
+  encoding = merge(FPMR.F8S2, FPMR.F8S1, second)
+  scale = uint(merge(FPMR.LSCALE2, FPMR.LSCALE[5:0], second))
+  if (f == binary16) scale = scale % 16
+  do i = 0, lanes(d) - 1
+    a = x(2 * i + top)
+    wide = arm_f8_widen(a, encoding, 32)
+    if (ieee_is_nan(binary32, wide)) then
+      if ((encoding != 0) | (a[6:0] == 0x7d)) call arm_fp_signal(1)
+      value = sve_fp_default_nan(f)
+    else
+      call fp_scale(binary32, wide, 0 - scale, ieee_nearest, scaled, e)
+      call fp_convert(binary32, f, scaled, ieee_nearest, value, e)
+      call arm_fp_flags(e)
+    end if
+    d(i) = value
+  end do
+end subroutine
+
+instruction F1CVT_Z_Z8 forms f1*
+  call sve_fp_expand8(dst(0), src(0), binary16, 0, 0)
+end instruction
+
+instruction F1CVT_Z_Z8 forms f2*
+  call sve_fp_expand8(dst(0), src(0), binary16, 0, 1)
+end instruction
+
+instruction F1CVTLT_Z_Z8 forms f1*
+  call sve_fp_expand8(dst(0), src(0), binary16, 1, 0)
+end instruction
+
+instruction F1CVTLT_Z_Z8 forms f2*
+  call sve_fp_expand8(dst(0), src(0), binary16, 1, 1)
+end instruction
+
+instruction BF1CVT_Z_Z8 forms bf1*
+  call sve_fp_expand8(dst(0), src(0), bfloat16, 0, 0)
+end instruction
+
+instruction BF1CVT_Z_Z8 forms bf2*
+  call sve_fp_expand8(dst(0), src(0), bfloat16, 0, 1)
+end instruction
+
+instruction BF1CVTLT_Z_Z8 forms bf1*
+  call sve_fp_expand8(dst(0), src(0), bfloat16, 1, 0)
+end instruction
+
+instruction BF1CVTLT_Z_Z8 forms bf2*
+  call sve_fp_expand8(dst(0), src(0), bfloat16, 1, 1)
+end instruction
+
+function sve_fp_narrow8(x, f) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: f
+  bits(8) :: v, e, sign
+  bits(width(x)) :: exponent, fraction
+  integer :: frac_bits, bias, upper, scale, exp, sig, shift, rounded, rem, halfway, mag
+  frac_bits = merge(3, 2, FPMR.F8D == 1)
+  bias = merge(7, 15, FPMR.F8D == 1)
+  upper = merge(127, 124, FPMR.F8D == 1)
+  sign = cat(ieee_sign(x), bits(0, 7))
+  e = 0
+  if (FPMR.F8D ugt 1) then
+    v = 0xff
+    e[fp_invalid] = 1
+  else if (ieee_is_nan(f, x)) then
+    v = cat(arm_fp_control()[1], bits(126 + uint(FPMR.F8D), 7))
+    e[fp_invalid] = ieee_is_signalling(f, x)
+  else if (ieee_is_infinite(f, x)) then
+    v = sign | bits(upper - uint(FPMR.OSC), 8)
+  else if (ieee_is_zero(f, x)) then
+    v = sign
+  else
+    scale = sint(FPMR.NSCALE)
+    if (f == binary16) scale = sint(FPMR.NSCALE[4:0])
+    call ieee_normalized(f, x, exponent, fraction)
+    exp = sint(exponent) - ieee_bias(f) + scale + bias
+    sig = (1 << ieee_stored(f)) + uint(fraction)
+    shift = ieee_stored(f) - frac_bits
+    e[fp_tiny_before] = exp < 1
+    e[fp_tiny_after] = (exp < 0) | ((exp == 0) & (sig < (1 << (ieee_stored(f) + 1)) - (1 << (shift - 1))))
+    if (exp < 1) then
+      shift = shift + 1 - exp
+      exp = 1
+    end if
+    if (shift > ieee_stored(f) + 1) shift = ieee_stored(f) + 2
+    rounded = sig >> shift
+    rem = sig - (rounded << shift)
+    halfway = 1 << (shift - 1)
+    if ((rem > halfway) | ((rem == halfway) & (rounded % 2 == 1))) rounded = rounded + 1
+    mag = ((exp - 1) << frac_bits) + rounded
+    e[fp_inexact] = rem != 0
+    if (mag >= upper) then
+      mag = upper - uint(FPMR.OSC)
+      e[fp_overflow] = 1
+      e[fp_inexact] = 1
+    end if
+    v = sign | bits(mag, 8)
+  end if
+  call arm_fp_flags(e)
+end function
+
+subroutine sve_fp_pack8(d, old, pair, f, top)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: old, pair
+  integer, intent(in) :: f, top
+  integer :: i, count, stride
+  stride = width(pair) / 8
+  count = lanes(d) / stride
+  d = old
+  do i = 0, count - 1
+    d(stride * i + top) = sve_fp_narrow8(pair(i), f)
+    d(stride * i + stride / 2 + top) = sve_fp_narrow8(pair(i + count), f)
+  end do
+end subroutine
+
+instruction FCVTN_Z8_MZ2
+  call sve_fp_pack8(dst(0), 0, src(0), binary16, 0)
+end instruction
+
+instruction BFCVTN_Z8_MZ2
+  call sve_fp_pack8(dst(0), 0, src(0), bfloat16, 0)
+end instruction
+
+instruction FCVTNB_Z8_MZ2
+  call sve_fp_pack8(dst(0), 0, src(0), binary32, 0)
+end instruction
+
+instruction FCVTNT_Z8_MZ2
+  call sve_fp_pack8(dst(0), src(0), src(1), binary32, 1)
+end instruction

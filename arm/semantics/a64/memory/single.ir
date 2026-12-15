@@ -1,0 +1,608 @@
+function ld64_base(base, number) result(address)
+  bits(64), intent(in) :: base
+  integer, intent(in) :: number
+  bits(64) :: address
+  bits(1) :: check
+  address = base
+  if ((number != 31) | (base[3:0] == 0)) return
+  select case (regime_of(PSTATE.EL))
+  case (1)
+    check = merge(SCTLR_EL1.SA0, SCTLR_EL1.SA, PSTATE.EL == 0)
+  case (2)
+    check = merge(SCTLR_EL2.SA0, SCTLR_EL2.SA, PSTATE.EL == 0)
+  case (3)
+    check = SCTLR_EL3.SA
+  end select
+  if (check) fault (sp_alignment)
+end function
+
+function ld64_alignment() result(enabled)
+  bits(1) :: enabled
+  select case (regime_of(PSTATE.EL))
+  case (1)
+    enabled = SCTLR_EL1.A
+  case (2)
+    enabled = SCTLR_EL2.A
+  case (3)
+    enabled = SCTLR_EL3.A
+  end select
+end function
+
+function ld64_big_endian() result(big)
+  bits(1) :: big
+  select case (regime_of(PSTATE.EL))
+  case (1)
+    big = merge(SCTLR_EL1.E0E, SCTLR_EL1.EE, PSTATE.EL == 0)
+  case (2)
+    big = merge(SCTLR_EL2.E0E, SCTLR_EL2.EE, PSTATE.EL == 0)
+  case (3)
+    big = SCTLR_EL3.EE
+  end select
+end function
+
+function ld64_endian(value) result(data)
+  bits(*), intent(in) :: value
+  bits(width(value)) :: data
+  data = value
+  if ((width(value) > 8) & ld64_big_endian()) data = bytes_reversed_within(value, width(value))
+end function
+
+function ld64_level(unprivileged) result(level)
+  bits(1), intent(in) :: unprivileged
+  bits(2) :: level
+  bits(3) :: nvx
+  level = PSTATE.EL
+  if (~unprivileged | (feature(uao) & PSTATE.UAO)) return
+  if (level == 1) then
+    nvx = nested()
+    if (nvx[1:0] != 3) level = 0
+  else if ((level == 2) & el0_in_host()) then
+    level = 0
+  end if
+end function
+
+service ld64_translation(address, nbytes, level, writing, guarded, tag_access, aligned) result(descriptor)
+  bits(64), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: writing, guarded, tag_access, aligned
+  bits(9) :: descriptor
+  reads PSTATE.EL, PSTATE.PAN, SCTLR_EL1, SCTLR_EL2, SCTLR_EL3, TCR_EL1, TCR_EL2, TCR_EL3, TTBR0_EL1, TTBR1_EL1,
+    TTBR0_EL2, TTBR1_EL2, TTBR0_EL3, MAIR_EL1, MAIR_EL2, MAIR_EL3, HCR_EL2, SCR_EL3, VTCR_EL2, VTTBR_EL2, mem
+end service
+
+bits(2), parameter :: ld64_untagged   = 0
+bits(2), parameter :: ld64_allocation = 1
+bits(2), parameter :: ld64_canonical  = 2
+
+function ld64_check_translation(address, nbytes, level, writing, guarded, tag_access, aligned) result(tag_type)
+  bits(64), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: writing, guarded, tag_access, aligned
+  bits(9) :: descriptor
+  bits(2) :: tag_type
+  descriptor = ld64_translation(address, nbytes, level, writing, guarded, tag_access, aligned)
+  if (descriptor[8]) call memory_fault(descriptor[5:0], writing)
+  tag_type = descriptor[7:6]
+end function
+
+subroutine ld64_top(address, normalized, can_check)
+  bits(64), intent(in) :: address
+  bits(64), intent(out) :: normalized
+  bits(1), intent(out) :: can_check
+  bits(1) :: upper, tbi, mtx, tcma
+  upper = address[55] & ((PSTATE.EL ult 2) | ((PSTATE.EL == 2) & el2_in_host()))
+  tbi = top_byte_ignored(address, 0, PSTATE.EL)
+  select case (regime_of(PSTATE.EL))
+  case (1)
+    mtx = merge(TCR_EL1.MTX1, TCR_EL1.MTX0, upper)
+    tcma = merge(TCR_EL1.TCMA1, TCR_EL1.TCMA0, upper)
+  case (2)
+    if (in_host()) then
+      mtx = merge(TCR_EL2.MTX1, TCR_EL2.MTX0, upper)
+      tcma = merge(TCR_EL2.TCMA1, TCR_EL2.TCMA0, upper)
+    else
+      mtx = TCR_EL2.MTX
+      tcma = TCR_EL2.TCMA
+    end if
+  case (3)
+    mtx = TCR_EL3.MTX
+    tcma = TCR_EL3.TCMA
+  end select
+  mtx = mtx & feature(mte_no_address_tags)
+  normalized = address
+  if (tbi) then
+    normalized[63:56] = sext(upper, 8)
+  else if (mtx) then
+    normalized[59:56] = sext(upper, 4)
+  end if
+  can_check = (tbi | mtx) & ~(tcma & (address[59:56] == sext(address[55], 4)))
+end subroutine
+
+function ld64_tcf(level, writing) result(mode)
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: writing
+  bits(2) :: mode
+  bits(1) :: stores_only
+  mode = 0
+  if (PSTATE.TCO | ~arm_mte_enabled(level)) return
+  select case (regime_of(level))
+  case (1)
+    mode = merge(SCTLR_EL1.TCF0, SCTLR_EL1.TCF, level == 0)
+    stores_only = merge(SCTLR_EL1.TCSO0, SCTLR_EL1.TCSO, level == 0)
+  case (2)
+    mode = merge(SCTLR_EL2.TCF0, SCTLR_EL2.TCF, level == 0)
+    stores_only = merge(SCTLR_EL2.TCSO0, SCTLR_EL2.TCSO, level == 0)
+  case (3)
+    mode = SCTLR_EL3.TCF
+    stores_only = SCTLR_EL3.TCSO
+  end select
+  if (feature(mte_store_only) & stores_only & ~writing) mode = 0
+  if (mode == 3) mode = merge(2, 1, writing)
+end function
+
+subroutine ld64_tag_fault(level, upper, mode, writing)
+  bits(2), intent(in) :: level, mode
+  bits(1), intent(in) :: upper, writing
+  bits(64) :: mask
+  if (mode == 1) call memory_fault(0b010001, writing)
+  mask = bits(1, 64) << uint(upper)
+  select case (level)
+  case (0)
+    TFSRE0_EL1 = TFSRE0_EL1 | mask
+  case (1)
+    TFSR_EL1 = TFSR_EL1 | mask
+  case (2)
+    TFSR_EL2 = TFSR_EL2 | mask
+  case (3)
+    TFSR_EL3.TF0 = 1
+  end select
+end subroutine
+
+function ld64_access(address, nbytes, alignment, writing, checked, unprivileged, forced, guarded) result(location)
+  bits(64), intent(in) :: address
+  integer, intent(in) :: nbytes, alignment
+  bits(1), intent(in) :: writing, checked, unprivileged, forced, guarded
+  bits(64) :: location, current
+  bits(1) :: aligned, can_check
+  bits(2) :: level, mode, tag_type
+  bits(4) :: expected
+  integer :: i, size, remaining
+  aligned = (address & bits(alignment - 1, 64)) == 0
+  if (~aligned & (forced | ld64_alignment())) call alignment_fault(writing)
+  level = ld64_level(unprivileged)
+  call ld64_top(address, location, can_check)
+  mode = 0
+  if (checked & can_check) mode = ld64_tcf(level, writing)
+  current = location
+  remaining = nbytes
+  do i = 0, (uint(location[3:0]) + nbytes - 1) >> 4
+    size = 16 - uint(current[3:0])
+    if (size > remaining) size = remaining
+    tag_type = ld64_check_translation(current, size, level, writing, guarded, 0, aligned)
+    if ((mode != 0) & (tag_type != ld64_untagged)) then
+      expected = sext(current[55], 4)
+      if (tag_type == ld64_allocation) expected = tag(current & ~bits(15, 64))
+      if (expected != address[59:56]) call ld64_tag_fault(level, current[55], mode, writing)
+    end if
+    remaining = remaining - size
+    current = current + bits(size, 64)
+  end do
+end function
+
+function ld64_address(address, nbytes, writing, checked, unprivileged, aligned) result(location)
+  bits(64), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: writing, checked, unprivileged, aligned
+  bits(64) :: location
+  location = ld64_access(address, nbytes, nbytes, writing, checked, unprivileged, aligned, 0)
+end function
+
+function ld64_index(index, extend, shift) result(offset)
+  bits(*), intent(in) :: index
+  bits(3), intent(in) :: extend
+  integer, intent(in) :: shift
+  bits(64) :: offset
+  if (~extend[1]) fault (unknown_reason)
+  offset = zext(index, 64)
+  if (~extend[0]) offset = merge(sext(index[31:0], 64), zext(index[31:0], 64), extend[2])
+  offset = offset << shift
+end function
+
+subroutine ld64_vector_write(number, value)
+  integer, intent(in) :: number
+  bits(*), intent(in) :: value
+  if (feature(sve) | feature(sme)) then
+    z(number) = zext(value, width(z(number)))
+  else
+    v(number) = zext(value, 128)
+  end if
+end subroutine
+
+subroutine ld64_data(address, checked, unprivileged, signed)
+  use form, only: category
+  bits(64), intent(in) :: address
+  bits(1), intent(in) :: checked, unprivileged, signed
+  bits(64) :: location
+  bits(width(mem0)) :: data
+  bits(1) :: writing
+  integer :: nbytes
+  writing = (category == store) | (category == fp_store)
+  nbytes = width(mem0) >> 3
+  location = ld64_address(address, nbytes, writing, checked, unprivileged, 0)
+  if (writing) then
+    mem(location, nbytes) = ld64_endian(trunc(operand.Rt, width(data)))
+  else
+    data = ld64_endian(mem(location, nbytes))
+    if (category == fp_load) then
+      call ld64_vector_write(operand.Rt%number, data)
+    else if (signed) then
+      x(operand.Rt%number) = zext(sext(data, width(operand.Rt)), 64)
+    else
+      x(operand.Rt%number) = zext(data, 64)
+    end if
+  end if
+end subroutine
+
+subroutine ld64_immediate(offset, post, back, unprivileged, signed)
+  use form, only: category
+  bits(64), intent(in) :: offset
+  bits(1), intent(in) :: post, back, unprivileged, signed
+  bits(64) :: base, updated
+  if (back & (category in {load, store}) & (operand.Rn%number != 31)
+    & (operand.Rn%number == operand.Rt%number)) fault (unknown_reason)
+  base = ld64_base(operand.Rn, operand.Rn%number)
+  updated = base + offset
+  call ld64_data(merge(base, updated, post), back | (operand.Rn%number != 31), unprivileged, signed)
+  if (back) operand.Rn = updated
+end subroutine
+
+instruction LDR_LIT_GEN, LDR_LIT_FPSIMD
+  use decode, only: imm19
+  call ld64_data(reached(reg1, bits(imm19 * 4, 21)), 0, 0, 0)
+end instruction
+
+instruction LDRSW_LIT
+  use decode, only: imm19
+  call ld64_data(reached(reg1, bits(imm19 * 4, 21)), 0, 0, 1)
+end instruction
+
+instruction STUR_FPSIMD, LDUR_FPSIMD, STURB, STURH, STUR_GEN, LDURB, LDURH, LDUR_GEN
+  use decode, only: imm9
+  call ld64_immediate(sext(bits(imm9, 9), 64), 0, 0, 0, 0)
+end instruction
+
+instruction LDURSB, LDURSH, LDURSW
+  use decode, only: imm9
+  call ld64_immediate(sext(bits(imm9, 9), 64), 0, 0, 0, 1)
+end instruction
+
+instruction STTRB, STTRH, STTR, LDTRB, LDTRH, LDTR
+  use decode, only: imm9
+  call ld64_immediate(sext(bits(imm9, 9), 64), 0, 0, 1, 0)
+end instruction
+
+instruction LDTRSB, LDTRSH, LDTRSW
+  use decode, only: imm9
+  call ld64_immediate(sext(bits(imm9, 9), 64), 0, 0, 1, 1)
+end instruction
+
+instruction STR_IMM_FPSIMD, LDR_IMM_FPSIMD, STRB_IMM, LDRB_IMM, STRH_IMM, LDRH_IMM, STR_IMM_GEN,
+  LDR_IMM_GEN forms *_immpost
+  call ld64_immediate(sext(imm0, 64), 1, 1, 0, 0)
+end instruction
+
+instruction LDRSB_IMM, LDRSH_IMM, LDRSW_IMM forms *_immpost
+  call ld64_immediate(sext(imm0, 64), 1, 1, 0, 1)
+end instruction
+
+instruction STR_IMM_FPSIMD, LDR_IMM_FPSIMD, STRB_IMM, LDRB_IMM, STRH_IMM, LDRH_IMM, STR_IMM_GEN,
+  LDR_IMM_GEN forms *_immpre
+  use decode, only: imm9
+  call ld64_immediate(sext(bits(imm9, 9), 64), 0, 1, 0, 0)
+end instruction
+
+instruction LDRSB_IMM, LDRSH_IMM, LDRSW_IMM forms *_immpre
+  use decode, only: imm9
+  call ld64_immediate(sext(bits(imm9, 9), 64), 0, 1, 0, 1)
+end instruction
+
+instruction STR_IMM_FPSIMD, LDR_IMM_FPSIMD, STRB_IMM, LDRB_IMM, STRH_IMM, LDRH_IMM, STR_IMM_GEN, LDR_IMM_GEN forms *_pos
+  use decode, only: imm12
+  call ld64_immediate(bits(imm12 * (width(mem0) >> 3), 64), 0, 0, 0, 0)
+end instruction
+
+instruction LDRSB_IMM, LDRSH_IMM, LDRSW_IMM forms *_pos
+  use decode, only: imm12
+  call ld64_immediate(bits(imm12 * (width(mem0) >> 3), 64), 0, 0, 0, 1)
+end instruction
+
+instruction STR_REG_FPSIMD, LDR_REG_FPSIMD, STRB_REG, LDRB_REG forms *BL_ldst_regoff
+  call ld64_data(ld64_base(operand.Rn, operand.Rn%number) + operand.Rm, 1, 0, 0)
+end instruction
+
+instruction LDRSB_REG forms *BL_ldst_regoff
+  call ld64_data(ld64_base(operand.Rn, operand.Rn%number) + operand.Rm, 1, 0, 1)
+end instruction
+
+instruction STR_REG_FPSIMD, LDR_REG_FPSIMD, STRB_REG, LDRB_REG forms *B_ldst_regoff
+  call ld64_data(ld64_base(operand.Rn, operand.Rn%number) + ld64_index(operand.Rm, imm0, 0), 1, 0, 0)
+end instruction
+
+instruction LDRSB_REG forms *B_ldst_regoff
+  call ld64_data(ld64_base(operand.Rn, operand.Rn%number) + ld64_index(operand.Rm, imm0, 0), 1, 0, 1)
+end instruction
+
+instruction STR_REG_FPSIMD, LDR_REG_FPSIMD, STRH_REG, LDRH_REG, STR_REG_GEN, LDR_REG_GEN forms *_[QHSD]_ldst_regoff,
+  *_32_ldst_regoff, *_64_ldst_regoff
+  call ld64_data(ld64_base(operand.Rn, operand.Rn%number) + ld64_index(operand.Rm, imm0, uint(imm1)), 1, 0, 0)
+end instruction
+
+instruction LDRSH_REG, LDRSW_REG
+  call ld64_data(ld64_base(operand.Rn, operand.Rn%number) + ld64_index(operand.Rm, imm0, uint(imm1)), 1, 0, 1)
+end instruction
+
+subroutine ld64_authenticated(key_b, back)
+  use decode, only: S, imm9
+  bits(1), intent(in) :: key_b, back
+  bits(64) :: address
+  if (back & (operand.Rn%number != 31) & (operand.Rn%number == operand.Rt%number)) fault (unknown_reason)
+  address = arm_auth(operand.Rn, 0, 0, 0, 1, key_b, 1)
+  address = ld64_base(address, operand.Rn%number) + (sext(bits(S * 512 + imm9, 10), 64) << 3)
+  call ld64_data(address, back | (operand.Rn%number != 31), 0, 0)
+  if (back) operand.Rn = address
+end subroutine
+
+instruction LDRA forms LDRAA_64_ldst_pac
+  call ld64_authenticated(0, 0)
+end instruction
+
+instruction LDRA forms LDRAA_64W_ldst_pac
+  call ld64_authenticated(0, 1)
+end instruction
+
+instruction LDRA forms LDRAB_64_ldst_pac
+  call ld64_authenticated(1, 0)
+end instruction
+
+instruction LDRA forms LDRAB_64W_ldst_pac
+  call ld64_authenticated(1, 1)
+end instruction
+
+subroutine ld64_gcs(unprivileged)
+  bits(1), intent(in) :: unprivileged
+  bits(64) :: address
+  bits(1) :: enabled
+  bits(32) :: syndrome
+  if (ld64_level(unprivileged) == PSTATE.EL) then
+    select case (PSTATE.EL)
+    case (0)
+      enabled = GCSCRE0_EL1.STREn
+    case (1)
+      enabled = GCSCR_EL1.STREn
+      if (el2_enabled() & (~feature(el3) | SCR_EL3.FGTEn) & ~HFGITR_EL2.nGCSSTR_EL1) enabled = 0
+    case (2)
+      enabled = GCSCR_EL2.STREn
+    case (3)
+      enabled = GCSCR_EL3.STREn
+    end select
+    if (~enabled) then
+      syndrome = bits(0x200000 + operand.Rn%number * 1024 + operand.Rt%number * 32, 32)
+      fault (gcs_fail, code = syndrome)
+    end if
+  end if
+  address = ld64_base(operand.Rn, operand.Rn%number)
+  mem(ld64_access(address, 8, 8, 1, 0, unprivileged, 1, 1), 8) = ld64_endian(operand.Rt)
+end subroutine
+
+instruction GCSSTR
+  call ld64_gcs(0)
+end instruction
+
+instruction GCSSTTR
+  call ld64_gcs(1)
+end instruction
+
+subroutine ld64_check_tag_instruction()
+  if (feature(s1poe2) & (FGDTState.nLSTG != 0)) fault (ls64_trap, code = 5)
+end subroutine
+
+subroutine ld64_tag_location(address, writing, unprivileged, location, tag_type)
+  bits(64), intent(in) :: address
+  bits(1), intent(in) :: writing, unprivileged
+  bits(2), intent(out) :: tag_type
+  bits(64), intent(out) :: location
+  bits(2) :: level
+  bits(1) :: can_check, enabled
+  if (address[3:0] != 0) call alignment_fault(writing)
+  call ld64_top(address, location, can_check)
+  level = ld64_level(unprivileged)
+  enabled = arm_mte_enabled(level)
+  tag_type = ld64_check_translation(location, 16, level, writing, 0, enabled, 1)
+  if (~enabled) tag_type = ld64_untagged
+end subroutine
+
+function ld64_read_tag(address) result(value)
+  bits(64), intent(in) :: address
+  bits(64) :: location
+  bits(2) :: tag_type
+  bits(4) :: value
+  call ld64_tag_location(address, 0, 0, location, tag_type)
+  value = 0
+  if (tag_type == ld64_allocation) value = tag(location)
+  if (tag_type == ld64_canonical) value = sext(address[55], 4)
+end function
+
+subroutine ld64_write_tag(address, value, unprivileged)
+  bits(64), intent(in) :: address
+  bits(4), intent(in) :: value
+  bits(1), intent(in) :: unprivileged
+  bits(64) :: location
+  bits(2) :: tag_type
+  call ld64_tag_location(address, 1, unprivileged, location, tag_type)
+  if (tag_type == ld64_allocation) tag(location) = value
+end subroutine
+
+instruction LDG
+  use decode, only: imm9
+  bits(64) :: address, value
+  call ld64_check_tag_instruction()
+  address = ld64_base(operand.Rn, operand.Rn%number) + (sext(bits(imm9, 9), 64) << 4)
+  value = operand.Rt
+  value[59:56] = ld64_read_tag(address & ~bits(15, 64))
+  operand.Rt = value
+end instruction
+
+subroutine ld64_tag_store(count, zero, post, back)
+  use decode, only: imm9
+  integer, intent(in) :: count
+  bits(1), intent(in) :: zero, post, back
+  bits(64) :: base, address, updated
+  integer :: i
+  call ld64_check_tag_instruction()
+  base = ld64_base(operand.Rn, operand.Rn%number)
+  updated = base + (sext(bits(imm9, 9), 64) << 4)
+  address = merge(base, updated, post)
+  if (zero) mem(ld64_access(address, count * 16, 16, 1, 0, 0, 1, 0), count * 16) = 0
+  do i = 0, count - 1
+    call ld64_write_tag(address + bits(16 * i, 64), operand.Rt[59:56], 0)
+  end do
+  if (back) operand.Rn = updated
+end subroutine
+
+instruction STG forms *Soffset_*
+  call ld64_tag_store(1, 0, 0, 0)
+end instruction
+
+instruction STG forms *Spre_*
+  call ld64_tag_store(1, 0, 0, 1)
+end instruction
+
+instruction STG forms *Spost_*
+  call ld64_tag_store(1, 0, 1, 1)
+end instruction
+
+instruction STZG forms *Soffset_*
+  call ld64_tag_store(1, 1, 0, 0)
+end instruction
+
+instruction STZG forms *Spre_*
+  call ld64_tag_store(1, 1, 0, 1)
+end instruction
+
+instruction STZG forms *Spost_*
+  call ld64_tag_store(1, 1, 1, 1)
+end instruction
+
+instruction ST2G forms *Soffset_*
+  call ld64_tag_store(2, 0, 0, 0)
+end instruction
+
+instruction ST2G forms *Spre_*
+  call ld64_tag_store(2, 0, 0, 1)
+end instruction
+
+instruction ST2G forms *Spost_*
+  call ld64_tag_store(2, 0, 1, 1)
+end instruction
+
+instruction STZ2G forms *Soffset_*
+  call ld64_tag_store(2, 1, 0, 0)
+end instruction
+
+instruction STZ2G forms *Spre_*
+  call ld64_tag_store(2, 1, 0, 1)
+end instruction
+
+instruction STZ2G forms *Spost_*
+  call ld64_tag_store(2, 1, 1, 1)
+end instruction
+
+subroutine ld64_bulk(writing, zero)
+  bits(1), intent(in) :: writing, zero
+  integer :: i, size, low
+  bits(64) :: address, value
+  if (PSTATE.EL == 0) then
+    if (~feature(mte_gm0) | ~second_control(0, 0, SCTLR2_EL2.GM0, 0, SCTLR2_EL1.GM0)) fault (unknown_reason)
+  end if
+  call ld64_check_tag_instruction()
+  size = 4 << uint(merge(DCZID_EL0.BS, GMID_EL1.BS, zero))
+  address = ld64_base(operand.Rn, operand.Rn%number) & ~bits(size - 1, 64)
+  value = 0
+  do i = 0, (size >> 4) - 1
+    low = 4 * uint(address[7:4])
+    if (zero) then
+      call ld64_write_tag(address, operand.Rt[3:0], 0)
+      mem(ld64_address(address, 16, 1, 0, 0, 1), 16) = 0
+    else if (writing) then
+      call ld64_write_tag(address, operand.Rt[low + 3:low], 0)
+    else
+      value[low + 3:low] = ld64_read_tag(address)
+    end if
+    address = address + 16
+  end do
+  if (~writing) operand.Rt = value
+end subroutine
+
+instruction STZGM
+  call ld64_bulk(1, 1)
+end instruction
+
+instruction STGM
+  call ld64_bulk(1, 0)
+end instruction
+
+instruction LDGM
+  call ld64_bulk(0, 0)
+end instruction
+
+subroutine ld64_prefetch(address, operation, supports_ir)
+  bits(64), intent(in) :: address
+  bits(5), intent(in) :: operation
+  bits(1), intent(in) :: supports_ir
+  if ((operation[2:1] == 3) & ~feature(prfmslc)) return
+  select case (operation[4:3])
+  case (0)
+    prefetch({r}, address, level = operation[2:1], locality = operation[0])
+  case (1)
+    prefetch({x}, address, level = operation[2:1], locality = operation[0])
+  case (2)
+    prefetch({w}, address, level = operation[2:1], locality = operation[0])
+  case (3)
+    if (supports_ir & (operation == 24)) prefetch({r}, address, operation = operation)
+  end select
+end subroutine
+
+instruction PRFM_LIT
+  use decode, only: imm19
+  call ld64_prefetch(reached(reg0, bits(imm19 * 4, 21)), imm0, 0)
+end instruction
+
+instruction PRFUM
+  use decode, only: imm9
+  call ld64_prefetch(operand.Rn + sext(bits(imm9, 9), 64), imm0, 0)
+end instruction
+
+instruction PRFM_IMM
+  use decode, only: imm12
+  call ld64_prefetch(operand.Rn + bits(imm12 * 8, 64), imm0, feature(pcdphint))
+end instruction
+
+instruction PRFM_REG
+  call ld64_prefetch(operand.Rn + ld64_index(operand.Rm, imm1, uint(imm2)), imm0, 0)
+end instruction
+
+instruction RPRFM_REG
+  integer :: length, stride, count, reuse
+  length = sint(operand.Rm[21:0])
+  count = 1 + uint(operand.Rm[37:22])
+  stride = sint(operand.Rm[59:38])
+  reuse = -1
+  if ((operand.Rm[63:60] != 0) & ~imm0[2]) reuse = 32768 << (15 - uint(operand.Rm[63:60]))
+  if (imm0 in {0, 4}) then
+    prefetch({r}, operand.Rn, length = length, stride = stride, count = count, reuse = reuse, locality = imm0[2])
+  else if (imm0 in {1, 5}) then
+    prefetch({w}, operand.Rn, length = length, stride = stride, count = count, reuse = reuse, locality = imm0[2])
+  end if
+end instruction

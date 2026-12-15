@@ -1,0 +1,172 @@
+function neon2_extend(x, n, unsigned) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: unsigned
+  bits(n) :: r(lanes(x))
+  r = merge(zext(x, n), sext(x, n), unsigned)
+end function
+
+function neon2_saturate(x, n, unsigned) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: unsigned
+  bits(n) :: r(lanes(x))
+  bits(1) :: clipped
+  integer :: i
+  do i = 0, lanes(x) - 1
+    if (unsigned) then
+      call saturate_unsigned(x(i), n, r(i), clipped)
+    else
+      call saturate_signed(x(i), n, r(i), clipped)
+    end if
+    if (clipped) aarch32.FPSCR.QC = 1
+  end do
+end function
+
+function neon2_right(x, amount, unsigned, rounding) result(r)
+  bits(*), intent(in) :: x, amount
+  bits(1), intent(in) :: unsigned, rounding
+  bits(width(x)) :: r(lanes(x))
+  bits(width(x) + 1) :: extended(lanes(x)), shift
+  shift = zext(amount, width(x) + 1)
+  extended = neon2_extend(x, width(x) + 1, unsigned)
+  if (rounding) extended = extended + (bits(1, width(x) + 1) << (shift - 1))
+  if (unsigned) then
+    r = trunc(extended >> shift, width(x))
+  else
+    r = trunc(sar(extended, shift), width(x))
+  end if
+end function
+
+instruction VSHR
+  use decode, only: U
+  dst(0) = neon2_right(src(0), src(1), bits(U, 1), 0)
+end instruction
+
+instruction VSRA
+  use decode, only: U
+  dst(0) = src(0) + neon2_right(src(1), src(2), bits(U, 1), 0)
+end instruction
+
+instruction VRSHR
+  use decode, only: U
+  dst(0) = neon2_right(src(0), src(1), bits(U, 1), 1)
+end instruction
+
+instruction VRSRA
+  use decode, only: U
+  dst(0) = src(0) + neon2_right(src(1), src(2), bits(U, 1), 1)
+end instruction
+
+instruction VSHL_I
+  dst(0) = src(0) << zext(src(1), width(src(0)))
+end instruction
+
+instruction VSRI
+  bits(width(dst(0))) :: shift, mask
+  shift = zext(src(2), width(dst(0)))
+  mask = ~bits(0, width(dst(0))) >> shift
+  dst(0) = (src(0) & ~mask) | (src(1) >> shift)
+end instruction
+
+instruction VSLI
+  bits(width(dst(0))) :: shift, mask
+  shift = zext(src(2), width(dst(0)))
+  mask = ~bits(0, width(dst(0))) << shift
+  dst(0) = (src(0) & ~mask) | (src(1) << shift)
+end instruction
+
+instruction VMOVL
+  use decode, only: U
+  dst(0) = neon2_extend(src(0), width(dst(0)), bits(U, 1))
+end instruction
+
+instruction VSHLL forms VSHLL_[AT]1
+  use decode, only: U
+  dst(0) = neon2_extend(src(0), width(dst(0)), bits(U, 1)) << zext(src(1), width(dst(0)))
+end instruction
+
+instruction VSHLL forms VSHLL_[AT]2
+  dst(0) = zext(src(0), width(dst(0))) << zext(src(1), width(dst(0)))
+end instruction
+
+instruction VQSHL_I forms VQSHL_i_*
+  use decode, only: U
+  bits(2 * width(src(0))) :: wide(lanes(src(0)))
+  wide = neon2_extend(src(0), width(wide), bits(U, 1)) << zext(src(1), width(wide))
+  dst(0) = neon2_saturate(wide, width(dst(0)), bits(U, 1))
+end instruction
+
+instruction VQSHL_I forms VQSHLU_i_*
+  bits(2 * width(src(0))) :: wide(lanes(src(0)))
+  wide = sext(src(0), width(wide)) << zext(src(1), width(wide))
+  dst(0) = neon2_saturate(wide, width(dst(0)), 1)
+end instruction
+
+instruction VSHRN
+  dst(0) = trunc(src(0) >> zext(src(1), width(src(0))), width(dst(0)))
+end instruction
+
+instruction VRSHRN
+  dst(0) = trunc(neon2_right(src(0), src(1), 1, 1), width(dst(0)))
+end instruction
+
+instruction VQSHRN forms VQSHRN_*
+  use decode, only: U
+  dst(0) = neon2_saturate(neon2_right(src(0), src(1), bits(U, 1), 0), width(dst(0)), bits(U, 1))
+end instruction
+
+instruction VQSHRN forms VQSHRUN_*
+  dst(0) = neon2_saturate(neon2_right(src(0), src(1), 0, 0), width(dst(0)), 1)
+end instruction
+
+instruction VQRSHRN forms VQRSHRN_*
+  use decode, only: U
+  bits(width(src(0)) + 1) :: wide(lanes(src(0)))
+  wide = neon2_extend(src(0), width(wide), bits(U, 1))
+  dst(0) = neon2_saturate(neon2_right(wide, src(1), bits(U, 1), 1), width(dst(0)), bits(U, 1))
+end instruction
+
+instruction VQRSHRN forms VQRSHRUN_*
+  dst(0) = neon2_saturate(neon2_right(src(0), src(1), 0, 1), width(dst(0)), 1)
+end instruction
+
+function neon2_convert(x, to_fixed, unsigned, frac, mode) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: to_fixed, unsigned
+  integer, intent(in) :: frac, mode
+  bits(width(x)) :: r(lanes(x)), a, v
+  bits(64) :: wide, scaled
+  bits(8) :: exc, unused
+  integer :: i, fmt
+  fmt = arm_fmt(width(x))
+  do i = 0, lanes(x) - 1
+    if (to_fixed) then
+      a = arm_fp_input(fmt, x(i))
+      if (frac == 0) then
+        call fp_to_int(fmt, a, width(x), ~unsigned, mode, v, exc)
+      else
+        call fp_convert(fmt, binary64, a, ieee_nearest, wide, exc)
+        call fp_scale(binary64, wide, frac, ieee_nearest, scaled, unused)
+        call fp_to_int(binary64, scaled, width(x), ~unsigned, mode, v, exc)
+      end if
+      if (ieee_is_nan(fmt, a)) v = 0
+      call arm_fp_flags(exc)
+      r(i) = v
+    else
+      if (frac == 0) then
+        call fp_from_int(fmt, x(i), ~unsigned, ieee_nearest, v, exc)
+      else
+        call fp_from_int(binary64, x(i), ~unsigned, ieee_nearest, wide, unused)
+        call fp_scale(binary64, wide, 0 - frac, ieee_nearest, scaled, unused)
+        call fp_convert(binary64, fmt, scaled, ieee_nearest, v, exc)
+      end if
+      r(i) = arm_fp_result(fmt, v, exc)
+    end if
+  end do
+end function
+
+instruction VCVT_XS
+  use decode, only: U, op, imm6
+  dst(0) = neon2_convert(src(0), bits(op, 2)[0], bits(U, 1), 64 - imm6, ieee_to_zero)
+end instruction

@@ -1,11 +1,13 @@
-instruction PUNPCKLBW, PUNPCKLWD, PUNPCKLDQ, PUNPCKLQDQ, UNPCKLPS, UNPCKLPD, VPUNPCKLBW, VPUNPCKLWD, VPUNPCKLDQ, VPUNPCKLQDQ, VUNPCKLPS, VUNPCKLPD
+instruction PUNPCKLBW, PUNPCKLWD, PUNPCKLDQ, PUNPCKLQDQ, UNPCKLPS, UNPCKLPD, VPUNPCKLBW, VPUNPCKLWD, VPUNPCKLDQ,
+  VPUNPCKLQDQ, VUNPCKLPS, VUNPCKLPD
   bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0)))
   call place_half(src(0), 0, a)
   call place_half(src(1), 0, b)
   call interleave_lanes(a, b, 0, lanes(dst(0)) >> ((width(dst(0)) * lanes(dst(0))) >> 8), dst(0))
 end instruction
 
-instruction PUNPCKHBW, PUNPCKHWD, PUNPCKHDQ, PUNPCKHQDQ, UNPCKHPS, UNPCKHPD, VPUNPCKHBW, VPUNPCKHWD, VPUNPCKHDQ, VPUNPCKHQDQ, VUNPCKHPS, VUNPCKHPD
+instruction PUNPCKHBW, PUNPCKHWD, PUNPCKHDQ, PUNPCKHQDQ, UNPCKHPS, UNPCKHPD, VPUNPCKHBW, VPUNPCKHWD, VPUNPCKHDQ,
+  VPUNPCKHQDQ, VUNPCKHPS, VUNPCKHPD
   bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0)))
   call place_half(src(0), 1, a)
   call place_half(src(1), 1, b)
@@ -49,7 +51,8 @@ instruction PSHUFB, VPSHUFB
   do i = 0, lanes(dst(0)) - 1
     t(i) = 0
     if (index(i)[7] == 0) then
-      t(i) = src(0)(i - i % (lanes(dst(0)) >> ((width(dst(0)) * lanes(dst(0))) >> 8)) + uint(index(i)) % (lanes(dst(0)) >> ((width(dst(0)) * lanes(dst(0))) >> 8)))
+      t(i) = src(0)(i - i % (lanes(dst(0)) >> ((width(dst(0)) * lanes(dst(0))) >> 8))
+        + uint(index(i)) % (lanes(dst(0)) >> ((width(dst(0)) * lanes(dst(0))) >> 8)))
     end if
   end do
   dst(0) = t

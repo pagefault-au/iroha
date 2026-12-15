@@ -1,0 +1,384 @@
+function scalar_fp_pack(base, lane) result(r)
+  integer, intent(in) :: base
+  bits(*), intent(in) :: lane
+  bits(128) :: r
+  bits(1) :: merging
+  merging = arm_fp_control()[2]
+  if (merging & feature(sme) & PSTATE.SM) then
+    merging = feature(sme_fa64)
+    if ((PSTATE.EL ult 2) & ~in_host()) merging = merging & SMCR_EL1.FA64
+    if ((PSTATE.EL ult 3) & el2_enabled()) merging = merging & SMCR_EL2.FA64
+    if (feature(el3)) merging = merging & SMCR_EL3.FA64
+  end if
+  r = 0
+  if (merging) r = v(base)
+  r[width(lane) - 1:0] = lane
+end function
+
+function scalar_fp_sign(x, negate) result(r)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: negate
+  bits(width(x)) :: r
+  r = merge(ieee_negated(x), ieee_magnitude(x), negate)
+  if (arm_fp_control()[1] & ieee_is_nan(arm_fmt(width(x)), x)) r = x
+end function
+
+function scalar_fp_integer_input(f, x) result(r)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r
+  bits(32) :: control
+  control = arm_fp_control()
+  if (control[1] & (f != binary16)) then
+    r = merge(ieee_signed_zero(x), x, control[0] & ieee_is_subnormal(f, x))
+  else
+    r = arm_fp_input(f, x)
+  end if
+end function
+
+function scalar_fp_round(x, mode, exact, intsize) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: mode, intsize
+  bits(1), intent(in) :: exact
+  integer :: f
+  bits(width(x)) :: r, bound
+  bits(width(x)) :: v
+  bits(8) :: exc
+  f = arm_fmt(width(x))
+  call fp_rint(f, scalar_fp_integer_input(f, x), mode, r, exc)
+  if (~exact) exc[fp_inexact] = 0
+  if (intsize != 0) then
+    bound = ieee_power_of_two(f, intsize - 1, width(x))
+    if ((ieee_magnitude(r) ugt bound) | (r == bound)) then
+      r = ieee_negated(bound)
+      exc = bits(1 << fp_invalid, 8)
+    end if
+  else if (ieee_is_nan(f, x)) then
+    r = ieee_quieted(f, x)
+  end if
+  v = arm_fp_result(f, r, exc)
+end function
+
+function scalar_fp_precision(x, n) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(n) :: r
+  integer :: f, g
+  bits(width(x)) :: a
+  bits(8) :: exc
+  bits(32) :: control
+  f = arm_fmt(width(x))
+  g = arm_fmt(n)
+  control = arm_fp_control()
+  if (f == binary16) then
+    if (control[26] & (x[14:10] == 31)) then
+      r = cat(x[15], bits(ieee_bias(g) + 16, ieee_exponent_bits(g)), x[9:0], bits(0, ieee_stored(g) - 10))
+    else
+      call fp_convert(f, g, x, arm_round(), r, exc)
+      r = arm_fp_result(g, r, exc)
+    end if
+  else if (g == binary16) then
+    a = arm_fp_input(f, x)
+    if (control[26] & (ieee_magnitude(a) uge ieee_power_of_two(f, 15, width(x)))) then
+      if (ieee_magnitude(a) uge ieee_power_of_two(f, 17, width(x))) then
+        r = cat(ieee_sign(a), merge(bits(0, 15), bits(0x7fff, 15), ieee_is_nan(f, a)))
+        exc = bits(1 << fp_invalid, 8)
+      else
+        a = a - (bits(1, width(x)) << ieee_stored(f))
+        call fp_convert(f, g, a, arm_round(), r, exc)
+        if (exc[fp_overflow]) then
+          r = cat(ieee_sign(a), bits(0x7fff, 15))
+          exc = bits(1 << fp_invalid, 8)
+        else
+          r = r + 0x400
+        end if
+      end if
+    else
+      call fp_convert(f, g, a, arm_round(), r, exc)
+      if (control[25] & ieee_is_nan(f, a)) r = cat(control[1], bits(0x7e00, 15))
+    end if
+    call arm_fp_flags(exc)
+  else
+    r = arm_fcvt(x, f, g, arm_round())
+  end if
+end function
+
+function scalar_fp_bfloat(x) result(r)
+  bits(32), intent(in) :: x
+  bits(16) :: r
+  bits(8) :: exc
+  if (arm_fp_control()[1]) then
+    if (ieee_is_subnormal(binary32, x)) then
+      r = cat(x[31], bits(0, 15))
+    else
+      call fp_convert(binary32, bfloat16, x, ieee_nearest, r, exc)
+      if (FPCR.DN & ieee_is_nan(binary32, x)) r = ieee_negated(ieee_quiet_nan(bfloat16, 16))
+    end if
+  else
+    r = arm_fcvt(x, binary32, bfloat16, arm_round())
+  end if
+end function
+
+subroutine scalar_fp_compare(a, b, signal_nan)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: signal_nan
+  integer :: f
+  bits(1) :: less, equal, greater, unordered
+  bits(8) :: exc
+  f = arm_fmt(width(a))
+  if (arm_fp_control()[1] & (ieee_is_nan(f, a) | ieee_is_nan(f, b))) then
+    call fp_compare(f, a, b, less, equal, greater, unordered, exc)
+  else
+    call fp_compare(f, arm_fp_input(f, a), arm_fp_input(f, b), less, equal, greater, unordered, exc)
+  end if
+  if (signal_nan & unordered) exc[fp_invalid] = 1
+  call arm_fp_flags(exc)
+  call flags_set(cat(less, equal, ~less, unordered))
+end subroutine
+
+function scalar_fp_order(x) result(key)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: key
+  key = merge(~x, ieee_negated(x), ieee_sign(x))
+end function
+
+subroutine scalar_fp_total(a, b)
+  bits(*), intent(in) :: a, b
+  bits(1) :: less
+  less = a ult b
+  call flags_set(cat(less, a == b, ~less, bits(0, 1)))
+end subroutine
+
+function scalar_fp_extreme(a, b, maximum, magnitude, numeric) result(v)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: maximum, magnitude, numeric
+  bits(width(a)) :: x, y, r, v
+  bits(1) :: nan_a, nan_b, less
+  bits(8) :: exc
+  integer :: f
+  f = arm_fmt(width(a))
+  nan_a = ieee_is_nan(f, a)
+  nan_b = ieee_is_nan(f, b)
+  exc = 0
+  exc[fp_invalid] = ieee_is_signalling(f, a) | ieee_is_signalling(f, b)
+  if ((nan_a | nan_b) & (~numeric | (nan_a & nan_b))) then
+    if (~arm_fp_control()[1]) then
+      x = arm_fp_input(f, a)
+      y = arm_fp_input(f, b)
+    end if
+    r = arm_nan_pair(f, a, b, a)
+  else
+    x = arm_fp_input(f, a)
+    y = arm_fp_input(f, b)
+    if (nan_a | nan_b) then
+      r = merge(y, x, nan_a)
+    else
+      if (magnitude & (ieee_magnitude(x) != ieee_magnitude(y))) then
+        less = ieee_magnitude(x) ult ieee_magnitude(y)
+      else
+        less = scalar_fp_order(x) ult scalar_fp_order(y)
+      end if
+      r = merge(x, y, less ^ maximum)
+    end if
+    exc[fp_tiny_before] = ieee_is_subnormal(f, r)
+    exc[fp_tiny_after] = exc[fp_tiny_before]
+  end if
+  v = arm_fp_result(f, r, exc)
+end function
+
+instruction FMOV_FLOAT
+  dst(0)%register = zext(src(0), 128)
+end instruction
+
+instruction FMOV_FLOAT_IMM
+  integer :: f
+  bits(8) :: imm
+  f = arm_fmt(width(dst(0)))
+  imm = src(0)
+  dst(0)%register = zext(cat(imm[7], ~imm[6], sext(imm[6], ieee_exponent_bits(f) - 3), imm[5:0],
+    bits(0, ieee_stored(f) - 4)), 128)
+end instruction
+
+instruction FABS_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_sign(src(1), 0))
+end instruction
+
+instruction FNEG_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_sign(src(1), 1))
+end instruction
+
+instruction FSQRT_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, arm_fsqrt(src(1)))
+end instruction
+
+instruction FCVT_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_precision(src(1), width(dst(0))))
+end instruction
+
+instruction BFCVT_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_bfloat(src(1)))
+end instruction
+
+instruction FRINTN_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_round(src(1), ieee_nearest, 0, 0))
+end instruction
+
+instruction FRINTP_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_round(src(1), ieee_up, 0, 0))
+end instruction
+
+instruction FRINTM_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_round(src(1), ieee_down, 0, 0))
+end instruction
+
+instruction FRINTZ_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_round(src(1), ieee_to_zero, 0, 0))
+end instruction
+
+instruction FRINTA_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_round(src(1), ieee_away, 0, 0))
+end instruction
+
+instruction FRINTX_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_round(src(1), arm_round(), 1, 0))
+end instruction
+
+instruction FRINTI_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_round(src(1), arm_round(), 0, 0))
+end instruction
+
+instruction FRINT32Z_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_round(src(1), ieee_to_zero, 1, 32))
+end instruction
+
+instruction FRINT32X_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_round(src(1), arm_round(), 1, 32))
+end instruction
+
+instruction FRINT64Z_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_round(src(1), ieee_to_zero, 1, 64))
+end instruction
+
+instruction FRINT64X_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_round(src(1), arm_round(), 1, 64))
+end instruction
+
+instruction FCMP_FLOAT forms *_[HSD]_floatcmp
+  call scalar_fp_compare(src(0), src(1), 0)
+end instruction
+
+instruction FCMP_FLOAT forms *_[HSD]Z_floatcmp
+  call scalar_fp_compare(src(0), bits(0, width(src(0))), 0)
+end instruction
+
+instruction FCMPE_FLOAT forms *_[HSD]_floatcmp
+  call scalar_fp_compare(src(0), src(1), 1)
+end instruction
+
+instruction FCMPE_FLOAT forms *_[HSD]Z_floatcmp
+  call scalar_fp_compare(src(0), bits(0, width(src(0))), 1)
+end instruction
+
+instruction FCCMP_FLOAT
+  if (condition(src(3))) then
+    call scalar_fp_compare(src(0), src(1), 0)
+  else
+    call flags_set(src(2))
+  end if
+end instruction
+
+instruction FCCMPE_FLOAT
+  if (condition(src(3))) then
+    call scalar_fp_compare(src(0), src(1), 1)
+  else
+    call flags_set(src(2))
+  end if
+end instruction
+
+instruction FCMTL_FLOAT
+  call scalar_fp_total(scalar_fp_order(src(0)), scalar_fp_order(src(1)))
+end instruction
+
+instruction FCMTLMG_FLOAT
+  call scalar_fp_total(ieee_magnitude(src(0)), ieee_magnitude(src(1)))
+end instruction
+
+instruction FCSEL_FLOAT
+  dst(0)%register = zext(merge(src(0), src(1), condition(src(2))), 128)
+end instruction
+
+instruction FMUL_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, arm_fmul(src(0), src(1)))
+end instruction
+
+instruction FDIV_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, arm_fdiv(src(0), src(1)))
+end instruction
+
+instruction FADD_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, arm_fadd(src(0), src(1)))
+end instruction
+
+instruction FSUB_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, arm_fsub(src(0), src(1)))
+end instruction
+
+instruction FMAX_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, arm_fminmax(src(0), src(1), 1, 0))
+end instruction
+
+instruction FMIN_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, arm_fminmax(src(0), src(1), 0, 0))
+end instruction
+
+instruction FMAXNM_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, arm_fminmax(src(0), src(1), 1, 1))
+end instruction
+
+instruction FMINNM_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, arm_fminmax(src(0), src(1), 0, 1))
+end instruction
+
+instruction FNMUL_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_sign(arm_fmul(src(0), src(1)), 1))
+end instruction
+
+instruction FMADD_FLOAT
+  dst(0)%register = scalar_fp_pack(src(2)%number, arm_fma(src(0), src(1), src(2)))
+end instruction
+
+instruction FMSUB_FLOAT
+  dst(0)%register = scalar_fp_pack(src(2)%number, arm_fma(scalar_fp_sign(src(0), 1), src(1), src(2)))
+end instruction
+
+instruction FNMADD_FLOAT
+  dst(0)%register = scalar_fp_pack(src(2)%number, arm_fma(scalar_fp_sign(src(0), 1), src(1), scalar_fp_sign(src(2), 1)))
+end instruction
+
+instruction FNMSUB_FLOAT
+  dst(0)%register = scalar_fp_pack(src(2)%number, arm_fma(src(0), src(1), scalar_fp_sign(src(2), 1)))
+end instruction
+
+instruction FMAXINM_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_extreme(src(0), src(1), 1, 0, 1))
+end instruction
+
+instruction FMININM_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_extreme(src(0), src(1), 0, 0, 1))
+end instruction
+
+instruction FMAXMG_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_extreme(src(0), src(1), 1, 1, 0))
+end instruction
+
+instruction FMINMG_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_extreme(src(0), src(1), 0, 1, 0))
+end instruction
+
+instruction FMAXMGINM_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_extreme(src(0), src(1), 1, 1, 1))
+end instruction
+
+instruction FMINMGINM_FLOAT
+  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_extreme(src(0), src(1), 0, 1, 1))
+end instruction

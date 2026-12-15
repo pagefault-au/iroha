@@ -1,0 +1,62 @@
+subroutine esp_loop_access()
+  if (esp.mhwloop_state_reg.STATE == 0) then
+    esp.mext_ill_reg.ILL_HWL = 1
+    fault (illegal_instruction)
+  end if
+  if (privilege == user & esp.mhwloop_state_reg.URW == 0) fault (illegal_instruction)
+  esp.mhwloop_state_reg.STATE = context_dirty
+end subroutine
+
+function esp_loop_address(next, offset) result(address)
+  use decode, only: length
+  bits(*), intent(in) :: next, offset
+  bits(32) :: address
+  address = trunc(instruction_address(next, length), 32) + element_of_unsigned(offset, 32)
+end function
+
+subroutine esp_loop_count(loop, count)
+  bits(1), intent(in) :: loop
+  bits(*), intent(in) :: count
+  if (loop == 0) then
+    esp.mhwloop0_count.COUNT = element_of_unsigned(count, 24)
+  else
+    esp.mhwloop1_count.COUNT = element_of_unsigned(count, 24)
+  end if
+end subroutine
+
+instruction LP.SETUP, LP.SETUPI
+  bits(32) :: last
+  call esp_loop_access()
+  last = esp_loop_address(src(3), src(2))
+  if (src(0) == 0) then
+    esp.mhwloop0_start_addr = trunc(src(3), 32)
+    esp.mhwloop0_end_addr = last
+  else
+    esp.mhwloop1_start_addr = trunc(src(3), 32)
+    esp.mhwloop1_end_addr = last
+  end if
+  call esp_loop_count(src(0), src(1))
+end instruction
+
+instruction LP.STARTI
+  call esp_loop_access()
+  if (src(0) == 0) then
+    esp.mhwloop0_start_addr = esp_loop_address(src(2), src(1))
+  else
+    esp.mhwloop1_start_addr = esp_loop_address(src(2), src(1))
+  end if
+end instruction
+
+instruction LP.ENDI
+  call esp_loop_access()
+  if (src(0) == 0) then
+    esp.mhwloop0_end_addr = esp_loop_address(src(2), src(1))
+  else
+    esp.mhwloop1_end_addr = esp_loop_address(src(2), src(1))
+  end if
+end instruction
+
+instruction LP.COUNT, LP.COUNTI
+  call esp_loop_access()
+  call esp_loop_count(src(0), src(1))
+end instruction

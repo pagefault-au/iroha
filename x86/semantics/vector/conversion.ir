@@ -1,25 +1,29 @@
-instruction CVTPS2DQ, CVTPD2DQ, CVTPS2PI, CVTPD2PI, CVTSS2SI, CVTSD2SI, VCVTPS2DQ, VCVTPD2DQ, VCVTSS2SI, VCVTSD2SI, VCVTPS2QQ, VCVTPD2QQ, VCVTPH2DQ, VCVTPH2QQ, VCVTPH2W, VCVTSH2SI forms *[!C]
+instruction CVTPS2DQ, CVTPD2DQ, CVTPS2PI, CVTPD2PI, CVTSS2SI, CVTSD2SI, VCVTPS2DQ, VCVTPD2DQ, VCVTSS2SI, VCVTSD2SI,
+  VCVTPS2QQ, VCVTPD2QQ, VCVTPH2DQ, VCVTPH2QQ, VCVTPH2W, VCVTSH2SI forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   call integer_of(format(operand.rm), operand.rm, width(dst(0)), 1, sse_rounding(), 0, r, raised)
   call convert_deliver(raised, r, dst(0))
 end instruction
 
-instruction VCVTPS2UDQ, VCVTPD2UDQ, VCVTPS2UQQ, VCVTPD2UQQ, VCVTPH2UDQ, VCVTPH2UQQ, VCVTPH2UW, VCVTSS2USI, VCVTSD2USI, VCVTSH2USI forms *[!C]
+instruction VCVTPS2UDQ, VCVTPD2UDQ, VCVTPS2UQQ, VCVTPD2UQQ, VCVTPH2UDQ, VCVTPH2UQQ, VCVTPH2UW, VCVTSS2USI, VCVTSD2USI,
+  VCVTSH2USI forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   call integer_of(format(operand.rm), operand.rm, width(dst(0)), 0, sse_rounding(), 0, r, raised)
   call convert_deliver(raised, r, dst(0))
 end instruction
 
-instruction CVTTPS2DQ, CVTTPD2DQ, CVTTPS2PI, CVTTPD2PI, CVTTSS2SI, CVTTSD2SI, VCVTTPS2DQ, VCVTTPD2DQ, VCVTTSS2SI, VCVTTSD2SI, VCVTTPS2QQ, VCVTTPD2QQ, VCVTTPH2DQ, VCVTTPH2QQ, VCVTTPH2W, VCVTTSH2SI forms *[!C]
+instruction CVTTPS2DQ, CVTTPD2DQ, CVTTPS2PI, CVTTPD2PI, CVTTSS2SI, CVTTSD2SI, VCVTTPS2DQ, VCVTTPD2DQ, VCVTTSS2SI,
+  VCVTTSD2SI, VCVTTPS2QQ, VCVTTPD2QQ, VCVTTPH2DQ, VCVTTPH2QQ, VCVTTPH2W, VCVTTSH2SI forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   call integer_of(format(operand.rm), operand.rm, width(dst(0)), 1, ieee_to_zero, 0, r, raised)
   call convert_deliver(raised, r, dst(0))
 end instruction
 
-instruction VCVTTPS2UDQ, VCVTTPD2UDQ, VCVTTPS2UQQ, VCVTTPD2UQQ, VCVTTPH2UDQ, VCVTTPH2UQQ, VCVTTPH2UW, VCVTTSS2USI, VCVTTSD2USI, VCVTTSH2USI forms *[!C]
+instruction VCVTTPS2UDQ, VCVTTPD2UDQ, VCVTTPS2UQQ, VCVTTPD2UQQ, VCVTTPH2UDQ, VCVTTPH2UQQ, VCVTTPH2UW, VCVTTSS2USI,
+  VCVTTSD2USI, VCVTTSH2USI forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   call integer_of(format(operand.rm), operand.rm, width(dst(0)), 0, ieee_to_zero, 0, r, raised)
@@ -92,7 +96,8 @@ instruction VCVTTBF162IUBS
   dst(0) = zext(r, width(dst(0)))
 end instruction
 
-instruction CVTDQ2PS, CVTPI2PS, CVTSI2SS, VCVTDQ2PS, VCVTQQ2PD, VCVTQQ2PS, VCVTQQ2PH, VCVTDQ2PH, VCVTW2PH, VCVTSI2SS, VCVTSI2SH forms *[!C]
+instruction CVTDQ2PS, CVTPI2PS, CVTSI2SS, VCVTDQ2PS, VCVTQQ2PD, VCVTQQ2PS, VCVTQQ2PH, VCVTDQ2PH, VCVTW2PH, VCVTSI2SS,
+  VCVTSI2SH forms *[!C]
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   call float_of_integer(format(dst(0)), operand.rm, width(dst(0)), 1, sse_rounding(), r, raised)
@@ -190,11 +195,13 @@ instruction VCVTPH2HF8S
 end instruction
 
 instruction VCVT2PH2BF8
-  dst(0) = pack_whole(bf8_of(operand.rm, 0x7F + ((operand.rm >> 8) & 1), 0), bf8_of(operand.vvvv, 0x7F + ((operand.vvvv >> 8) & 1), 0))
+  dst(0) = pack_whole(bf8_of(operand.rm, 0x7F + ((operand.rm >> 8) & 1), 0),
+    bf8_of(operand.vvvv, 0x7F + ((operand.vvvv >> 8) & 1), 0))
 end instruction
 
 instruction VCVT2PH2BF8S
-  dst(0) = pack_whole(bf8_of(operand.rm, 0x7F + ((operand.rm >> 8) & 1), 1), bf8_of(operand.vvvv, 0x7F + ((operand.vvvv >> 8) & 1), 1))
+  dst(0) = pack_whole(bf8_of(operand.rm, 0x7F + ((operand.rm >> 8) & 1), 1),
+    bf8_of(operand.vvvv, 0x7F + ((operand.vvvv >> 8) & 1), 1))
 end instruction
 
 instruction VCVT2PH2HF8
@@ -483,11 +490,13 @@ instruction PACKUSDW, VPACKUSDW forms *[!C]
   dst(0) = split(flat(pack_halves(saturate_unsigned(src(0), 16), saturate_unsigned(src(1), 16))), width(dst(0)))
 end instruction
 
-instruction PMOVSXBW, PMOVSXBD, PMOVSXBQ, PMOVSXWD, PMOVSXWQ, PMOVSXDQ, VPMOVSXBW, VPMOVSXBD, VPMOVSXBQ, VPMOVSXWD, VPMOVSXWQ, VPMOVSXDQ forms *[!C]
+instruction PMOVSXBW, PMOVSXBD, PMOVSXBQ, PMOVSXWD, PMOVSXWQ, PMOVSXDQ, VPMOVSXBW, VPMOVSXBD, VPMOVSXBQ, VPMOVSXWD,
+  VPMOVSXWQ, VPMOVSXDQ forms *[!C]
   dst(0) = sext(low_lanes(operand.rm, lanes(dst(0))), width(dst(0)))
 end instruction
 
-instruction PMOVZXBW, PMOVZXBD, PMOVZXBQ, PMOVZXWD, PMOVZXWQ, PMOVZXDQ, VPMOVZXBW, VPMOVZXBD, VPMOVZXBQ, VPMOVZXWD, VPMOVZXWQ, VPMOVZXDQ forms *[!C]
+instruction PMOVZXBW, PMOVZXBD, PMOVZXBQ, PMOVZXWD, PMOVZXWQ, PMOVZXDQ, VPMOVZXBW, VPMOVZXBD, VPMOVZXBQ, VPMOVZXWD,
+  VPMOVZXWQ, VPMOVZXDQ forms *[!C]
   dst(0) = zext(low_lanes(operand.rm, lanes(dst(0))), width(dst(0)))
 end instruction
 

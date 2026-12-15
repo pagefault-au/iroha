@@ -224,7 +224,8 @@ instruction RMPQUERY
         call svm_exit(0x400, 0x4_8000_0000, gpa)
       else
         entry = rmp(found[63:0])
-        if (~entry[52] | (entry[51:12] != gpa[51:12]) | (entry[95:64] != rmp_asid()) | (zext(entry[53], 2) != walk[129:128])) then
+        if (~entry[52] | (entry[51:12] != gpa[51:12]) | (entry[95:64] != rmp_asid())
+          | (zext(entry[53], 2) != walk[129:128])) then
           call svm_exit(0x400, 0x4_8000_0000, gpa)
         else if (~entry[55]) then
           cr2 = linear
@@ -272,7 +273,8 @@ instruction RMPREAD
           region = region | rmp(place + bits(i * 16, 64))[52]
         end do
       end if
-      mem0 = split(cat(entry[95:64], bits(0, 8), bits(0, 7), entry[54], bits(0, 6), region, entry[53], bits(0, 7), entry[52], zext(entry[51:0], 64)), 32)
+      mem0 = split(cat(entry[95:64], bits(0, 8), bits(0, 7), entry[54], bits(0, 6), region, entry[53], bits(0, 7),
+        entry[52], zext(entry[51:0], 64)), 32)
       reg2 = 0
       call rmp_flags()
     end if

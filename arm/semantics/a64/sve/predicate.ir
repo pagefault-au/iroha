@@ -1,0 +1,861 @@
+function sve_pred_bytes(streaming) result(n)
+  use processor, only: sve_max_vl, sme_max_svl
+  bits(1), intent(in) :: streaming
+  integer :: n, limit, level
+  bits(4) :: len1, len2, len3, setting
+  if (streaming) then
+    limit = sme_max_svl
+    len1 = SMCR_EL1.LEN
+    len2 = SMCR_EL2.LEN
+    len3 = SMCR_EL3.LEN
+  else
+    limit = sve_max_vl
+    len1 = ZCR_EL1.LEN
+    len2 = ZCR_EL2.LEN
+    len3 = ZCR_EL3.LEN
+  end if
+  level = uint(regime_of(PSTATE.EL))
+  setting = len1
+  if (level == 2 | (level == 1 & el2_enabled() & (len2 ult setting))) setting = len2
+  if (level == 3 | (feature(el3) & (len3 ult setting))) setting = len3
+  n = 16 << (4 - uint(leadz(bits(uint(setting) + 1, 5))))
+  if (n > limit / 8) n = limit / 8
+end function
+
+function sve_pred_pattern(pattern, elements) result(n)
+  bits(5), intent(in) :: pattern
+  integer, intent(in) :: elements
+  integer :: n
+  select case (pattern)
+  case (0)
+    n = 1 << (8 - uint(leadz(bits(elements, 9))))
+  case (1, 2, 3, 4, 5, 6, 7, 8)
+    n = uint(pattern)
+  case (9, 10, 11, 12, 13)
+    n = 1 << (uint(pattern) - 5)
+  case (29)
+    n = elements - elements % 4
+  case (30)
+    n = elements - elements % 3
+  case (31)
+    n = elements
+  case default
+    n = 0
+  end select
+  if (n > elements) n = 0
+end function
+
+function sve_pred_scaled(pattern, multiplier, stride) result(n)
+  bits(5), intent(in) :: pattern, multiplier
+  integer, intent(in) :: stride
+  integer :: n
+  n = sve_pred_pattern(pattern, sve_pred_bytes(PSTATE.SM) / stride) * uint(multiplier)
+end function
+
+function sve_pred_adjust(x, amount, signed) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: amount
+  bits(1), intent(in) :: signed
+  bits(width(x)) :: y(lanes(x))
+  bits(66) :: delta
+  bits(width(x)) :: lane
+  integer :: i
+  delta = bits(amount, 66)
+  do i = 0, lanes(x) - 1
+    if (lanes(x) == 1) then
+      lane = x
+    else
+      lane = x(i)
+    end if
+    if (signed) then
+      y(i) = trunc(clamp_signed(sext(lane, 66) + delta, width(x)), width(x))
+    else
+      y(i) = trunc(clamp_unsigned(zext(lane, 66) + delta, width(x)), width(x))
+    end if
+  end do
+end function
+
+subroutine sve_pred_adjust_w(xd, wd, x, amount)
+  bits(64), intent(out) :: xd
+  bits(32), intent(out) :: wd
+  bits(32), intent(in) :: x
+  integer, intent(in) :: amount
+  bits(32) :: value
+  value = sve_pred_adjust(x, amount, 1)
+  wd = value
+  xd = sext(value, 64)
+end subroutine
+
+instruction SQINCH_Z_ZS, SQINCW_Z_ZS, SQINCD_Z_ZS
+  dst(0) = sve_pred_adjust(src(0), sve_pred_pattern(src(1), lanes(src(0))) * uint(src(2)), 1)
+end instruction
+
+instruction SQDECH_Z_ZS, SQDECW_Z_ZS, SQDECD_Z_ZS
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_pattern(src(1), lanes(src(0))) * uint(src(2)), 1)
+end instruction
+
+instruction UQINCH_Z_ZS, UQINCW_Z_ZS, UQINCD_Z_ZS
+  dst(0) = sve_pred_adjust(src(0), sve_pred_pattern(src(1), lanes(src(0))) * uint(src(2)), 0)
+end instruction
+
+instruction UQDECH_Z_ZS, UQDECW_Z_ZS, UQDECD_Z_ZS
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_pattern(src(1), lanes(src(0))) * uint(src(2)), 0)
+end instruction
+
+instruction INCD_Z_ZS
+  dst(0) = src(0) + bits(sve_pred_pattern(src(1), lanes(src(0))) * uint(src(2)), width(src(0)))
+end instruction
+
+instruction DECD_Z_ZS
+  dst(0) = src(0) - bits(sve_pred_pattern(src(1), lanes(src(0))) * uint(src(2)), width(src(0)))
+end instruction
+
+instruction CNTB_R_S forms cntb_*
+  dst(0) = bits(sve_pred_scaled(src(0), src(1), 1), 64)
+end instruction
+
+instruction CNTB_R_S forms cnth_*
+  dst(0) = bits(sve_pred_scaled(src(0), src(1), 2), 64)
+end instruction
+
+instruction CNTB_R_S forms cntw_*
+  dst(0) = bits(sve_pred_scaled(src(0), src(1), 4), 64)
+end instruction
+
+instruction CNTB_R_S forms cntd_*
+  dst(0) = bits(sve_pred_scaled(src(0), src(1), 8), 64)
+end instruction
+
+instruction INCB_R_RS forms incb_*
+  dst(0) = src(0) + bits(sve_pred_scaled(src(1), src(2), 1), 64)
+end instruction
+
+instruction INCB_R_RS forms inch_*
+  dst(0) = src(0) + bits(sve_pred_scaled(src(1), src(2), 2), 64)
+end instruction
+
+instruction INCB_R_RS forms incw_*
+  dst(0) = src(0) + bits(sve_pred_scaled(src(1), src(2), 4), 64)
+end instruction
+
+instruction INCB_R_RS forms incd_*
+  dst(0) = src(0) + bits(sve_pred_scaled(src(1), src(2), 8), 64)
+end instruction
+
+instruction DECB_R_RS forms decb_*
+  dst(0) = src(0) - bits(sve_pred_scaled(src(1), src(2), 1), 64)
+end instruction
+
+instruction DECB_R_RS forms dech_*
+  dst(0) = src(0) - bits(sve_pred_scaled(src(1), src(2), 2), 64)
+end instruction
+
+instruction DECB_R_RS forms decw_*
+  dst(0) = src(0) - bits(sve_pred_scaled(src(1), src(2), 4), 64)
+end instruction
+
+instruction DECB_R_RS forms decd_*
+  dst(0) = src(0) - bits(sve_pred_scaled(src(1), src(2), 8), 64)
+end instruction
+
+instruction SQINCB_R_RS forms *_sx
+  call sve_pred_adjust_w(dst(0), dst(1), src(1), sve_pred_scaled(src(2), src(3), 1))
+end instruction
+
+instruction SQINCH_R_RS forms *_sx
+  call sve_pred_adjust_w(dst(0), dst(1), src(1), sve_pred_scaled(src(2), src(3), 2))
+end instruction
+
+instruction SQINCW_R_RS forms *_sx
+  call sve_pred_adjust_w(dst(0), dst(1), src(1), sve_pred_scaled(src(2), src(3), 4))
+end instruction
+
+instruction SQINCD_R_RS forms *_sx
+  call sve_pred_adjust_w(dst(0), dst(1), src(1), sve_pred_scaled(src(2), src(3), 8))
+end instruction
+
+instruction SQDECB_R_RS forms *_sx
+  call sve_pred_adjust_w(dst(0), dst(1), src(1), -sve_pred_scaled(src(2), src(3), 1))
+end instruction
+
+instruction SQDECH_R_RS forms *_sx
+  call sve_pred_adjust_w(dst(0), dst(1), src(1), -sve_pred_scaled(src(2), src(3), 2))
+end instruction
+
+instruction SQDECW_R_RS forms *_sx
+  call sve_pred_adjust_w(dst(0), dst(1), src(1), -sve_pred_scaled(src(2), src(3), 4))
+end instruction
+
+instruction SQDECD_R_RS forms *_sx
+  call sve_pred_adjust_w(dst(0), dst(1), src(1), -sve_pred_scaled(src(2), src(3), 8))
+end instruction
+
+instruction SQINCB_R_RS forms *_x
+  dst(0) = sve_pred_adjust(src(0), sve_pred_scaled(src(1), src(2), 1), 1)
+end instruction
+
+instruction SQINCH_R_RS forms *_x
+  dst(0) = sve_pred_adjust(src(0), sve_pred_scaled(src(1), src(2), 2), 1)
+end instruction
+
+instruction SQINCW_R_RS forms *_x
+  dst(0) = sve_pred_adjust(src(0), sve_pred_scaled(src(1), src(2), 4), 1)
+end instruction
+
+instruction SQINCD_R_RS forms *_x
+  dst(0) = sve_pred_adjust(src(0), sve_pred_scaled(src(1), src(2), 8), 1)
+end instruction
+
+instruction SQDECB_R_RS forms *_x
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_scaled(src(1), src(2), 1), 1)
+end instruction
+
+instruction SQDECH_R_RS forms *_x
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_scaled(src(1), src(2), 2), 1)
+end instruction
+
+instruction SQDECW_R_RS forms *_x
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_scaled(src(1), src(2), 4), 1)
+end instruction
+
+instruction SQDECD_R_RS forms *_x
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_scaled(src(1), src(2), 8), 1)
+end instruction
+
+instruction UQINCB_R_RS
+  dst(0) = sve_pred_adjust(src(0), sve_pred_scaled(src(1), src(2), 1), 0)
+end instruction
+
+instruction UQINCH_R_RS
+  dst(0) = sve_pred_adjust(src(0), sve_pred_scaled(src(1), src(2), 2), 0)
+end instruction
+
+instruction UQINCW_R_RS
+  dst(0) = sve_pred_adjust(src(0), sve_pred_scaled(src(1), src(2), 4), 0)
+end instruction
+
+instruction UQINCD_R_RS
+  dst(0) = sve_pred_adjust(src(0), sve_pred_scaled(src(1), src(2), 8), 0)
+end instruction
+
+instruction UQDECB_R_RS
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_scaled(src(1), src(2), 1), 0)
+end instruction
+
+instruction UQDECH_R_RS
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_scaled(src(1), src(2), 2), 0)
+end instruction
+
+instruction UQDECW_R_RS
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_scaled(src(1), src(2), 4), 0)
+end instruction
+
+instruction UQDECD_R_RS
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_scaled(src(1), src(2), 8), 0)
+end instruction
+
+function sve_pred_mask(pg, stride, n) result(mask)
+  bits(*), intent(in) :: pg
+  integer, intent(in) :: stride, n
+  bits(n) :: mask
+  mask = flat(trunc(split(trunc(flat(pg), n * stride), stride), 1))
+end function
+
+function sve_pred_last(mask) result(index)
+  bits(*), intent(in) :: mask
+  integer :: index
+  index = width(mask) - 1 - uint(leadz(mask))
+end function
+
+function sve_pred_last_set(mask, value) result(last)
+  bits(*), intent(in) :: mask, value
+  bits(1) :: last
+  last = 0
+  if (mask != 0) last = value[sve_pred_last(mask)]
+end function
+
+subroutine sve_pred_flags(mask, value)
+  bits(*), intent(in) :: mask, value
+  N = (mask & -mask & value) != 0
+  Z = (mask & value) == 0
+  C = ~sve_pred_last_set(mask, value)
+  V = 0
+end subroutine
+
+subroutine sve_pred_masked(d, pg, value, flags)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: pg, value
+  bits(1), intent(in) :: flags
+  bits(lanes(d)) :: mask, active
+  mask = sve_pred_mask(pg, width(d), lanes(d))
+  active = mask & flat(value)
+  if (flags) call sve_pred_flags(mask, active)
+  d = zext(split(active, 1), width(d))
+end subroutine
+
+function sve_pred_right(x, y, unsigned) result(rhs)
+  bits(*), intent(in) :: x, y
+  bits(1), intent(in) :: unsigned
+  bits(64) :: rhs(lanes(x))
+  integer :: i
+  if (width(y) <= width(x)) then
+    if (unsigned) then
+      rhs = zext(y, 64)
+    else
+      rhs = sext(y, 64)
+    end if
+  else
+    do i = 0, lanes(x) - 1
+      rhs(i) = y(i * width(x) / 64)
+    end do
+  end if
+end function
+
+instruction CMPEQ_P_P_ZZ, CMPEQ_P_P_ZW, CMPEQ_P_P_ZI forms cmpeq_*
+  call sve_pred_masked(dst(0), src(0), sext(src(1), 64) == sve_pred_right(src(1), src(2), 0), 1)
+end instruction
+
+instruction CMPEQ_P_P_ZZ, CMPEQ_P_P_ZW, CMPEQ_P_P_ZI forms cmpne_*
+  call sve_pred_masked(dst(0), src(0), sext(src(1), 64) != sve_pred_right(src(1), src(2), 0), 1)
+end instruction
+
+instruction CMPEQ_P_P_ZZ, CMPEQ_P_P_ZW, CMPEQ_P_P_ZI forms cmpge_*
+  call sve_pred_masked(dst(0), src(0), sext(src(1), 64) sge sve_pred_right(src(1), src(2), 0), 1)
+end instruction
+
+instruction CMPEQ_P_P_ZZ, CMPEQ_P_P_ZW, CMPEQ_P_P_ZI forms cmpgt_*
+  call sve_pred_masked(dst(0), src(0), sext(src(1), 64) sgt sve_pred_right(src(1), src(2), 0), 1)
+end instruction
+
+instruction CMPEQ_P_P_ZW, CMPEQ_P_P_ZI forms cmplt_*
+  call sve_pred_masked(dst(0), src(0), sext(src(1), 64) slt sve_pred_right(src(1), src(2), 0), 1)
+end instruction
+
+instruction CMPEQ_P_P_ZW, CMPEQ_P_P_ZI forms cmple_*
+  call sve_pred_masked(dst(0), src(0), sext(src(1), 64) sle sve_pred_right(src(1), src(2), 0), 1)
+end instruction
+
+instruction CMPEQ_P_P_ZZ, CMPEQ_P_P_ZW, CMPEQ_P_P_ZI forms cmphs_*
+  call sve_pred_masked(dst(0), src(0), zext(src(1), 64) uge sve_pred_right(src(1), src(2), 1), 1)
+end instruction
+
+instruction CMPEQ_P_P_ZZ, CMPEQ_P_P_ZW, CMPEQ_P_P_ZI forms cmphi_*
+  call sve_pred_masked(dst(0), src(0), zext(src(1), 64) ugt sve_pred_right(src(1), src(2), 1), 1)
+end instruction
+
+instruction CMPEQ_P_P_ZW, CMPEQ_P_P_ZI forms cmplo_*
+  call sve_pred_masked(dst(0), src(0), zext(src(1), 64) ult sve_pred_right(src(1), src(2), 1), 1)
+end instruction
+
+instruction CMPEQ_P_P_ZW, CMPEQ_P_P_ZI forms cmpls_*
+  call sve_pred_masked(dst(0), src(0), zext(src(1), 64) ule sve_pred_right(src(1), src(2), 1), 1)
+end instruction
+
+instruction AND_P_P_PP
+  call sve_pred_masked(dst(0), src(0), src(1) & src(2), 0)
+end instruction
+
+instruction BIC_P_P_PP
+  call sve_pred_masked(dst(0), src(0), src(1) & ~src(2), 0)
+end instruction
+
+instruction ORR_P_P_PP
+  call sve_pred_masked(dst(0), src(0), src(1) | src(2), 0)
+end instruction
+
+instruction ORN_P_P_PP
+  call sve_pred_masked(dst(0), src(0), src(1) | ~src(2), 0)
+end instruction
+
+instruction EOR_P_P_PP
+  call sve_pred_masked(dst(0), src(0), src(1) ^ src(2), 0)
+end instruction
+
+instruction SEL_P_P_PP
+  dst(0) = merge(src(1), src(2), split(trunc(src(0), lanes(dst(0))), 1))
+end instruction
+
+instruction NOR_P_P_PP
+  call sve_pred_masked(dst(0), src(0), ~(src(1) | src(2)), 0)
+end instruction
+
+instruction NAND_P_P_PP
+  call sve_pred_masked(dst(0), src(0), ~(src(1) & src(2)), 0)
+end instruction
+
+instruction ANDS_P_P_PP
+  call sve_pred_masked(dst(0), src(0), src(1) & src(2), 1)
+end instruction
+
+instruction BICS_P_P_PP
+  call sve_pred_masked(dst(0), src(0), src(1) & ~src(2), 1)
+end instruction
+
+instruction ORRS_P_P_PP
+  call sve_pred_masked(dst(0), src(0), src(1) | src(2), 1)
+end instruction
+
+instruction ORNS_P_P_PP
+  call sve_pred_masked(dst(0), src(0), src(1) | ~src(2), 1)
+end instruction
+
+instruction EORS_P_P_PP
+  call sve_pred_masked(dst(0), src(0), src(1) ^ src(2), 1)
+end instruction
+
+instruction NORS_P_P_PP
+  call sve_pred_masked(dst(0), src(0), ~(src(1) | src(2)), 1)
+end instruction
+
+instruction NANDS_P_P_PP
+  call sve_pred_masked(dst(0), src(0), ~(src(1) & src(2)), 1)
+end instruction
+
+function sve_pred_break(mask, condition, after) result(active)
+  bits(*), intent(in) :: mask, condition
+  bits(1), intent(in) :: after
+  bits(width(mask)) :: active, stop
+  stop = mask & condition
+  stop = stop & -stop
+  active = mask & ((stop - 1) | merge(stop, 0, after))
+end function
+
+subroutine sve_pred_propagate(d, pg, previous, condition, after, flags)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: pg, previous, condition
+  bits(1), intent(in) :: after, flags
+  bits(lanes(d)) :: mask, value
+  mask = trunc(pg, lanes(d))
+  value = 0
+  if (sve_pred_last_set(mask, flat(previous))) value = sve_pred_break(mask, flat(condition), after)
+  if (flags) call sve_pred_flags(mask, value)
+  d = split(value, 1)
+end subroutine
+
+instruction BRKPA_P_P_PP
+  call sve_pred_propagate(dst(0), src(0), src(1), src(2), 1, 0)
+end instruction
+
+instruction BRKPAS_P_P_PP
+  call sve_pred_propagate(dst(0), src(0), src(1), src(2), 1, 1)
+end instruction
+
+instruction BRKPB_P_P_PP
+  call sve_pred_propagate(dst(0), src(0), src(1), src(2), 0, 0)
+end instruction
+
+instruction BRKPBS_P_P_PP
+  call sve_pred_propagate(dst(0), src(0), src(1), src(2), 0, 1)
+end instruction
+
+subroutine sve_pred_partition(d, pg, condition, inactive, after, flags)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: pg, condition, inactive
+  bits(1), intent(in) :: after, flags
+  bits(lanes(d)) :: mask, value
+  mask = trunc(pg, lanes(d))
+  value = sve_pred_break(mask, flat(condition), after) | (~mask & inactive)
+  if (flags) call sve_pred_flags(mask, value)
+  d = split(value, 1)
+end subroutine
+
+instruction BRKA_P_P_P
+  call sve_pred_partition(dst(0), src(1), src(3), merge(flat(src(0)), 0, src(2)), 1, 0)
+end instruction
+
+instruction BRKB_P_P_P
+  call sve_pred_partition(dst(0), src(1), src(3), merge(flat(src(0)), 0, src(2)), 0, 0)
+end instruction
+
+instruction BRKAS_P_P_P
+  call sve_pred_partition(dst(0), src(0), src(1), bits(0, lanes(dst(0))), 1, 1)
+end instruction
+
+instruction BRKBS_P_P_P
+  call sve_pred_partition(dst(0), src(0), src(1), bits(0, lanes(dst(0))), 0, 1)
+end instruction
+
+instruction BRKN_P_P_PP
+  dst(0) = merge(src(0), 0, sve_pred_last_set(trunc(src(1), lanes(dst(0))), flat(src(2))))
+end instruction
+
+instruction BRKNS_P_P_PP
+  bits(lanes(dst(0))) :: value
+  value = merge(flat(src(0)), 0, sve_pred_last_set(trunc(src(1), lanes(dst(0))), flat(src(2))))
+  call sve_pred_flags(~bits(0, lanes(dst(0))), value)
+  dst(0) = split(value, 1)
+end instruction
+
+instruction PTEST_P_P
+  call sve_pred_flags(trunc(src(0), lanes(src(1))), flat(src(1)))
+end instruction
+
+instruction PFIRST_P_P_P
+  bits(lanes(dst(0))) :: mask, value
+  mask = trunc(src(1), lanes(dst(0)))
+  value = flat(src(0)) | (mask & -mask)
+  call sve_pred_flags(mask, value)
+  dst(0) = split(value, 1)
+end instruction
+
+instruction PNEXT_P_P_P
+  bits(lanes(dst(0))) :: mask, value, remaining
+  integer :: start
+  mask = sve_pred_mask(src(1), width(dst(0)), lanes(dst(0)))
+  start = sve_pred_last(flat(trunc(src(0), 1))) + 1
+  remaining = mask & (~bits(0, lanes(dst(0))) << start)
+  value = remaining & -remaining
+  call sve_pred_flags(mask, value)
+  dst(0) = zext(split(value, 1), width(dst(0)))
+end instruction
+
+function sve_pred_prefix(n, count) result(mask)
+  integer, intent(in) :: n, count
+  bits(n) :: mask
+  mask = ~(~bits(0, n) << count)
+end function
+
+instruction PTRUE_P_S
+  dst(0) = zext(split(sve_pred_prefix(lanes(dst(0)), sve_pred_pattern(src(0), lanes(dst(0)))), 1), width(dst(0)))
+end instruction
+
+instruction PTRUES_P_S
+  bits(lanes(dst(0))) :: active
+  active = sve_pred_prefix(lanes(dst(0)), sve_pred_pattern(src(0), lanes(dst(0))))
+  call sve_pred_flags(active, active)
+  dst(0) = zext(split(active, 1), width(dst(0)))
+end instruction
+
+instruction PFALSE_P
+  dst(0) = 0
+end instruction
+
+instruction RDFFR_P_P_F
+  call sve_pred_masked(dst(0), src(0), trunc(ffr, lanes(dst(0))), 0)
+end instruction
+
+instruction RDFFRS_P_P_F
+  call sve_pred_masked(dst(0), src(0), trunc(ffr, lanes(dst(0))), 1)
+end instruction
+
+instruction RDFFR_P_F
+  dst(0) = split(trunc(ffr, lanes(dst(0))), 1)
+end instruction
+
+instruction WRFFR_F_P
+  bits(lanes(src(0))) :: value
+  value = flat(src(0))
+  if ((value & (value + 1)) == 0) then
+    ffr = zext(value, width(ffr))
+  else
+    ffr = undefined
+  end if
+end instruction
+
+instruction SETFFR_F
+  ffr = sve_pred_prefix(width(ffr), sve_pred_bytes(PSTATE.SM))
+end instruction
+
+instruction CTERMEQ_RR forms ctermeq_*
+  N = src(0) == src(1)
+  V = ~C & (src(0) != src(1))
+end instruction
+
+instruction CTERMEQ_RR forms ctermne_*
+  N = src(0) != src(1)
+  V = ~C & (src(0) == src(1))
+end instruction
+
+function sve_pred_count(pred) result(n)
+  bits(*), intent(in) :: pred
+  integer :: n
+  n = uint(popcnt(flat(trunc(pred, 1))))
+end function
+
+function sve_pred_matches(pg, pred) result(active)
+  bits(*), intent(in) :: pg, pred
+  bits(lanes(pred)) :: active
+  active = sve_pred_mask(pg, width(pred), lanes(pred)) & flat(trunc(pred, 1))
+end function
+
+instruction CNTP_R_P_P
+  dst(0) = bits(uint(popcnt(sve_pred_matches(src(0), src(1)))), 64)
+end instruction
+
+instruction FIRSTP_R_P_P
+  bits(lanes(src(1))) :: active
+  active = sve_pred_matches(src(0), src(1))
+  dst(0) = merge(bits(uint(trailz(active)), 64), ~bits(0, 64), active != 0)
+end instruction
+
+instruction LASTP_R_P_P
+  dst(0) = bits(sve_pred_last(sve_pred_matches(src(0), src(1))), 64)
+end instruction
+
+instruction SQINCP_Z_P_Z, SQINCP_R_P_R forms sqincp_z_*, *_x
+  dst(0) = sve_pred_adjust(src(0), sve_pred_count(src(1)), 1)
+end instruction
+
+instruction SQDECP_Z_P_Z, SQDECP_R_P_R forms sqdecp_z_*, *_x
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_count(src(1)), 1)
+end instruction
+
+instruction SQINCP_R_P_R forms *_sx
+  call sve_pred_adjust_w(dst(0), dst(1), src(2), sve_pred_count(src(1)))
+end instruction
+
+instruction SQDECP_R_P_R forms *_sx
+  call sve_pred_adjust_w(dst(0), dst(1), src(2), -sve_pred_count(src(1)))
+end instruction
+
+instruction UQINCP_Z_P_Z, UQINCP_R_P_R
+  dst(0) = sve_pred_adjust(src(0), sve_pred_count(src(1)), 0)
+end instruction
+
+instruction UQDECP_Z_P_Z, UQDECP_R_P_R
+  dst(0) = sve_pred_adjust(src(0), -sve_pred_count(src(1)), 0)
+end instruction
+
+instruction INCP_Z_P_Z, INCP_R_P_R
+  dst(0) = src(0) + bits(sve_pred_count(src(1)), width(src(0)))
+end instruction
+
+instruction DECP_Z_P_Z, DECP_R_P_R
+  dst(0) = src(0) - bits(sve_pred_count(src(1)), width(src(0)))
+end instruction
+
+instruction PSEL_P_PPI
+  integer :: index
+  index = (uint(src(2)) + uint(src(3))) % lanes(src(1))
+  dst(0) = merge(src(0), 0, src(1)(index)[0])
+end instruction
+
+function sve_pred_encode(stride, n, count, reverse) result(counter)
+  integer, intent(in) :: stride, n, count
+  bits(1), intent(in) :: reverse
+  bits(16) :: counter
+  integer :: prefix
+  counter = 0
+  if (count != 0) then
+    prefix = count
+    if (reverse | (count == n)) prefix = n - count
+    counter = bits((2 * prefix + 1) * stride, 16)
+    counter[15] = reverse | (count == n)
+  end if
+end function
+
+function sve_pred_extract(counter, pl, stride, start, n) result(mask)
+  bits(16), intent(in) :: counter
+  integer, intent(in) :: pl, stride, start, n
+  bits(n) :: mask
+  integer :: unit, boundary, i, pos
+  mask = 0
+  if (counter[3:0] != 0) then
+    unit = 1 << uint(trailz(counter[3:0]))
+    boundary = ((uint(counter) / (2 * unit)) * unit) % (4 * pl)
+    do i = 0, n - 1
+      pos = start + i * stride
+      if (pos % unit == 0) mask[i] = (pos < boundary) ^ counter[15]
+    end do
+  end if
+end function
+
+instruction PTRUE_PN_I
+  bits(16) :: counter
+  counter = sve_pred_encode(width(dst(0)), lanes(dst(0)), lanes(dst(0)), 0)
+  dst(0) = split(zext(counter, width(flat(dst(0)))), width(dst(0)))
+end instruction
+
+instruction PEXT_PN_RR
+  integer :: pl
+  pl = width(flat(dst(0)))
+  dst(0) = zext(split(sve_pred_extract(src(0)[15:0], pl, width(dst(0)), uint(src(1)) * pl, lanes(dst(0))), 1),
+    width(dst(0)))
+end instruction
+
+subroutine sve_pred_pair(d, mask)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: mask
+  integer :: second
+  second = (d%number + 1) % 16
+  p(second) = zext(flat(zext(split(mask[width(mask) - 1:lanes(d)], 1), width(d))), width(p(second)))
+  d = zext(split(mask[lanes(d) - 1:0], 1), width(d))
+end subroutine
+
+instruction PEXT_PP_RR
+  integer :: pl
+  pl = width(flat(dst(0)))
+  call sve_pred_pair(dst(0),
+    sve_pred_extract(src(0)[15:0], pl, width(dst(0)), uint(src(1)) * 2 * pl, 2 * lanes(dst(0))))
+end instruction
+
+instruction CNTP_R_PN
+  integer :: n
+  n = lanes(src(0)) * (2 << uint(src(1)))
+  dst(0) = bits(uint(popcnt(sve_pred_extract(flat(src(0))[15:0], width(flat(src(0))), width(src(0)), 0, n))), 64)
+end instruction
+
+function sve_pred_run(a, b, n, unsigned, reverse, inclusive) result(count)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: n
+  bits(1), intent(in) :: unsigned, reverse, inclusive
+  integer :: count
+  bits(width(a)) :: bias, first, last
+  bias = 0
+  if (~unsigned) bias[width(a) - 1] = 1
+  if (reverse) bias = ~bias
+  first = a ^ bias
+  last = b ^ bias
+  count = 0
+  if (inclusive & (last == ~bits(0, width(a)))) then
+    count = n
+  else if (first ule last) then
+    if ((last - first) uge bits(n, width(a))) then
+      count = n
+    else
+      count = uint(last - first) + uint(inclusive)
+    end if
+  end if
+end function
+
+subroutine sve_pred_while(d, a, b, unsigned, reverse, inclusive, groups, encoded)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: unsigned, reverse, inclusive, encoded
+  integer, intent(in) :: groups
+  integer :: n, count
+  bits(lanes(d) * groups) :: active
+  n = lanes(d) * groups
+  count = sve_pred_run(a, b, n, unsigned, reverse, inclusive)
+  N = merge(count == n, count != 0, reverse)
+  Z = count == 0
+  C = merge(count == 0, count != n, reverse)
+  V = 0
+  if (encoded) then
+    d = split(zext(sve_pred_encode(width(d), n, count, reverse), width(flat(d))), width(d))
+  else
+    active = sve_pred_prefix(n, count)
+    if (reverse) active = active << (n - count)
+    if (groups == 2) then
+      call sve_pred_pair(d, active)
+    else
+      d = zext(split(active, 1), width(d))
+    end if
+  end if
+end subroutine
+
+instruction WHILELT_P_P_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 0, 0, 1, 0)
+end instruction
+
+instruction WHILELO_P_P_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 0, 0, 1, 0)
+end instruction
+
+instruction WHILELE_P_P_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 0, 1, 1, 0)
+end instruction
+
+instruction WHILELS_P_P_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 0, 1, 1, 0)
+end instruction
+
+instruction WHILEGE_P_P_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 1, 1, 1, 0)
+end instruction
+
+instruction WHILEHS_P_P_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 1, 1, 1, 0)
+end instruction
+
+instruction WHILEGT_P_P_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 1, 0, 1, 0)
+end instruction
+
+instruction WHILEHI_P_P_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 1, 0, 1, 0)
+end instruction
+
+instruction WHILELT_PP_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 0, 0, 2, 0)
+end instruction
+
+instruction WHILELO_PP_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 0, 0, 2, 0)
+end instruction
+
+instruction WHILELE_PP_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 0, 1, 2, 0)
+end instruction
+
+instruction WHILELS_PP_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 0, 1, 2, 0)
+end instruction
+
+instruction WHILEGE_PP_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 1, 1, 2, 0)
+end instruction
+
+instruction WHILEHS_PP_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 1, 1, 2, 0)
+end instruction
+
+instruction WHILEGT_PP_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 1, 0, 2, 0)
+end instruction
+
+instruction WHILEHI_PP_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 1, 0, 2, 0)
+end instruction
+
+instruction WHILELT_PN_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 0, 0, 2 << uint(src(2)), 1)
+end instruction
+
+instruction WHILELO_PN_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 0, 0, 2 << uint(src(2)), 1)
+end instruction
+
+instruction WHILELE_PN_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 0, 1, 2 << uint(src(2)), 1)
+end instruction
+
+instruction WHILELS_PN_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 0, 1, 2 << uint(src(2)), 1)
+end instruction
+
+instruction WHILEGE_PN_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 1, 1, 2 << uint(src(2)), 1)
+end instruction
+
+instruction WHILEHS_PN_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 1, 1, 2 << uint(src(2)), 1)
+end instruction
+
+instruction WHILEGT_PN_RR
+  call sve_pred_while(dst(0), src(0), src(1), 0, 1, 0, 2 << uint(src(2)), 1)
+end instruction
+
+instruction WHILEHI_PN_RR
+  call sve_pred_while(dst(0), src(0), src(1), 1, 1, 0, 2 << uint(src(2)), 1)
+end instruction
+
+subroutine sve_pred_conflict(d, distance)
+  bits(*), intent(out) :: d
+  bits(64), intent(in) :: distance
+  bits(lanes(d)) :: active
+  integer :: n
+  n = lanes(d)
+  if ((distance uge bits(width(d), 64)) & (distance ult bits(width(flat(d)), 64))) n = uint(distance) / width(d)
+  active = sve_pred_prefix(lanes(d), n)
+  call sve_pred_flags(~bits(0, lanes(d)), active)
+  d = zext(split(active, 1), width(d))
+end subroutine
+
+instruction WHILEWR_P_RR
+  call sve_pred_conflict(dst(0), merge(src(1) - src(0), 0, src(1) ugt src(0)))
+end instruction
+
+instruction WHILERW_P_RR
+  call sve_pred_conflict(dst(0), merge(src(1) - src(0), src(0) - src(1), src(1) ugt src(0)))
+end instruction

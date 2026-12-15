@@ -100,21 +100,24 @@ instruction PFCMPEQ
   bits(8) :: e(2)
   call fp_compare(binary32, amd3d_input(operand.reg), amd3d_input(operand.rm), less, equal, greater, unordered, e)
   hit = equal & ~amd3d_unsupported(operand.reg) & ~amd3d_unsupported(operand.rm)
-  dst(0) = merge(amd3d_undefined(sext(hit, 32)), sext(hit, 32), amd3d_unsupported(operand.reg) & amd3d_unsupported(operand.rm))
+  dst(0) = merge(amd3d_undefined(sext(hit, 32)), sext(hit, 32),
+    amd3d_unsupported(operand.reg) & amd3d_unsupported(operand.rm))
 end instruction
 
 instruction PFCMPGE
   bits(1) :: less(2), equal(2), greater(2), unordered(2)
   bits(8) :: e(2)
   call fp_compare(binary32, amd3d_input(operand.reg), amd3d_input(operand.rm), less, equal, greater, unordered, e)
-  dst(0) = merge(amd3d_undefined(sext(greater | equal, 32)), sext(greater | equal, 32), amd3d_unsupported(operand.reg) | amd3d_unsupported(operand.rm))
+  dst(0) = merge(amd3d_undefined(sext(greater | equal, 32)), sext(greater | equal, 32),
+    amd3d_unsupported(operand.reg) | amd3d_unsupported(operand.rm))
 end instruction
 
 instruction PFCMPGT
   bits(1) :: less(2), equal(2), greater(2), unordered(2)
   bits(8) :: e(2)
   call fp_compare(binary32, amd3d_input(operand.reg), amd3d_input(operand.rm), less, equal, greater, unordered, e)
-  dst(0) = merge(amd3d_undefined(sext(greater, 32)), sext(greater, 32), amd3d_unsupported(operand.reg) | amd3d_unsupported(operand.rm))
+  dst(0) = merge(amd3d_undefined(sext(greater, 32)), sext(greater, 32),
+    amd3d_unsupported(operand.reg) | amd3d_unsupported(operand.rm))
 end instruction
 
 instruction PFMAX
@@ -164,13 +167,17 @@ instruction PFRSQRTV
 end instruction
 
 instruction PFRCPIT1
-  dst(0) = amd3d_stepped(operand.reg, operand.rm, ieee_magnitude(amd3d_reciprocal_step(amd3d_input(operand.reg), amd3d_input(operand.rm))))
+  dst(0) = amd3d_stepped(operand.reg, operand.rm,
+    ieee_magnitude(amd3d_reciprocal_step(amd3d_input(operand.reg), amd3d_input(operand.rm))))
 end instruction
 
 instruction PFRSQIT1
-  dst(0) = amd3d_stepped(operand.reg, operand.rm, ieee_magnitude(amd3d_root_step(amd3d_input(operand.reg), amd3d_input(operand.rm))))
+  dst(0) = amd3d_stepped(operand.reg, operand.rm,
+    ieee_magnitude(amd3d_root_step(amd3d_input(operand.reg), amd3d_input(operand.rm))))
 end instruction
 
 instruction PFRCPIT2
-  dst(0) = amd3d_stepped(operand.reg, operand.rm, amd3d_ranged(amd3d_final_step(amd3d_input(operand.reg), amd3d_input(operand.rm)), ieee_sign(operand.reg) ^ ieee_sign(operand.rm)))
+  dst(0) = amd3d_stepped(operand.reg, operand.rm,
+    amd3d_ranged(amd3d_final_step(amd3d_input(operand.reg), amd3d_input(operand.rm)),
+    ieee_sign(operand.reg) ^ ieee_sign(operand.rm)))
 end instruction

@@ -198,7 +198,8 @@ subroutine take_exception(level, class, detail, addressed, address, back, source
   locked = (level == PSTATE.EL) & lock_enabled()
   pan_set = 0
   if (level == 1) pan_set = ~SCTLR_EL1.SPAN
-  if (level == 2) pan_set = ~SCTLR_EL2.SPAN & (el0_in_host() | (el2_in_host() & (feature(nv3) | pan_set_under_e2h_alone())))
+  if (level == 2) pan_set = ~SCTLR_EL2.SPAN & (el0_in_host()
+    | (el2_in_host() & (feature(nv3) | pan_set_under_e2h_alone())))
   if (~interrupt) then
     call set_syndrome(level, zext(cat(class, long, detail), 64))
     call set_fault_address(level, far)
@@ -317,7 +318,8 @@ subroutine return_target(status, illegal, level)
   if (known & (narrow == wide)) valid = 0
   if (el2_enabled() & (named == 1) & HCR_EL2.TGE & (~secure_below_el3() | secure_el2_enabled())) valid = 0
   if (feature(gcs) & ~PSTATE.EXLOCK & (named == PSTATE.EL) & lock_enabled()) valid = 0
-  if (~Halted & feature(nv3) & (PSTATE.EL == 1) & (status[3:2] == 1) & (nested() == 5) & hcrx_enabled() & HCRX_EL2.NVTGE & NVHCR_EL2.TGE) valid = 0
+  if (~Halted & feature(nv3) & (PSTATE.EL == 1) & (status[3:2] == 1) & (nested() == 5) & hcrx_enabled() & HCRX_EL2.NVTGE
+    & NVHCR_EL2.TGE) valid = 0
   illegal = ~valid
   level = named
 end subroutine
@@ -480,7 +482,8 @@ function system_access_syndrome(op0, op1, op2, crm, crn, register, reading) resu
   integer, intent(in) :: op0, op1, op2, crn, register, reading
   bits(4), intent(in) :: crm
   bits(25) :: detail
-  detail = cat(bits(0, 3), bits(op0, 2), bits(op2, 3), bits(op1, 3), bits(crn, 4), bits(register, 5), crm, bits(reading, 1))
+  detail = cat(bits(0, 3), bits(op0, 2), bits(op2, 3), bits(op1, 3), bits(crn, 4), bits(register, 5), crm,
+    bits(reading, 1))
 end function
 
 subroutine trap_to(level, class, detail)
