@@ -1,0 +1,324 @@
+integer, parameter :: x87_fp_bias = 65535
+bits(2), parameter :: x87_rz67 = 0
+bits(2), parameter :: x87_rn64 = 1
+bits(2), parameter :: x87_odd67 = 2
+bits(85), parameter :: x87_fp_one = 0x07FFFC0000000000000000
+bits(85), parameter :: x87_fp_ln2 = 0x07FFF58B90BFBE8E7BCD5E
+bits(85), parameter :: x87_fp_pi = 0x080006487ED5110B4611A6
+
+bits(85), parameter :: x87_exp2_coeff(17) = [
+  0x07FFF40000000000000000, 0x07FFE5555555555555584F, 0x07FFD555555555397FFFD0, 0x07FFC444444444250CED08,
+  0x07FFADB05C3DD3901CEA50, 0x07FF96806988938F4F2318, 0x07FFF40000000000000000, 0x07FFE5555555555555558E,
+  0x07FFD5555555555555558B, 0x07FFC444444444443DB621, 0x07FFADB05B05B05AFD42F0, 0x07FF968068068163B44190,
+  0x07FF7E806806815D1B6D88, 0x07FF65C778D8E0384C73A8, 0x07FF4C9F93E0EF41D60868, 0x07FF2EBA8B65B40F9C0CE8,
+  0x07FF147C5B695D0D1289A8]
+
+bits(85), parameter :: x87_exp2_centre(64) = [
+  0x07FFEEDFB23C651A2EF221, 0x07FFEF5FEB564267C8BF6F, 0x07FFEFE2F336CF4E62105D, 0x07FFF4346CCDA249764072,
+  0x07FFF478D74C8ABB9B15CC, 0x07FFF4BEC14FEF2727C5CF, 0x07FFF506333DAEF2B2594D, 0x07FFF54F35AABCFEDFA1F6,
+  0x07FFF599D15C278AFD7B60, 0x07FFF5E60F4825E0E9123E, 0x07FFF633F8972BE8A5A511, 0x07FFF68396A503C4BDC688,
+  0x07FFF6D4F301ED9942B846, 0x07FFF7281773C59FFB139F, 0x07FFF77D0DF730AD13BB90, 0x07FFF7D3E0C0CF486C1748,
+  0x07FFE642E1F899B0626A74, 0x07FFE6AD8ABF253FE1928C, 0x07FFE7195CDA0BB0CB0B54, 0x07FFE7865B862751C90800,
+  0x07FFE7F48A09590037417F, 0x07FFEC31F5D950A896DC70, 0x07FFEC6A41ED1D00577251, 0x07FFECA32AF0D7D3DE672E,
+  0x07FFECDCB299FDDD0D63B3, 0x07FFED16DAA2CF6641C113, 0x07FFED51A4CA5D920EC52F, 0x07FFED8D12D497C7FD252C,
+  0x07FFEDC9268A5946B701C5, 0x07FFEE05E1B976DC08B077, 0x07FFEE434634CCC31FC770, 0x07FFEE8155D44CA973081C,
+  0x17FFECCEE3BED56EEDB76C, 0x17FFED0C4875296F5BC8B2, 0x17FFED485C64A56C12CC8A, 0x17FFED8326C4B169ACA966,
+  0x17FFEDBCAEA51F6197F61F, 0x17FFEDF4FAEF0468EB03DE, 0x17FFEE2C12658D30048AF2, 0x17FFEE61FBA6CDF48059B2,
+  0x17FFEE96BD2C8DFE7A5FFB, 0x17FFEECA5D4D0EC1916D43, 0x17FFEEFCE23BCEB994E239, 0x17FFEF2E520A481A4561A5,
+  0x17FFEF5EB2A8AB6910265F, 0x17FFEF8E09E696172EFEFC, 0x17FFEFBC5D73C5321BFB9E, 0x17FFEFE9B2E0C43FCF88C8,
+  0x17FFE53C94402C0C863F24, 0x17FFE58661ECCF4CA790D2, 0x17FFE5CF6413B5D2CCA73F, 0x17FFE6179CE61CDCDCE7DB,
+  0x17FFE65F0E8F35F84645CF, 0x17FFE6A5BB3437ADF1164B, 0x17FFE6EBA4F46E003A775A, 0x17FFE730CDE94ABB7410D5,
+  0x17FFE775382675996699AD, 0x17FFE7B8E5B9DC385331AD, 0x17FFE7FBD8ABC1E5EE49F2, 0x17FFEC1F097F679F66C1DB,
+  0x17FFEC3FCB5810D1604F33, 0x17FFEC6032DBAD3F462152, 0x17FFEC8041035735BE183C, 0x17FFEC9FF6C57A12A08945]
+
+bits(85), parameter :: x87_atan_coeff(10) = [
+  0x17FFED55555555555535F0, 0x07FFE6666666664208B010, 0x17FFE492491E0653AC37B8, 0x07FFDF1B83F4133889B2F0,
+  0x17FFED5555555555555543, 0x07FFE66666666666616B70, 0x17FFE4924924920FCA4490, 0x07FFDF1C71C4BE6F662C90,
+  0x17FFDDD16E0BDE0B12EEE8, 0x07FFDCE403BE3E3C725AA0]
+
+bits(85), parameter :: x87_atan_centre(31) = [
+  0x07FFD7FD56EDCB3F7A71B6, 0x07FFDDFB860980BC43A305, 0x07FFDFF56EA6AB0BDB7196, 0x07FFE4F5BBBA31989B161A,
+  0x07FFE5EE5ED2F396C089A4, 0x07FFE6E435D4A498288118, 0x07FFE7D6DD7E4B203758AB, 0x07FFEC62FD68C2FC5E0986,
+  0x07FFECD89DCDC1FAF2F34E, 0x07FFED4C2B6654735276D5, 0x07FFEDBD86507937BC239C, 0x07FFEE2C934E5286C95B6D,
+  0x07FFEE993BB0F308FF2DB2, 0x07FFEF036D3253B27BE33E, 0x07FFEF6B19C1586ED3DA2B, 0x07FFEFD03742D50505F2E3,
+  0x07FFF4195FA536CC33F152, 0x07FFF4495766FEF4AA3DA8, 0x07FFF47802EAF7BFACFCDB, 0x07FFF4A563964C238C37B1,
+  0x07FFF4D17C07338DEED102, 0x07FFF4FC4FEE27A5BD0F68, 0x07FFF525E3E8C9A7B84921, 0x07FFF54E3D5EE24187AE45,
+  0x07FFF5756261C5A6C60401, 0x07FFF59B598E48F821B48B, 0x07FFF5C029F15E118CF39E, 0x07FFF5E3DAEF574C579407,
+  0x07FFF606742DC562933204, 0x07FFF627FD7FD5FC7DEAA4, 0x07FFF6487ED5110B4611A6]
+
+function x87_fp_normalize(sign, exponent, magnitude, mode) result(v)
+  bits(1), intent(in) :: sign
+  integer, intent(in) :: exponent
+  bits(135), intent(in) :: magnitude
+  bits(2), intent(in) :: mode
+  bits(85) :: v
+  bits(135) :: aligned
+  bits(68) :: m
+  integer :: e, shift
+  v = 0
+  if (magnitude != 0) then
+    shift = uint(leadz(magnitude))
+    aligned = magnitude << shift
+    e = exponent - shift
+    m = zext(aligned[134:68], 68)
+    if (mode == x87_rn64) then
+      if (aligned[70] & (aligned[71] | aligned[69:0] != 0)) m = m + 8
+      m[2:0] = 0
+      if (m[67]) then
+        m = m >> 1
+        e = e + 1
+      end if
+    else if (mode == x87_odd67 & aligned[67:0] != 0) then
+      m[0:0] = 1
+    end if
+    v = cat(sign, bits(e + x87_fp_bias, 17), m[66:0])
+  end if
+end function
+
+function x87_fp_input(x) result(v)
+  bits(80), intent(in) :: x
+  bits(85) :: v
+  bits(64) :: m
+  integer :: e
+  call x87_parts(x, m, e)
+  v = cat(x[79], bits(e - 16383 + x87_fp_bias, 17), m, bits(0, 3))
+end function
+
+function x87_fp_add(x, y, mode) result(v)
+  bits(85), intent(in) :: x, y
+  bits(2), intent(in) :: mode
+  bits(85) :: v, a, b
+  bits(135) :: high, low
+  integer :: e, gap
+  a = x
+  b = y
+  if (x[83:0] ult y[83:0]) then
+    a = y
+    b = x
+  end if
+  e = uint(a[83:67])
+  gap = e - uint(b[83:67])
+  high = zext(a[66:0], 135) << 67
+  low = 0
+  if (gap <= 67) then
+    low = zext(b[66:0], 135) << (67 - gap)
+  else if (b[66:0] != 0) then
+    low = 1
+  end if
+  if (a[84] != b[84]) low = 0 - low
+  v = x87_fp_normalize(a[84], e - x87_fp_bias + 1, high + low, mode)
+end function
+
+function x87_fp_mul(x, y, mode) result(v)
+  bits(85), intent(in) :: x, y
+  bits(2), intent(in) :: mode
+  bits(85) :: v
+  bits(135) :: product
+  integer :: e
+  product = zext(x[66:0], 135) * zext(y[66:0], 135)
+  e = uint(x[83:67]) + uint(y[83:67]) - 2 * x87_fp_bias + 2
+  v = x87_fp_normalize(x[84] ^ y[84], e, product, mode)
+end function
+
+function x87_fp_div(x, y) result(v)
+  bits(85), intent(in) :: x, y
+  bits(85) :: v
+  bits(135) :: q
+  integer :: e
+  q = udiv(zext(x[66:0], 135) << 67, zext(y[66:0], 135))
+  e = uint(x[83:67]) - uint(y[83:67]) + 67
+  v = x87_fp_normalize(x[84] ^ y[84], e, q, x87_rz67)
+end function
+
+subroutine x87_fp_finish(v, r, c1, tiny)
+  bits(85), intent(in) :: v
+  bits(80), intent(out) :: r
+  bits(1), intent(out) :: c1, tiny
+  bits(67) :: m
+  bits(65) :: rounded
+  bits(1) :: guard, sticky
+  integer :: exponent, shift
+  m = v[66:0]
+  exponent = uint(v[83:67]) - x87_fp_bias + 16383
+  shift = 3
+  tiny = exponent < 1
+  if (tiny) then
+    if (FCW[4]) then
+      shift = 4 - exponent
+      exponent = 0
+    else
+      exponent = exponent + 24576
+    end if
+  end if
+  guard = 0
+  sticky = 1
+  rounded = 0
+  if (shift <= 67) then
+    guard = m[shift - 1]
+    sticky = (m << (68 - shift)) != 0
+    rounded = trunc(m >> shift, 65)
+  end if
+  c1 = (guard | sticky) & x87_round_away(v[84], guard & (sticky | rounded[0]))
+  rounded = rounded + zext(c1, 65)
+  if (rounded[64]) then
+    rounded = rounded >> 1
+    exponent = exponent + 1
+  else if (exponent == 0 & rounded[63]) then
+    exponent = 1
+  end if
+  r = cat(v[84], bits(exponent, 15), rounded[63:0])
+end subroutine
+
+function x87_exp2_series(z, last, steps) result(v)
+  bits(85), intent(in) :: z
+  integer, intent(in) :: last, steps
+  bits(85) :: v
+  integer :: i
+  v = x87_exp2_coeff(last)
+  do i = 1, steps
+    v = x87_fp_mul(z, v, x87_rz67)
+    v = x87_fp_add(x87_exp2_coeff(last - 2 * i), v, x87_rn64)
+  end do
+end function
+
+subroutine x87_exp2_finite(x, r, c1, tiny)
+  bits(80), intent(in) :: x
+  bits(80), intent(out) :: r
+  bits(1), intent(out) :: c1, tiny
+  bits(85) :: v, t, z, a, b, w, centre
+  integer :: index
+  v = x87_fp_input(x)
+  if (x[78:64] ult 0x3FBB) then
+    v = x87_fp_mul(x87_fp_ln2, v, x87_odd67)
+  else if (x[78:64] ult 0x3FFD) then
+    t = x87_fp_mul(x87_fp_ln2, v, x87_rz67)
+    z = x87_fp_mul(t, x87_fp_mul(x87_fp_ln2, v, x87_rn64), x87_rz67)
+    a = x87_fp_mul(z, x87_exp2_series(z, 15, 4), x87_rn64)
+    b = x87_fp_mul(z, x87_exp2_series(z, 16, 4), x87_rn64)
+    a = x87_fp_mul(t, a, x87_rz67)
+    b = x87_fp_mul(z, b, x87_rz67)
+    w = x87_fp_mul(z, x87_exp2_coeff(6), x87_rz67)
+    w = x87_fp_add(w, x87_fp_add(a, b, x87_rn64), x87_rn64)
+    v = x87_fp_add(t, w, x87_odd67)
+  else
+    index = uint(cat(x[79], x[78:64] == 0x3FFD, x[62:59]))
+    centre = cat(~v[84], v[83:62], bits(1, 1), bits(0, 61))
+    t = x87_fp_add(v, centre, x87_rn64)
+    t = x87_fp_mul(x87_fp_ln2, t, x87_rn64)
+    z = x87_fp_mul(t, t, x87_rz67)
+    a = x87_fp_mul(z, x87_exp2_series(z, 4, 2), x87_rz67)
+    b = x87_fp_mul(z, x87_exp2_series(z, 5, 2), x87_rz67)
+    a = x87_fp_add(t, a, x87_rn64)
+    b = x87_fp_mul(b, t, x87_rz67)
+    centre = x87_exp2_centre(index)
+    w = x87_fp_add(centre, x87_fp_one, x87_rn64)
+    w = x87_fp_mul(w, x87_fp_add(b, a, x87_rn64), x87_rz67)
+    v = x87_fp_add(centre, w, x87_odd67)
+  end if
+  call x87_fp_finish(v, r, c1, tiny)
+end subroutine
+
+subroutine x87_atan_angle(x, y, kx, ky, r, c1)
+  bits(80), intent(in) :: x, y
+  bits(3), intent(in) :: kx, ky
+  bits(80), intent(out) :: r
+  bits(1), intent(out) :: c1
+  bits(79) :: angle
+  if (ky == 0 | (kx == 3 & ky != 3)) then
+    angle = 0
+    if (x[79]) angle = 0x4000C90FDAA22168C234
+  else if (kx == 0 | (ky == 3 & kx != 3)) then
+    angle = 0x3FFFC90FDAA22168C234
+  else if (x[79]) then
+    angle = 0x400096CBE3F9990E91A7
+  else
+    angle = 0x3FFEC90FDAA22168C234
+  end if
+  c1 = angle != 0 & x87_round_away(y[79], 1)
+  r = cat(y[79], angle + zext(c1, 79))
+end subroutine
+
+function x87_atan_correction(t, direct) result(v)
+  bits(85), intent(in) :: t
+  bits(1), intent(in) :: direct
+  bits(85) :: v, z, fourth, a, b
+  z = x87_fp_mul(t, t & ~bits(7, 85), x87_rn64)
+  fourth = x87_fp_mul(z, z, x87_rz67)
+  if (direct) then
+    a = x87_fp_mul(fourth, x87_atan_coeff(8), x87_rz67)
+    b = x87_fp_mul(fourth, x87_atan_coeff(9), x87_rz67)
+    a = x87_fp_add(x87_atan_coeff(6), a, x87_rn64)
+    b = x87_fp_add(x87_atan_coeff(7), b, x87_rn64)
+    a = x87_fp_mul(fourth, a, x87_rz67)
+    b = x87_fp_mul(fourth, b, x87_rz67)
+    a = x87_fp_add(x87_atan_coeff(4), a, x87_rz67)
+    b = x87_fp_add(x87_atan_coeff(5), b, x87_rz67)
+  else
+    a = x87_fp_mul(fourth, x87_atan_coeff(2), x87_rz67)
+    b = x87_fp_mul(fourth, x87_atan_coeff(3), x87_rz67)
+    a = x87_fp_add(x87_atan_coeff(0), a, x87_rz67)
+    b = x87_fp_add(x87_atan_coeff(1), b, x87_rn64)
+  end if
+  b = x87_fp_mul(z, b, x87_rz67)
+  v = x87_fp_add(a, b, x87_rn64)
+  v = x87_fp_mul(x87_fp_mul(t, z, x87_rz67), v, x87_rz67)
+end function
+
+subroutine x87_atan_reduce(lo, hi, base, correction)
+  bits(85), intent(in) :: lo, hi
+  bits(85), intent(out) :: base, correction
+  bits(85) :: t, scale, den
+  bits(72) :: n, d, rem
+  bits(1) :: up
+  integer :: gap, k
+  gap = uint(hi[83:67]) - uint(lo[83:67])
+  k = 0
+  if (gap <= 5) then
+    n = zext(lo[66:3], 72) << (5 - gap)
+    d = zext(hi[66:3], 72)
+    k = uint(udiv(n, d))
+    rem = urem(n, d)
+    up = (rem << 1) ugt d
+    if (up) then
+      rem = d - rem
+      k = k + 1
+    end if
+  end if
+  if (k < 2) then
+    base = x87_fp_div(lo, hi)
+    correction = 0
+    if (uint(base[83:67]) >= x87_fp_bias - 40) correction = x87_atan_correction(base, 1)
+  else
+    t = x87_fp_normalize(up, uint(hi[83:67]) - x87_fp_bias + 71, zext(rem, 135), x87_rz67)
+    scale = x87_fp_normalize(0, 134, bits(k, 135), x87_rz67)
+    den = hi
+    den[83:67] = hi[83:67] + 5
+    den = x87_fp_add(den, x87_fp_mul(lo, scale, x87_rz67), x87_rz67)
+    t = x87_fp_div(t, den)
+    correction = x87_fp_add(t, x87_atan_correction(t, 0), x87_rz67)
+    base = x87_atan_centre(k - 2)
+  end if
+end subroutine
+
+subroutine x87_atan_finite(x, y, r, c1, tiny)
+  bits(80), intent(in) :: x, y
+  bits(80), intent(out) :: r
+  bits(1), intent(out) :: c1, tiny
+  bits(85) :: lo, hi, base, correction, v
+  bits(1) :: swap
+  swap = x[78:0] ult y[78:0]
+  lo = x87_fp_input(merge(x, y, swap))
+  hi = x87_fp_input(merge(y, x, swap))
+  lo[84:84] = 0
+  hi[84:84] = 0
+  call x87_atan_reduce(lo, hi, base, correction)
+  if (swap | x[79]) then
+    correction = x87_fp_add(base, correction, x87_rz67)
+    correction[84:84] = ~(swap & x[79])
+    base = x87_fp_pi
+    if (swap) base[83:67] = base[83:67] - 1
+  end if
+  v = x87_fp_add(base, correction, x87_odd67)
+  v[84:84] = y[79]
+  call x87_fp_finish(v, r, c1, tiny)
+end subroutine

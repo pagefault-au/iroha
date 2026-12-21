@@ -11,26 +11,11 @@ behaviour x87_code(old) result(c)
   end select
 end behaviour
 
-behaviour x87_clear_code(old) result(c)
+behaviour x87_special_code(old) result(c)
   bits(1), intent(in) :: old
   bits(1) :: c
   select chip
-  case (goldmont & !goldmont_plus)
-    c = old
-  case default
-    c = undefined
-  end select
-end behaviour
-
-behaviour x87_status_store_code(old) result(c)
-  bits(1), intent(in) :: old
-  bits(1) :: c
-  select chip
-  case (nehalem)
-    c = old
-  case (amd_zenplus)
-    c = old
-  case (goldmont & !goldmont_plus)
+  case (nehalem | goldmont | amd_zenplus)
     c = old
   case default
     c = undefined
@@ -41,8 +26,20 @@ behaviour x87_control_code(old) result(c)
   bits(1), intent(in) :: old
   bits(1) :: c
   select chip
+  case (goldmont | skylake)
+    c = old
   case default
     c = undefined
+  end select
+end behaviour
+
+behaviour x87_environment_padding() result(pad)
+  bits(16) :: pad
+  select chip
+  case (goldmont | skylake)
+    pad = 0xFFFF
+  case default
+    pad = 0
   end select
 end behaviour
 
@@ -59,7 +56,7 @@ behaviour x87_packed_invalid(x, weighted) result(v)
   bits(80), intent(in) :: x, weighted
   bits(80) :: v
   select chip
-  case (goldmont & !goldmont_plus)
+  case (goldmont | skylake)
     v = weighted
   case default
     v = undefined
@@ -70,27 +67,8 @@ behaviour x87_partial_code(old) result(c)
   bits(1), intent(in) :: old
   bits(1) :: c
   select chip
-  case (nehalem)
+  case (nehalem | goldmont | amd)
     c = 0
-  case (goldmont & !goldmont_plus)
-    c = 0
-  case (amd)
-    c = 0
-  case default
-    c = undefined
-  end select
-end behaviour
-
-behaviour x87_unreduced_code(old) result(c)
-  bits(1), intent(in) :: old
-  bits(1) :: c
-  select chip
-  case (nehalem)
-    c = old
-  case (amd_zenplus)
-    c = old
-  case (goldmont & !goldmont_plus)
-    c = old
   case default
     c = undefined
   end select
@@ -106,6 +84,16 @@ behaviour x87_flag_compare_c1(old) result(c)
     c = old
   case default
     c = 0
+  end select
+end behaviour
+
+behaviour x87_goldmont() result(enabled)
+  bits(1) :: enabled
+  select chip
+  case (goldmont | skylake)
+    enabled = 1
+  case default
+    enabled = 0
   end select
 end behaviour
 
@@ -201,11 +189,7 @@ behaviour x87_partial_step(d) result(n)
   bits(16), intent(in) :: d
   bits(6) :: n
   select chip
-  case (nehalem)
-    n = cat(bits(1, 1), d[4:0])
-  case (goldmont & !goldmont_plus)
-    n = cat(bits(1, 1), d[4:0])
-  case (amd)
+  case (nehalem | goldmont | amd)
     n = cat(bits(1, 1), d[4:0])
   case default
     n = undefined

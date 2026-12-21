@@ -56,7 +56,7 @@ instruction ENCLV
   first = zext(reg1, 64)
   second = zext(reg2, 64)
   third = zext(reg3, 64)
-  if (SMM | ~CPUID.12.0.EAX[5]) then
+  if (~VMX.OPERATION | SMM | ~CPUID.12.0.EAX[5]) then
     fault (invalid_opcode)
   else if (VMX.NONROOT
     & ~(VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31]
@@ -72,6 +72,7 @@ instruction ENCLV
   else
     outcome = enclv_leaf(leaf, first, second, third)
     call enclave_outcome(outcome)
+    call vm_flags(0, outcome[63:0] != 0)
   end if
 end instruction
 
@@ -110,6 +111,8 @@ instruction GETSEC
         fault (general_protection, code = 0)
       else if (smx_leaf(leaf)) then
         fault (general_protection, code = 0)
+      else
+        reg7 = 2
       end if
     case (3)
       if (VMX.OPERATION | (code64() & ~canonical(reg8)) | ~cr0.PE | (CPL != 0) | VM | ~SMX.ACMODEFLAG | SMM
@@ -126,6 +129,8 @@ instruction GETSEC
         fault (general_protection, code = 0)
       else if (smx_leaf(leaf)) then
         fault (general_protection, code = 0)
+      else
+        reg7 = 2
       end if
     case (5)
       if (VMX.OPERATION | ~cr0.PE | (CPL != 0) | VM | ~MSR.APIC_BASE[8] | ~SMX.TPM_PRESENT | ~SMX.SENTERFLAG

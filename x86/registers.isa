@@ -457,6 +457,7 @@ register SGX.TCS_PA            bits=64   => sgx
 register VMX.NMI_UNBLOCKED_BY_IRET  bits=1   => vtx
 register VMX.PLE_LAST_PAUSE         bits=64  => vtx
 register VMX.PLE_LOOP_START         bits=64  => vtx
+register VMX.PLE_VALID              bits=1   => vtx
 register VMX.BLOCKED_BY_MOV_SS      bits=1   => vtx
 register VMX.CR_FIXED_OK            bits=1   => vtx
 register VMX.CURRENT_VMCS           bits=64  => vtx
@@ -825,8 +826,13 @@ register MSR.TSC_RATIO  bits=64  kind=system  file=msr  number=0xC0000104  => sv
 register MSR.HWCR                    bits=64  kind=system  file=msr  number=0xC0010015  vendors=amd
 register MSR.HWCR.MON_MWAIT_USER_EN  bits=1   at=MSR.HWCR@10  access=rw
 
-register MSR.MISC_FEATURE_ENABLES                     bits=64  kind=system  file=msr  number=0x140  processors=knl,knm
-register MSR.MISC_FEATURE_ENABLES.USER_MONITOR_MWAIT  bits=1   at=MSR.MISC_FEATURE_ENABLES@1  access=rw
+register MSR.PLATFORM_INFO                 bits=64  kind=system  file=msr  number=0xCE  processors=ivybridge,goldmont
+register MSR.PLATFORM_INFO.CPUID_FAULTING  bits=1   at=MSR.PLATFORM_INFO@31  access=ro
+
+register MSR.MISC_FEATURE_ENABLES  bits=64  kind=system  file=msr  number=0x140  processors=ivybridge,goldmont,knl,knm
+
+register MSR.MISC_FEATURE_ENABLES.CPUID_FAULT         bits=1  at=MSR.MISC_FEATURE_ENABLES@0  access=rw  processors=ivybridge,goldmont
+register MSR.MISC_FEATURE_ENABLES.USER_MONITOR_MWAIT  bits=1  at=MSR.MISC_FEATURE_ENABLES@1  access=rw  processors=knl,knm
 
 register MSR.IBM_POR        bits=64  kind=system  file=msr  number=0x1000  access=rw  => ibm_slc
 register MSR.IBM_POR.CPE    bits=1   at=MSR.IBM_POR@0

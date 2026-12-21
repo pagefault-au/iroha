@@ -566,6 +566,9 @@ convert mvex.broadcast1.i32  by=mvex_sss
   6  u16  tuple=mvex2  broadcast=1to16  convert=uint16
   7  i16  tuple=mvex2  broadcast=1to16  convert=sint16
 
+convert mvex.broadcast1.i64  by=mvex_sss
+  0  i64  tuple=mvex8  broadcast=1to8
+
 convert mvex.broadcast4.f32  by=mvex_sss
   0  [4]f32  tuple=mvex16  broadcast=4to16
   3  [4]f16  tuple=mvex8   broadcast=4to16  convert=float16
@@ -583,6 +586,9 @@ convert mvex.broadcast4.i32  by=mvex_sss
   5  [4]i8   tuple=mvex4   broadcast=4to16  convert=sint8
   6  [4]u16  tuple=mvex8   broadcast=4to16  convert=uint16
   7  [4]i16  tuple=mvex8   broadcast=4to16  convert=sint16
+
+convert mvex.broadcast4.i64  by=mvex_sss
+  0  [4]i64  tuple=mvex32  broadcast=4to8
 
 convert mvex.convert.f32  by=mvex_sss
   0  [16]f32  tuple=cacheline
@@ -651,6 +657,20 @@ convert mvex.load.i64  by=mvex_sss
   0  [8]i64  tuple=cacheline
   1  i64     tuple=mvex8   broadcast=1to8
   2  [4]i64  tuple=mvex32  broadcast=4to8
+
+convert mvex.load.u32  by=mvex_sss
+  0  [16]u32  tuple=cacheline
+  1  u32      tuple=mvex4   broadcast=1to16
+  2  [4]u32   tuple=mvex16  broadcast=4to16
+  4  [16]u8   tuple=mvex16  convert=uint8
+  5  [16]i8   tuple=mvex16  convert=sint8
+  6  [16]u16  tuple=mvex32  convert=uint16
+  7  [16]i16  tuple=mvex32  convert=sint16
+
+convert mvex.load.u32x8  by=mvex_sss
+  0  [8]u32  tuple=mvex32
+  1  u32     tuple=mvex4   broadcast=1to8
+  2  [4]u32  tuple=mvex16  broadcast=4to8
 
 convert mvex.load4.f32  by=mvex_sss
   0  [16]f32  tuple=cacheline
@@ -840,8 +860,12 @@ effect carry_only         modified=CF                 zero=PF,AF,ZF,SF,OF
 effect zero_only          modified=ZF                 zero=CF,PF,AF,SF,OF
 effect clear_alignment    zero=AC
 effect set_alignment      one=AC
-effect clear_interrupt    modified=IF,VIF             tested=IOPL,VM
-effect set_interrupt      modified=IF,VIF             tested=IF,IOPL,VM,VIP
+
+effect clear_interrupt  tested=IOPL,VM  zero=IF
+  path virtual_interrupt  zero=VIF  tested=IOPL,VM
+
+effect set_interrupt  tested=IF,IOPL,VM  one=IF
+  path virtual_interrupt  one=VIF  tested=IOPL,VM,VIP
 
 effect test_virtual8086  tested=VM
 
@@ -870,7 +894,36 @@ effect default_flags     modified=CF,PF,ZF,SF,OF  zero=AF
 effect storeall_286   tested=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT
 effect ali_hsm_entry  tested=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM  zero=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM
 
-effect user_interrupt_return  modified=CF,PF,AF,ZF,SF,TF,DF,OF,NT,RF,AC,ID
+effect reset_flags  zero=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM,AC,VIF,VIP,ID
+
+effect syscall_entry  modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM,AC,VIF,VIP,ID
+  on amd  modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,VM,AC,VIF,VIP,ID  zero=RF
+  path fred  zero=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM,AC,VIF,VIP,ID
+
+effect syscall_compat  modified=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,VM,AC,VIF,VIP,ID  zero=RF
+  path legacy_syscall  zero=IF,RF,VM
+
+effect sysenter_entry  zero=IF,VM
+  path fred  zero=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM,AC,VIF,VIP,ID
+
+effect interrupt_entry  modified=TF
+  path interrupt_gate  zero=TF,IF,NT,RF,VM
+  path trap_gate       zero=TF,NT,RF,VM
+  path fred            zero=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,RF,VM,AC,VIF,VIP,ID
+
+effect interrupt_return16       modified=CF,PF,AF,ZF,SF,TF,DF,OF              tested=IOPL,NT,VM
+effect interrupt_return32       modified=CF,PF,AF,ZF,SF,TF,DF,OF,NT,RF,AC,ID  tested=IOPL,NT,VM
+effect restore_interrupt_flags  modified=CF,PF,AF,ZF,SF,TF,DF,OF,NT,RF,AC,ID
+effect interrupt_return64       modified=CF,PF,AF,ZF,SF,TF,DF,OF,NT,RF,AC,ID  tested=IOPL,NT
+effect pop_flags16              modified=CF,PF,AF,ZF,SF,TF,DF,OF              tested=IOPL,VM
+effect pop_flags32              modified=CF,PF,AF,ZF,SF,TF,DF,OF,NT,AC,ID     tested=IOPL,VM
+effect pop_flags64              modified=CF,PF,AF,ZF,SF,TF,DF,OF,NT,AC,ID     tested=IOPL
+
+effect push_flags16  read=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT  tested=IOPL,VM
+  path virtual_interrupt  read=CF,PF,AF,ZF,SF,TF,DF,OF,NT,VIF  tested=IOPL,VM
+
+effect push_flags32  read=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,AC,VIF,VIP,ID  tested=IOPL,VM
+effect push_flags64  read=CF,PF,AF,ZF,SF,TF,IF,DF,OF,IOPL,NT,AC,VIF,VIP,ID
 
 effect ccmp.O    modified=CF,PF,AF,ZF,SF,OF  tested=OF
 effect ccmp.B    modified=CF,PF,AF,ZF,SF,OF  tested=CF
@@ -1135,6 +1188,9 @@ group fred_only
 
 group fred_csl
   raise general_protection  when MSR.FRED_CONFIG.CSL != 0
+
+group cpuid_faulting
+  raise general_protection  when CPL != 0 & SMM == 0 & MSR.PLATFORM_INFO.CPUID_FAULTING == 1 & MSR.MISC_FEATURE_ENABLES.CPUID_FAULT == 1
 
 group monitor_mwait
   raise invalid_opcode  when CPL != 0 & MSR.HWCR.MON_MWAIT_USER_EN == 0
@@ -1480,17 +1536,35 @@ group far_transfer
 group padlock_flags
   state w? PADLOCK.LOADED
 
+group pop_flags  includes=popf_intercepts,padlock_flags
+  state w? IF IOPL
+
+group pop_flags_word  includes=pop_flags
+  state r?  VIP
+  state w?  NT VIF
+
 group interrupt  includes=padlock_flags
-  state r?
-        CPU.INSTRUCTION_LENGTH CPUID.80000008.0.EAX CPUID.MAXLINADDR CPUID.MAXPHYADDR EFER MSR.FRED_RSP0 MSR.FRED_SSP MSR.FRED_SSP1 MSR.FRED_SSP2
-        MSR.FRED_SSP3 MSR.INTERRUPT_SSP_TABLE_ADDR MSR.PL0_SSP MSR.PL1_SSP MSR.PL2_SSP MSR.STAR SVM.GUEST_MODE VMCB.INTERCEPT_VECTOR_3
-        VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT gdtr msrs
-  state w?
-        DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT FS.ATTR FS.LIMIT GS.ATTR GS.LIMIT MSR.PL3_SSP PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH
-        FS.BASE TLB.NONGLOBAL_AT ldtr
-  state r?w?
-        CS.ATTR CS.BASE CS.LIMIT LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.KERNEL_GS_BASE MSR.U_CET PDPTE0 PDPTE1 PDPTE2 PDPTE3 SS.ATTR SS.BASE SS.LIMIT
-        TLB.CLOCK TR.ATTR cr3 cs dr7 ds es fs gs GS.BASE rax rbp rbx rcx rdi rdx rsi rsp ss ssp tr
+  state r?w?  flags
+  state r?    CPU.INSTRUCTION_LENGTH CPUID.80000008.0.EAX CPUID.MAXLINADDR CPUID.MAXPHYADDR EFER MSR.FRED_RSP0 MSR.FRED_SSP MSR.FRED_SSP1
+              MSR.FRED_SSP2 MSR.FRED_SSP3 MSR.INTERRUPT_SSP_TABLE_ADDR MSR.PL0_SSP MSR.PL1_SSP MSR.PL2_SSP MSR.STAR SVM.GUEST_MODE
+              VMCB.INTERCEPT_VECTOR_3 VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+              VMX.NONROOT gdtr msrs
+  state w?    DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT FS.ATTR FS.LIMIT GS.ATTR GS.LIMIT MSR.PL3_SSP PENDING_DB.SINGLE_STEP
+              PENDING_DB.TASK_SWITCH FS.BASE TLB.NONGLOBAL_AT ldtr
+  state r?w?  CS.ATTR CS.BASE CS.LIMIT LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.KERNEL_GS_BASE MSR.U_CET PDPTE0 PDPTE1 PDPTE2 PDPTE3 SS.ATTR SS.BASE
+              SS.LIMIT TLB.CLOCK TR.ATTR cr3 cs dr7 ds es fs gs GS.BASE rax rbp rbx rcx rdi rdx rsi rsp ss ssp tr
+
+group interrupt_frame  includes=interrupt
+  state r CF PF AF ZF SF TF DF OF IOPL NT
+
+group interrupt_exception  includes=interrupt_frame
+  state r IF
+
+group nested_task_return
+  state r?w? CF PF AF ZF SF TF IF DF OF IOPL NT RF VM AC VIF VIP ID
+
+group interrupt_long_return
+  state w? IF IOPL VIF VIP
 
 group interrupt_return  includes=padlock_flags
   state rw?   CPL CS.ATTR
@@ -1507,16 +1581,27 @@ group far_return
   state r     flags
   state r?    EFER gdtr LDTR.ATTR LDTR.BASE LDTR.LIMIT MSR.PL3_SSP MSR.S_CET MSR.U_CET
 
+group syscall_image
+  state r? flags
+
 group fast_system_call  includes=padlock_flags
   state r?w?  CPL CS.ATTR CS.BASE MSR.FRED_CONFIG MSR.KERNEL_GS_BASE MSR.S_CET GS.BASE ssp
   state r?    CPU.INSTRUCTION_LENGTH CPUID.MAXLINADDR MSR.FRED_RSP0 MSR.FRED_SSP MSR.FRED_SSP1 MSR.FRED_SSP2 MSR.FRED_SSP3 MSR.PL0_SSP MSR.STAR
               MSR.U_CET msrs
   state w?    CS.LIMIT MSR.PL3_SSP PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH SS.ATTR SS.BASE SS.LIMIT
 
+group vm_entry_flags
+  state w? TF IF DF IOPL NT RF VM AC VIF VIP ID
+
+group vm_call_flags
+  state r?w? flags
+
+group seam_call_flags
+  state r?w? TF IF DF IOPL NT RF VM AC VIF VIP ID
+
 group enclave
-  state r    CPL CPUID.12.0.EAX MSR.FEATURE_CONTROL RTM.ACTIVE SMM cr0
-  state r?   CPUID.1.0.EDX CPUID.7.0.ECX CPUID.7.0.EDX CPUID.80000001.0.EDX CPUID.80000008.0.EAX CPUID.MAXPHYADDR DS.BASE EFER MSR.PKRS PDPTE0 PDPTE1
-             PDPTE2 PDPTE3 PKRU TLB.ALL_AT TLB.CLOCK TLB.NONGLOBAL_AT cr3 cr4
-  state w?   cr2
-  state rw?  flags
+  state r   CPL CPUID.12.0.EAX MSR.FEATURE_CONTROL RTM.ACTIVE SMM cr0
+  state r?  CPUID.1.0.EDX CPUID.7.0.ECX CPUID.7.0.EDX CPUID.80000001.0.EDX CPUID.80000008.0.EAX CPUID.MAXPHYADDR DS.BASE EFER MSR.PKRS PDPTE0 PDPTE1
+            PDPTE2 PDPTE3 PKRU TLB.ALL_AT TLB.CLOCK TLB.NONGLOBAL_AT cr3 cr4
+  state w?  cr2
   context r? DS.LIMIT RTM.ABORT_STATUS

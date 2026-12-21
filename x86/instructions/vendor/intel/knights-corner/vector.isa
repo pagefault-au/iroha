@@ -57,15 +57,15 @@ instruction VADDSETSPS  category=fp_arithmetic  requires=knc  when aaa != 0
 
 instruction VCVTFXPNTDQ2PS  category=fp_convert  requires=knc  rules=knc_exponent_reserved
 
-  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_imm_round,mvex_sae,mvex_swizzle
+  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_sae,mvex_swizzle
     operand   w.masked  zmm:[16]f32  reg
     operand   mask      mask:[16]i1  aaa
     operand   r.masked  zmm:[16]i32  rm
     operand   r         imm:u8       imm
     state     fp.knc  mxcsr
-    encoding  MVEX.NP.0F3A.W0 CB /r
+    encoding  MVEX.NP.0F3A.W0 CB /r  round=rc
 
-  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict,mvex_imm_round
+  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict
     operand   w.masked  zmm:[16]f32        reg
     operand   mask      mask:[16]i1        aaa
     operand   r.masked  mem:mvex.load.i32  rm
@@ -152,18 +152,18 @@ instruction VCVTFXPNTPS2UDQ  category=fp_convert  requires=knc  rules=knc_expone
 
 instruction VCVTFXPNTUDQ2PS  category=fp_convert  requires=knc  rules=knc_exponent_reserved
 
-  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_imm_round,mvex_sae,mvex_swizzle
+  form ZMM_K1_ZMMMT_IMM8_REG_KNC  tags=mvex_sae,mvex_swizzle
     operand   w.masked  zmm:[16]f32  reg
     operand   mask      mask:[16]i1  aaa
     operand   r.masked  zmm:[16]u32  rm
     operand   r         imm:u8       imm
     state     fp.knc  mxcsr
-    encoding  MVEX.NP.0F3A.W0 CA /r
+    encoding  MVEX.NP.0F3A.W0 CA /r  round=rc
 
-  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict,mvex_imm_round
+  form ZMM_K1_ZMMMT_IMM8_MEM_KNC  tags=memory_fault_suppression,mvex_evict
     operand   w.masked  zmm:[16]f32        reg
     operand   mask      mask:[16]i1        aaa
-    operand   r.masked  mem:mvex.load.i32  rm
+    operand   r.masked  mem:mvex.load.u32  rm
     operand   r         imm:u8             imm
     state     fp  mxcsr
     encoding  MVEX.NP.0F3A.W0 CA /r
@@ -549,7 +549,7 @@ instruction VPMULHUD  category=multiply  requires=knc
     operand   w.masked  zmm:[16]u32        reg
     operand   mask      mask:[16]i1        aaa
     operand   r.masked  zmm:[16]u32        vvvv
-    operand   r.masked  mem:mvex.load.i32  rm
+    operand   r.masked  mem:mvex.load.u32  rm
     encoding  MVEX.66.0F38.W0 86 /r
 
 

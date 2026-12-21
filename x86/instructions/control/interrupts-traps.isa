@@ -50,10 +50,9 @@ instruction ERETU  category=system  requires=fred  group=ring0_ud,fred_only,fred
 
 instruction INT  category=system  requires=i86  group=enclave_illegal  tags=notsx
 
-  form IMMb  group=enclave_illegal,interrupt,int_intercepts
+  form IMMb  flags=interrupt_entry  group=enclave_illegal,interrupt_frame,int_intercepts
     operand   r     imm:u8      imm
     operand   r?w?  ip.bitness  hidden
-    operand   rw?   flags       hidden
     state     rw?   cr0
     state     r?w?  CPL MSR.FRED_CONFIG MSR.S_CET TR.BASE TR.LIMIT
     state     r?    idtr
@@ -62,9 +61,8 @@ instruction INT  category=system  requires=i86  group=enclave_illegal  tags=nots
 
 instruction INT1  category=system  requires=i386  tags=notsx
 
-  form  group=interrupt,icebp_intercepts
+  form  flags=interrupt_entry  group=interrupt_exception,icebp_intercepts
     operand   r?w?  ip.bitness  hidden
-    operand   rw?   flags       hidden
     state     rw?   cr0
     state     r?w?  CPL MSR.FRED_CONFIG MSR.S_CET TR.BASE TR.LIMIT
     state     r?    MSR.FRED_RSP1 MSR.FRED_RSP2 MSR.FRED_RSP3 MSR.FRED_STKLVLS idtr
@@ -74,9 +72,8 @@ instruction INT1  category=system  requires=i386  tags=notsx
 
 instruction INT3  category=system  requires=i86  tags=notsx
 
-  form  group=interrupt
+  form  flags=interrupt_entry  group=interrupt_exception
     operand   r?w?  ip.bitness  hidden
-    operand   rw?   flags       hidden
     state     rw?   cr0
     state     r?w?  CPL MSR.FRED_CONFIG MSR.S_CET TR.BASE TR.LIMIT
     state     r?    MSR.FRED_RSP1 MSR.FRED_RSP2 MSR.FRED_RSP3 MSR.FRED_STKLVLS idtr
@@ -86,9 +83,8 @@ instruction INT3  category=system  requires=i86  tags=notsx
 
 instruction INTO  category=system  requires=i86  group=enclave_illegal  tags=notsx
 
-  form  group=enclave_illegal,interrupt
+  form  flags=test.O  group=enclave_illegal,interrupt
     operand   r?w?  ip.bitness  hidden
-    operand   rw?   flags       hidden
     state     r?w?  CPL MSR.FRED_CONFIG MSR.S_CET TR.BASE TR.LIMIT cr0
     state     r?    MSR.FRED_RSP1 MSR.FRED_RSP2 MSR.FRED_RSP3 MSR.FRED_STKLVLS cr4 idtr
     context   r?  VMCB.INTERCEPT_VECTOR_2 VMCS.EXCEPTION_BITMAP
@@ -100,12 +96,11 @@ instruction IRET  category=system  requires=i86  group=enclave_illegal  tags=fix
   event  fence  context
   syntax att=iret{size}
 
-  form  group=enclave_illegal,interrupt_return,iret_intercepts
+  form  flags=interrupt_return16  group=enclave_illegal,interrupt_return,nested_task_return,iret_intercepts
     operand   -     stackpop:interrupt_frame  hidden
     operand   r?w?  ip.branch                 hidden
     operand   r?    mem:interrupt_frame       hidden  base=reg2  fixed_segment=ss
     operand   rw?   gpr.sp:ssz                hidden
-    operand   rw?   flags                     hidden
     state     rw?   CS.LIMIT cr0
     state     r?    CPUID.80000008.0.EAX CPUID.MAXPHYADDR VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
     state     w?    DS.BASE DS.LIMIT ES.BASE ES.LIMIT FS.LIMIT GS.LIMIT PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH FS.BASE GS.BASE TLB.NONGLOBAL_AT ldtr
@@ -118,12 +113,11 @@ instruction IRETD  category=system  requires=i386  group=enclave_illegal  tags=f
   event  fence  context
   syntax att=iret{size}
 
-  form  group=enclave_illegal,interrupt_return,iret_intercepts
+  form  flags=interrupt_return32  group=enclave_illegal,interrupt_return,nested_task_return,iret_intercepts
     operand   -     stackpop:interrupt_frame  hidden
     operand   r?w?  ip.branch                 hidden
     operand   r?    mem:interrupt_frame       hidden  base=reg2  fixed_segment=ss
     operand   rw?   gpr.sp:ssz                hidden
-    operand   rw?   flags                     hidden
     state     rw?   CS.LIMIT cr0
     state     r?    CPUID.80000008.0.EAX CPUID.MAXPHYADDR VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
     state     w?    DS.BASE DS.LIMIT ES.BASE ES.LIMIT FS.LIMIT GS.LIMIT PENDING_DB.SINGLE_STEP PENDING_DB.TASK_SWITCH FS.BASE GS.BASE TLB.NONGLOBAL_AT ldtr
@@ -135,12 +129,11 @@ instruction IRETQ  category=system  requires=longmode  group=enclave_illegal  ta
   event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
   event  fence  context
 
-  form  group=enclave_illegal,interrupt_return,iret_intercepts
+  form  flags=interrupt_return64  group=enclave_illegal,interrupt_return,interrupt_long_return,iret_intercepts
     operand   -    stackpop:interrupt_frame  hidden
     operand   w?   ip                        hidden
     operand   r?   mem:interrupt_frame       hidden  base=reg2  fixed_segment=ss
     operand   rw?  gpr.sp:ssz                hidden
-    operand   rw?  flags                     hidden
     state     rw?   SS.ATTR
     state     w?    SS.BASE SS.LIMIT cs ss
     state     r?    LDTR.ATTR LDTR.BASE LDTR.LIMIT
@@ -175,28 +168,28 @@ instruction UD0  category=system  extension=base  tags=notsx
   form
     encoding  0F FF  when ud0_short == 1
 
-  form GPRv_GPRv
-    operand   -  gpr:v  reg
-    operand   -  gpr:v  rm
+  form GPR32d_GPR32d
+    operand   -  gpr:i32  reg
+    operand   -  gpr:i32  rm
     encoding  0F FF /r  when ud0_short == 0
 
-  form GPRv_MEMv
-    operand   -  gpr:v  reg
-    operand   -  mem:v  rm
+  form GPR32d_MEMd
+    operand   -  gpr:i32  reg
+    operand   -  mem:i32  rm
     encoding  0F FF /r  when ud0_short == 0
 
 
 instruction UD1  category=system  requires=ppro  tags=notsx
   syntax att=ud1{size}
 
-  form GPRv_GPRv
-    operand   -  gpr:v  reg
-    operand   -  gpr:v  rm
+  form GPR32d_GPR32d
+    operand   -  gpr:i32  reg
+    operand   -  gpr:i32  rm
     encoding  0F B9 /r
 
-  form GPRv_MEMv
-    operand   -  gpr:v  reg
-    operand   -  mem:v  rm
+  form GPR32d_MEMd
+    operand   -  gpr:i32  reg
+    operand   -  mem:i32  rm
     encoding  0F B9 /r
 
 
@@ -212,7 +205,7 @@ instruction UDB  category=system  requires=i86  tags=notsx
     encoding  D6  when mode64
 
 
-instruction UIRET  category=system  requires=uintr  flags=user_interrupt_return  tags=fixed_base0,stackpop0
+instruction UIRET  category=system  requires=uintr  flags=restore_interrupt_flags  tags=fixed_base0,stackpop0
 
   form
     operand   w   ip.bitness       hidden

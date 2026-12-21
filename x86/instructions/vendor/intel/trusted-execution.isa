@@ -6,6 +6,7 @@ instruction ENCLS  category=system  requires=sgx  tags=address32_or_64  group=ri
     operand   r?w?  gpr.cx:asz  hidden
     operand   r?w?  gpr.dx:asz  hidden
     operand   w?    gpr.ax:asz  hidden
+    state     w?    CF PF AF ZF SF OF
     state     r     VMCS.ENCLS_EXITING_BITMAP VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
     state     r?    DS.EXPAND_DOWN SGX.ENCLAVE
     state     r?w?  SGX.NEXT_EID
@@ -22,6 +23,9 @@ instruction ENCLU  category=system  requires=sgx  gp=protected/16,compat/16  tag
     operand   r?w?  gpr.cx:asz  hidden
     operand   r?w?  gpr.dx:asz  hidden
     operand   w?    gpr.ax:asz  hidden
+    state     r?    IOPL
+    state     r?w?  TF
+    state     w?    CF PF AF ZF SF IF DF OF NT RF VM AC ID
     state     r?    CPUID.D DS.ATTR MSR.S_CET VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
     state     r?w?  FS.ATTR FS.LIMIT GS.ATTR GS.LIMIT MSR.U_CET PENDING_DB.SINGLE_STEP SGX.ACTIVE_SECS SGX.DBGOPTIN SGX.ELRANGE_BASE SGX.ELRANGE_SIZE SGX.ENCLAVE SGX.SAVE_FS_ATTR SGX.SAVE_FS_BASE SGX.SAVE_FS_LIMIT SGX.SAVE_FS_SEL SGX.SAVE_GS_ATTR SGX.SAVE_GS_BASE SGX.SAVE_GS_LIMIT SGX.SAVE_GS_SEL SGX.SAVE_SSP SGX.SAVE_TF SGX.SAVE_U_CET SGX.SAVE_XCR0 SGX.TCS_PA fs FS.BASE gs GS.BASE ip rbp rsp ssp xcr0
     state     w?    SGX.CET_SAVE_AREA_PA SGX.GPR_PA SGX.TCS_LA r10 r11 r12 r13 r14 r15 r8 r9 rdi rsi
@@ -29,7 +33,7 @@ instruction ENCLU  category=system  requires=sgx  gp=protected/16,compat/16  tag
     encoding  NP 0F 01 D7  default_size=ctl
 
 
-instruction ENCLV  category=system  requires=sgx_enclv  tags=address32_or_64  group=ring0_ud
+instruction ENCLV  category=system  requires=sgx_enclv  flags=zero_only  tags=address32_or_64  group=ring0_ud
 
   form  group=ring0_ud,enclave
     operand   r     eax:u32     hidden
@@ -37,7 +41,7 @@ instruction ENCLV  category=system  requires=sgx_enclv  tags=address32_or_64  gr
     operand   r?w?  gpr.cx:asz  hidden
     operand   r?w?  gpr.dx:asz  hidden
     operand   w?    gpr.ax:asz  hidden
-    state     r   CS.ATTR VMCS.ENCLV_EXITING_BITMAP VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
+    state     r   CS.ATTR VMCS.ENCLV_EXITING_BITMAP VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT VMX.OPERATION
     state     r?  DS.EXPAND_DOWN
     encoding  NP 0F 01 C0  default_size=ctl
 
@@ -52,10 +56,11 @@ instruction GETSEC  category=system  requires=smx  tags=notsx  group=enclave_ill
     operand   w?    ebp:u32  hidden
     operand   r?    r8:u64   hidden
     operand   r?w?  eip      hidden
-    operand   r?w?  flags    hidden
+    operand   w?    flags    hidden
     operand   r?w?  rbx:u64  hidden
     operand   w?    rdx:u64  hidden
     operand   r?w?  ip       hidden
+    state     r?    VM
     state     r?w?  CS.ATTR CS.LIMIT EFER SMX.ACMODEFLAG SMX.SAVED_CR4_FRED SMX.SENTERFLAG TLB.CLOCK cr0 cs gdtr msrs
     state     r?    CPL MSR.APIC_BASE MSR.FEATURE_CONTROL SMM SMX.ACRAM_SIZE SMX.AC_MIN_SIZE SMX.CAPABILITIES SMX.IERR SMX.MCA_HANDLING SMX.MISC_ENABLE_MASK SMX.PARAMETER_EAX SMX.PARAMETER_EBX SMX.PARAMETER_ECX SMX.PEERS_READY SMX.SENTER_EDX_MASK SMX.THERMAL_OTHER_ENABLED SMX.TPM_PRESENT VMX.OPERATION
     state     w?    CPU.A20M CS.BASE DS.ATTR DS.BASE DS.LIMIT ES.ATTR ES.BASE ES.LIMIT MONITOR.ARMED SMX.A20M_MASKED SMX.INIT_MASKED SMX.LOCALITY3_OPEN SMX.MEMORY_PROTECT SMX.NMI_MASKED SMX.PRIVATE_OPEN SMX.SMI_MASKED SMX.SMRAM_UNLOCKED SS.ATTR SS.BASE SS.LIMIT TLB.ALL_AT cr3 dr7 ds es ss
@@ -64,14 +69,13 @@ instruction GETSEC  category=system  requires=smx  tags=notsx  group=enclave_ill
     encoding  NP 0F 37  when feature.cyrix_smhr == 0
 
 
-instruction SEAMCALL  category=system  requires=tdx  tags=notsx  group=seamcall_ring0
+instruction SEAMCALL  category=system  requires=tdx  flags=carry_only  tags=notsx  group=seamcall_ring0,seam_call_flags
 
   form
     operand   r?  rax:u64  hidden
-    operand   w   flags    hidden
     state     r     TDX.GLOBAL_TEE_DISABLE
-    state     w?    CS.ATTR CS.BASE CS.LIMIT NMI.BLOCKED SS.ATTR SS.BASE SS.LIMIT TDX.LOADER_MODE VMX.CURRENT_VMCS cr0 cr3 cr4 cs ip rsp ss
-    state     r?w?  TDX.SEAMLDR_MUTEX msrs
+    state     w?    CS.ATTR CS.BASE CS.LIMIT NMI.BLOCKED SS.ATTR SS.BASE SS.LIMIT TDX.LOADER_MODE cr0 cr3 cr4 cs ip rsp ss
+    state     r?w?  TDX.SEAMLDR_MUTEX VMX.CURRENT_VMCS msrs
     state     r?    TDX.SEAMEXTEND TDX.SEAMLDR_RR_BASE
     state     rw?   TDX.SEAM_ROOT
     context   r  VMX.BLOCKED_BY_MOV_SS VMX.NONROOT
@@ -93,7 +97,7 @@ instruction SEAMOPS  category=system  requires=tdx  tags=notsx
     operand   r?w?  r13:u64  hidden
     operand   r?w?  r14:u64  hidden
     operand   w?    r15:u64  hidden
-    operand   w?    flags    hidden
+    state     w?    CF PF AF ZF SF OF
     state     r?w?  msrs MSR.FMASK MSR.KERNEL_GS_BASE MSR.LSTAR MSR.STAR MSR.TSC_AUX TDX.REPORT_MAC_KEY TDX.SEAMDB cr2 dr0 dr1 dr2 dr3 dr6
     state     r?    CPUID.7.0.ECX TDX.BASE_KEY_FAILURE TDX.CPUSVN TDX.DB_MRSIGNER TDX.DERIVED_KEY TDX.FEATURES TDX.HASH_TEE_TCB_INFO TDX.REPORT_MAC TDX.SEAMEXTEND TDX.TDSTATE_INFO
     state     r?    TDX.LOADER_MODE TDX.SEAMDB_SIZE TDX.RANDOM TDX.RANDOM_NONCE TDX.SVNMAC_LOCK_BUSY
@@ -102,13 +106,13 @@ instruction SEAMOPS  category=system  requires=tdx  tags=notsx
     encoding  66 0F 01 CE  when mode64
 
 
-instruction SEAMRET  category=system  requires=tdx  tags=notsx
+instruction SEAMRET  category=system  requires=tdx  flags=arithmetic  tags=notsx  group=vm_entry_flags
 
   form
-    operand   w  flags  hidden
-    state     r?w?  TDX.LOADER_MODE TLB.CLOCK msrs
+    state     r?w?  TDX.LOADER_MODE TLB.CLOCK VMX.CURRENT_VMCS msrs
+    state     r?    VMCS.GUEST_RFLAGS VMCS.VMCS_LINK_POINTER
     state     rw?   TDX.SEAM_ROOT
-    state     w?    CS.ATTR CS.BASE CS.LIMIT SS.ATTR SS.BASE SS.LIMIT TDX.SEAMLDR_MUTEX TLB.ALL_AT VMX.CURRENT_VMCS cr0 cr3 cr4 cs ip rsp ss
+    state     w?    CS.ATTR CS.BASE CS.LIMIT SS.ATTR SS.BASE SS.LIMIT TDX.SEAMLDR_MUTEX TLB.ALL_AT cr0 cr3 cr4 cs ip rsp ss
     state     r     TDX.SEAMRET_FAILED
     encoding  66 0F 01 CD  when mode64
 

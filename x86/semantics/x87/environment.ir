@@ -16,35 +16,28 @@ end instruction
 
 instruction FNSTSW
   dst(0) = FSW
-  FSW.C3 = x87_status_store_code(FSW.C3)
-  FSW.C2 = x87_status_store_code(FSW.C2)
-  FSW.C1 = x87_status_store_code(FSW.C1)
-  FSW.C0 = x87_status_store_code(FSW.C0)
+  FSW.C3 = x87_special_code(FSW.C3)
+  FSW.C2 = x87_special_code(FSW.C2)
+  FSW.C1 = x87_special_code(FSW.C1)
+  FSW.C0 = x87_special_code(FSW.C0)
 end instruction
 
 instruction FNCLEX
   FSW[7:0] = 0
   FSW.B = 0
-  FSW.C3 = x87_clear_code(FSW.C3)
-  FSW.C2 = x87_clear_code(FSW.C2)
-  FSW.C1 = x87_clear_code(FSW.C1)
-  FSW.C0 = x87_clear_code(FSW.C0)
+  call x87_control_codes()
 end instruction
 
 instruction FNINIT
   call x87_initialise()
 end instruction
 
-instruction FNSTENV forms FNSTENV_MEMmem28
-  mem0 = x87_environment28()
-  FCW[5:0] = 0x3F
-  FSW.ES = 0
-  FSW.B = 0
-  call x87_control_codes()
-end instruction
-
-instruction FNSTENV forms FNSTENV_MEMmem14
-  mem0 = x87_environment14()
+instruction FNSTENV
+  if (width(mem0) == 224) then
+    mem0 = x87_environment28()
+  else
+    mem0 = x87_environment14()
+  end if
   FCW[5:0] = 0x3F
   FSW.ES = 0
   FSW.B = 0

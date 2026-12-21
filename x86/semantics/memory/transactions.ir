@@ -39,12 +39,21 @@ subroutine transaction_restore()
   RTM.SUSLDTRK = 0
 end subroutine
 
+subroutine transaction_suspended_abort(next)
+  bits(*), intent(out) :: next
+  GPR0 = cat(bits(0, 58), RTM.NEST_COUNT ugt 1, bits(0, 5))
+  next = RTM.FALLBACK_RIP[width(next) - 1:0]
+  call transaction_restore()
+end subroutine
+
 instruction XBEGIN
   bits(width(reg0)) :: fallback
   bits(8) :: depth
   fallback = near_target(reg0, rel0)
   depth = RTM.NEST_COUNT
-  if (RTM.ABORT | (depth uge RTM.MAX_NEST)) then
+  if (RTM.SUSLDTRK) then
+    call transaction_suspended_abort(reg0)
+  else if (RTM.ABORT | (depth uge RTM.MAX_NEST)) then
     if (depth != 0) then
       reg0 = RTM.FALLBACK_RIP[width(reg0) - 1:0]
       call transaction_restore()
@@ -64,8 +73,9 @@ end instruction
 
 instruction XEND
   if (~RTM.ACTIVE) fault (general_protection, code = 0)
-  if (RTM.SUSLDTRK) fault (general_protection, code = 0)
-  if (RTM.NEST_COUNT == 1) then
+  if (RTM.SUSLDTRK) then
+    call transaction_suspended_abort(reg0)
+  else if (RTM.NEST_COUNT == 1) then
     if (RTM.ABORT) then
       call transaction_restore()
       GPR0 = zext(RTM.ABORT_STATUS, 64)

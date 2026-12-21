@@ -83,41 +83,45 @@ instruction SHUFPS, VSHUFPS
 end instruction
 
 instruction SHUFPD, VSHUFPD
-  bits(64) :: t(lanes(dst(0)))
+  bits(64) :: second(lanes(dst(0))), t(lanes(dst(0)))
   integer :: i
+  second = src(1)
   do i = 0, lanes(dst(0)) - 1
     if (i % 2 == 0) then
       t(i) = src(0)(i + uint(src(2)[i]))
     else
-      t(i) = src(1)(i - 1 + uint(src(2)[i]))
+      t(i) = second(i - 1 + uint(src(2)[i]))
     end if
   end do
   dst(0) = t
 end instruction
 
 instruction VPERMILPD forms *_IMM*
-  bits(64) :: t(lanes(dst(0)))
+  bits(64) :: data(lanes(dst(0))), t(lanes(dst(0)))
   integer :: i
+  data = src(0)
   do i = 0, lanes(dst(0)) - 1
-    t(i) = src(0)(i - i % 2 + uint(src(1)[i]))
+    t(i) = data(i - i % 2 + uint(src(1)[i]))
   end do
   dst(0) = t
 end instruction
 
 instruction VPERMILPD forms *dq, *qq, *MEM???_AVX512, *?MM???_AVX512
-  bits(64) :: t(lanes(dst(0)))
+  bits(64) :: index(lanes(dst(0))), t(lanes(dst(0)))
   integer :: i
+  index = src(1)
   do i = 0, lanes(dst(0)) - 1
-    t(i) = src(0)(i - i % 2 + uint(src(1)(i)[1]))
+    t(i) = src(0)(i - i % 2 + uint(index(i)[1]))
   end do
   dst(0) = t
 end instruction
 
 instruction VPERMILPS forms *dq, *qq, *MEM???_AVX512, *?MM???_AVX512
-  bits(32) :: t(lanes(dst(0)))
+  bits(32) :: index(lanes(dst(0))), t(lanes(dst(0)))
   integer :: i
+  index = src(1)
   do i = 0, lanes(dst(0)) - 1
-    t(i) = src(0)(i - i % 4 + uint(src(1)(i)[1:0]))
+    t(i) = src(0)(i - i % 4 + uint(index(i)[1:0]))
   end do
   dst(0) = t
 end instruction
@@ -283,30 +287,33 @@ instruction VPERMT2B, VPERMT2W, VPERMT2D, VPERMT2Q, VPERMT2PS, VPERMT2PD forms *
 end instruction
 
 instruction VSHUFF32X4, VSHUFF64X2, VSHUFI32X4, VSHUFI64X2
-  bits(width(dst(0))) :: t(lanes(dst(0)))
+  bits(width(dst(0))) :: second(lanes(dst(0))), t(lanes(dst(0)))
   integer :: j
+  second = src(1)
   if (width(dst(0)) * lanes(dst(0)) == 256) then
     do j = 0, (lanes(dst(0)) >> 1) - 1
       t(j) = src(0)(uint(src(2)[0]) * (lanes(dst(0)) >> 1) + j)
-      t((lanes(dst(0)) >> 1) + j) = src(1)(uint(src(2)[1]) * (lanes(dst(0)) >> 1) + j)
+      t((lanes(dst(0)) >> 1) + j) = second(uint(src(2)[1]) * (lanes(dst(0)) >> 1) + j)
     end do
   else
     do j = 0, (lanes(dst(0)) >> 2) - 1
       t(j) = src(0)(uint(src(2)[1:0]) * (lanes(dst(0)) >> 2) + j)
       t((lanes(dst(0)) >> 2) + j) = src(0)(uint(src(2)[3:2]) * (lanes(dst(0)) >> 2) + j)
-      t(2 * (lanes(dst(0)) >> 2) + j) = src(1)(uint(src(2)[5:4]) * (lanes(dst(0)) >> 2) + j)
-      t(3 * (lanes(dst(0)) >> 2) + j) = src(1)(uint(src(2)[7:6]) * (lanes(dst(0)) >> 2) + j)
+      t(2 * (lanes(dst(0)) >> 2) + j) = second(uint(src(2)[5:4]) * (lanes(dst(0)) >> 2) + j)
+      t(3 * (lanes(dst(0)) >> 2) + j) = second(uint(src(2)[7:6]) * (lanes(dst(0)) >> 2) + j)
     end do
   end if
   dst(0) = t
 end instruction
 
 instruction VPMULTISHIFTQB
+  bits(64) :: data(lanes(dst(0)) >> 3)
   bits(8) :: t(lanes(dst(0)))
   integer :: q, j
-  do q = 0, lanes(src(1)) - 1
+  data = src(1)
+  do q = 0, lanes(data) - 1
     do j = 0, 7
-      t(8 * q + j) = trunc(ror(src(1)(q), src(0)(8 * q + j)[5:0]), 8)
+      t(8 * q + j) = trunc(ror(data(q), src(0)(8 * q + j)[5:0]), 8)
     end do
   end do
   dst(0) = t

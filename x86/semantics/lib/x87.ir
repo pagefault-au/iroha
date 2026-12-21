@@ -267,7 +267,7 @@ subroutine x87_arithmetic(op, a, b, a_empty, b_empty, b_denormal, r, done)
     r = x87_pick_nan(a, b, ca, cb)
     if (ca == 5 | cb == 5) raised = 0x01
   else
-    if (ca == 1 | cb == 1 | b_denormal) raised = 0x02
+    if ((ca == 1 | cb == 1 | b_denormal) & ~(op == 3 & cb == 0)) raised = 0x02
     if (x87_writes(raised)) then
       call x87_compute(op, x87_canonical(a), x87_canonical(b), r, e)
       if (e[fp_invalid]) then
@@ -452,16 +452,16 @@ subroutine x87_remainder(nearest, a, b, a_empty, b_empty, r, done)
   bits(130) :: n, twice, q, rem
   integer :: xa, xb, d, shift, top
   call x87_binary_checks(a, b, a_empty, b_empty, ca, cb, raised, stack, proceed, r)
-  c0 = x87_unreduced_code(FSW.C0)
+  c0 = x87_special_code(FSW.C0)
   c1 = 0
   c2 = 0
-  c3 = x87_unreduced_code(FSW.C3)
+  c3 = x87_special_code(FSW.C3)
   partial = 0
-  if (proceed) then
+  if (proceed | raised[1]) then
     if (ca == 3 | cb == 0) then
-      raised = raised | 0x01
+      raised = 0x01
       r = x87_indefinite()
-    else
+    else if (proceed) then
       c0 = 0
       c3 = 0
       r = x87_canonical(a)
@@ -564,51 +564,61 @@ subroutine x87_result_popped(r)
   call x87_pop_after_store(bits(dst(0)%number, 3))
 end subroutine
 
-subroutine x87_pair(a, first_value, second_value, first, second, push, done)
-  bits(80), intent(in) :: a, first_value, second_value
-  bits(80), intent(out) :: first, second
-  bits(1), intent(out) :: push, done
+subroutine x87_trig(paired, cosine)
+  integer, intent(in) :: paired, cosine
+  bits(80) :: a, first, second
   bits(3) :: ca
   bits(6) :: raised
   bits(1) :: stack, proceed, c1, c2
+  a = reg0
   call x87_unary_checks(a, x87_empty(0), ca, raised, stack, proceed, first)
-  second = first
   c1 = 0
   c2 = 0
-  push = 1
-  if (~x87_empty(0) & ~x87_empty(7)) then
+  second = first
+  if (paired == 1 & ~x87_empty(0) & ~x87_empty(7)) then
     stack = 1
-    proceed = 0
     raised = 0x01
     c1 = 1
     first = x87_indefinite()
-    second = x87_indefinite()
-  end if
-  if (proceed) then
+    second = first
+  else if (proceed) then
     if (ca == 3) then
-      raised = raised | 0x01
+      raised = 0x01
       first = x87_indefinite()
-      second = x87_indefinite()
+      second = first
     else if (a[78:64] uge 0x403E) then
       c2 = 1
-      push = 0
       first = a
     else
       first = a
       second = 0x3FFF8000000000000000
-      if (ca != 0) then
-        raised = raised | x87_transcendental_flags(first_value, a[78:63] == 0, 1)
+      if (paired == 0 & cosine == 1) first = second
+      if (x87_goldmont() & ca == 2 & a[78:64] ult 0x3FBB) then
+        raised = 0x20
+      else if (ca != 0) then
+        if (paired == 0 & cosine == 1) then
+          first = x87_cosine(x87_canonical(a))
+          raised = raised | x87_transcendental_flags(first, 0, 1)
+        else
+          if (paired == 1 & cosine == 0) then
+            first = x87_tangent(x87_canonical(a))
+          else
+            first = x87_sine(x87_canonical(a))
+          end if
+          if (cosine == 1) second = x87_cosine(x87_canonical(a))
+          raised = raised | x87_transcendental_flags(first, a[78:63] == 0, 1)
+          first = x87_delivered(first, raised)
+        end if
         c1 = x87_transcendental_c1(FSW.C1)
-        first = x87_delivered(first_value, raised)
-        second = second_value
       end if
     end if
   end if
-  done = x87_writes(raised)
   call x87_raise(raised, c1, stack)
-  FSW.C2 = c2
-  FSW.C0 = x87_code(FSW.C0)
-  FSW.C3 = x87_code(FSW.C3)
+  call x87_codes(x87_code(FSW.C3), c2, x87_code(FSW.C0))
+  if (x87_writes(raised)) then
+    call x87_result(first)
+    if (paired == 1 & ~c2) call x87_push(second)
+  end if
 end subroutine
 
 subroutine x87_compare_to_codes(c3, c2, c0, raised, stack, done)
@@ -656,6 +666,26 @@ subroutine x87_load(v, source_empty, raised_in)
   if (x87_writes(raised)) call x87_push(value)
 end subroutine
 
+subroutine x87_store_pop80(value, raised, c1, empty)
+  bits(80), intent(in) :: value
+  bits(6), intent(in) :: raised
+  bits(1), intent(in) :: c1, empty
+  bits(64) :: address
+  if (x87_writes(raised)) then
+    if (x87_goldmont()) then
+      address = zext(mem0%address, 64)
+      mem(mem0%segment, address, 8) = value[63:0]
+      commit
+      mem(mem0%segment, address + 8, 2) = value[79:64]
+    else
+      mem0 = value
+    end if
+    call x87_pop()
+  end if
+  call x87_raise(raised, c1, empty)
+  call x87_codes_open()
+end subroutine
+
 subroutine x87_narrow(a, a_empty, r, stored)
   bits(80), intent(in) :: a
   bits(1), intent(in) :: a_empty
@@ -683,16 +713,19 @@ subroutine x87_narrow(a, a_empty, r, stored)
       r = cat(a[79], bits(0xFFF, 12), a[61:11])
     end if
   else
-    if (ca == 1) raised = 0x02
     if (width(r) == 32) then
       call fp_convert(extended80, binary32, x87_canonical(a), x87_rounding(), r, e)
     else if (width(r) == 64) then
       call fp_convert(extended80, binary64, x87_canonical(a), x87_rounding(), r, e)
     end if
-    raised = raised | x87_numeric(e)
+    raised = x87_numeric(e)
     c1 = e[fp_rounded_up]
   end if
   stored = (raised & ~FCW[5:0] & 0x1F) == 0
+  if (~stored) then
+    raised[5] = 0
+    c1 = 0
+  end if
   call x87_raise(raised, c1, a_empty)
   call x87_codes_open()
 end subroutine
@@ -730,15 +763,17 @@ end subroutine
 
 function x87_environment28() result(image)
   bits(224) :: image
-  bits(16) :: code, data
+  bits(96) :: words
+  bits(16) :: code, data, pad
+  pad = x87_environment_padding()
+  words = cat(pad, x87_tag_word(), pad, FSW, pad, FCW)
   if (x87_real_layout()) then
-    image = cat(bits(0, 4), FDP[31:16], bits(0, 12), zext(FDP[15:0], 32), bits(0, 4), FIP[31:16], bits(0, 1), FOP,
-      zext(FIP[15:0], 32), zext(x87_tag_word(), 32), zext(FSW, 32), zext(FCW, 32))
+    image = cat(bits(0, 4), FDP[31:16], bits(0, 12), pad, FDP[15:0], bits(0, 4), FIP[31:16], bits(0, 1), FOP,
+      pad, FIP[15:0], words)
   else
     code = merge(0, FPU.CS, CPU.X87.DEPRECATED_SELECTORS)
     data = merge(0, FPU.DS, CPU.X87.DEPRECATED_SELECTORS)
-    image = cat(zext(data, 32), FDP[31:0], bits(0, 5), FOP, code, FIP[31:0], zext(x87_tag_word(), 32), zext(FSW, 32),
-      zext(FCW, 32))
+    image = cat(pad, data, FDP[31:0], bits(0, 5), FOP, code, FIP[31:0], words)
   end if
 end function
 
@@ -827,6 +862,12 @@ subroutine x87_initialise()
   FOP = 0
 end subroutine
 
+function x87_round_away(negative, nearest) result(up)
+  bits(1), intent(in) :: negative, nearest
+  bits(1) :: up
+  up = (FCW[11:10] == 0 & nearest) | (FCW[11:10] == 1 & negative) | (FCW[11:10] == 2 & ~negative)
+end function
+
 function x87_constant(exponent, truncated, up) result(r)
   bits(15), intent(in) :: exponent
   bits(64), intent(in) :: truncated
@@ -834,6 +875,6 @@ function x87_constant(exponent, truncated, up) result(r)
   bits(80) :: r
   bits(64) :: m
   m = truncated
-  if (FCW[11:10] == 2 | (FCW[11:10] == 0 & up)) m = truncated + 1
+  if (x87_round_away(0, up)) m = truncated + 1
   r = cat(bits(0, 1), exponent, m)
 end function

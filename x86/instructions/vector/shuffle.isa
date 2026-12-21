@@ -32,7 +32,7 @@ instruction BLENDVPD  category=move  requires=sse4
 
   form XMMdq_MEMdq
     operand   rw  xmm:[2]f64   reg
-    operand   r?  mem:[2]f64   rm  align=16  misalignable
+    operand   r   mem:[2]f64   rm  align=16  misalignable
     operand   r   xmm0:[2]u64  implicit
     encoding  66 0F38 15 /r
 
@@ -47,7 +47,7 @@ instruction BLENDVPS  category=move  requires=sse4
 
   form XMMdq_MEMdq
     operand   rw  xmm:[4]f32   reg
-    operand   r?  mem:[4]f32   rm  align=16  misalignable
+    operand   r   mem:[4]f32   rm  align=16  misalignable
     operand   r   xmm0:[4]u32  implicit
     encoding  66 0F38 14 /r
 
@@ -91,7 +91,7 @@ instruction PBLENDVB  category=move  requires=sse4
 
   form XMMdq_MEMdq
     operand   rw  xmm:[16]u8   reg
-    operand   r?  mem:[16]u8   rm  align=16  misalignable
+    operand   r   mem:[16]u8   rm  align=16  misalignable
     operand   r   xmm0:[16]u8  implicit
     encoding  66 0F38 10 /r
 
@@ -466,7 +466,7 @@ instruction VALIGND  category=permute  requires=avx512f_128  group=avx512_e4nf
   form XMMu32_MASKmskw_XMMu32_MEMu32_IMM8_AVX512
     operand   w.masked  xmm:[4]u32   reg
     operand   r.masked  xmm:[4]u32   vvvv
-    operand   r.masked  mem:[vl]u32  rm
+    operand   r         mem:[vl]u32  rm
     operand   r         imm:u8       imm
     encoding  EVEX.128.66.0F3A.W0 03 /r  tuple=full  element=32
 
@@ -481,7 +481,7 @@ instruction VALIGND  category=permute  requires=avx512f_128  group=avx512_e4nf
     form {VEC}u32_MASKmskw_{VEC}u32_MEMu32_IMM8_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 5}]u32  reg
       operand   r.masked  {vec}:[{vl >> 5}]u32  vvvv
-      operand   r.masked  mem:[vl]u32           rm
+      operand   r         mem:[vl]u32           rm
       operand   r         imm:u8                imm
       encoding  EVEX.{vl}.66.0F3A.W0 03 /r  tuple=full  element=32
 
@@ -515,7 +515,7 @@ instruction VALIGNQ  category=permute  requires=avx512f_128  group=avx512_e4nf
   form XMMu64_MASKmskw_XMMu64_MEMu64_IMM8_AVX512
     operand   w.masked  xmm:[2]u64   reg
     operand   r.masked  xmm:[2]u64   vvvv
-    operand   r.masked  mem:[vl]u64  rm
+    operand   r         mem:[vl]u64  rm
     operand   r         imm:u8       imm
     encoding  EVEX.128.66.0F3A.W1 03 /r  tuple=full  element=64
 
@@ -530,7 +530,7 @@ instruction VALIGNQ  category=permute  requires=avx512f_128  group=avx512_e4nf
     form {VEC}u64_MASKmskw_{VEC}u64_MEMu64_IMM8_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 6}]u64  reg
       operand   r.masked  {vec}:[{vl >> 6}]u64  vvvv
-      operand   r.masked  mem:[vl]u64           rm
+      operand   r         mem:[vl]u64           rm
       operand   r         imm:u8                imm
       encoding  EVEX.{vl}.66.0F3A.W1 03 /r  tuple=full  element=64
 
@@ -561,7 +561,7 @@ instruction VBLENDMPD  category=move
       operand   r.masked  {vec}:[{vl >> 6}]f64  rm
       encoding  EVEX.{vl}.66.0F38.W1 65 /r
 
-  form ZMM_K1_ZMM_ZMMMT_REG_KNC  requires=knc  tags=mvex_swizzle
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  requires=knc  tags=mask_as_control,mvex_swizzle
     operand   w         zmm:[8]f64   reg
     operand   mask      mask:[16]i1  aaa
     operand   -         zmm:[8]f64   vvvv
@@ -569,12 +569,12 @@ instruction VBLENDMPD  category=move
     operand   r.masked  zmm:[8]f64   rm
     encoding  MVEX.66.0F38.W1 65 /r
 
-  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  requires=knc  tags=mvex_evict
-    operand   w         zmm:[8]f64         reg
-    operand   mask      mask:[16]i1        aaa
-    operand   -         zmm:[8]f64         vvvv
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  requires=knc  tags=mask_as_control,mvex_evict
+    operand   w     zmm:[8]f64         reg
+    operand   mask  mask:[16]i1        aaa
+    operand   -     zmm:[8]f64         vvvv
       when aaa != 0 -> r?
-    operand   r.masked  mem:mvex.load.f64  rm
+    operand   r     mem:mvex.load.f64  rm
     encoding  MVEX.66.0F38.W1 65 /r
 
 
@@ -596,7 +596,7 @@ instruction VBLENDMPS  category=move
       operand   r.masked  {vec}:[{vl >> 5}]f32  rm
       encoding  EVEX.{vl}.66.0F38.W0 65 /r
 
-  form ZMM_K1_ZMM_ZMMMT_REG_KNC  requires=knc  tags=mvex_swizzle
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  requires=knc  tags=mask_as_control,mvex_swizzle
     operand   w         zmm:[16]f32  reg
     operand   mask      mask:[16]i1  aaa
     operand   -         zmm:[16]f32  vvvv
@@ -604,12 +604,12 @@ instruction VBLENDMPS  category=move
     operand   r.masked  zmm:[16]f32  rm
     encoding  MVEX.66.0F38.W0 65 /r
 
-  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  requires=knc  tags=mvex_evict
-    operand   w         zmm:[16]f32        reg
-    operand   mask      mask:[16]i1        aaa
-    operand   -         zmm:[16]f32        vvvv
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  requires=knc  tags=mask_as_control,mvex_evict
+    operand   w     zmm:[16]f32        reg
+    operand   mask  mask:[16]i1        aaa
+    operand   -     zmm:[16]f32        vvvv
       when aaa != 0 -> r?
-    operand   r.masked  mem:mvex.load.f32  rm
+    operand   r     mem:mvex.load.f32  rm
     state     r?w?  mxcsr
     encoding  MVEX.66.0F38.W0 65 /r
 
@@ -681,7 +681,7 @@ instruction VBLENDVPD  category=move  requires=avx
   form XMMdq_XMMdq_MEMdq_XMMdq
     operand   w   xmm:[2]f64  reg
     operand   r?  xmm:[2]f64  vvvv
-    operand   r?  mem:[2]f64  rm
+    operand   r   mem:[2]f64  rm
     operand   r   xmm:[2]u64  is4
     encoding  VEX.128.66.0F3A.W0 4B /r
     encoding  VEX.128.66.0F3A.W1 4B /r  when feature.vblendv_ignores_w == 1
@@ -697,7 +697,7 @@ instruction VBLENDVPD  category=move  requires=avx
   form YMMqq_YMMqq_MEMqq_YMMqq
     operand   w   ymm:[4]f64  reg
     operand   r?  ymm:[4]f64  vvvv
-    operand   r?  mem:[4]f64  rm
+    operand   r   mem:[4]f64  rm
     operand   r   ymm:[4]u64  is4
     encoding  VEX.256.66.0F3A.W0 4B /r
     encoding  VEX.256.66.0F3A.W1 4B /r  when feature.vblendv_ignores_w == 1
@@ -716,7 +716,7 @@ instruction VBLENDVPS  category=move  requires=avx
   form XMMdq_XMMdq_MEMdq_XMMdq
     operand   w   xmm:[4]f32  reg
     operand   r?  xmm:[4]f32  vvvv
-    operand   r?  mem:[4]f32  rm
+    operand   r   mem:[4]f32  rm
     operand   r   xmm:[4]u32  is4
     encoding  VEX.128.66.0F3A.W0 4A /r
     encoding  VEX.128.66.0F3A.W1 4A /r  when feature.vblendv_ignores_w == 1
@@ -732,7 +732,7 @@ instruction VBLENDVPS  category=move  requires=avx
   form YMMqq_YMMqq_MEMqq_YMMqq
     operand   w   ymm:[8]f32  reg
     operand   r?  ymm:[8]f32  vvvv
-    operand   r?  mem:[8]f32  rm
+    operand   r   mem:[8]f32  rm
     operand   r   ymm:[8]u32  is4
     encoding  VEX.256.66.0F3A.W0 4A /r
     encoding  VEX.256.66.0F3A.W1 4A /r  when feature.vblendv_ignores_w == 1
@@ -766,7 +766,7 @@ instruction VPALIGNR  category=permute  group=avx512_e4nf
     form {VEC}u8_MASKmskw_{VEC}u8_MEMu8_IMM8_AVX512  requires=avx512bw_{vl}
       operand   w.masked  {vec}:[{vl >> 3}]u8  reg
       operand   r.masked  {vec}:[{vl >> 3}]u8  vvvv
-      operand   r.masked  mem:[{vl >> 3}]u8    rm
+      operand   r         mem:[{vl >> 3}]u8    rm
       operand   r         imm:u8               imm
       encoding  EVEX.{vl}.66.0F3A.WIG 0F /r  tuple=fullmem  element=64
 
@@ -875,7 +875,7 @@ instruction VPBLENDMD  category=move
       operand   r.masked  {vec}:[{vl >> 5}]u32  rm
       encoding  EVEX.{vl}.66.0F38.W0 64 /r
 
-  form ZMM_K1_ZMM_ZMMMT_REG_KNC  requires=knc  tags=mvex_swizzle
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  requires=knc  tags=mask_as_control,mvex_swizzle
     operand   w         zmm:[16]i32  reg
     operand   mask      mask:[16]i1  aaa
     operand   -         zmm:[16]i32  vvvv
@@ -883,12 +883,12 @@ instruction VPBLENDMD  category=move
     operand   r.masked  zmm:[16]i32  rm
     encoding  MVEX.66.0F38.W0 64 /r
 
-  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  requires=knc  tags=memory_fault_suppression,mvex_evict
-    operand   w         zmm:[16]i32        reg
-    operand   mask      mask:[16]i1        aaa
-    operand   -         zmm:[16]i32        vvvv
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  requires=knc  tags=mask_as_control,mvex_evict
+    operand   w     zmm:[16]i32        reg
+    operand   mask  mask:[16]i1        aaa
+    operand   -     zmm:[16]i32        vvvv
       when aaa != 0 -> r?
-    operand   r.masked  mem:mvex.load.i32  rm
+    operand   r     mem:mvex.load.i32  rm
     encoding  MVEX.66.0F38.W0 64 /r
 
 
@@ -910,7 +910,7 @@ instruction VPBLENDMQ  category=move
       operand   r.masked  {vec}:[{vl >> 6}]u64  rm
       encoding  EVEX.{vl}.66.0F38.W1 64 /r
 
-  form ZMM_K1_ZMM_ZMMMT_REG_KNC  requires=knc  tags=mvex_swizzle
+  form ZMM_K1_ZMM_ZMMMT_REG_KNC  requires=knc  tags=mask_as_control,mvex_swizzle
     operand   w         zmm:[8]i64   reg
     operand   mask      mask:[16]i1  aaa
     operand   -         zmm:[8]i64   vvvv
@@ -918,12 +918,12 @@ instruction VPBLENDMQ  category=move
     operand   r.masked  zmm:[8]i64   rm
     encoding  MVEX.66.0F38.W1 64 /r
 
-  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  requires=knc  tags=memory_fault_suppression,mvex_evict
-    operand   w         zmm:[8]i64         reg
-    operand   mask      mask:[16]i1        aaa
-    operand   -         zmm:[8]i64         vvvv
+  form ZMM_K1_ZMM_ZMMMT_MEM_KNC  requires=knc  tags=mask_as_control,mvex_evict
+    operand   w     zmm:[8]i64         reg
+    operand   mask  mask:[16]i1        aaa
+    operand   -     zmm:[8]i64         vvvv
       when aaa != 0 -> r?
-    operand   r.masked  mem:mvex.load.i64  rm
+    operand   r     mem:mvex.load.i64  rm
     encoding  MVEX.66.0F38.W1 64 /r
 
 
@@ -965,7 +965,7 @@ instruction VPBLENDVB  category=move  requires=avx
   form XMMdq_XMMdq_MEMdq_XMMdq
     operand   w   xmm:[16]u8  reg
     operand   r?  xmm:[16]u8  vvvv
-    operand   r?  mem:[16]u8  rm
+    operand   r   mem:[16]u8  rm
     operand   r   xmm:[16]u8  is4
     encoding  VEX.128.66.0F3A.W0 4C /r
 
@@ -979,7 +979,7 @@ instruction VPBLENDVB  category=move  requires=avx
   form YMMqq_YMMqq_MEMqq_YMMqq  requires=avx2
     operand   w   ymm:[32]u8  reg
     operand   r?  ymm:[32]u8  vvvv
-    operand   r?  mem:[32]u8  rm
+    operand   r   mem:[32]u8  rm
     operand   r   ymm:[32]u8  is4
     encoding  VEX.256.66.0F3A.W0 4C /r
 
@@ -1061,7 +1061,7 @@ instruction VPERMB  category=permute  requires=avx512_vbmi_128
   form XMMu8_MASKmskw_XMMu8_MEMu8_AVX512
     operand   w.masked  xmm:[16]u8  reg
     operand   r.masked  xmm:[16]u8  vvvv
-    operand   r.masked  mem:[16]u8  rm
+    operand   r         mem:[16]u8  rm
     encoding  EVEX.128.66.0F38.W0 8D /r  tuple=fullmem  element=8
 
   form XMMu8_MASKmskw_XMMu8_XMMu8_AVX512
@@ -1074,7 +1074,7 @@ instruction VPERMB  category=permute  requires=avx512_vbmi_128
     form {VEC}u8_MASKmskw_{VEC}u8_MEMu8_AVX512  requires=avx512_vbmi_{vl}
       operand   w.masked  {vec}:[{vl >> 3}]u8  reg
       operand   r.masked  {vec}:[{vl >> 3}]u8  vvvv
-      operand   r?        mem:[{vl >> 3}]u8    rm
+      operand   r         mem:[{vl >> 3}]u8    rm
       encoding  EVEX.{vl}.66.0F38.W0 8D /r  tuple=fullmem  element=8
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1103,7 +1103,7 @@ instruction VPERMD  category=permute  requires=avx2
     form {VEC}u32_MASKmskw_{VEC}u32_MEMu32_AVX512  requires=avx512f_{vl}  group=avx512_e4nf
       operand   w.masked  {vec}:[{vl >> 5}]u32  reg
       operand   r.masked  {vec}:[{vl >> 5}]u32  vvvv
-      operand   r.masked  mem:[vl]u32           rm
+      operand   r         mem:[vl]u32           rm
       encoding  EVEX.{vl}.66.0F38.W0 36 /r  tuple=full  element=32
 
   form YMMu32_MASKmskw_YMMu32_YMMu32_AVX512  requires=avx512f_256  group=avx512_e4nf
@@ -1138,7 +1138,7 @@ instruction VPERMI2B  category=permute  requires=avx512_vbmi_128
   form XMMu8_MASKmskw_XMMu8_MEMu8_AVX512
     operand   rw.masked  xmm:[16]u8  reg
     operand   r?         xmm:[16]u8  vvvv
-    operand   r?         mem:[16]u8  rm
+    operand   r          mem:[16]u8  rm
     encoding  EVEX.128.66.0F38.W0 75 /r  tuple=fullmem  element=8
 
   form XMMu8_MASKmskw_XMMu8_XMMu8_AVX512
@@ -1151,7 +1151,7 @@ instruction VPERMI2B  category=permute  requires=avx512_vbmi_128
     form {VEC}u8_MASKmskw_{VEC}u8_MEMu8_AVX512  requires=avx512_vbmi_{vl}
       operand   rw.masked  {vec}:[{vl >> 3}]u8  reg
       operand   r?         {vec}:[{vl >> 3}]u8  vvvv
-      operand   r?         mem:[{vl >> 3}]u8    rm
+      operand   r          mem:[{vl >> 3}]u8    rm
       encoding  EVEX.{vl}.66.0F38.W0 75 /r  tuple=fullmem  element=8
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1167,7 +1167,7 @@ instruction VPERMI2D  category=permute  requires=avx512f_128  group=avx512_e4nf
   form XMMu32_MASKmskw_XMMu32_MEMu32_AVX512
     operand   rw.masked  xmm:[4]u32   reg
     operand   r?         xmm:[4]u32   vvvv
-    operand   r?         mem:[vl]u32  rm
+    operand   r          mem:[vl]u32  rm
     encoding  EVEX.128.66.0F38.W0 76 /r  tuple=full  element=32
 
   form XMMu32_MASKmskw_XMMu32_XMMu32_AVX512
@@ -1180,7 +1180,7 @@ instruction VPERMI2D  category=permute  requires=avx512f_128  group=avx512_e4nf
     form {VEC}u32_MASKmskw_{VEC}u32_MEMu32_AVX512  requires=avx512f_{vl}
       operand   rw.masked  {vec}:[{vl >> 5}]u32  reg
       operand   r?         {vec}:[{vl >> 5}]u32  vvvv
-      operand   r?         mem:[vl]u32           rm
+      operand   r          mem:[vl]u32           rm
       encoding  EVEX.{vl}.66.0F38.W0 76 /r  tuple=full  element=32
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1196,7 +1196,7 @@ instruction VPERMI2PD  category=permute  requires=avx512f_128  group=avx512_e4nf
   form XMMf64_MASKmskw_XMMf64_MEMf64_AVX512
     operand   rw.masked  xmm:[2]f64   reg
     operand   r?         xmm:[2]f64   vvvv
-    operand   r?         mem:[vl]f64  rm
+    operand   r          mem:[vl]f64  rm
     encoding  EVEX.128.66.0F38.W1 77 /r  tuple=full  element=64
 
   form XMMf64_MASKmskw_XMMf64_XMMf64_AVX512
@@ -1209,7 +1209,7 @@ instruction VPERMI2PD  category=permute  requires=avx512f_128  group=avx512_e4nf
     form {VEC}f64_MASKmskw_{VEC}f64_MEMf64_AVX512  requires=avx512f_{vl}
       operand   rw.masked  {vec}:[{vl >> 6}]f64  reg
       operand   r?         {vec}:[{vl >> 6}]f64  vvvv
-      operand   r?         mem:[vl]f64           rm
+      operand   r          mem:[vl]f64           rm
       encoding  EVEX.{vl}.66.0F38.W1 77 /r  tuple=full  element=64
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1225,7 +1225,7 @@ instruction VPERMI2PS  category=permute  requires=avx512f_128  group=avx512_e4nf
   form XMMf32_MASKmskw_XMMf32_MEMf32_AVX512
     operand   rw.masked  xmm:[4]f32   reg
     operand   r?         xmm:[4]f32   vvvv
-    operand   r?         mem:[vl]f32  rm
+    operand   r          mem:[vl]f32  rm
     encoding  EVEX.128.66.0F38.W0 77 /r  tuple=full  element=32
 
   form XMMf32_MASKmskw_XMMf32_XMMf32_AVX512
@@ -1238,7 +1238,7 @@ instruction VPERMI2PS  category=permute  requires=avx512f_128  group=avx512_e4nf
     form {VEC}f32_MASKmskw_{VEC}f32_MEMf32_AVX512  requires=avx512f_{vl}
       operand   rw.masked  {vec}:[{vl >> 5}]f32  reg
       operand   r?         {vec}:[{vl >> 5}]f32  vvvv
-      operand   r?         mem:[vl]f32           rm
+      operand   r          mem:[vl]f32           rm
       encoding  EVEX.{vl}.66.0F38.W0 77 /r  tuple=full  element=32
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1254,7 +1254,7 @@ instruction VPERMI2Q  category=permute  requires=avx512f_128  group=avx512_e4nf
   form XMMu64_MASKmskw_XMMu64_MEMu64_AVX512
     operand   rw.masked  xmm:[2]u64   reg
     operand   r?         xmm:[2]u64   vvvv
-    operand   r?         mem:[vl]u64  rm
+    operand   r          mem:[vl]u64  rm
     encoding  EVEX.128.66.0F38.W1 76 /r  tuple=full  element=64
 
   form XMMu64_MASKmskw_XMMu64_XMMu64_AVX512
@@ -1267,7 +1267,7 @@ instruction VPERMI2Q  category=permute  requires=avx512f_128  group=avx512_e4nf
     form {VEC}u64_MASKmskw_{VEC}u64_MEMu64_AVX512  requires=avx512f_{vl}
       operand   rw.masked  {vec}:[{vl >> 6}]u64  reg
       operand   r?         {vec}:[{vl >> 6}]u64  vvvv
-      operand   r?         mem:[vl]u64           rm
+      operand   r          mem:[vl]u64           rm
       encoding  EVEX.{vl}.66.0F38.W1 76 /r  tuple=full  element=64
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1283,7 +1283,7 @@ instruction VPERMI2W  category=permute  requires=avx512bw_128  group=avx512_e4nf
   form XMMu16_MASKmskw_XMMu16_MEMu16_AVX512
     operand   rw.masked  xmm:[8]u16  reg
     operand   r?         xmm:[8]u16  vvvv
-    operand   r?         mem:[8]u16  rm
+    operand   r          mem:[8]u16  rm
     encoding  EVEX.128.66.0F38.W1 75 /r  tuple=fullmem  element=16
 
   form XMMu16_MASKmskw_XMMu16_XMMu16_AVX512
@@ -1296,7 +1296,7 @@ instruction VPERMI2W  category=permute  requires=avx512bw_128  group=avx512_e4nf
     form {VEC}u16_MASKmskw_{VEC}u16_MEMu16_AVX512  requires=avx512bw_{vl}
       operand   rw.masked  {vec}:[{vl >> 4}]u16  reg
       operand   r?         {vec}:[{vl >> 4}]u16  vvvv
-      operand   r?         mem:[{vl >> 4}]u16    rm
+      operand   r          mem:[{vl >> 4}]u16    rm
       encoding  EVEX.{vl}.66.0F38.W1 75 /r  tuple=fullmem  element=16
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1336,7 +1336,7 @@ instruction VPERMILPD  category=permute  requires=avx  group=avx512_e4nf
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
     form {VEC}f64_MASKmskw_MEMf64_IMM8_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 6}]f64  reg
-      operand   r.masked  mem:[vl]f64           rm
+      operand   r         mem:[vl]f64           rm
       operand   r         imm:u8                imm
       encoding  EVEX.{vl}.66.0F3A.W1 05 /r  tuple=full  element=64
 
@@ -1351,7 +1351,7 @@ instruction VPERMILPD  category=permute  requires=avx  group=avx512_e4nf
     form {VEC}f64_MASKmskw_{VEC}f64_MEMf64_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 6}]f64  reg
       operand   r?        {vec}:[{vl >> 6}]f64  vvvv
-      operand   r.masked  mem:[vl]f64           rm
+      operand   r         mem:[vl]f64           rm
       encoding  EVEX.{vl}.66.0F38.W1 0D /r  tuple=full  element=64
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -1415,7 +1415,7 @@ instruction VPERMILPS  category=permute  requires=avx  group=avx512_e4nf
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
     form {VEC}f32_MASKmskw_MEMf32_IMM8_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 5}]f32  reg
-      operand   r.masked  mem:[vl]f32           rm
+      operand   r         mem:[vl]f32           rm
       operand   r         imm:u8                imm
       encoding  EVEX.{vl}.66.0F3A.W0 04 /r  tuple=full  element=32
 
@@ -1430,7 +1430,7 @@ instruction VPERMILPS  category=permute  requires=avx  group=avx512_e4nf
     form {VEC}f32_MASKmskw_{VEC}f32_MEMf32_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 5}]f32  reg
       operand   r.masked  {vec}:[{vl >> 5}]f32  vvvv
-      operand   r.masked  mem:[vl]f32           rm
+      operand   r         mem:[vl]f32           rm
       encoding  EVEX.{vl}.66.0F38.W0 0C /r  tuple=full  element=32
 
   each  vl=128,512  vec=xmm,zmm  VEC=XMM,ZMM
@@ -1443,7 +1443,7 @@ instruction VPERMILPS  category=permute  requires=avx  group=avx512_e4nf
   form YMMf32_MASKmskw_YMMf32_MEMf32_AVX512  requires=avx512f_256
     operand   w.masked  ymm:[8]f32   reg
     operand   r?        ymm:[8]f32   vvvv
-    operand   r.masked  mem:[vl]f32  rm
+    operand   r         mem:[vl]f32  rm
     encoding  EVEX.256.66.0F38.W0 0C /r  tuple=full  element=32
 
   form YMMf32_MASKmskw_YMMf32_YMMf32_AVX512  requires=avx512f_256
@@ -1481,7 +1481,7 @@ instruction VPERMPD  category=permute  requires=avx512f_256  group=avx512_e4nf
 
   form YMMf64_MASKmskw_MEMf64_IMM8_AVX512
     operand   w.masked  ymm:[4]f64   reg
-    operand   r.masked  mem:[vl]f64  rm
+    operand   r         mem:[vl]f64  rm
     operand   r         imm:u8       imm
     encoding  EVEX.256.66.0F3A.W1 01 /r  tuple=full  element=64
 
@@ -1494,7 +1494,7 @@ instruction VPERMPD  category=permute  requires=avx512f_256  group=avx512_e4nf
   form YMMf64_MASKmskw_YMMf64_MEMf64_AVX512
     operand   w.masked  ymm:[4]f64   reg
     operand   r.masked  ymm:[4]f64   vvvv
-    operand   r.masked  mem:[vl]f64  rm
+    operand   r         mem:[vl]f64  rm
     encoding  EVEX.256.66.0F38.W1 16 /r  tuple=full  element=64
 
   form YMMf64_MASKmskw_YMMf64_YMMf64_AVX512
@@ -1517,7 +1517,7 @@ instruction VPERMPD  category=permute  requires=avx512f_256  group=avx512_e4nf
 
   form ZMMf64_MASKmskw_MEMf64_IMM8_AVX512  requires=avx512f_512
     operand   w.masked  zmm:[8]f64   reg
-    operand   r.masked  mem:[vl]f64  rm
+    operand   r         mem:[vl]f64  rm
     operand   r         imm:u8       imm
     encoding  EVEX.512.66.0F3A.W1 01 /r  tuple=full  element=64
 
@@ -1530,7 +1530,7 @@ instruction VPERMPD  category=permute  requires=avx512f_256  group=avx512_e4nf
   form ZMMf64_MASKmskw_ZMMf64_MEMf64_AVX512  requires=avx512f_512
     operand   w.masked  zmm:[8]f64   reg
     operand   r.masked  zmm:[8]f64   vvvv
-    operand   r.masked  mem:[vl]f64  rm
+    operand   r         mem:[vl]f64  rm
     encoding  EVEX.512.66.0F38.W1 16 /r  tuple=full  element=64
 
   form ZMMf64_MASKmskw_ZMMf64_ZMMf64_AVX512  requires=avx512f_512
@@ -1545,7 +1545,7 @@ instruction VPERMPS  category=permute  requires=avx512f_256  group=avx512_e4nf
   form YMMf32_MASKmskw_YMMf32_MEMf32_AVX512
     operand   w.masked  ymm:[8]f32   reg
     operand   r.masked  ymm:[8]f32   vvvv
-    operand   r.masked  mem:[vl]f32  rm
+    operand   r         mem:[vl]f32  rm
     encoding  EVEX.256.66.0F38.W0 16 /r  tuple=full  element=32
 
   form YMMf32_MASKmskw_YMMf32_YMMf32_AVX512
@@ -1569,7 +1569,7 @@ instruction VPERMPS  category=permute  requires=avx512f_256  group=avx512_e4nf
   form ZMMf32_MASKmskw_ZMMf32_MEMf32_AVX512  requires=avx512f_512
     operand   w.masked  zmm:[16]f32  reg
     operand   r.masked  zmm:[16]f32  vvvv
-    operand   r.masked  mem:[vl]f32  rm
+    operand   r         mem:[vl]f32  rm
     encoding  EVEX.512.66.0F38.W0 16 /r  tuple=full  element=32
 
   form ZMMf32_MASKmskw_ZMMf32_ZMMf32_AVX512  requires=avx512f_512
@@ -1596,7 +1596,7 @@ instruction VPERMQ  category=permute  group=avx512_e4nf
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
     form {VEC}u64_MASKmskw_MEMu64_IMM8_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 6}]u64  reg
-      operand   r.masked  mem:[vl]u64           rm
+      operand   r         mem:[vl]u64           rm
       operand   r         imm:u8                imm
       encoding  EVEX.{vl}.66.0F3A.W1 00 /r  tuple=full  element=64
 
@@ -1611,7 +1611,7 @@ instruction VPERMQ  category=permute  group=avx512_e4nf
     form {VEC}u64_MASKmskw_{VEC}u64_MEMu64_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 6}]u64  reg
       operand   r.masked  {vec}:[{vl >> 6}]u64  vvvv
-      operand   r.masked  mem:[vl]u64           rm
+      operand   r         mem:[vl]u64           rm
       encoding  EVEX.{vl}.66.0F38.W1 36 /r  tuple=full  element=64
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1627,7 +1627,7 @@ instruction VPERMT2B  category=permute  requires=avx512_vbmi_128
   form XMMu8_MASKmskw_XMMu8_MEMu8_AVX512
     operand   r?w.masked  xmm:[16]u8  reg
     operand   r.masked    xmm:[16]u8  vvvv
-    operand   r?          mem:[16]u8  rm
+    operand   r           mem:[16]u8  rm
     encoding  EVEX.128.66.0F38.W0 7D /r  tuple=fullmem  element=8
 
   form XMMu8_MASKmskw_XMMu8_XMMu8_AVX512
@@ -1640,7 +1640,7 @@ instruction VPERMT2B  category=permute  requires=avx512_vbmi_128
     form {VEC}u8_MASKmskw_{VEC}u8_MEMu8_AVX512  requires=avx512_vbmi_{vl}
       operand   r?w.masked  {vec}:[{vl >> 3}]u8  reg
       operand   r.masked    {vec}:[{vl >> 3}]u8  vvvv
-      operand   r?          mem:[{vl >> 3}]u8    rm
+      operand   r           mem:[{vl >> 3}]u8    rm
       encoding  EVEX.{vl}.66.0F38.W0 7D /r  tuple=fullmem  element=8
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1656,7 +1656,7 @@ instruction VPERMT2D  category=permute  requires=avx512f_128  group=avx512_e4nf
   form XMMu32_MASKmskw_XMMu32_MEMu32_AVX512
     operand   r?w.masked  xmm:[4]u32   reg
     operand   r.masked    xmm:[4]u32   vvvv
-    operand   r?          mem:[vl]u32  rm
+    operand   r           mem:[vl]u32  rm
     encoding  EVEX.128.66.0F38.W0 7E /r  tuple=full  element=32
 
   form XMMu32_MASKmskw_XMMu32_XMMu32_AVX512
@@ -1669,7 +1669,7 @@ instruction VPERMT2D  category=permute  requires=avx512f_128  group=avx512_e4nf
     form {VEC}u32_MASKmskw_{VEC}u32_MEMu32_AVX512  requires=avx512f_{vl}
       operand   r?w.masked  {vec}:[{vl >> 5}]u32  reg
       operand   r.masked    {vec}:[{vl >> 5}]u32  vvvv
-      operand   r?          mem:[vl]u32           rm
+      operand   r           mem:[vl]u32           rm
       encoding  EVEX.{vl}.66.0F38.W0 7E /r  tuple=full  element=32
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1685,7 +1685,7 @@ instruction VPERMT2PD  category=permute  requires=avx512f_128  group=avx512_e4nf
   form XMMf64_MASKmskw_XMMf64_MEMf64_AVX512
     operand   r?w.masked  xmm:[2]f64   reg
     operand   r.masked    xmm:[2]f64   vvvv
-    operand   r?          mem:[vl]f64  rm
+    operand   r           mem:[vl]f64  rm
     encoding  EVEX.128.66.0F38.W1 7F /r  tuple=full  element=64
 
   form XMMf64_MASKmskw_XMMf64_XMMf64_AVX512
@@ -1698,7 +1698,7 @@ instruction VPERMT2PD  category=permute  requires=avx512f_128  group=avx512_e4nf
     form {VEC}f64_MASKmskw_{VEC}f64_MEMf64_AVX512  requires=avx512f_{vl}
       operand   r?w.masked  {vec}:[{vl >> 6}]f64  reg
       operand   r.masked    {vec}:[{vl >> 6}]f64  vvvv
-      operand   r?          mem:[vl]f64           rm
+      operand   r           mem:[vl]f64           rm
       encoding  EVEX.{vl}.66.0F38.W1 7F /r  tuple=full  element=64
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1714,7 +1714,7 @@ instruction VPERMT2PS  category=permute  requires=avx512f_128  group=avx512_e4nf
   form XMMf32_MASKmskw_XMMf32_MEMf32_AVX512
     operand   r?w.masked  xmm:[4]f32   reg
     operand   r.masked    xmm:[4]f32   vvvv
-    operand   r?          mem:[vl]f32  rm
+    operand   r           mem:[vl]f32  rm
     encoding  EVEX.128.66.0F38.W0 7F /r  tuple=full  element=32
 
   form XMMf32_MASKmskw_XMMf32_XMMf32_AVX512
@@ -1727,7 +1727,7 @@ instruction VPERMT2PS  category=permute  requires=avx512f_128  group=avx512_e4nf
     form {VEC}f32_MASKmskw_{VEC}f32_MEMf32_AVX512  requires=avx512f_{vl}
       operand   r?w.masked  {vec}:[{vl >> 5}]f32  reg
       operand   r.masked    {vec}:[{vl >> 5}]f32  vvvv
-      operand   r?          mem:[vl]f32           rm
+      operand   r           mem:[vl]f32           rm
       encoding  EVEX.{vl}.66.0F38.W0 7F /r  tuple=full  element=32
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1743,7 +1743,7 @@ instruction VPERMT2Q  category=permute  requires=avx512f_128  group=avx512_e4nf
   form XMMu64_MASKmskw_XMMu64_MEMu64_AVX512
     operand   r?w.masked  xmm:[2]u64   reg
     operand   r.masked    xmm:[2]u64   vvvv
-    operand   r?          mem:[vl]u64  rm
+    operand   r           mem:[vl]u64  rm
     encoding  EVEX.128.66.0F38.W1 7E /r  tuple=full  element=64
 
   form XMMu64_MASKmskw_XMMu64_XMMu64_AVX512
@@ -1756,7 +1756,7 @@ instruction VPERMT2Q  category=permute  requires=avx512f_128  group=avx512_e4nf
     form {VEC}u64_MASKmskw_{VEC}u64_MEMu64_AVX512  requires=avx512f_{vl}
       operand   r?w.masked  {vec}:[{vl >> 6}]u64  reg
       operand   r.masked    {vec}:[{vl >> 6}]u64  vvvv
-      operand   r?          mem:[vl]u64           rm
+      operand   r           mem:[vl]u64           rm
       encoding  EVEX.{vl}.66.0F38.W1 7E /r  tuple=full  element=64
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1772,7 +1772,7 @@ instruction VPERMT2W  category=permute  requires=avx512bw_128  group=avx512_e4nf
   form XMMu16_MASKmskw_XMMu16_MEMu16_AVX512
     operand   r?w.masked  xmm:[8]u16  reg
     operand   r.masked    xmm:[8]u16  vvvv
-    operand   r?          mem:[8]u16  rm
+    operand   r           mem:[8]u16  rm
     encoding  EVEX.128.66.0F38.W1 7D /r  tuple=fullmem  element=16
 
   form XMMu16_MASKmskw_XMMu16_XMMu16_AVX512
@@ -1785,7 +1785,7 @@ instruction VPERMT2W  category=permute  requires=avx512bw_128  group=avx512_e4nf
     form {VEC}u16_MASKmskw_{VEC}u16_MEMu16_AVX512  requires=avx512bw_{vl}
       operand   r?w.masked  {vec}:[{vl >> 4}]u16  reg
       operand   r.masked    {vec}:[{vl >> 4}]u16  vvvv
-      operand   r?          mem:[{vl >> 4}]u16    rm
+      operand   r           mem:[{vl >> 4}]u16    rm
       encoding  EVEX.{vl}.66.0F38.W1 7D /r  tuple=fullmem  element=16
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1801,7 +1801,7 @@ instruction VPERMW  category=permute  requires=avx512bw_128  group=avx512_e4nf
   form XMMu16_MASKmskw_XMMu16_MEMu16_AVX512
     operand   w.masked  xmm:[8]u16  reg
     operand   r.masked  xmm:[8]u16  vvvv
-    operand   r.masked  mem:[8]u16  rm
+    operand   r         mem:[8]u16  rm
     encoding  EVEX.128.66.0F38.W1 8D /r  tuple=fullmem  element=16
 
   form XMMu16_MASKmskw_XMMu16_XMMu16_AVX512
@@ -1813,7 +1813,7 @@ instruction VPERMW  category=permute  requires=avx512bw_128  group=avx512_e4nf
   form YMMu16_MASKmskw_YMMu16_MEMu16_AVX512  requires=avx512bw_256
     operand   w.masked  ymm:[16]u16  reg
     operand   r.masked  ymm:[16]u16  vvvv
-    operand   r.masked  mem:[16]u16  rm
+    operand   r         mem:[16]u16  rm
     encoding  EVEX.256.66.0F38.W1 8D /r  tuple=fullmem  element=16
 
   form YMMu16_MASKmskw_YMMu16_YMMu16_AVX512  requires=avx512bw_256
@@ -1825,7 +1825,7 @@ instruction VPERMW  category=permute  requires=avx512bw_128  group=avx512_e4nf
   form ZMMu16_MASKmskw_ZMMu16_MEMu16_AVX512  requires=avx512bw_512
     operand   w.masked  zmm:[32]u16  reg
     operand   r.masked  zmm:[32]u16  vvvv
-    operand   r?        mem:[32]u16  rm
+    operand   r         mem:[32]u16  rm
     encoding  EVEX.512.66.0F38.W1 8D /r  tuple=fullmem  element=16
 
   form ZMMu16_MASKmskw_ZMMu16_ZMMu16_AVX512  requires=avx512bw_512
@@ -1956,7 +1956,7 @@ instruction VPMULTISHIFTQB  category=bit  requires=avx512_vbmi_128
   form XMMu8_MASKmskw_XMMu8_MEMu64_AVX512
     operand   w.masked  xmm:[16]u8   reg
     operand   r.masked  xmm:[16]u8   vvvv
-    operand   r.masked  mem:[vl]u64  rm
+    operand   r         mem:[vl]u64  rm
     encoding  EVEX.128.66.0F38.W1 83 /r  tuple=full  element=64
 
   form XMMu8_MASKmskw_XMMu8_XMMu64_AVX512
@@ -1969,7 +1969,7 @@ instruction VPMULTISHIFTQB  category=bit  requires=avx512_vbmi_128
     form {VEC}u8_MASKmskw_{VEC}u8_MEMu64_AVX512  requires=avx512_vbmi_{vl}
       operand   w.masked  {vec}:[{vl >> 3}]u8  reg
       operand   r.masked  {vec}:[{vl >> 3}]u8  vvvv
-      operand   r.masked  mem:[vl]u64          rm
+      operand   r         mem:[vl]u64          rm
       encoding  EVEX.{vl}.66.0F38.W1 83 /r  tuple=full  element=64
 
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
@@ -1998,7 +1998,7 @@ instruction VPSHUFB  category=permute  group=avx512_e4nf
     form {VEC}u8_MASKmskw_{VEC}u8_MEMu8_AVX512  requires=avx512bw_{vl}
       operand   w.masked  {vec}:[{vl >> 3}]u8  reg
       operand   r?        {vec}:[{vl >> 3}]u8  vvvv
-      operand   r.masked  mem:[{vl >> 3}]u8    rm
+      operand   r         mem:[{vl >> 3}]u8    rm
       encoding  EVEX.{vl}.66.0F38.WIG 00 /r  tuple=fullmem  element=8
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2071,7 +2071,7 @@ instruction VPSHUFD  category=permute
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
     form {VEC}u32_MASKmskw_MEMu32_IMM8_AVX512  requires=avx512f_{vl}  group=avx512_e4nf
       operand   w.masked  {vec}:[{vl >> 5}]u32  reg
-      operand   r.masked  mem:[vl]u32           rm
+      operand   r         mem:[vl]u32           rm
       operand   r         imm:u8                imm
       encoding  EVEX.{vl}.66.0F.W0 70 /r  tuple=full  element=32
 
@@ -2126,7 +2126,7 @@ instruction VPSHUFHW  category=permute  group=avx512_e4nf
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
     form {VEC}u16_MASKmskw_MEMu16_IMM8_AVX512  requires=avx512bw_{vl}
       operand   w.masked  {vec}:[{vl >> 4}]u16  reg
-      operand   r.masked  mem:[{vl >> 4}]u16    rm
+      operand   r         mem:[{vl >> 4}]u16    rm
       operand   r         imm:u8                imm
       encoding  EVEX.{vl}.F3.0F.WIG 70 /r  tuple=fullmem  element=16
 
@@ -2167,7 +2167,7 @@ instruction VPSHUFLW  category=permute  group=avx512_e4nf
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
     form {VEC}u16_MASKmskw_MEMu16_IMM8_AVX512  requires=avx512bw_{vl}
       operand   w.masked  {vec}:[{vl >> 4}]u16  reg
-      operand   r.masked  mem:[{vl >> 4}]u16    rm
+      operand   r         mem:[{vl >> 4}]u16    rm
       operand   r         imm:u8                imm
       encoding  EVEX.{vl}.F2.0F.WIG 70 /r  tuple=fullmem  element=16
 
@@ -2209,7 +2209,7 @@ instruction VPUNPCKHBW  category=permute  group=avx512_e4nf
     form {VEC}u8_MASKmskw_{VEC}u8_MEMu8_AVX512  requires=avx512bw_{vl}
       operand   w.masked  {vec}:[{vl >> 3}]u8  reg
       operand   r.masked  {vec}:[{vl >> 3}]u8  vvvv
-      operand   r.masked  mem:[{vl >> 3}]u8    rm
+      operand   r         mem:[{vl >> 3}]u8    rm
       encoding  EVEX.{vl}.66.0F.WIG 68 /r  tuple=fullmem  element=8
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2250,7 +2250,7 @@ instruction VPUNPCKHDQ  category=permute  group=avx512_e4nf
     form {VEC}u32_MASKmskw_{VEC}u32_MEMu32_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 5}]u32  reg
       operand   r.masked  {vec}:[{vl >> 5}]u32  vvvv
-      operand   r.masked  mem:[vl]u32           rm
+      operand   r         mem:[vl]u32           rm
       encoding  EVEX.{vl}.66.0F.W0 6A /r  tuple=full  element=32
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2291,7 +2291,7 @@ instruction VPUNPCKHQDQ  category=permute  group=avx512_e4nf
     form {VEC}u64_MASKmskw_{VEC}u64_MEMu64_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 6}]u64  reg
       operand   r.masked  {vec}:[{vl >> 6}]u64  vvvv
-      operand   r.masked  mem:[vl]u64           rm
+      operand   r         mem:[vl]u64           rm
       encoding  EVEX.{vl}.66.0F.W1 6D /r  tuple=full  element=64
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2332,7 +2332,7 @@ instruction VPUNPCKHWD  category=permute  group=avx512_e4nf
     form {VEC}u16_MASKmskw_{VEC}u16_MEMu16_AVX512  requires=avx512bw_{vl}
       operand   w.masked  {vec}:[{vl >> 4}]u16  reg
       operand   r.masked  {vec}:[{vl >> 4}]u16  vvvv
-      operand   r.masked  mem:[{vl >> 4}]u16    rm
+      operand   r         mem:[{vl >> 4}]u16    rm
       encoding  EVEX.{vl}.66.0F.WIG 69 /r  tuple=fullmem  element=16
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2373,7 +2373,7 @@ instruction VPUNPCKLBW  category=permute  group=avx512_e4nf
     form {VEC}u8_MASKmskw_{VEC}u8_MEMu8_AVX512  requires=avx512bw_{vl}
       operand   w.masked  {vec}:[{vl >> 3}]u8  reg
       operand   r.masked  {vec}:[{vl >> 3}]u8  vvvv
-      operand   r.masked  mem:[{vl >> 3}]u8    rm
+      operand   r         mem:[{vl >> 3}]u8    rm
       encoding  EVEX.{vl}.66.0F.WIG 60 /r  tuple=fullmem  element=8
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2414,7 +2414,7 @@ instruction VPUNPCKLDQ  category=permute  group=avx512_e4nf
     form {VEC}u32_MASKmskw_{VEC}u32_MEMu32_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 5}]u32  reg
       operand   r.masked  {vec}:[{vl >> 5}]u32  vvvv
-      operand   r.masked  mem:[vl]u32           rm
+      operand   r         mem:[vl]u32           rm
       encoding  EVEX.{vl}.66.0F.W0 62 /r  tuple=full  element=32
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2455,7 +2455,7 @@ instruction VPUNPCKLQDQ  category=permute  group=avx512_e4nf
     form {VEC}u64_MASKmskw_{VEC}u64_MEMu64_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 6}]u64  reg
       operand   r.masked  {vec}:[{vl >> 6}]u64  vvvv
-      operand   r.masked  mem:[vl]u64           rm
+      operand   r         mem:[vl]u64           rm
       encoding  EVEX.{vl}.66.0F.W1 6C /r  tuple=full  element=64
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2496,7 +2496,7 @@ instruction VPUNPCKLWD  category=permute  group=avx512_e4nf
     form {VEC}u16_MASKmskw_{VEC}u16_MEMu16_AVX512  requires=avx512bw_{vl}
       operand   w.masked  {vec}:[{vl >> 4}]u16  reg
       operand   r.masked  {vec}:[{vl >> 4}]u16  vvvv
-      operand   r.masked  mem:[{vl >> 4}]u16    rm
+      operand   r         mem:[{vl >> 4}]u16    rm
       encoding  EVEX.{vl}.66.0F.WIG 61 /r  tuple=fullmem  element=16
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2524,7 +2524,7 @@ instruction VSHUFF32X4  category=permute  requires=avx512f_256  group=avx512_e4n
   form YMMf32_MASKmskw_YMMf32_MEMf32_IMM8_AVX512
     operand   w.masked  ymm:[8]f32   reg
     operand   r.masked  ymm:[8]f32   vvvv
-    operand   r.masked  mem:[vl]f32  rm
+    operand   r         mem:[vl]f32  rm
     operand   r         imm:u8       imm
     encoding  EVEX.256.66.0F3A.W0 23 /r  tuple=full  element=32
 
@@ -2538,7 +2538,7 @@ instruction VSHUFF32X4  category=permute  requires=avx512f_256  group=avx512_e4n
   form ZMMf32_MASKmskw_ZMMf32_MEMf32_IMM8_AVX512  requires=avx512f_512
     operand   w.masked  zmm:[16]f32  reg
     operand   r.masked  zmm:[16]f32  vvvv
-    operand   r.masked  mem:[vl]f32  rm
+    operand   r         mem:[vl]f32  rm
     operand   r         imm:u8       imm
     encoding  EVEX.512.66.0F3A.W0 23 /r  tuple=full  element=32
 
@@ -2555,7 +2555,7 @@ instruction VSHUFF64X2  category=permute  requires=avx512f_256  group=avx512_e4n
   form YMMf64_MASKmskw_YMMf64_MEMf64_IMM8_AVX512
     operand   w.masked  ymm:[4]f64   reg
     operand   r.masked  ymm:[4]f64   vvvv
-    operand   r.masked  mem:[vl]f64  rm
+    operand   r         mem:[vl]f64  rm
     operand   r         imm:u8       imm
     encoding  EVEX.256.66.0F3A.W1 23 /r  tuple=full  element=64
 
@@ -2569,7 +2569,7 @@ instruction VSHUFF64X2  category=permute  requires=avx512f_256  group=avx512_e4n
   form ZMMf64_MASKmskw_ZMMf64_MEMf64_IMM8_AVX512  requires=avx512f_512
     operand   w.masked  zmm:[8]f64   reg
     operand   r.masked  zmm:[8]f64   vvvv
-    operand   r.masked  mem:[vl]f64  rm
+    operand   r         mem:[vl]f64  rm
     operand   r         imm:u8       imm
     encoding  EVEX.512.66.0F3A.W1 23 /r  tuple=full  element=64
 
@@ -2586,7 +2586,7 @@ instruction VSHUFI32X4  category=permute  requires=avx512f_256  group=avx512_e4n
   form YMMu32_MASKmskw_YMMu32_MEMu32_IMM8_AVX512
     operand   w.masked  ymm:[8]u32   reg
     operand   r.masked  ymm:[8]u32   vvvv
-    operand   r.masked  mem:[vl]u32  rm
+    operand   r         mem:[vl]u32  rm
     operand   r         imm:u8       imm
     encoding  EVEX.256.66.0F3A.W0 43 /r  tuple=full  element=32
 
@@ -2600,7 +2600,7 @@ instruction VSHUFI32X4  category=permute  requires=avx512f_256  group=avx512_e4n
   form ZMMu32_MASKmskw_ZMMu32_MEMu32_IMM8_AVX512  requires=avx512f_512
     operand   w.masked  zmm:[16]u32  reg
     operand   r.masked  zmm:[16]u32  vvvv
-    operand   r.masked  mem:[vl]u32  rm
+    operand   r         mem:[vl]u32  rm
     operand   r         imm:u8       imm
     encoding  EVEX.512.66.0F3A.W0 43 /r  tuple=full  element=32
 
@@ -2617,7 +2617,7 @@ instruction VSHUFI64X2  category=permute  requires=avx512f_256  group=avx512_e4n
   form YMMu64_MASKmskw_YMMu64_MEMu64_IMM8_AVX512
     operand   w.masked  ymm:[4]u64   reg
     operand   r.masked  ymm:[4]u64   vvvv
-    operand   r.masked  mem:[vl]u64  rm
+    operand   r         mem:[vl]u64  rm
     operand   r         imm:u8       imm
     encoding  EVEX.256.66.0F3A.W1 43 /r  tuple=full  element=64
 
@@ -2631,7 +2631,7 @@ instruction VSHUFI64X2  category=permute  requires=avx512f_256  group=avx512_e4n
   form ZMMu64_MASKmskw_ZMMu64_MEMu64_IMM8_AVX512  requires=avx512f_512
     operand   w.masked  zmm:[8]u64   reg
     operand   r.masked  zmm:[8]u64   vvvv
-    operand   r.masked  mem:[vl]u64  rm
+    operand   r         mem:[vl]u64  rm
     operand   r         imm:u8       imm
     encoding  EVEX.512.66.0F3A.W1 43 /r  tuple=full  element=64
 
@@ -2663,7 +2663,7 @@ instruction VSHUFPD  category=permute  requires=avx  group=avx512_e4nf
     form {VEC}f64_MASKmskw_{VEC}f64_MEMf64_IMM8_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 6}]f64  reg
       operand   r.masked  {vec}:[{vl >> 6}]f64  vvvv
-      operand   r.masked  mem:[vl]f64           rm
+      operand   r         mem:[vl]f64           rm
       operand   r         imm:u8                imm
       encoding  EVEX.{vl}.66.0F.W1 C6 /r  tuple=full  element=64
 
@@ -2710,7 +2710,7 @@ instruction VSHUFPS  category=permute  requires=avx  group=avx512_e4nf
     form {VEC}f32_MASKmskw_{VEC}f32_MEMf32_IMM8_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 5}]f32  reg
       operand   r.masked  {vec}:[{vl >> 5}]f32  vvvv
-      operand   r.masked  mem:[vl]f32           rm
+      operand   r         mem:[vl]f32           rm
       operand   r         imm:u8                imm
       encoding  EVEX.{vl}.NP.0F.W0 C6 /r  tuple=full  element=32
 
@@ -2741,7 +2741,7 @@ instruction VUNPACKB  category=convert  requires=avx10_v2_aux_128  group=avx512_
 
   form XMMu8_MASKmskw_MEMu8_IMM8_AVX512
     operand   w.masked  xmm:[16]u8  reg
-    operand   r.masked  mem:[16]u8  rm
+    operand   r         mem:[16]u8  rm
     operand   r         imm:u8      imm
     encoding  EVEX.128.NP.0F3A.W0 3D /r  tuple=fullmem  element=8
 
@@ -2754,7 +2754,7 @@ instruction VUNPACKB  category=convert  requires=avx10_v2_aux_128  group=avx512_
   each  vl=256,512  vec=ymm,zmm  VEC=YMM,ZMM
     form {VEC}u8_MASKmskw_MEMu8_IMM8_AVX512  requires=avx10_v2_aux_{vl}
       operand   w.masked  {vec}:[{vl >> 3}]u8  reg
-      operand   r.masked  mem:[{vl >> 3}]u8    rm
+      operand   r         mem:[{vl >> 3}]u8    rm
       operand   r         imm:u8               imm
       encoding  EVEX.{vl}.NP.0F3A.W0 3D /r  tuple=fullmem  element=8
 
@@ -2784,7 +2784,7 @@ instruction VUNPCKHPD  category=permute  requires=avx  group=avx512_e4nf
     form {VEC}f64_MASKmskw_{VEC}f64_MEMf64_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 6}]f64  reg
       operand   r.masked  {vec}:[{vl >> 6}]f64  vvvv
-      operand   r.masked  mem:[vl]f64           rm
+      operand   r         mem:[vl]f64           rm
       encoding  EVEX.{vl}.66.0F.W1 15 /r  tuple=full  element=64
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2825,7 +2825,7 @@ instruction VUNPCKHPS  category=permute  requires=avx  group=avx512_e4nf
     form {VEC}f32_MASKmskw_{VEC}f32_MEMf32_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 5}]f32  reg
       operand   r.masked  {vec}:[{vl >> 5}]f32  vvvv
-      operand   r.masked  mem:[vl]f32           rm
+      operand   r         mem:[vl]f32           rm
       encoding  EVEX.{vl}.NP.0F.W0 15 /r  tuple=full  element=32
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2866,7 +2866,7 @@ instruction VUNPCKLPD  category=permute  requires=avx  group=avx512_e4nf
     form {VEC}f64_MASKmskw_{VEC}f64_MEMf64_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 6}]f64  reg
       operand   r.masked  {vec}:[{vl >> 6}]f64  vvvv
-      operand   r.masked  mem:[vl]f64           rm
+      operand   r         mem:[vl]f64           rm
       encoding  EVEX.{vl}.66.0F.W1 14 /r  tuple=full  element=64
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM
@@ -2907,7 +2907,7 @@ instruction VUNPCKLPS  category=permute  requires=avx  group=avx512_e4nf
     form {VEC}f32_MASKmskw_{VEC}f32_MEMf32_AVX512  requires=avx512f_{vl}
       operand   w.masked  {vec}:[{vl >> 5}]f32  reg
       operand   r.masked  {vec}:[{vl >> 5}]f32  vvvv
-      operand   r.masked  mem:[vl]f32           rm
+      operand   r         mem:[vl]f32           rm
       encoding  EVEX.{vl}.NP.0F.W0 14 /r  tuple=full  element=32
 
   each  vl=128,256,512  vec=xmm,ymm,zmm  VEC=XMM,YMM,ZMM

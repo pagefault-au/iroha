@@ -14,9 +14,17 @@ terms transfers                          => offset="{mnemonic}{conditions} {reg0
                                             base="{mnemonic}{conditions} {reg0}, [{reg1}]" exclusive="{mnemonic}{conditions} {reg0}, {reg1}, [{reg2}]"
                                             exclusive_offset="{mnemonic}{conditions} {reg0}, {reg1}, [{reg2}, #{mem0.displacement}]"
                                             base_offset="{mnemonic}{conditions} {reg0}, [{reg1}, #{mem0.displacement}]"
-                                            stack="{mnemonic}{conditions} {{{reg0}}}" stack_wide="{mnemonic}{conditions}.w {{{reg0}}}"
+                                            inverse="{mnemonic} {reg0}, {imm0.inverse}" inverse_reg="{mnemonic} {reg0}, {reg1}, {imm0.inverse}"
+                                            extend="{mnemonic} {reg0}, {reg1.w32}" left="{mnemonic} {reg0}, {reg1}, #{reg0.width-imm0}"
+                                            insert="{mnemonic} {reg0}, {reg1}, #{reg0.width-imm0}, #{imm1+1}"
+                                            clear="{mnemonic} {reg0}, #{reg0.width-imm0}, #{imm1+1}"
+                                            extract="{mnemonic} {reg0}, {reg1}, #{imm0}, #{imm1-imm0+1}"
+                                            wide_zero="{mnemonic} {reg0}, #{signed(imm0<<imm1)}"
+                                            wide_not="{mnemonic} {reg0}, #{signed(~(imm0<<imm1))}" stack="{mnemonic}{conditions} {{{reg0}}}"
+                                            stack_wide="{mnemonic}{conditions}.w {{{reg0}}}"
 terms addresses   by=bitness             => 64="[{base}<, #{disp}>]"
 terms immediates  by=bitness             => 64=#{decimal}
+terms elements                           => 8=b 16=h 32=s 64=d 128=q
 
 dialect arm
   format invalid    => ?
@@ -25,6 +33,10 @@ dialect arm
   format assembly   => transfers
   format memory     => addresses
   format immediate  => immediates
+  format arranged   => vec
+  format vector     => .<{lanes}>{element}<[{lane}]>
+  format element    => elements
+  format zeroing    => /z
 
 dialect iroha
   format invalid   => ?

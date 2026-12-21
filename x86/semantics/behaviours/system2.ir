@@ -17,6 +17,17 @@ behaviour doitm_middle_level() result(level)
   end select
 end behaviour
 
+behaviour xrstor_fip(ip) result(value)
+  bits(64), intent(in) :: ip
+  bits(64) :: value
+  select chip
+  case ((goldmont | skylake) & !la57)
+    value = sext(ip[47:0], 64)
+  case default
+    value = ip
+  end select
+end behaviour
+
 behaviour xsave_tracking() result(tracked)
   bits(64) :: tracked
   select chip
@@ -25,13 +36,14 @@ behaviour xsave_tracking() result(tracked)
   end select
 end behaviour
 
-behaviour xgetbv_in_use() result(supported)
-  bits(1) :: supported
+behaviour xgetbv_in_use(enabled, used) result(value)
+  bits(64), intent(in) :: enabled, used
+  bits(64) :: value
   select chip
-  case (xgetbv1)
-    supported = 1
+  case (goldmont & !goldmont_plus)
+    value = zext(enabled[7:0], 64) | 1
   case default
-    supported = 0
+    value = enabled & used
   end select
 end behaviour
 

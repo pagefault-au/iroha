@@ -155,38 +155,35 @@ instruction POPAD  category=stack  requires=i386  tags=fixed_base0,scalable,stac
     encoding  o32 61  when not64
 
 
-instruction POPF  category=stack  requires=i86  group=popf_intercepts,padlock_flags  tags=fixed_base0,notsx,stackpop0
+instruction POPF  category=stack  requires=i86  flags=pop_flags16  group=pop_flags_word  tags=fixed_base0,notsx,stackpop0
   syntax att=popf{size}
 
   form
     operand   -   stackpop:i16  hidden
-    operand   rw  flags:u16     hidden
-    operand   r   mem:i16       hidden  base=reg2  fixed_segment=ss
+    operand   r   mem:i16       hidden  base=reg1  fixed_segment=ss
     operand   rw  gpr.sp:ssz    hidden
     state     r?  CPL cr4
-    context   r?  VIP
     encoding  o16 9D
 
 
-instruction POPFD  category=stack  requires=i386  group=popf_intercepts,padlock_flags  tags=fixed_base0,notsx,stackpop0
+instruction POPFD  category=stack  requires=i386  flags=pop_flags32  group=pop_flags  tags=fixed_base0,notsx,stackpop0
   syntax att=popf{size}
 
   form
     operand   -   stackpop:i32  hidden
-    operand   rw  eflags:u32    hidden
-    operand   r   mem:i32       hidden  base=reg2  fixed_segment=ss
+    operand   r   mem:i32       hidden  base=reg1  fixed_segment=ss
     operand   rw  gpr.sp:ssz    hidden
     state     r?  CPL
     encoding  o32 9D  when not64
 
 
-instruction POPFQ  category=stack  requires=longmode  group=popf_intercepts,padlock_flags  tags=fixed_base0,notsx,stackpop0
+instruction POPFQ  category=stack  requires=longmode  flags=pop_flags64  group=pop_flags  tags=fixed_base0,stackpop0
 
   form
     operand   -   stackpop:i64  hidden
-    operand   rw  flags:u64     hidden
-    operand   r   mem:i64       hidden  base=reg2  fixed_segment=ss
+    operand   r   mem:i64       hidden  base=reg1  fixed_segment=ss
     operand   rw  gpr.sp:ssz    hidden
+    state     r  CPL
     encoding  o64 9D  default_size=d64
 
 
@@ -358,7 +355,7 @@ instruction PUSHAD  category=stack  requires=i386  tags=fixed_base0,scalable,sta
     encoding  o32 60  when not64
 
 
-instruction PUSHF  category=stack  requires=i86  group=pushf_intercepts,padlock_flags  tags=fixed_base0,stackpush0
+instruction PUSHF  category=stack  requires=i86  flags=push_flags16  group=pushf_intercepts,padlock_flags  tags=fixed_base0,stackpush0
   syntax att=pushf{size}
 
   form
@@ -370,7 +367,7 @@ instruction PUSHF  category=stack  requires=i86  group=pushf_intercepts,padlock_
     encoding  o16 9C
 
 
-instruction PUSHFD  category=stack  requires=i386  group=pushf_intercepts,padlock_flags  tags=fixed_base0,stackpush0
+instruction PUSHFD  category=stack  requires=i386  flags=push_flags32  group=pushf_intercepts,padlock_flags  tags=fixed_base0,stackpush0
   syntax att=pushf{size}
 
   form
@@ -381,7 +378,7 @@ instruction PUSHFD  category=stack  requires=i386  group=pushf_intercepts,padloc
     encoding  o32 9C  when not64
 
 
-instruction PUSHFQ  category=stack  requires=longmode  group=pushf_intercepts,padlock_flags  tags=fixed_base0,stackpush0
+instruction PUSHFQ  category=stack  requires=longmode  flags=push_flags64  group=pushf_intercepts,padlock_flags  tags=fixed_base0,stackpush0
 
   form
     operand   -   stackpush:i64  hidden

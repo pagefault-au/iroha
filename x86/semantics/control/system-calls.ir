@@ -2,7 +2,7 @@ instruction SYSCALL
   bits(64) :: image, saved, masked
   bits(16) :: selector
   if (cr4.FRED == 0) then
-    image = reg3
+    image = flags
     selector = MSR.STAR[47:32]
     saved = image
     saved[16] = syscall_resume_flag(image[16])
@@ -11,9 +11,9 @@ instruction SYSCALL
     reg1 = reg0
     reg2 = saved
     reg0 = MSR.LSTAR
-    reg3 = masked
-    reg4 = selector & 0xFFFC
-    reg5 = selector + 8
+    flags = masked
+    reg3 = selector & 0xFFFC
+    reg4 = selector + 8
     call fast_entry_shadow_stack(1, 1, 1)
     call wait_for_endbranch(0)
     call flat_code_segment(0, 1)
@@ -27,27 +27,27 @@ instruction SYSCALL_AMD
   bits(64) :: image, saved, masked
   bits(16) :: selector
   if (CPU.SYSCALL_SUPPORTED == 0) fault (invalid_opcode)
-  image = reg1
+  image = flags
   selector = MSR.STAR[47:32]
-  reg4 = ip
-  reg2 = selector & 0xFFFC
-  reg3 = selector + 8
+  reg3 = ip
+  reg1 = selector & 0xFFFC
+  reg2 = selector + 8
   call fast_entry_shadow_stack(cr0.PE & cr0.PG & ~VM, cr0.PE & cr0.PG, 0)
   if (long_mode()) then
     saved = image
     saved[16] = 0
     masked = image & ~MSR.FMASK
     masked[16] = 0
-    reg5 = saved
+    reg4 = saved
     ip = MSR.CSTAR
-    reg1 = masked
+    flags = masked
     call flat_code_segment(0, 1)
   else
     masked = image
     masked[17:16] = 0
     masked[9] = 0
     reg0 = MSR.STAR[31:0]
-    reg1 = masked
+    flags = masked
     call flat_code_segment(0, 0)
   end if
   call flat_stack_segment(0)
@@ -107,15 +107,12 @@ instruction SYSRET_AMD
 end instruction
 
 instruction SYSENTER
-  bits(64) :: image
   bits(16) :: selector
   if (cr4.FRED == 0) then
     selector = MSR.SYSENTER_CS[15:0]
     if (selector[15:2] == 0) fault (general_protection, code = 0)
-    image = reg2
-    image[17] = 0
-    image[9] = 0
-    reg2 = image
+    VM = 0
+    IF = 0
     if (long_mode()) then
       reg1 = MSR.SYSENTER_ESP
       reg0 = MSR.SYSENTER_EIP
@@ -123,8 +120,8 @@ instruction SYSENTER
       reg1 = zext(MSR.SYSENTER_ESP[31:0], 64)
       reg0 = zext(MSR.SYSENTER_EIP[31:0], 64)
     end if
-    reg3 = selector & 0xFFFC
-    reg4 = (selector & 0xFFFC) + 8
+    reg2 = selector & 0xFFFC
+    reg3 = (selector & 0xFFFC) + 8
     call fast_entry_shadow_stack(1, 1, long_mode())
     call wait_for_endbranch(0)
     call flat_code_segment(0, long_mode())

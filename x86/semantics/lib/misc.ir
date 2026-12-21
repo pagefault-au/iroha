@@ -178,10 +178,11 @@ procedure pause_loop_intercepts()
       if (vmx_control(2, 10)) then
         now = tsc
         start = VMX.PLE_LOOP_START
-        if ((now - VMX.PLE_LAST_PAUSE) ugt zext(VMCS.PLE_GAP, 64)) then
+        if (~VMX.PLE_VALID | (now - VMX.PLE_LAST_PAUSE) ugt zext(VMCS.PLE_GAP, 64)) then
           VMX.PLE_LOOP_START = now
-        else
-          if ((now - start) ugt zext(VMCS.PLE_WINDOW, 64)) call vm_exit(40, 0)
+          VMX.PLE_VALID = 1
+        else if ((now - start) ugt zext(VMCS.PLE_WINDOW, 64)) then
+          call vm_exit(40, 0)
         end if
         VMX.PLE_LAST_PAUSE = now
       end if

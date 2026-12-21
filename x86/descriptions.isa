@@ -785,10 +785,10 @@ FADDP
   Adds ST(0) to ST(i), stores the sum in ST(i) and pops the register stack.
 
 FBLD
-  Converts an 80-bit packed BCD value in memory to extended precision and pushes it onto the register stack.
+  Converts the low 18 packed BCD digits to extended precision and pushes the result. Bit 79 supplies the sign even for zero.
 
 FBSTP
-  Stores ST(0) to memory as an 18-digit packed BCD integer, rounded by the control word, and pops the register stack.
+  Rounds ST(0) using the control word, stores packed BCD and pops the stack. A result exceeding 18 digits raises invalid operation.
 
 FCHS
   Complements the sign bit of ST(0).
@@ -968,13 +968,15 @@ FNSTSW
   Stores the FPU status word to AX or memory without first checking for pending unmasked exceptions.
 
 FPATAN
-  Computes the arctangent of ST(1) divided by ST(0), stores it in ST(1) and pops the register stack.
+  Computes atan2(ST(1), ST(0)) in radians, stores the angle in ST(1) and pops the stack. Both signs determine the quadrant, including signed zeros.
 
 FPREM
-  Replaces ST(0) with the partial remainder of ST(0) divided by ST(1) using truncating division; C2 is set if incomplete.
+  Replaces ST(0) with the remainder of ST(0) divided by ST(1) using a quotient truncated toward zero. C2 is set if incomplete. On completion, C0, C3
+      and C1 hold bits 2, 1 and 0 of the quotient magnitude.
 
 FPREM1
-  Replaces ST(0) with the IEEE partial remainder of ST(0) divided by ST(1) using round-to-nearest; C2 is set if incomplete.
+  Replaces ST(0) with the remainder of ST(0) divided by ST(1) using a quotient rounded to nearest with ties to even. C2 is set if incomplete. On
+      completion, C0, C3 and C1 hold bits 2, 1 and 0 of the quotient magnitude.
 
 FPTAN
   Replaces ST(0), in radians, with its tangent and then pushes 1.0 onto the register stack.
@@ -1055,7 +1057,7 @@ FXCH
   Exchanges the contents of ST(0) and ST(i).
 
 FXRSTOR
-  Restores the x87, MMX, XMM and MXCSR state from a 512-byte memory area.
+  Restores x87, MMX, XMM and MXCSR state from a 512-byte image. The x87 exception summary is rebuilt from the exception flags and masks.
 
 FXRSTOR64
   Restores the x87, MMX, XMM and MXCSR state from a 512-byte memory area with 64-bit x87 instruction and data pointers.
@@ -6666,7 +6668,7 @@ XRESLDTRK
   Resumes tracking of load addresses inside a TSX transaction after XSUSLDTRK.
 
 XRSTOR
-  Restores the processor state components requested by EDX:EAX from the XSAVE area in memory.
+  Restores enabled components requested by EDX:EAX. If x87 state is requested with XSTATE_BV bit 0 clear, it resets to its initial state.
 
 XRSTOR64
   Restores the requested processor state components from the XSAVE area, loading 64-bit x87 instruction and data pointers.

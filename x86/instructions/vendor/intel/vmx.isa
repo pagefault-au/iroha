@@ -45,10 +45,9 @@ instruction INVVPID  category=system  requires=vtx_invvpid  flags=carry_zero_onl
     encoding  EVEX.L0.F3.MAP4.WIG.ND0.NF0 F1 /r
 
 
-instruction VMCALL  category=system  requires=vtx  ud=-  group=enclave_illegal  tags=notsx
+instruction VMCALL  category=system  requires=vtx  flags=carry_zero_only  ud=-  group=enclave_illegal,vm_call_flags  tags=notsx
 
   form
-    operand   rw?  flags  hidden
     state     r     MSR.VMX_BASIC TDX.SEAM_ROOT VMX.CURRENT_VMCS VMX.NONROOT VMX.OPERATION
     state     r?    VMCS.LAUNCHED VMCS.PIN_BASED_VM_EXECUTION_CONTROLS
     state     rw?   CPL CS.ATTR EFER SMM
@@ -80,10 +79,9 @@ instruction VMFUNC  category=system  requires=vmfunc  group=enclave_illegal
     encoding  NP 0F 01 D4
 
 
-instruction VMLAUNCH  category=system  requires=vtx  tags=notsx
+instruction VMLAUNCH  category=system  requires=vtx  flags=arithmetic  group=vm_entry_flags  tags=notsx
 
   form
-    operand   w  flags  hidden
     state     r     VMCS.SHADOW VMX.CURRENT_VMCS
     state     r?    CPUID.MAXPHYADDR MSR.VMX_CR0_FIXED0 MSR.VMX_CR0_FIXED1 MSR.VMX_CR4_FIXED0 MSR.VMX_CR4_FIXED1 VMCS.CONTROLS_VALID VMCS.EPT_POINTER
     state     r?    VMCS.GUEST_RFLAGS VMCS.GUEST_RIP VMCS.GUEST_RSP VMCS.HOST_STATE_VALID VMCS.PIN_BASED_VM_EXECUTION_CONTROLS
@@ -92,6 +90,7 @@ instruction VMLAUNCH  category=system  requires=vtx  tags=notsx
     state     r?    VMCS.TSC_OFFSET VMX.BLOCKED_BY_MOV_SS
     state     r?w?  VMCS.LAUNCHED msrs
     state     rw?   VMX.NONROOT
+    state     w?    VMX.PLE_VALID
     state     w?    CPL CPU.HALTED CS.ATTR CS.BASE CS.LIMIT DS.ATTR DS.BASE DS.LIMIT EFER ES.ATTR ES.BASE ES.LIMIT FS.ATTR FS.BASE FS.LIMIT
     state     w?    GS.ATTR GS.BASE GS.LIMIT LDTR.ATTR LDTR.BASE LDTR.LIMIT MONITOR.ARMED MSR.PKRS MSR.SYSENTER_CS MSR.SYSENTER_EIP
     state     w?    MSR.SYSENTER_ESP MSR.S_CET NMI.BLOCKED PDPTE0 PDPTE1 PDPTE2 PDPTE3 PENDING_DB.SINGLE_STEP SHADOW.MOV_SS SHADOW.STI
@@ -155,10 +154,9 @@ instruction VMREAD  category=system  requires=vtx  flags=carry_zero_only  when f
     encoding  NP 0F 78 /r  default_size=ctl  when mode64
 
 
-instruction VMRESUME  category=system  requires=vtx  tags=notsx
+instruction VMRESUME  category=system  requires=vtx  flags=arithmetic  group=vm_entry_flags  tags=notsx
 
   form
-    operand   w  flags  hidden
     state     r     VMCS.SHADOW VMX.CURRENT_VMCS
     state     r?    CPUID.MAXPHYADDR MSR.VMX_CR0_FIXED0 MSR.VMX_CR0_FIXED1 MSR.VMX_CR4_FIXED0 MSR.VMX_CR4_FIXED1 VMCS.CONTROLS_VALID VMCS.EPT_POINTER
     state     r?    VMCS.GUEST_RFLAGS VMCS.GUEST_RIP VMCS.GUEST_RSP VMCS.HOST_STATE_VALID VMCS.PIN_BASED_VM_EXECUTION_CONTROLS
@@ -167,6 +165,7 @@ instruction VMRESUME  category=system  requires=vtx  tags=notsx
     state     r?    VMCS.LAUNCHED VMCS.TSC_OFFSET VMX.BLOCKED_BY_MOV_SS
     state     r?w?  msrs
     state     rw?   VMX.NONROOT
+    state     w?    VMX.PLE_VALID
     state     w?    CPL CPU.HALTED CS.ATTR CS.BASE CS.LIMIT DS.ATTR DS.BASE DS.LIMIT EFER ES.ATTR ES.BASE ES.LIMIT FS.ATTR FS.BASE FS.LIMIT
     state     w?    GS.ATTR GS.BASE GS.LIMIT LDTR.ATTR LDTR.BASE LDTR.LIMIT MONITOR.ARMED MSR.PKRS MSR.SYSENTER_CS MSR.SYSENTER_EIP
     state     w?    MSR.SYSENTER_ESP MSR.S_CET NMI.BLOCKED PDPTE0 PDPTE1 PDPTE2 PDPTE3 PENDING_DB.SINGLE_STEP SHADOW.MOV_SS SHADOW.STI

@@ -10,7 +10,7 @@ function knc_swizzle(x) result(r)
   bits(width(x)) :: r(lanes(x))
   integer :: i, s
   r = x
-  if (mvex_eh == 0) then
+  if ((lanes(x) > 1) & (mvex_eh == 0)) then
     do s = 1, 7
       if (mvex_sss == s) then
         do i = 0, lanes(x) - 1
@@ -455,5 +455,6 @@ end function
 function knc_chosen(m) result(r)
   bits(*), intent(in) :: m
   bits(width(m)) :: r
-  r = (knc_gather_subset(m) & m) | knc_lowest(m)
+  r = knc_lowest(m)
+  if (m != r) r = r | (knc_gather_subset(m) & m)
 end function

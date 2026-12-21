@@ -171,18 +171,16 @@ instruction PUSHFQ
 end instruction
 
 instruction POPF, POPFD
-  bits(width(src(1))) :: image
-  bits(width(src(0))) :: old
+  bits(width(src(0))) :: image
   bits(1) :: interrupts, privileged, virtual, kept
-  image = src(1)
-  old = src(0)
+  image = src(0)
   kept = system_flags_kept(cr0.PE)
   virtual = VM == 1 & IOPL != 3
   if (VM == 1) then
     privileged = 0
     interrupts = IOPL == 3
     if (virtual) then
-      if (width(src(1)) == 16) then
+      if (width(image) == 16) then
         if (cr4.VME == 0) fault (general_protection, code = 0)
         if (VIP & image[9] | image[8]) fault (general_protection, code = 0)
       else
@@ -193,17 +191,16 @@ instruction POPF, POPFD
     privileged = CPL == 0
     interrupts = CPL ule IOPL
   end if
-  dst(1) = src(2) + (width(src(1)) >> 3)
-  dst(0) = flags_loaded(old, image, interrupts, privileged & ~kept, ~kept)
+  dst(0) = src(1) + (width(image) >> 3)
+  call load_stack_flags(image, interrupts, privileged & ~kept, ~kept)
   if (virtual) VIF = image[9]
 end instruction
 
 instruction POPFQ
-  bits(64) :: image, old
-  image = src(1)
-  old = src(0)
-  dst(1) = src(2) + 8
-  dst(0) = flags_loaded(old, image, CPL ule IOPL, CPL == 0, 1)
+  bits(64) :: image
+  image = src(0)
+  dst(0) = src(1) + 8
+  call load_stack_flags(image, CPL ule IOPL, CPL == 0, 1)
 end instruction
 
 instruction ENTER

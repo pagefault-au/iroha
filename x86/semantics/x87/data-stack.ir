@@ -79,19 +79,12 @@ instruction FSTP forms FSTP_MEMm64real_ST0, FSTP_MEMmem32real_ST0
 end instruction
 
 instruction FSTP forms FSTP_MEMmem80real_ST0
+  bits(80) :: r
   bits(1) :: empty
   empty = x87_empty(0)
-  call x87_raise(zext(empty, 6), 0, empty)
-  call x87_codes_open()
-  if (empty) then
-    if (FCW[0]) then
-      mem0 = x87_indefinite()
-      call x87_pop()
-    end if
-  else
-    mem0 = reg0
-    call x87_pop()
-  end if
+  r = x87_indefinite()
+  if (~empty) r = reg0
+  call x87_store_pop80(r, zext(empty, 6), 0, empty)
 end instruction
 
 instruction FST forms FST_X87_ST0
@@ -164,13 +157,13 @@ instruction FBSTP
   bits(3) :: ca
   bits(6) :: raised
   bits(8) :: e
-  bits(1) :: empty, c1, stored
+  bits(1) :: empty, c1
   a = reg0
   empty = x87_empty(0)
   ca = x87_class(a)
   raised = 0
   c1 = 0
-  r = 0xFFFFC000000000000000
+  r = x87_indefinite()
   if (empty | ca == 6 | x87_is_nan(ca) | ca == 3) then
     raised = 0x01
   else
@@ -184,13 +177,7 @@ instruction FBSTP
       r = x87_packed(magnitude, a[79])
     end if
   end if
-  stored = FCW[0] | raised[0] == 0
-  call x87_raise(raised, c1, empty)
-  call x87_codes_open()
-  if (stored) then
-    mem0 = r
-    call x87_pop()
-  end if
+  call x87_store_pop80(r, raised, c1, empty)
 end instruction
 
 instruction FXCH

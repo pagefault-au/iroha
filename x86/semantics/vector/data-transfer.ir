@@ -57,33 +57,22 @@ instruction VMOVLHPS
   call join_halves(src(0), src(1), dst(0))
 end instruction
 
-instruction MOVDDUP, VMOVDDUP
-  bits(64) :: t(lanes(dst(0)))
+instruction MOVDDUP, VMOVDDUP, MOVSLDUP, VMOVSLDUP
+  bits(width(dst(0))) :: s(lanes(src(0))), t(lanes(dst(0)))
   integer :: i
+  s = src(0)
   do i = 0, lanes(dst(0)) - 1
-    if (lanes(src(0)) == 1) then
-      t(i) = src(0)
-    else
-      t(i) = src(0)(i - i % 2)
-    end if
-  end do
-  dst(0) = t
-end instruction
-
-instruction MOVSLDUP, VMOVSLDUP
-  bits(32) :: t(lanes(dst(0)))
-  integer :: i
-  do i = 0, lanes(dst(0)) - 1
-    t(i) = src(0)(i - i % 2)
+    t(i) = s(i - i % 2)
   end do
   dst(0) = t
 end instruction
 
 instruction MOVSHDUP, VMOVSHDUP
-  bits(32) :: t(lanes(dst(0)))
+  bits(32) :: s(lanes(src(0))), t(lanes(dst(0)))
   integer :: i
+  s = src(0)
   do i = 0, lanes(dst(0)) - 1
-    t(i) = src(0)(i - i % 2 + 1)
+    t(i) = s(i - i % 2 + 1)
   end do
   dst(0) = t
 end instruction
@@ -139,12 +128,14 @@ end instruction
 
 instruction VEXTRACTF128, VEXTRACTI128, VEXTRACTF32X4, VEXTRACTF64X2, VEXTRACTI32X4, VEXTRACTI64X2, VEXTRACTF32X8,
   VEXTRACTF64X4, VEXTRACTI32X8, VEXTRACTI64X4
-  call take_part(src(0), uint(src(1)) % part_count(width(flat(src(0))), width(flat(dst(0)))), dst(0))
+  use decode, only: aaa
+  if (aaa != 0) touch write dst(0)
+  call take_part(src(0), uint(src(1)) % part_count(lanes(src(0)), lanes(dst(0))), dst(0))
 end instruction
 
 instruction VINSERTF128, VINSERTI128, VINSERTF32X4, VINSERTF64X2, VINSERTI32X4, VINSERTI64X2, VINSERTF32X8,
   VINSERTF64X4, VINSERTI32X8, VINSERTI64X4
-  call replace_part(src(0), src(1), uint(src(2)) % part_count(width(flat(src(0))), width(flat(src(1)))), dst(0))
+  call replace_part(src(0), src(1), uint(src(2)) % part_count(lanes(src(0)), lanes(src(1))), dst(0))
 end instruction
 
 instruction MASKMOVDQU, VMASKMOVDQU

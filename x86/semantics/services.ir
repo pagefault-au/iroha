@@ -96,7 +96,7 @@ service smx_leaf(leaf) result(refused)
   writes SMX.ACMODEFLAG, SMX.SENTERFLAG, SMX.SAVED_CR4_FRED, SMX.A20M_MASKED, SMX.INIT_MASKED, SMX.LOCALITY3_OPEN,
     SMX.MEMORY_PROTECT, SMX.NMI_MASKED, SMX.PRIVATE_OPEN, SMX.SMI_MASKED, SMX.SMRAM_UNLOCKED, CPU.A20M, MONITOR.ARMED,
     cr0, cr3, cr4, dr7, EFER, gdtr, cs, ds, es, ss, CS.ATTR, CS.BASE, CS.LIMIT, DS.ATTR, DS.BASE, DS.LIMIT, ES.ATTR,
-    ES.BASE, ES.LIMIT, SS.ATTR, SS.BASE, SS.LIMIT, TLB.CLOCK, TLB.ALL_AT, eax, ebx, ecx, edx, ebp, rbx, rdx, flags, ip,
+    ES.BASE, ES.LIMIT, SS.ATTR, SS.BASE, SS.LIMIT, TLB.CLOCK, TLB.ALL_AT, eax, ebx, ecx, edx, ebp, rbx, rdx, ip,
     msrs, physical
 end service
 
@@ -109,14 +109,14 @@ service encls_leaf(leaf, first, second, third) result(outcome)
   bits(64), intent(in) :: first, second, third
   bits(320) :: outcome
   reads SGX.ENCLAVE, SGX.NEXT_EID, CPUID.D, SGX.ATTRIBUTES_MASK, XCR0.SUPPORTED, linear, physical
-  writes SGX.NEXT_EID, flags, linear, physical
+  writes SGX.NEXT_EID, CF, PF, AF, ZF, SF, OF, linear, physical
 end service
 
 service enclu_leaf(leaf, first, second, third) result(outcome)
   bits(32), intent(in) :: leaf
   bits(64), intent(in) :: first, second, third
   bits(320) :: outcome
-  reads CPUID.D, CS.BASE, CS.LIMIT, DS.ATTR, ES.ATTR, ES.BASE, MSR.S_CET, MXCSR_MASK, SS.ATTR, SS.BASE,
+  reads CPUID.D, CS.BASE, CS.LIMIT, DS.ATTR, ES.ATTR, ES.BASE, IOPL, TF, MSR.S_CET, MXCSR_MASK, SS.ATTR, SS.BASE,
     VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS,
     VMX.NONROOT, FS.ATTR, FS.LIMIT, GS.ATTR, GS.LIMIT, MSR.U_CET, PENDING_DB.SINGLE_STEP, SGX.ACTIVE_SECS, SGX.DBGOPTIN,
     SGX.ELRANGE_BASE, SGX.ELRANGE_SIZE, SGX.ENCLAVE, SGX.SAVE_FS_ATTR, SGX.SAVE_FS_BASE, SGX.SAVE_FS_LIMIT,
@@ -126,7 +126,8 @@ service enclu_leaf(leaf, first, second, third) result(outcome)
     SGX.ELRANGE_BASE, SGX.ELRANGE_SIZE, SGX.ENCLAVE, SGX.SAVE_FS_ATTR, SGX.SAVE_FS_BASE, SGX.SAVE_FS_LIMIT,
     SGX.SAVE_FS_SEL, SGX.SAVE_GS_ATTR, SGX.SAVE_GS_BASE, SGX.SAVE_GS_LIMIT, SGX.SAVE_GS_SEL, SGX.SAVE_SSP, SGX.SAVE_TF,
     SGX.SAVE_U_CET, SGX.SAVE_XCR0, SGX.TCS_PA, SGX.CET_SAVE_AREA_PA, SGX.GPR_PA, SGX.TCS_LA, fs, FS.BASE, gs, GS.BASE,
-    ip, rbp, rsp, ssp, xcr0, r8, r9, r10, r11, r12, r13, r14, r15, rdi, rsi, flags, linear, physical
+    ip, rbp, rsp, ssp, xcr0, r8, r9, r10, r11, r12, r13, r14, r15, rdi, rsi, CF, PF, AF, ZF, SF, TF, IF, DF, OF,
+    NT, RF, VM, AC, ID, linear, physical
 end service
 
 service enclv_leaf(leaf, first, second, third) result(outcome)
@@ -134,7 +135,7 @@ service enclv_leaf(leaf, first, second, third) result(outcome)
   bits(64), intent(in) :: first, second, third
   bits(320) :: outcome
   reads linear, physical
-  writes flags, linear, physical
+  writes linear, physical
 end service
 
 service seamops_leaf(leaf) result(refused)
@@ -145,23 +146,25 @@ service seamops_leaf(leaf) result(refused)
     TDX.REPORT_MAC_KEY, TDX.SEAMDB, TDX.SEAMDB_NEXT, TDX.SEAMDB_SIZE, TDX.SEAMEXTEND, TDX.SVNMAC_LOCK_BUSY,
     TDX.TDSTATE_INFO, MSR.FMASK, MSR.KERNEL_GS_BASE, MSR.LSTAR, MSR.STAR, MSR.TSC_AUX, msrs, cr2, dr0, dr1, dr2, dr3,
     dr6, rbx, rcx, rdx, r8, r9, r10, r11, r12, r13, r14, linear, physical
-  writes rax, rbx, rcx, rdx, r10, r11, r12, r13, r14, r15, flags, TDX.PENDING_TEE_KEYS_REFRESH, TDX.REPORT_MAC_KEY,
+  writes rax, rbx, rcx, rdx, r10, r11, r12, r13, r14, r15, CF, PF, AF, ZF, SF, OF, TDX.PENDING_TEE_KEYS_REFRESH,
+    TDX.REPORT_MAC_KEY,
     TDX.SEAMDB, TDX.SEAMDB_NEXT, MSR.FMASK, MSR.KERNEL_GS_BASE, MSR.LSTAR, MSR.STAR, MSR.TSC_AUX, msrs, cr2, dr0, dr1,
     dr2, dr3, dr6, linear, physical
 end service
 
 service seam_return() result(link)
   bits(64) :: link
-  reads msrs, physical
+  reads VMX.CURRENT_VMCS, VMCS.VMCS_LINK_POINTER, VMCS.GUEST_RFLAGS, msrs, physical
   writes flags, ip, rsp, cr0, cr3, cr4, cs, ss, CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, msrs, physical
 end service
 
 service seam_enter(loader) result(entered)
   bits(1), intent(in) :: loader
   bits(1) :: entered
-  reads TDX.SEAMEXTEND, TDX.SEAMLDR_MUTEX, TDX.SEAMLDR_RR_BASE, msrs, physical
+  reads TDX.SEAMEXTEND, TDX.SEAMLDR_MUTEX, TDX.SEAMLDR_RR_BASE, TF, IF, DF, IOPL, NT, RF, VM, AC, VIF, VIP, ID,
+    VMX.CURRENT_VMCS, msrs, physical
   writes TDX.SEAM_ROOT, TDX.LOADER_MODE, TDX.SEAMLDR_MUTEX, VMX.CURRENT_VMCS, NMI.BLOCKED, flags, ip, rsp, cr0, cr3,
-    cr4, cs, ss, CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, msrs
+    cr4, cs, ss, CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, msrs, physical
 end service
 
 service svm_exit(code, info1, info2) event
@@ -227,7 +230,7 @@ end service
 
 service dual_monitor_activate() result(error)
   bits(32) :: error
-  reads VMCS.PIN_BASED_VM_EXECUTION_CONTROLS, msrs, physical
+  reads VMCS.PIN_BASED_VM_EXECUTION_CONTROLS, flags, msrs, physical
   writes VMX.DUAL_MONITOR_ACTIVE, SMM, CPL, cr0, cr3, cr4, dr7, rsp, ip, flags, cs, ss, ds, es, fs, gs, ldtr, tr,
     CS.BASE, CS.LIMIT, CS.ATTR, SS.BASE, SS.LIMIT, SS.ATTR, DS.BASE, DS.LIMIT, DS.ATTR, ES.BASE, ES.LIMIT, ES.ATTR,
     FS.BASE, FS.LIMIT, FS.ATTR, GS.BASE, GS.LIMIT, GS.ATTR, gdtr, idtr, EFER, msrs, physical
@@ -268,4 +271,9 @@ end service
 service superstate_v_call(vector, modrm) event
   bits(32), intent(in) :: vector
   bits(8), intent(in) :: modrm
+end service
+
+service knc_gather_subset(m) result(r)
+  bits(*), intent(in) :: m
+  bits(width(m)) :: r
 end service

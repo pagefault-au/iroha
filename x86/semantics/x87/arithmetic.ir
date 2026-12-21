@@ -217,7 +217,9 @@ instruction FSQRT
   a = src(0)
   call x87_unary_checks(a, x87_empty(0), ca, raised, stack, proceed, r)
   c1 = 0
-  if (proceed) then
+  if (raised[1] & a[79]) then
+    raised = 0x01
+  else if (proceed) then
     call x87_root(x87_canonical(a), r, e)
     if (e[fp_invalid]) then
       raised = raised | 0x01
@@ -282,10 +284,13 @@ instruction FSCALE
     else if (ca == 0 | ca == 3) then
       r = a
     else
-      call fp_to_int(extended80, x87_canonical(b), 32, 1, ieee_to_zero, count, e)
-      n = sint(count)
-      if (n > 70000) n = 70000
-      if (n < 0 - 70000) n = 0 - 70000
+      if (b[78:64] uge 0x400F) then
+        n = 65536
+        if (b[79]) n = 0 - n
+      else
+        call fp_to_int(extended80, x87_canonical(b), 32, 1, ieee_to_zero, count, e)
+        n = sint(count)
+      end if
       call x87_parts(a, m, x)
       goal = x + n
       if (goal > 0x7FFE) then
@@ -343,7 +348,11 @@ instruction FXTRACT
     end if
   end if
   call x87_raise(raised, c1, stack)
-  call x87_codes_open()
+  if (raised[2]) then
+    call x87_codes(x87_special_code(FSW.C3), x87_special_code(FSW.C2), x87_special_code(FSW.C0))
+  else
+    call x87_codes_open()
+  end if
   if (x87_writes(raised)) then
     reg0 = exponent
     call x87_push(significand)
@@ -365,107 +374,49 @@ instruction FPREM1
 end instruction
 
 instruction FSIN
-  bits(80) :: a, r
-  bits(3) :: ca
-  bits(6) :: raised
-  bits(1) :: stack, proceed, c1, c2
-  a = src(0)
-  call x87_unary_checks(a, x87_empty(0), ca, raised, stack, proceed, r)
-  c1 = 0
-  c2 = 0
-  if (proceed) then
-    if (ca == 3) then
-      raised = raised | 0x01
-      r = x87_indefinite()
-    else if (a[78:64] uge 0x403E) then
-      c2 = 1
-      r = a
-    else
-      r = a
-      if (ca != 0) then
-        r = x87_sine(x87_canonical(a))
-        raised = raised | x87_transcendental_flags(r, a[78:63] == 0, 1)
-        c1 = x87_transcendental_c1(FSW.C1)
-        r = x87_delivered(r, raised)
-      end if
-    end if
-  end if
-  call x87_raise(raised, c1, stack)
-  FSW.C2 = c2
-  FSW.C0 = x87_code(FSW.C0)
-  FSW.C3 = x87_code(FSW.C3)
-  if (x87_writes(raised)) call x87_result(r)
+  call x87_trig(0, 0)
 end instruction
 
 instruction FCOS
-  bits(80) :: a, r
-  bits(3) :: ca
-  bits(6) :: raised
-  bits(1) :: stack, proceed, c1, c2
-  a = src(0)
-  call x87_unary_checks(a, x87_empty(0), ca, raised, stack, proceed, r)
-  c1 = 0
-  c2 = 0
-  if (proceed) then
-    if (ca == 3) then
-      raised = raised | 0x01
-      r = x87_indefinite()
-    else if (a[78:64] uge 0x403E) then
-      c2 = 1
-      r = a
-    else
-      r = 0x3FFF8000000000000000
-      if (ca != 0) then
-        r = x87_cosine(x87_canonical(a))
-        raised = raised | x87_transcendental_flags(r, 0, 1)
-        c1 = x87_transcendental_c1(FSW.C1)
-      end if
-    end if
-  end if
-  call x87_raise(raised, c1, stack)
-  FSW.C2 = c2
-  FSW.C0 = x87_code(FSW.C0)
-  FSW.C3 = x87_code(FSW.C3)
-  if (x87_writes(raised)) call x87_result(r)
+  call x87_trig(0, 1)
 end instruction
 
 instruction FSINCOS
-  bits(80) :: a, first, second
-  bits(1) :: push, done
-  a = reg0
-  call x87_pair(a, x87_sine(x87_canonical(a)), x87_cosine(x87_canonical(a)), first, second, push, done)
-  if (done) then
-    reg0 = first
-    if (push) call x87_push(second)
-  end if
+  call x87_trig(1, 1)
 end instruction
 
 instruction FPTAN
-  bits(80) :: a, first, second
-  bits(1) :: push, done
-  a = reg0
-  call x87_pair(a, x87_tangent(x87_canonical(a)), 0x3FFF8000000000000000, first, second, push, done)
-  if (done) then
-    reg0 = first
-    if (push) call x87_push(second)
-  end if
+  call x87_trig(1, 0)
 end instruction
 
 instruction FPATAN
   bits(80) :: x, y, r
   bits(3) :: kx, ky
   bits(6) :: raised
-  bits(1) :: stack, proceed, c1
+  bits(1) :: stack, proceed, c1, tiny
   x = reg0
   y = reg1
   call x87_binary_checks(y, x, x87_empty(1), x87_empty(0), ky, kx, raised, stack, proceed, r)
   c1 = 0
   if (proceed) then
-    r = x87_arctangent(x87_canonical(y), x87_canonical(x))
-    raised = raised | x87_transcendental_flags(r, 0,
-      merge(1, x87_transcendental_inexact(), kx in {1, 2} & ky in {1, 2}))
-    c1 = x87_transcendental_c1(FSW.C1)
-    r = x87_delivered(r, raised)
+    x = x87_canonical(x)
+    y = x87_canonical(y)
+    if (x87_goldmont()) then
+      if (kx in {0, 3} | ky in {0, 3} | x[78:0] == y[78:0]) then
+        call x87_atan_angle(x, y, kx, ky, r, c1)
+        if (r[78:0] != 0) raised = raised | 0x20
+      else
+        call x87_atan_finite(x, y, r, c1, tiny)
+        raised = raised | 0x20
+        if (tiny) raised = raised | 0x10
+      end if
+    else
+      r = x87_arctangent(y, x)
+      raised = raised | x87_transcendental_flags(r, 0,
+        merge(1, x87_transcendental_inexact(), kx in {1, 2} & ky in {1, 2}))
+      c1 = x87_transcendental_c1(FSW.C1)
+      r = x87_delivered(r, raised)
+    end if
   end if
   call x87_raise(raised, c1, stack)
   call x87_codes_open()
@@ -561,13 +512,23 @@ instruction F2XM1
   bits(80) :: a, r
   bits(3) :: ca
   bits(6) :: raised
-  bits(1) :: stack, proceed, c1
+  bits(1) :: stack, proceed, c1, tiny, goldmont
   a = src(0)
   call x87_unary_checks(a, x87_empty(0), ca, raised, stack, proceed, r)
   c1 = 0
   if (proceed) then
     r = a
-    if (ca != 0) then
+    goldmont = x87_goldmont()
+    if (goldmont & ca == 3) then
+      if (a[79]) r = 0xBFFF8000000000000000
+    else if (goldmont & a[78:64] uge 0x3FFF) then
+      if (a == 0xBFFF8000000000000000) r = 0xBFFE8000000000000000
+      raised = 0x20
+    else if (goldmont & ca != 0) then
+      call x87_exp2_finite(a, r, c1, tiny)
+      raised = raised | 0x20
+      if (tiny) raised = raised | 0x10
+    else if (ca != 0) then
       r = x87_exp2_minus_one(x87_canonical(a))
       raised = raised | x87_transcendental_flags(r, a[78:63] == 0,
         merge(x87_transcendental_inexact(), 1, a[78:0] == 0x3FFF8000000000000000))
