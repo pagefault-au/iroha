@@ -1157,6 +1157,10 @@ group ring0_ud
 group ring3_ud
   raise invalid_opcode  when CPL != 3
 
+group debug_registers
+  raise invalid_opcode      when reg[2:1] == 2 & cr4.DE == 1
+  raise general_protection  when CPL != 0 & dr7[13] == 0
+
 group vmx_ring0
   raise general_protection  when CPL != 0 & VMX.OPERATION == 1 & VMX.NONROOT == 0
 
@@ -1280,6 +1284,11 @@ group x87_operand  includes=x87
 
 group x87_memory  includes=x87_operand
 
+group enclu_ts
+  raise device_not_available
+        when cr0.TS == 1 & SMM == 0 & CPUID.12.0.EAX[0] == 1 &
+             (cr4.CET == 0 | MSR.U_CET.ENDBR_EN == 0 | MSR.U_CET.TRACKER == 0 | MSR.U_CET.SUPPRESS == 1)
+
 group enclave_illegal
   raise invalid_opcode  when SGX.ENCLAVE == 1
 
@@ -1296,8 +1305,11 @@ group mwaitx_extensions
 group pauseopt_extensions
   raise general_protection  when ecx[31:1] != 0
 
-group monitor_extensions
+group ecx_zero
   raise general_protection  when ecx != 0
+
+group edx_zero
+  raise general_protection  when edx != 0
 
 group rdpmc_counter
   raise general_protection  when PMC.VALID == 0

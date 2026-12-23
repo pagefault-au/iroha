@@ -532,6 +532,39 @@ subroutine check_aligned32(address, nbytes, always, writing)
   if (((address & bits(nbytes - 1, 32)) != 0) & (always | alignment_checked())) call alignment_fault(writing)
 end subroutine
 
+service unprivileged_translation(address, nbytes, level, writing, aligned) result(descriptor)
+  bits(32), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: writing, aligned
+  bits(7) :: descriptor
+  reads PSTATE.EL, SCTLR_EL1, SCTLR_EL2, TCR_EL1, TCR_EL2, TTBR0_EL1, TTBR1_EL1, TTBR0_EL2, TTBR1_EL2, MAIR_EL1,
+    MAIR_EL2, DACR32_EL2, HCR_EL2, SCR_EL3, VTCR_EL2, VTTBR_EL2, aarch32.SCR, aarch32.SCTLR_secure,
+    aarch32.TTBCR_secure, aarch32.TTBCR2_secure, aarch32.TTBR0_secure, aarch32.TTBR1_secure, aarch32.DACR_secure, mem
+end service
+
+subroutine check_unprivileged(address, nbytes, writing)
+  bits(32), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: writing
+  bits(32) :: current
+  bits(7) :: descriptor
+  bits(1) :: aligned
+  integer :: i, size, remaining
+  call check_aligned32(address, nbytes, 0, writing)
+  aligned = (address & bits(nbytes - 1, 32)) == 0
+  current = address
+  remaining = nbytes
+  do i = 0, (uint(address[3:0]) + nbytes - 1) >> 4
+    size = 16 - uint(current[3:0])
+    if (size > remaining) size = remaining
+    descriptor = unprivileged_translation(current, size, 0, writing, aligned)
+    if (descriptor[6]) call memory_fault(descriptor[5:0], writing)
+    remaining = remaining - size
+    current = current + bits(size, 32)
+  end do
+end subroutine
+
 function wraps(address, nbytes) result(yes)
   bits(32), intent(in) :: address
   integer, intent(in) :: nbytes

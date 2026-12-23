@@ -104,30 +104,29 @@ instruction MOV_DR  category=system_register  requires=mov_special_registers  fl
   syntax intel=mov att=mov{size}
   state     r?w?  dr6
   state     rw?   dr7
-  state     r     CPL
   context   r   SVM.GUEST_MODE
   context   r?  VMCB.INTERCEPT_VECTOR_1
 
-  form DR_GPR32  tags=notsx  group=mov_dr_write_intercepts
+  form DR_GPR32  tags=notsx  group=debug_registers,mov_dr_write_intercepts
     event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
     event  fence  context
     operand   w  dr:y     reg
     operand   r  gpr:i32  rm
     encoding  0F 23 /r  modrm=ignore_mod  default_size=ctl  when not64
 
-  form DR_GPR64  tags=notsx  group=mov_dr_write_intercepts
+  form DR_GPR64  tags=notsx  group=debug_registers,mov_dr_write_intercepts
     event  fence  before=r,w,x,i,o  after=r,w,x,i,o  complete
     event  fence  context
     operand   w  dr:y     reg
     operand   r  gpr:i64  rm
     encoding  0F 23 /r  modrm=ignore_mod  default_size=ctl  rules=dr8_15,control_r4  when mode64
 
-  form GPR32_DR  group=mov_dr_read_intercepts
+  form GPR32_DR  group=debug_registers,mov_dr_read_intercepts
     operand   w  gpr:i32  rm
     operand   r  dr:y     reg
     encoding  0F 21 /r  modrm=ignore_mod  default_size=ctl  when not64
 
-  form GPR64_DR  group=mov_dr_read_intercepts
+  form GPR64_DR  group=debug_registers,mov_dr_read_intercepts
     operand   w  gpr:i64  rm
     operand   r  dr:y     reg
     encoding  0F 21 /r  modrm=ignore_mod  default_size=ctl  rules=dr8_15,control_r4  when mode64

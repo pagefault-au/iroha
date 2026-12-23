@@ -531,118 +531,142 @@ instruction STRH_R forms STRH_r_T2
 end instruction
 
 instruction LDRT forms LDRT_A1
+  call check_unprivileged(operand.Rn, 4, 0)
   call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 4, 0, operand.Rt%number, operand.Rt,
     operand.Rn)
 end instruction
 
 instruction LDRT forms LDRT_A2
   use decode, only: imm5
+  call check_unprivileged(operand.Rn, 4, 0)
   call load_back(operand.Rn, operand.Rn%number, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 4, 0,
     operand.Rt%number, operand.Rt, operand.Rn)
 end instruction
 
 instruction LDRT forms LDRT_T1
   use decode, only: imm8
+  call check_unprivileged(operand.Rn + bits(imm8, 32), 4, 0)
   call load_offset(operand.Rn, bits(imm8, 32), 1, 4, 0, operand.Rt%number, operand.Rt)
 end instruction
 
 instruction LDRBT forms LDRBT_A1
+  call check_unprivileged(operand.Rn, 1, 0)
   call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 1, 0, operand.Rt%number, operand.Rt,
     operand.Rn)
 end instruction
 
 instruction LDRBT forms LDRBT_A2
   use decode, only: imm5
+  call check_unprivileged(operand.Rn, 1, 0)
   call load_back(operand.Rn, operand.Rn%number, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 1, 0,
     operand.Rt%number, operand.Rt, operand.Rn)
 end instruction
 
 instruction LDRBT forms LDRBT_T1
   use decode, only: imm8
+  call check_unprivileged(operand.Rn + bits(imm8, 32), 1, 0)
   call load_offset(operand.Rn, bits(imm8, 32), 1, 1, 0, operand.Rt%number, operand.Rt)
 end instruction
 
 instruction STRT forms STRT_A1
+  call check_unprivileged(operand.Rn, 4, 1)
   call store_back(operand.Rn, zext(imm1, 32), imm0, 0, 4, read_core(operand.Rt, operand.Rt%number, 1, 0), operand.Rn)
 end instruction
 
 instruction STRT forms STRT_A2
   use decode, only: imm5
+  call check_unprivileged(operand.Rn, 4, 1)
   call store_back(operand.Rn, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 4,
     read_core(operand.Rt, operand.Rt%number, 1, 0), operand.Rn)
 end instruction
 
 instruction STRT forms STRT_T1
   use decode, only: imm8
+  call check_unprivileged(operand.Rn + bits(imm8, 32), 4, 1)
   call store_offset(operand.Rn, bits(imm8, 32), 1, 4, operand.Rt)
 end instruction
 
 instruction STRBT forms STRBT_A1
+  call check_unprivileged(operand.Rn, 1, 1)
   call store_back(operand.Rn, zext(imm1, 32), imm0, 0, 1, operand.Rt, operand.Rn)
 end instruction
 
 instruction STRBT forms STRBT_A2
   use decode, only: imm5
+  call check_unprivileged(operand.Rn, 1, 1)
   call store_back(operand.Rn, shifted_immediate(operand.Rm, imm1, bits(imm5, 5), C), imm0, 0, 1, operand.Rt, operand.Rn)
 end instruction
 
 instruction STRBT forms STRBT_T1
   use decode, only: imm8
+  call check_unprivileged(operand.Rn + bits(imm8, 32), 1, 1)
   call store_offset(operand.Rn, bits(imm8, 32), 1, 1, operand.Rt)
 end instruction
 
 instruction LDRHT forms LDRHT_A1
+  call check_unprivileged(operand.Rn, 2, 0)
   call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 2, 0, operand.Rt%number, operand.Rt,
     operand.Rn)
 end instruction
 
 instruction LDRHT forms LDRHT_A2
+  call check_unprivileged(operand.Rn, 2, 0)
   call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 0, 2, 0, operand.Rt%number, operand.Rt, operand.Rn)
 end instruction
 
 instruction LDRHT forms LDRHT_T1
   use decode, only: imm8
+  call check_unprivileged(operand.Rn + bits(imm8, 32), 2, 0)
   call load_offset(operand.Rn, bits(imm8, 32), 1, 2, 0, operand.Rt%number, operand.Rt)
 end instruction
 
 instruction LDRSBT forms LDRSBT_A1
+  call check_unprivileged(operand.Rn, 1, 0)
   call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 1, 1, operand.Rt%number, operand.Rt,
     operand.Rn)
 end instruction
 
 instruction LDRSBT forms LDRSBT_A2
+  call check_unprivileged(operand.Rn, 1, 0)
   call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 0, 1, 1, operand.Rt%number, operand.Rt, operand.Rn)
 end instruction
 
 instruction LDRSBT forms LDRSBT_T1
   use decode, only: imm8
+  call check_unprivileged(operand.Rn + bits(imm8, 32), 1, 0)
   call load_offset(operand.Rn, bits(imm8, 32), 1, 1, 1, operand.Rt%number, operand.Rt)
 end instruction
 
 instruction LDRSHT forms LDRSHT_A1
+  call check_unprivileged(operand.Rn, 2, 0)
   call load_back(operand.Rn, operand.Rn%number, zext(imm1, 32), imm0, 0, 2, 1, operand.Rt%number, operand.Rt,
     operand.Rn)
 end instruction
 
 instruction LDRSHT forms LDRSHT_A2
+  call check_unprivileged(operand.Rn, 2, 0)
   call load_back(operand.Rn, operand.Rn%number, operand.Rm, imm0, 0, 2, 1, operand.Rt%number, operand.Rt, operand.Rn)
 end instruction
 
 instruction LDRSHT forms LDRSHT_T1
   use decode, only: imm8
+  call check_unprivileged(operand.Rn + bits(imm8, 32), 2, 0)
   call load_offset(operand.Rn, bits(imm8, 32), 1, 2, 1, operand.Rt%number, operand.Rt)
 end instruction
 
 instruction STRHT forms STRHT_A1
+  call check_unprivileged(operand.Rn, 2, 1)
   call store_back(operand.Rn, zext(imm1, 32), imm0, 0, 2, operand.Rt, operand.Rn)
 end instruction
 
 instruction STRHT forms STRHT_A2
+  call check_unprivileged(operand.Rn, 2, 1)
   call store_back(operand.Rn, operand.Rm, imm0, 0, 2, operand.Rt, operand.Rn)
 end instruction
 
 instruction STRHT forms STRHT_T1
   use decode, only: imm8
+  call check_unprivileged(operand.Rn + bits(imm8, 32), 2, 1)
   call store_offset(operand.Rn, bits(imm8, 32), 1, 2, operand.Rt)
 end instruction
 

@@ -43,7 +43,8 @@ instruction IDLE
   CPU.HALTED = 1
 end instruction
 
-instruction BRKS
+instruction BRKS, BRKN
+  use decode, only: opcode
   bits(32) :: vector
   vector = trunc(REAL.IVT >> cat(imm0, bits(0, 5)), 32)
   mem0(0) = reg2[15:0]
@@ -52,22 +53,7 @@ instruction BRKS
   reg1 = reg1 - 6
   TF = 0
   IF = 0
-  MD = 0
-  cs = vector[31:16]
-  CS.BASE = zext(cat(vector[31:16], bits(0, 4)), width(CS.BASE))
-  reg2 = zext(vector[15:0], 64)
-end instruction
-
-instruction BRKN
-  bits(32) :: vector
-  vector = trunc(REAL.IVT >> cat(imm0, bits(0, 5)), 32)
-  mem0(0) = reg2[15:0]
-  mem0(1) = cs
-  mem0(2) = saved_flags(flags[15:0])
-  reg1 = reg1 - 6
-  TF = 0
-  IF = 0
-  MD = 1
+  MD = opcode == 0x63
   cs = vector[31:16]
   CS.BASE = zext(cat(vector[31:16], bits(0, 4)), width(CS.BASE))
   reg2 = zext(vector[15:0], 64)
