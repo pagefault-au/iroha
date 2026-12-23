@@ -44,7 +44,7 @@ subroutine vfp_compare(x, y, signal_all)
   call fp_compare(fmt, arm_fp_input(fmt, x), arm_fp_input(fmt, y), lt, eq, gt, unordered, exc)
   exc[fp_invalid] = exc[fp_invalid] | (signal_all & unordered)
   call arm_fp_flags(exc)
-  aarch32.FPSCR[31:28] = cat(lt, eq, eq | gt | unordered, unordered)
+  FPSR[31:28] = cat(lt, eq, eq | gt | unordered, unordered)
 end subroutine
 
 instruction VCMP forms *_A1_H
@@ -89,6 +89,7 @@ function vfp_rint(x, mode, exact) result(r)
   fmt = arm_fmt(width(x))
   call fp_rint(fmt, arm_fp_input(fmt, x), mode, r, exc)
   exc[fp_inexact] = exc[fp_inexact] & exact
+  if (ieee_is_nan(fmt, x)) r = ieee_quieted(fmt, x)
   r = arm_fp_result(fmt, r, exc)
 end function
 
@@ -131,88 +132,43 @@ instruction VCVT_VI
 end instruction
 
 instruction VJCVT
-  bits(64) :: x, significand
   bits(32) :: r
-  bits(8) :: exc
   bits(1) :: exact
-  integer :: exponent
-  x = arm_fp_input(binary64, src(0))
-  call fp_to_int(binary64, x, 32, 1, ieee_to_zero, r, exc)
-  if (exc[fp_invalid]) then
-    exponent = uint(x[62:52]) - 1023
-    significand = cat(bits(1, 12), x[51:0])
-    r = 0
-    if (exponent >= 31 & exponent < 52) r = trunc(significand >> (52 - exponent), 32)
-    if (exponent >= 52 & exponent < 84) r = trunc(significand << (exponent - 52), 32)
-    if (x[63]) r = -r
-  end if
-  call arm_fp_flags(exc)
-  exact = ~(exc[fp_invalid] | exc[fp_inexact] | (ieee_is_zero(binary64, x) & (src(0) != 0)))
-  aarch32.FPSCR[31:28] = cat(bits(0, 1), exact, bits(0, 2))
+  call arm_to_integer_wrapping(src(0), r, exact)
+  FPSR[31:28] = cat(bits(0, 1), exact, bits(0, 2))
   dst(0) = r
 end instruction
 
-function vfp_integer(x, n, signed, mode, fraction) result(r)
-  bits(*), intent(in) :: x
-  bits(1), intent(in) :: signed
-  integer, intent(in) :: n, mode, fraction
-  bits(n) :: r
-  bits(width(x)) :: a
-  bits(64) :: wide, scaled
-  bits(8) :: exc, unused
-  integer :: fmt
-  fmt = arm_fmt(width(x))
-  a = arm_fp_input(fmt, x)
-  if (fraction == 0) then
-    call fp_to_int(fmt, a, n, signed, mode, r, exc)
-  else
-    if (fmt == binary64) then
-      wide = a
-    else
-      call fp_convert(fmt, binary64, a, ieee_nearest, wide, unused)
-    end if
-    call fp_scale(binary64, wide, fraction, ieee_nearest, scaled, unused)
-    call fp_to_int(binary64, scaled, n, signed, mode, r, exc)
-  end if
-  if (exc[fp_invalid]) then
-    r = merge(ieee_sign_mask(n), bits(0, n), signed)
-    if (~ieee_sign(a)) r = ~r
-    if (ieee_is_nan(fmt, a)) r = 0
-    exc[fp_inexact] = 0
-  end if
-  call arm_fp_flags(exc)
-end function
-
 instruction VCVTR_IV forms *_siv_*_H
-  dst(0) = vfp_integer(src(0)[15:0], 32, 1, arm_round(), 0)
+  dst(0) = arm_to_integer(src(0)[15:0], 32, 1, arm_round(), 0)
 end instruction
 
 instruction VCVTR_IV forms *_uiv_*_H
-  dst(0) = vfp_integer(src(0)[15:0], 32, 0, arm_round(), 0)
+  dst(0) = arm_to_integer(src(0)[15:0], 32, 0, arm_round(), 0)
 end instruction
 
 instruction VCVTR_IV forms *_siv_*_[SD]
-  dst(0) = vfp_integer(src(0), 32, 1, arm_round(), 0)
+  dst(0) = arm_to_integer(src(0), 32, 1, arm_round(), 0)
 end instruction
 
 instruction VCVTR_IV forms *_uiv_*_[SD]
-  dst(0) = vfp_integer(src(0), 32, 0, arm_round(), 0)
+  dst(0) = arm_to_integer(src(0), 32, 0, arm_round(), 0)
 end instruction
 
 instruction VCVT_IV forms *_siv_*_H
-  dst(0) = vfp_integer(src(0)[15:0], 32, 1, ieee_to_zero, 0)
+  dst(0) = arm_to_integer(src(0)[15:0], 32, 1, ieee_to_zero, 0)
 end instruction
 
 instruction VCVT_IV forms *_uiv_*_H
-  dst(0) = vfp_integer(src(0)[15:0], 32, 0, ieee_to_zero, 0)
+  dst(0) = arm_to_integer(src(0)[15:0], 32, 0, ieee_to_zero, 0)
 end instruction
 
 instruction VCVT_IV forms *_siv_*_[SD]
-  dst(0) = vfp_integer(src(0), 32, 1, ieee_to_zero, 0)
+  dst(0) = arm_to_integer(src(0), 32, 1, ieee_to_zero, 0)
 end instruction
 
 instruction VCVT_IV forms *_uiv_*_[SD]
-  dst(0) = vfp_integer(src(0), 32, 0, ieee_to_zero, 0)
+  dst(0) = arm_to_integer(src(0), 32, 0, ieee_to_zero, 0)
 end instruction
 
 function vfp_fixed(x, fpbits, n, fraction, unsigned, to_fixed) result(r)
@@ -224,10 +180,8 @@ function vfp_fixed(x, fpbits, n, fraction, unsigned, to_fixed) result(r)
   bits(64) :: wide, scaled
   bits(fpbits) :: rounded
   bits(8) :: unused, exc
-  if (fraction < 0) then
-    r = undefined
-  else if (to_fixed) then
-    fixed = vfp_integer(trunc(x, fpbits), n, ~unsigned, ieee_to_zero, fraction)
+  if (to_fixed) then
+    fixed = arm_to_integer(trunc(x, fpbits), n, ~unsigned, ieee_to_zero, fraction)
     r = merge(zext(fixed, width(x)), sext(fixed, width(x)), unsigned)
   else
     call fp_from_int(binary64, trunc(x, n), ~unsigned, ieee_nearest, wide, unused)

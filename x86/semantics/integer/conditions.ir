@@ -3,10 +3,10 @@ instruction CMP
 end instruction
 
 instruction TEST
-  bits(width(src(0))) :: a, b
-  a = src(0)
-  b = sext(src(1), width(src(0)))
-  call flags_logic(a, b, a & b)
+  bits(1) :: auxiliary
+  auxiliary = test_af()
+  call flags_logic(src(0) & sext(src(1), width(src(0))))
+  AF = auxiliary
 end instruction
 
 instruction CMOVO, CMOVNO, CMOVB, CMOVNB, CMOVZ, CMOVNZ, CMOVBE, CMOVNBE, CMOVS, CMOVNS, CMOVP, CMOVNP, CMOVL, CMOVNL,
@@ -76,7 +76,7 @@ instruction CTESTO, CTESTNO, CTESTB, CTESTNB, CTESTZ, CTESTNZ, CTESTBE, CTESTNBE
     b = operand.reg
   end if
   if (source_condition(bits(scc, 4))) then
-    call flags_logic(a, b, a & b)
+    call flags_logic(a & b)
   else
     call flags_default(operand.vvvv)
   end if

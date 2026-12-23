@@ -3,9 +3,9 @@ instruction VADDNPS, VADDNPD
   bits(1) :: invalid(lanes(dst(0)))
   bits(8) :: e(lanes(dst(0)))
   call knc_float_source(format(dst(0)), src(1), b, invalid)
-  a = ieee_negated(src(0))
-  b = ieee_negated(b)
-  call fp_add(format(dst(0)), sse_input(format(dst(0)), a), sse_input(format(dst(0)), b), knc_rounding(), r, e)
+  a = src(0)
+  call fp_add(format(dst(0)), ieee_negated(sse_input(format(dst(0)), a)), ieee_negated(sse_input(format(dst(0)), b)),
+    knc_rounding(), r, e)
   call knc_deliver(format(dst(0)), a, b, r, e, invalid, dst(0))
 end instruction
 
@@ -14,8 +14,9 @@ instruction VSUBRPS, VSUBRPD
   bits(1) :: invalid(lanes(dst(0)))
   bits(8) :: e(lanes(dst(0)))
   call knc_float_source(format(dst(0)), src(1), b, invalid)
-  a = ieee_negated(src(0))
-  call fp_add(format(dst(0)), sse_input(format(dst(0)), a), sse_input(format(dst(0)), b), knc_rounding(), r, e)
+  a = src(0)
+  call fp_add(format(dst(0)), ieee_negated(sse_input(format(dst(0)), a)), sse_input(format(dst(0)), b),
+    knc_rounding(), r, e)
   call knc_deliver(format(dst(0)), a, b, r, e, invalid, dst(0))
 end instruction
 
@@ -70,7 +71,7 @@ instruction VPADCD
     carry[i:i] = wide[32:32]
   end do
   operand.reg = r
-  operand.vvvv = carry
+  call knc_merge_mask(carry, operand.vvvv)
 end instruction
 
 instruction VPSBBD
@@ -88,7 +89,7 @@ instruction VPSBBD
     borrow[i:i] = wide[32:32]
   end do
   operand.reg = r
-  operand.vvvv = borrow
+  call knc_merge_mask(borrow, operand.vvvv)
 end instruction
 
 instruction VPSBBRD
@@ -106,7 +107,7 @@ instruction VPSBBRD
     borrow[i:i] = wide[32:32]
   end do
   operand.reg = r
-  operand.vvvv = borrow
+  call knc_merge_mask(borrow, operand.vvvv)
 end instruction
 
 instruction VPADDSETCD
@@ -123,7 +124,7 @@ instruction VPADDSETCD
     carry[i:i] = wide[32:32]
   end do
   operand.reg = r
-  operand.vvvv = carry
+  call knc_merge_mask(carry, operand.vvvv)
 end instruction
 
 instruction VPSUBSETBD
@@ -140,7 +141,7 @@ instruction VPSUBSETBD
     borrow[i:i] = wide[32:32]
   end do
   operand.reg = r
-  operand.vvvv = borrow
+  call knc_merge_mask(borrow, operand.vvvv)
 end instruction
 
 instruction VPSUBRSETBD
@@ -157,7 +158,7 @@ instruction VPSUBRSETBD
     borrow[i:i] = wide[32:32]
   end do
   operand.reg = r
-  operand.vvvv = borrow
+  call knc_merge_mask(borrow, operand.vvvv)
 end instruction
 
 instruction VPSUBRD
@@ -165,7 +166,7 @@ instruction VPSUBRD
 end instruction
 
 instruction VPCMPLTD
-  dst(0) = knc_mask_result(src(0) slt knc_i32(src(1), 16))
+  dst(0) = trunc(mask_result(src(0) slt knc_i32(src(1), 16)), 16)
 end instruction
 
 instruction VPMULHD
@@ -273,7 +274,7 @@ instruction VCVTFXPNTPS2DQ, VCVTFXPNTPS2UDQ
     call fp_scale(binary32, sse_input(binary32, b(i)), knc_exponent_adjust(uint(operand.imm[6:4])), ieee_nearest, s(i),
       unused(i))
   end do
-  call fp_to_int(binary32, s, 32, bits(opcode, 8)[0:0], knc_immediate_rounding(operand.imm), r, e)
+  call saturated_integer(binary32, s, 32, opcode % 2, knc_immediate_rounding(operand.imm), r, e)
   call knc_report(sse_seen(((e >> fp_invalid) & 1) | (((e >> fp_inexact) & ~(e >> fp_invalid) & 1) << 5)
     | zext(invalid, 8)))
   dst(0) = r
@@ -282,17 +283,15 @@ end instruction
 instruction VCVTFXPNTPD2DQ, VCVTFXPNTPD2UDQ
   use decode, only: opcode
   bits(64) :: b(8)
-  bits(32) :: r(8), packed(16)
+  bits(32) :: r(8)
   bits(8) :: e(8)
-  integer :: i
+  integer :: signed
+  signed = 0
+  if (opcode == 0xE6) signed = 1
   b = knc_q64(operand.rm)
-  call fp_to_int(binary64, sse_input(binary64, b), 32, opcode == 0xE6, knc_immediate_rounding(operand.imm), r, e)
+  call saturated_integer(binary64, sse_input(binary64, b), 32, signed, knc_immediate_rounding(operand.imm), r, e)
   call knc_report(sse_seen(((e >> fp_invalid) & 1) | (((e >> fp_inexact) & ~(e >> fp_invalid) & 1) << 5)))
-  packed = 0
-  do i = 0, 7
-    packed(i) = r(i)
-  end do
-  dst(0) = packed
+  dst(0) = r
 end instruction
 
 instruction VRNDFXPNTPS, VRNDFXPNTPD
@@ -329,7 +328,7 @@ instruction VEXP223PS
   x = operand.rm
   biased = sar(x, 24) + 127
   v = merge(merge(biased << 23, biased & 0, biased sgt 0), knc_exp2_estimate(x), (x & 0x00FFFFFF) == 0)
-  v = merge(ieee_signed_zero(v), v, ieee_is_subnormal(binary32, v))
+  v = single_flushed(v)
   v = merge(x & 0, v, x == 0x80000000)
   top = x == 0x7FFFFFFF
   v = merge((x & 0) | 0x7F800000, v, top)

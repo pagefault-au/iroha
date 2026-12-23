@@ -63,7 +63,7 @@ instruction PVALIDATE
     else
       found = rmp_entry_address(walk[63:0])
       if (~found[64]) then
-        call svm_exit(0x400, 0x4_8000_0000, gpa)
+        call svm_exit(0x400, nested_rmp_violation, gpa)
       else if (large & gpa[20:12] != 0) then
         reg3 = 1
         call rmp_flags()
@@ -71,7 +71,7 @@ instruction PVALIDATE
         place = found[63:0]
         entry = rmp(place)
         if (rmp_owner_refused(entry, gpa, walk[129:128]) | (entry[53] & ~large)) then
-          call svm_exit(0x400, 0x4_8000_0000 | (zext(entry[53] & ~large, 64) << 35), gpa)
+          call svm_exit(0x400, nested_rmp_violation | (zext(entry[53] & ~large, 64) << 35), gpa)
         else if (~entry[53] & large) then
           reg3 = 6
           call rmp_flags()
@@ -120,7 +120,7 @@ instruction RMPADJUST
     else
       found = rmp_entry_address(walk[63:0])
       if (~found[64]) then
-        call svm_exit(0x400, 0x4_8000_0000, gpa)
+        call svm_exit(0x400, nested_rmp_violation, gpa)
       else if (large & gpa[20:12] != 0) then
         reg3 = 1
         call rmp_flags()
@@ -129,7 +129,7 @@ instruction RMPADJUST
         entry = rmp(place)
         own = rmp_permissions(entry, zext(SNP.VMPL, 8))
         if (rmp_owner_refused(entry, gpa, walk[129:128]) | (entry[53] & ~large)) then
-          call svm_exit(0x400, 0x4_8000_0000 | (zext(entry[53] & ~large, 64) << 35), gpa)
+          call svm_exit(0x400, nested_rmp_violation | (zext(entry[53] & ~large, 64) << 35), gpa)
         else if (~entry[55]) then
           cr2 = linear
           commit
@@ -170,7 +170,7 @@ instruction RMPCHKD
     if (walk[131:130] != 0) then
       call svm_exit(0x400, zext(walk[191:160], 64), gpa)
     else if (~found[64]) then
-      call svm_exit(0x400, 0x4_8000_0000, gpa)
+      call svm_exit(0x400, nested_rmp_violation, gpa)
     else
       entry = rmp(found[63:0])
       if (~entry[55]) then
@@ -221,12 +221,12 @@ instruction RMPQUERY
     else
       found = rmp_entry_address(walk[63:0])
       if (~found[64]) then
-        call svm_exit(0x400, 0x4_8000_0000, gpa)
+        call svm_exit(0x400, nested_rmp_violation, gpa)
       else
         entry = rmp(found[63:0])
         if (~entry[52] | (entry[51:12] != gpa[51:12]) | (entry[95:64] != rmp_asid())
           | (zext(entry[53], 2) != walk[129:128])) then
-          call svm_exit(0x400, 0x4_8000_0000, gpa)
+          call svm_exit(0x400, nested_rmp_violation, gpa)
         else if (~entry[55]) then
           cr2 = linear
           commit

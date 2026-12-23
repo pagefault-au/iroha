@@ -1,3 +1,28 @@
+integer, parameter :: sse_add      = 0
+integer, parameter :: sse_subtract = 1
+integer, parameter :: sse_multiply = 2
+integer, parameter :: sse_divide   = 3
+
+bits(16), parameter :: half_sign        = 0x8000
+bits(16), parameter :: half_exponent    = 0x7C00
+bits(16), parameter :: half_implicit    = 0x0400
+bits(16), parameter :: half_fraction    = 0x03FF
+bits(32), parameter :: single_sign      = 0x80000000
+bits(32), parameter :: single_magnitude = 0x7FFFFFFF
+bits(32), parameter :: single_exponent  = 0x7F800000
+bits(32), parameter :: single_implicit  = 0x800000
+bits(32), parameter :: single_fraction  = 0x7FFFFF
+bits(64), parameter :: double_sign      = 0x8000000000000000
+bits(64), parameter :: double_magnitude = 0x7FFFFFFFFFFFFFFF
+bits(64), parameter :: double_exponent  = 0x7FF0000000000000
+bits(64), parameter :: double_implicit  = 0x10000000000000
+bits(64), parameter :: double_fraction  = 0xFFFFFFFFFFFFF
+bits(32), parameter :: double_bias      = 1023
+
+bits(64), parameter :: er28_leading    = 0x8000000000000000
+bits(64), parameter :: er28_half_unit  = 0x8000000000
+bits(32), parameter :: er28_exp2_limit = 0x42FFFFFF
+
 bits(18), parameter :: rcp14_base(64) = [
   260119, 256148, 252296, 248558, 244929, 241405, 237981, 234652,
   231416, 228266, 225202, 222220, 219314, 216485, 213727, 211038,
@@ -413,7 +438,7 @@ function sse_ftz(f) result(z)
   integer, intent(in) :: f
   bits(1) :: z
   z = 0
-  if (f != binary16) z = mxcsr[15:15] & mxcsr[11:11]
+  if (f != binary16) z = mxcsr[15:15] & (mxcsr[11:11] | sse_quiet())
 end function
 
 function sse_flushed(f, r, e) result(v)
@@ -421,12 +446,6 @@ function sse_flushed(f, r, e) result(v)
   bits(*), intent(in) :: r, e
   bits(width(r)) :: v(lanes(r))
   v = merge(ieee_signed_zero(r), r, (((e >> fp_tiny_after) & 1) != 0) & sse_ftz(f))
-end function
-
-function sse_flush(r, e) result(v)
-  bits(*), intent(in) :: r, e
-  bits(width(r)) :: v(lanes(r))
-  v = sse_flushed(binary32, r, e)
 end function
 
 function sse_raised(f, e, denormal) result(x)
@@ -441,6 +460,69 @@ function sse_raised(f, e, denormal) result(x)
   x = x | (((e >> fp_overflow) & 1) << 3) | ((tiny & (inexact | flushed | zext(~mxcsr[11:11], 8))) << 4) | ((inexact
     | flushed) << 5)
 end function
+
+function sse_masked(raised) result(x)
+  bits(*), intent(in) :: raised
+  bits(8) :: x(lanes(raised))
+  x = raised & ~(((~(raised >> 5)) & 1) << 4)
+end function
+
+function sse_wide(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(128) :: v(lanes(x))
+  bits(8) :: unused(lanes(x))
+  call fp_convert(f, binary128, x, ieee_nearest, v, unused)
+end function
+
+function sse_range_trapped() result(trapped)
+  bits(1) :: trapped
+  trapped = ~(mxcsr[10:10] & mxcsr[11:11])
+end function
+
+function sse_trapped_inexact(f, e, wide, seen) result(x)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: e, wide, seen
+  bits(8) :: x(lanes(e))
+  bits(1) :: trapped(lanes(e)), exact(lanes(e))
+  trapped = ((((e >> fp_overflow) & 1) != 0) & ~mxcsr[10:10]) | ((((e >> fp_tiny_after) & 1) != 0) & ~mxcsr[11:11])
+  exact = (((seen >> fp_inexact) & 1) == 0) & ((wide << (16 + ieee_stored(f))) == 0)
+  x = merge(e & ~bits(1 << fp_inexact, 8), e, trapped & exact)
+end function
+
+subroutine sse_binary(op, f, a, b, r, e)
+  integer, intent(in) :: op, f
+  bits(*), intent(in) :: a, b
+  bits(*), intent(out) :: r, e
+  bits(width(a)) :: x(lanes(a)), y(lanes(a)), v(lanes(a))
+  bits(128) :: wide(lanes(a))
+  bits(8) :: raised(lanes(a)), seen(lanes(a))
+  x = sse_input(f, a)
+  y = sse_input(f, b)
+  if (op == sse_add) then
+    call fp_add(f, x, y, sse_rounding(), v, raised)
+  else if (op == sse_subtract) then
+    call fp_sub(f, x, y, sse_rounding(), v, raised)
+  else if (op == sse_multiply) then
+    call fp_mul(f, x, y, sse_rounding(), v, raised)
+  else
+    call fp_div(f, x, y, sse_rounding(), v, raised)
+  end if
+  if (sse_range_trapped()) then
+    if (op == sse_add) then
+      call fp_add(binary128, sse_wide(f, x), sse_wide(f, y), ieee_to_zero, wide, seen)
+    else if (op == sse_subtract) then
+      call fp_sub(binary128, sse_wide(f, x), sse_wide(f, y), ieee_to_zero, wide, seen)
+    else if (op == sse_multiply) then
+      call fp_mul(binary128, sse_wide(f, x), sse_wide(f, y), ieee_to_zero, wide, seen)
+    else
+      call fp_div(binary128, sse_wide(f, x), sse_wide(f, y), ieee_to_zero, wide, seen)
+    end if
+    raised = sse_trapped_inexact(f, raised, wide, seen)
+  end if
+  r = v
+  e = raised
+end subroutine
 
 function sse_flags(e, denormal) result(x)
   bits(*), intent(in) :: e, denormal
@@ -493,9 +575,8 @@ end subroutine
 
 subroutine sse_record(raised)
   bits(*), intent(in) :: raised
-  bits(8) :: masked(lanes(raised)), seen
-  masked = raised & ~(((~(raised >> 5)) & 1) << 4)
-  seen = sse_seen(masked)
+  bits(8) :: seen
+  seen = sse_seen(sse_masked(raised))
   if (~sse_quiet()) mxcsr[5:0] = mxcsr[5:0] | seen[5:0]
 end subroutine
 
@@ -520,7 +601,7 @@ subroutine half_product(a, b, r, raised)
   bits(16) :: v(lanes(a))
   bits(8) :: e(lanes(a))
   call fp_mul(binary16, a, b, sse_rounding(), v, e)
-  raised = sse_raised(binary16, e, sse_denormal(binary16, a, b))
+  raised = sse_masked(sse_raised(binary16, e, sse_denormal(binary16, a, b)))
   r = sse_nan(binary16, a, b, v, e)
 end subroutine
 
@@ -548,7 +629,7 @@ subroutine sse_extreme(f, a, b, want, to)
   else
     r = merge(first, second, less)
   end if
-  to = r
+  to = sse_input(f, r)
 end subroutine
 
 function sse_compare_flags(f, a, b, unordered, loud) result(x)
@@ -640,7 +721,7 @@ subroutine scaled_by_floor(f, x, y, mode, r, e)
   bits(8) :: unused(lanes(x)), raised(lanes(x))
   bits(width(x)) :: v(lanes(x))
   integer :: i
-  call fp_to_int(f, y, 32, 1, ieee_down, k, unused)
+  call saturated_integer(f, y, 32, 1, ieee_down, k, unused)
   do i = 0, lanes(x) - 1
     call fp_scale(f, x(i), sint(k(i)), mode, v(i), raised(i))
   end do
@@ -687,6 +768,7 @@ subroutine sse_scale(f, x, y, to)
   b = sse_input(f, y)
   call scaled_by_floor(f, a, b, sse_rounding(), r, e)
   kept = merge(e, e & 0, scale_computed(f, a, b))
+  if (sse_range_trapped()) kept = sse_trapped_inexact(f, kept, sse_wide(f, a), kept & 0)
   seen = sse_raised(f, kept, sse_denormal(f, x, y) & ieee_is_subnormal(f, x))
   seen = seen | zext(ieee_is_signalling(f, x) | ieee_is_signalling(f, y) | scale_invalid(f, a, b), 8)
   call sse_report(sse_seen(seen))
@@ -842,7 +924,7 @@ subroutine sse_fixup(f, old, x, t, control, to)
   call fp_convert(binary64, f, zext(a & 0, 64) | 0x3FF921FB54442D18, ieee_nearest, right_angle, unused)
   greatest = (a & 0) | ieee_greatest(f, width(x))
   v = merge(a, old, response == 1)
-  v = merge(ieee_quieted(f, a), v, response == 2)
+  v = merge(ieee_quieted(f, a) | infinity, v, response == 2)
   v = merge((a & 0) | sse_default_nan(f, width(x)), v, response == 3)
   v = merge(infinity | sign, v, response == 4)
   v = merge(infinity, v, response == 5)
@@ -944,6 +1026,22 @@ function each_rsqrt14(f, x) result(v)
   end do
 end function
 
+function rcp14_narrowed(g, x) result(v)
+  integer, intent(in) :: g
+  bits(*), intent(in) :: x
+  bits(16) :: v(lanes(x))
+  bits(8) :: unused(lanes(x))
+  call fp_convert(binary32, g, each_rcp14(binary32, x), ieee_nearest, v, unused)
+end function
+
+function rsqrt14_narrowed(g, x) result(v)
+  integer, intent(in) :: g
+  bits(*), intent(in) :: x
+  bits(16) :: v(lanes(x))
+  bits(8) :: unused(lanes(x))
+  call fp_convert(binary32, g, each_rsqrt14(binary32, x), ieee_nearest, v, unused)
+end function
+
 subroutine er28_emulate(kind, i, z, r, e, negative)
   integer, intent(in) :: kind, i
   bits(64), intent(in) :: z
@@ -994,20 +1092,20 @@ subroutine er28_finish_single(sign, e, r, scale, v, raised)
   bits(64) :: m, res
   bits(32) :: s, signed
   bits(1) :: carry
-  s = scale + e + 127 - 1023
+  s = scale + e + 127 - double_bias
   s = merge((s & 0) - 25, s, s slt ((s & 0) - 25))
   m = er28_sticky(r, s)
   s = merge((s & 0) | 1, s, s sle 0)
-  m = m + merge((m & 0) | 0x8000000000, m & 0, m[39] & (m[40] | ((m & 0x7FFFFFFFFF) != 0)))
-  carry = m ult 0x8000000000
+  m = m + merge((m & 0) | er28_half_unit, m & 0, m[39] & (m[40] | ((m & (er28_half_unit - 1)) != 0)))
+  carry = m ult er28_half_unit
   s = merge(s + 1, s, carry)
-  m = merge((m >> 1) | 0x8000000000000000, m, carry)
+  m = merge((m >> 1) | er28_leading, m, carry)
   res = m >> 40
   signed = zext(sign, 32) << 31
-  v = signed | (s << 23) | trunc(res & 0x7FFFFF, 32)
-  v = merge(signed | 0x7F800000, v, s sgt 254)
-  v = merge(signed, v, res ult 0x800000)
-  raised = zext((res uge 0x800000) & (s sgt 254), 8) << 3
+  v = signed | (s << 23) | (trunc(res, 32) & single_fraction)
+  v = merge(signed | single_exponent, v, s sgt 254)
+  v = merge(signed, v, res ult zext(single_implicit, 64))
+  raised = zext((res uge zext(single_implicit, 64)) & (s sgt 254), 8) << 3
 end subroutine
 
 subroutine er28_finish_double(sign, e, r, scale, v, raised)
@@ -1024,10 +1122,10 @@ subroutine er28_finish_double(sign, e, r, scale, v, raised)
   s = merge((s & 0) | 1, s, s sle 0)
   res = m >> 11
   signed = zext(sign, 64) << 63
-  v = signed | (zext(s, 64) << 52) | (res & 0xFFFFFFFFFFFFF)
-  v = merge(signed | 0x7FF0000000000000, v, s sgt 2046)
-  v = merge(signed, v, res ult 0x10000000000000)
-  raised = zext((res uge 0x10000000000000) & (s sgt 2046), 8) << 3
+  v = signed | (zext(s, 64) << 52) | (res & double_fraction)
+  v = merge(signed | double_exponent, v, s sgt 2046)
+  v = merge(signed, v, res ult double_implicit)
+  raised = zext((res uge double_implicit) & (s sgt 2046), 8) << 3
 end subroutine
 
 subroutine er28_single(kind, x, v, raised)
@@ -1040,8 +1138,8 @@ subroutine er28_single(kind, x, v, raised)
   bits(8) :: finished, flag, cause
   bits(1) :: negative, exact, sign, zero, infinite, nan, done
   zero = ((x >> 23) & 0xFF) == 0
-  infinite = (x & 0x7FFFFFFF) == 0x7F800000
-  nan = (x & 0x7FFFFFFF) ugt 0x7F800000
+  infinite = (x & single_magnitude) == single_exponent
+  nan = (x & single_magnitude) ugt single_exponent
   scale = ((x >> 23) & 0xFF) - 127
   if (kind == 2) then
     y = x + (24 << 23)
@@ -1053,33 +1151,33 @@ subroutine er28_single(kind, x, v, raised)
     sign = negative & ~exact
   else if (kind == 1) then
     call er28_emulate(1, uint(x[23:15]), zext(x[14:0], 64) << 7, r, e, negative)
-    exact = (x & 0xFFFFFF) == 0x800000
+    exact = (x & 0xFFFFFF) == single_implicit
     sign = negative & ~exact
     scale = (scale & 0) - sar(scale, 1)
   else
     call er28_emulate(0, uint(x[22:15]), zext(x[14:0], 64) << 7, r, e, negative)
-    exact = (x & 0x7FFFFF) == 0
+    exact = (x & single_fraction) == 0
     sign = x[31] ^ (negative & ~exact)
     scale = (scale & 0) - scale
   end if
-  r = merge((r & 0) | 0x8000000000000000, r, exact)
-  e = merge((e & 0) | 1023, e, exact)
+  r = merge((r & 0) | er28_leading, r, exact)
+  e = merge((e & 0) | double_bias, e, exact)
   call er28_finish_single(sign, e, r, scale, v, finished)
   cause = finished & 0
   done = zero | infinite | nan
   if (kind == 0) then
-    special = merge((x & 0x80000000) | 0x7F800000, x & 0x80000000, zero)
+    special = merge((x & single_sign) | single_exponent, x & single_sign, zero)
     cause = zext(zero, 8) << 2
   else if (kind == 1) then
-    special = merge(x & 0, (x & 0) | 0xFFC00000, infinite & ~x[31])
-    special = merge((x & 0x80000000) | 0x7F800000, special, zero)
+    special = merge(x & 0, (x & 0) | sse_default_nan(binary32, 32), infinite & ~x[31])
+    special = merge((x & single_sign) | single_exponent, special, zero)
     cause = (zext(zero, 8) << 2) | zext(x[31] & ~zero, 8)
     done = done | x[31]
   else
-    special = merge((x & 0) | 0x3F800000, merge((x & 0) | 0x7F800000, x & 0, ~x[31]), zero)
-    special = merge((x & 0) | 0x7F800000, special, ~x[31] & ~zero & (x ugt 0x42FFFFFF))
-    cause = zext(~x[31] & ~zero & ~infinite & (x ugt 0x42FFFFFF), 8) << 3
-    done = done | (~x[31] & (x ugt 0x42FFFFFF)) | (x[31] & (x ugt 0xC2FC0000))
+    special = merge((x & 0) | 0x3F800000, merge((x & 0) | single_exponent, x & 0, ~x[31]), zero)
+    special = merge((x & 0) | single_exponent, special, ~x[31] & ~zero & (x ugt er28_exp2_limit))
+    cause = zext(~x[31] & ~zero & ~infinite & (x ugt er28_exp2_limit), 8) << 3
+    done = done | (~x[31] & (x ugt er28_exp2_limit)) | (x[31] & (x ugt 0xC2FC0000))
     special = merge(x & 0, special, x[31] & ~infinite & (x ugt 0xC2FC0000))
   end if
   special = merge(x | 0x400000, special, nan)
@@ -1098,9 +1196,9 @@ subroutine er28_double(kind, x, v, raised)
   bits(8) :: finished, flag, cause
   bits(1) :: negative, exact, sign, zero, infinite, nan, done, large
   zero = ((x >> 52) & 0x7FF) == 0
-  infinite = (x & 0x7FFFFFFFFFFFFFFF) == 0x7FF0000000000000
-  nan = (x & 0x7FFFFFFFFFFFFFFF) ugt 0x7FF0000000000000
-  scale = trunc((x >> 52) & 0x7FF, 32) - 1023
+  infinite = (x & double_magnitude) == double_exponent
+  nan = (x & double_magnitude) ugt double_exponent
+  scale = trunc((x >> 52) & 0x7FF, 32) - double_bias
   if (kind == 2) then
     y = x + (24 << 52)
     call fp_to_int(binary64, y, 64, 1, ieee_nearest, t, flag)
@@ -1111,40 +1209,40 @@ subroutine er28_double(kind, x, v, raised)
     call er28_emulate(2, uint(t[27:22]), zext(t[21:0], 64), r, e, negative)
     exact = ((w << 11) == 0) & exact
     sign = negative & ~exact
-    r = merge((r & 0) | 0x8000000000000000, r, exact)
-    e = merge((e & 0) | 1023, e, exact)
-    w = merge(w & 0, (w & 0) | 0x8000000000, ((r & 0x7FFFFFFFFF) == 0) & (((r >> 39) & 3) != 3))
+    r = merge((r & 0) | er28_leading, r, exact)
+    e = merge((e & 0) | double_bias, e, exact)
+    w = merge(w & 0, (w & 0) | er28_half_unit, ((r & (er28_half_unit - 1)) == 0) & (((r >> 39) & 3) != 3))
     r = (r + w) & 0xFFFFFF0000000000
     scale = merge(scale + 1, scale, r == 0)
-    r = merge((r & 0) | 0x8000000000000000, r, r == 0)
+    r = merge((r & 0) | er28_leading, r, r == 0)
   else if (kind == 1) then
     call er28_emulate(1, uint(x[52:44]), zext(x[43:22], 64), r, e, negative)
-    exact = (x & 0x1FFFFFFFFFFFFF) == 0x10000000000000
+    exact = (x & 0x1FFFFFFFFFFFFF) == double_implicit
     sign = negative & ~exact
     scale = (scale & 0) - sar(scale, 1)
   else
     call er28_emulate(0, uint(x[51:44]), zext(x[43:22], 64), r, e, negative)
-    exact = (x & 0xFFFFFFFFFFFFF) == 0
+    exact = (x & double_fraction) == 0
     sign = x[63] ^ (negative & ~exact)
     scale = (scale & 0) - scale
   end if
-  r = merge((r & 0) | 0x8000000000000000, r, exact)
-  e = merge((e & 0) | 1023, e, exact)
+  r = merge((r & 0) | er28_leading, r, exact)
+  e = merge((e & 0) | double_bias, e, exact)
   call er28_finish_double(sign, e, r, scale, v, finished)
   cause = finished & 0
   done = zero | infinite | nan
   if (kind == 0) then
-    special = merge((x & 0x8000000000000000) | 0x7FF0000000000000, x & 0x8000000000000000, zero)
+    special = merge((x & double_sign) | double_exponent, x & double_sign, zero)
     cause = zext(zero, 8) << 2
   else if (kind == 1) then
-    special = merge(x & 0, (x & 0) | 0xFFF8000000000000, infinite & ~x[63])
-    special = merge((x & 0x8000000000000000) | 0x7FF0000000000000, special, zero)
+    special = merge(x & 0, (x & 0) | sse_default_nan(binary64, 64), infinite & ~x[63])
+    special = merge((x & double_sign) | double_exponent, special, zero)
     cause = (zext(zero, 8) << 2) | zext(x[63] & ~zero, 8)
     done = done | x[63]
   else
     large = ~zero & ~infinite & ~nan & (((x >> 52) & 0x7FF) uge 1033)
-    special = merge((x & 0) | 0x3FF0000000000000, merge((x & 0) | 0x7FF0000000000000, x & 0, ~x[63]), zero)
-    special = merge((x & 0) | 0x7FF0000000000000, special, ~x[63] & large)
+    special = merge((x & 0) | 0x3FF0000000000000, merge((x & 0) | double_exponent, x & 0, ~x[63]), zero)
+    special = merge((x & 0) | double_exponent, special, ~x[63] & large)
     special = merge(x & 0, special, x[63] & large)
     cause = zext(~x[63] & large, 8) << 3
     done = done | large
@@ -1173,13 +1271,66 @@ subroutine each_er28(kind, x, r, e)
   e = raised
 end subroutine
 
+function er28_estimate(kind, x) result(v)
+  integer, intent(in) :: kind
+  bits(*), intent(in) :: x
+  bits(32) :: v(lanes(x))
+  bits(8) :: unused(lanes(x))
+  call each_er28(kind, x, v, unused)
+end function
+
+function fixed_exp2(x) result(v)
+  bits(*), intent(in) :: x
+  bits(32) :: v(lanes(x)), word, e, one
+  bits(64) :: r
+  bits(8) :: unused
+  bits(1) :: negative
+  integer :: i
+  do i = 0, lanes(x) - 1
+    word = x(i)
+    call er28_emulate(2, uint(word[23:18]), zext(word[17:0], 64) << 4, r, e, negative)
+    call er28_finish_single(negative, e, r, sar(word, 24), one, unused)
+    v(i) = one
+  end do
+end function
+
+function single_log2(x) result(v)
+  bits(*), intent(in) :: x
+  bits(32) :: v(lanes(x)), n(lanes(x))
+  bits(64) :: m(lanes(x)), one(lanes(x)), up(lanes(x)), down(lanes(x)), s(lanes(x)), square(lanes(x)), d(lanes(x))
+  bits(64) :: c(lanes(x)), p(lanes(x)), t(lanes(x))
+  bits(8) :: unused(lanes(x))
+  bits(1) :: high(lanes(x))
+  integer :: i
+  high = (x & single_fraction) ugt 0x3504F3
+  n = ((x >> 23) & 0xFF) - 127 + zext(high, 32)
+  m = zext(x & single_fraction, 64) << 29
+  one = (m & 0) | 0x3FF0000000000000
+  m = m | merge((m & 0) | 0x3FE0000000000000, one, high)
+  call fp_sub(binary64, m, one, ieee_nearest, up, unused)
+  call fp_add(binary64, m, one, ieee_nearest, down, unused)
+  call fp_div(binary64, up, down, ieee_nearest, s, unused)
+  call fp_mul(binary64, s, s, ieee_nearest, square, unused)
+  p = m & 0
+  do i = 0, 12
+    call fp_from_int(binary64, (m & 0) | bits(25 - 2 * i, 64), 1, ieee_nearest, d, unused)
+    call fp_div(binary64, one, d, ieee_nearest, c, unused)
+    call fp_fma(binary64, p, square, c, ieee_nearest, t, unused)
+    p = t
+  end do
+  call fp_mul(binary64, s, (m & 0) | 0x40071547652B82FE, ieee_nearest, t, unused)
+  call fp_from_int(binary64, sext(n, 64), 1, ieee_nearest, d, unused)
+  call fp_fma(binary64, t, p, d, ieee_nearest, c, unused)
+  call fp_convert(binary64, binary32, c, ieee_nearest, v, unused)
+end function
+
 function rcp12_intel(x) result(r)
   bits(*), intent(in) :: x
   bits(32) :: r(lanes(x)), d(lanes(x)), m(lanes(x)), re(lanes(x))
   d = bits(4097, 32) + (((x >> 12) & 0x7FF) << 1)
   m = udiv(bits(1 << 26, 32) + d, d << 1) - 4096
   re = bits(253, 32) - ((x >> 23) & 0xFF)
-  r = merge(x & 0x80000000, (x & 0x80000000) | (re << 23) | (m << 11), re sle 0)
+  r = merge(x & single_sign, (x & single_sign) | (re << 23) | (m << 11), re sle 0)
 end function
 
 function rsqrt12_intel(x) result(r)
@@ -1201,7 +1352,7 @@ function rcp12_zen_of(x) result(r)
   i = uint((x >> 11) & 0xFFF)
   m = zext(zen_rcp_base(i >> 4), 32) - zext(zen_rcp_offset(16 * (i >> 8) + i % 16), 32)
   re = bits(253, 32) - ((x >> 23) & 0xFF)
-  r = merge(x & 0x80000000, (x & 0x80000000) | (re << 23) | (m << 11), re sle 0)
+  r = merge(x & single_sign, (x & single_sign) | (re << 23) | (m << 11), re sle 0)
 end function
 
 function rsqrt12_zen_of(x) result(r)
@@ -1233,7 +1384,7 @@ function rsqrt12_zen(x) result(r)
   end do
 end function
 
-function fixed_input(f, x) result(v)
+function subnormals_flushed(f, x) result(v)
   integer, intent(in) :: f
   bits(*), intent(in) :: x
   bits(width(x)) :: v(lanes(x))
@@ -1246,99 +1397,20 @@ function fixed_flushed(r, e) result(v)
   v = merge(ieee_signed_zero(r), r, ((e >> fp_tiny_after) & 1) != 0)
 end function
 
-function bf16_input(x) result(v)
+function bf16_flushed(x) result(v)
   bits(*), intent(in) :: x
   bits(width(x)) :: v(lanes(x))
-  v = fixed_input(bfloat16, x)
+  v = subnormals_flushed(bfloat16, x)
 end function
 
-function bf16_flush(r) result(v)
-  bits(*), intent(in) :: r
-  bits(width(r)) :: v(lanes(r))
-  v = merge(ieee_signed_zero(r), r, ieee_is_subnormal(bfloat16, r))
+function single_flushed(x) result(v)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v(lanes(x))
+  v = subnormals_flushed(binary32, x)
 end function
 
 function bf16_output(a, b, r, e) result(v)
   bits(*), intent(in) :: a, b, r, e
   bits(width(r)) :: v(lanes(r))
   v = fixed_flushed(sse_nan(bfloat16, a, b, r, e), e)
-end function
-
-function amd3d_input(x) result(v)
-  bits(*), intent(in) :: x
-  bits(width(x)) :: v(lanes(x))
-  v = merge(ieee_signed_zero(x), x, ieee_is_subnormal(binary32, x))
-end function
-
-function amd3d_unsupported(x) result(u)
-  bits(*), intent(in) :: x
-  bits(1) :: u(lanes(x))
-  u = ~ieee_is_finite(binary32, x)
-end function
-
-function amd3d_ranged(r, sign) result(v)
-  bits(*), intent(in) :: r, sign
-  bits(width(r)) :: v(lanes(r))
-  v = merge(ieee_signed_zero(r) | ieee_greatest(binary32, 32), r, ~ieee_is_finite(binary32, r))
-  v = merge(zext(sign, 32) << 31, v, ieee_is_zero(binary32, v) | ieee_is_subnormal(binary32, v))
-end function
-
-function amd3d_sum(x, y) result(v)
-  bits(*), intent(in) :: x, y
-  bits(width(x)) :: v(lanes(x)), a(lanes(x)), b(lanes(x)), nearest(lanes(x))
-  bits(8) :: unused(lanes(x))
-  bits(1) :: za(lanes(x)), zb(lanes(x))
-  a = amd3d_input(x)
-  b = amd3d_input(y)
-  za = ieee_is_zero(binary32, a)
-  zb = ieee_is_zero(binary32, b)
-  call fp_add(binary32, a, b, ieee_nearest, nearest, unused)
-  v = amd3d_ranged(amd3d_rounded(nearest), ieee_sign(merge(b, a, ieee_magnitude(b) ugt ieee_magnitude(a))))
-  v = merge(zext(ieee_sign(a) & ieee_sign(b), 32) << 31, v, za & zb)
-  v = merge(amd3d_undefined(v), v, (amd3d_unsupported(x) | amd3d_unsupported(y)) & ~za & ~zb)
-  v = merge(y, v, za & ~zb)
-  v = merge(x, v, zb & ~za)
-end function
-
-function amd3d_product(x, y) result(v)
-  bits(*), intent(in) :: x, y
-  bits(width(x)) :: v(lanes(x)), a(lanes(x)), b(lanes(x)), nearest(lanes(x))
-  bits(8) :: unused(lanes(x))
-  bits(1) :: sign(lanes(x)), zero(lanes(x))
-  a = amd3d_input(x)
-  b = amd3d_input(y)
-  sign = ieee_sign(a) ^ ieee_sign(b)
-  zero = ieee_is_zero(binary32, a) | ieee_is_zero(binary32, b)
-  call fp_mul(binary32, a, b, ieee_nearest, nearest, unused)
-  v = amd3d_ranged(amd3d_rounded(nearest), sign)
-  v = merge(amd3d_undefined(v), v, amd3d_unsupported(x) | amd3d_unsupported(y))
-  v = merge(zext(sign, 32) << 31, v, zero)
-end function
-
-function amd3d_stepped(x, y, v) result(r)
-  bits(*), intent(in) :: x, y, v
-  bits(width(x)) :: r(lanes(x)), a(lanes(x)), b(lanes(x))
-  a = amd3d_input(x)
-  b = amd3d_input(y)
-  r = merge(amd3d_undefined(v), v, amd3d_unsupported(x) | amd3d_unsupported(y))
-  r = merge(zext(ieee_sign(a) ^ ieee_sign(b), 32) << 31, r, ieee_is_zero(binary32, a) | ieee_is_zero(binary32, b))
-end function
-
-function amd3d_reciprocal_of(x) result(v)
-  bits(*), intent(in) :: x
-  bits(width(x)) :: v(lanes(x)), a(lanes(x))
-  a = amd3d_input(x)
-  v = amd3d_reciprocal(a)
-  v = merge(ieee_signed_zero(a), v, (ieee_magnitude(a) uge 0x7F000000) & ieee_is_finite(binary32, a))
-  v = merge(ieee_signed_zero(a) | ieee_greatest(binary32, 32), v, ieee_is_zero(binary32, a))
-  v = merge(amd3d_undefined(v), v, amd3d_unsupported(x))
-end function
-
-function amd3d_root_of(x) result(v)
-  bits(*), intent(in) :: x
-  bits(width(x)) :: v(lanes(x)), a(lanes(x))
-  a = amd3d_input(x)
-  v = amd3d_root(ieee_magnitude(a)) | ieee_signed_zero(a)
-  v = merge(ieee_signed_zero(a) | ieee_greatest(binary32, 32), v, ieee_is_zero(binary32, a))
-  v = merge(amd3d_undefined(v), v, amd3d_unsupported(x))
 end function

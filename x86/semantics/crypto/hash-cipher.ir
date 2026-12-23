@@ -153,30 +153,27 @@ instruction VSM3RNDS2
   dst(0) = r
 end instruction
 
-instruction VSM4RNDS4
-  bits(32) :: x(lanes(dst(0))), key(lanes(dst(0))), r(lanes(dst(0)))
-  integer :: k
-  x = src(0)
-  key = src(1)
-  do k = 0, (lanes(dst(0)) >> 2) - 1
-    r(4 * k) = sm4_round(x(4 * k), x(4 * k + 1), x(4 * k + 2), x(4 * k + 3), key(4 * k))
-    r(4 * k + 1) = sm4_round(x(4 * k + 1), x(4 * k + 2), x(4 * k + 3), r(4 * k), key(4 * k + 1))
-    r(4 * k + 2) = sm4_round(x(4 * k + 2), x(4 * k + 3), r(4 * k), r(4 * k + 1), key(4 * k + 2))
-    r(4 * k + 3) = sm4_round(x(4 * k + 3), r(4 * k), r(4 * k + 1), r(4 * k + 2), key(4 * k + 3))
-  end do
-  dst(0) = r
-end instruction
+function sm4_step(a, b, c, d, key) result(r)
+  use decode, only: pp
+  bits(32), intent(in) :: a, b, c, d, key
+  bits(32) :: r
+  if (pp == 2) then
+    r = sm4_key_round(a, b, c, d, key)
+  else
+    r = sm4_round(a, b, c, d, key)
+  end if
+end function
 
-instruction VSM4KEY4
+instruction VSM4RNDS4, VSM4KEY4
   bits(32) :: x(lanes(dst(0))), key(lanes(dst(0))), r(lanes(dst(0)))
   integer :: k
   x = src(0)
   key = src(1)
   do k = 0, (lanes(dst(0)) >> 2) - 1
-    r(4 * k) = sm4_key_round(x(4 * k), x(4 * k + 1), x(4 * k + 2), x(4 * k + 3), key(4 * k))
-    r(4 * k + 1) = sm4_key_round(x(4 * k + 1), x(4 * k + 2), x(4 * k + 3), r(4 * k), key(4 * k + 1))
-    r(4 * k + 2) = sm4_key_round(x(4 * k + 2), x(4 * k + 3), r(4 * k), r(4 * k + 1), key(4 * k + 2))
-    r(4 * k + 3) = sm4_key_round(x(4 * k + 3), r(4 * k), r(4 * k + 1), r(4 * k + 2), key(4 * k + 3))
+    r(4 * k) = sm4_step(x(4 * k), x(4 * k + 1), x(4 * k + 2), x(4 * k + 3), key(4 * k))
+    r(4 * k + 1) = sm4_step(x(4 * k + 1), x(4 * k + 2), x(4 * k + 3), r(4 * k), key(4 * k + 1))
+    r(4 * k + 2) = sm4_step(x(4 * k + 2), x(4 * k + 3), r(4 * k), r(4 * k + 1), key(4 * k + 2))
+    r(4 * k + 3) = sm4_step(x(4 * k + 3), r(4 * k), r(4 * k + 1), r(4 * k + 2), key(4 * k + 3))
   end do
   dst(0) = r
 end instruction

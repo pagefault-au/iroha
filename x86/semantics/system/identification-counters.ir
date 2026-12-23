@@ -45,12 +45,7 @@ instruction RDPRU
     if (reg2 == 0) value = MSR.MPERF
     if (reg2 == 1) value = MSR.APERF
   end if
-  CF = read_register_carry(valid)
-  PF = 0
-  AF = 0
-  ZF = 0
-  SF = 0
-  OF = 0
+  call flags_carry_zero(read_register_carry(valid), 0)
   reg0 = value[63:32]
   reg1 = value[31:0]
 end instruction
@@ -59,14 +54,9 @@ instruction RDRAND, RDSEED
   if (RNG.READY) then
     dst(0) = RNG.VALUE[width(dst(0)) - 1:0]
   else
-    dst(0) = random_failed_value()[width(dst(0)) - 1:0]
+    dst(0) = 0
   end if
-  CF = RNG.READY
-  PF = 0
-  AF = 0
-  ZF = 0
-  SF = 0
-  OF = 0
+  call flags_carry_zero(RNG.READY, 0)
 end instruction
 
 instruction PTWRITE

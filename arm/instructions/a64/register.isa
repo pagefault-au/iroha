@@ -1,35 +1,42 @@
-instruction XPAC  category=cfi  requires=pauth
+instruction XPAC  category=cfi  requires=pauth  group=-
   syntax arm=xpaclri
 
-  form  group=-  if_missing=NOP_HI_hints
+  form  if_missing=NOP_HI_hints
+    operand   rw  x30  hidden
     encoding  a64 110 101 01000000110010 0000 111 11111  name=XPACLRI_HI_hints
 
-  form  group=-
+  form
     syntax arm=xpaci
     operand   rw  gpr:64  Rd
     encoding  a64 1 1 0 11010110 00001 01000 0 11111 Rd  name=XPACI_64Z_dp_1src
 
-  form  group=-
+  form
     syntax arm=xpacd
     operand   rw  gpr:64  Rd
     encoding  a64 1 1 0 11010110 00001 01000 1 11111 Rd  name=XPACD_64Z_dp_1src
 
 
-instruction PACIA  category=cfi  requires=pauth
+instruction PACIA  category=cfi  requires=pauth  group=sign.ia
   syntax arm=pacia1716
 
   form  if_missing=NOP_HI_hints
-    operand   r  pc  hidden
+    operand   rw  x17  hidden
+    operand   r   x16  hidden
+    state     r?  x15
+    state     r?  PSTATE.PACM
     encoding  a64 11010101000000110010 0001 000 11111  name=PACIA1716_HI_hints
 
   form  if_missing=NOP_HI_hints
     syntax arm=paciaz
-    operand   r  pc  hidden
+    operand   rw  x30  hidden
     encoding  a64 11010101000000110010 0011 000 11111  name=PACIAZ_HI_hints
 
-  form  if_missing=NOP_HI_hints
+  form  group=sign.ia,landing.sp  if_missing=NOP_HI_hints
     syntax arm=paciasp
-    operand   r  pc  hidden
+    operand   r   pc   hidden
+    operand   rw  x30  hidden
+    operand   r   sp   hidden
+    state     r?  PSTATE.PACM
     encoding  a64 11010101000000110010 0011 001 11111  name=PACIASP_HI_hints
 
   form
@@ -42,25 +49,30 @@ instruction PACIA  category=cfi  requires=pauth
   form
     syntax arm=paciza
     operand   rw  gpr:64  Rd
-    operand   r   pc      hidden
     encoding  a64 1 1 0 11010110 00001 00 1 000 11111 Rd  name=PACIZA_64Z_dp_1src
 
 
-instruction PACIB  category=cfi  requires=pauth  group=pac.ib
+instruction PACIB  category=cfi  requires=pauth  group=sign.ib
   syntax arm=pacib1716
 
   form  if_missing=NOP_HI_hints
-    operand   r  pc  hidden
+    operand   rw  x17  hidden
+    operand   r   x16  hidden
+    state     r?  x15
+    state     r?  PSTATE.PACM
     encoding  a64 11010101000000110010 0001 010 11111  name=PACIB1716_HI_hints
 
   form  if_missing=NOP_HI_hints
     syntax arm=pacibz
-    operand   r  pc  hidden
+    operand   rw  x30  hidden
     encoding  a64 11010101000000110010 0011 010 11111  name=PACIBZ_HI_hints
 
-  form  if_missing=NOP_HI_hints
+  form  group=sign.ib,landing.sp  if_missing=NOP_HI_hints
     syntax arm=pacibsp
-    operand   r  pc  hidden
+    operand   r   pc   hidden
+    operand   rw  x30  hidden
+    operand   r   sp   hidden
+    state     r?  PSTATE.PACM
     encoding  a64 11010101000000110010 0011 011 11111  name=PACIBSP_HI_hints
 
   form
@@ -73,7 +85,6 @@ instruction PACIB  category=cfi  requires=pauth  group=pac.ib
   form
     syntax arm=pacizb
     operand   rw  gpr:64  Rd
-    operand   r   pc      hidden
     encoding  a64 1 1 0 11010110 00001 00 1 001 11111 Rd  name=PACIZB_64Z_dp_1src
 
 
@@ -81,14 +92,23 @@ instruction AUTIA  category=cfi  requires=pauth
   syntax arm=autia1716
 
   form  if_missing=NOP_HI_hints
+    operand   rw  x17  hidden
+    operand   r   x16  hidden
+    state     r?  x15
+    state     r?  PSTATE.PACM
     encoding  a64 11010101000000110010 0001 100 11111  name=AUTIA1716_HI_hints
 
   form  if_missing=NOP_HI_hints
     syntax arm=autiaz
+    operand   rw  x30  hidden
     encoding  a64 11010101000000110010 0011 100 11111  name=AUTIAZ_HI_hints
 
   form  if_missing=NOP_HI_hints
     syntax arm=autiasp
+    operand   rw  x30  hidden
+    operand   r   sp   hidden
+    state     r?  x16
+    state     r?  PSTATE.PACM
     encoding  a64 11010101000000110010 0011 101 11111  name=AUTIASP_HI_hints
 
   form
@@ -107,14 +127,23 @@ instruction AUTIB  category=cfi  requires=pauth  group=pac.ib
   syntax arm=autib1716
 
   form  if_missing=NOP_HI_hints
+    operand   rw  x17  hidden
+    operand   r   x16  hidden
+    state     r?  x15
+    state     r?  PSTATE.PACM
     encoding  a64 11010101000000110010 0001 110 11111  name=AUTIB1716_HI_hints
 
   form  if_missing=NOP_HI_hints
     syntax arm=autibz
+    operand   rw  x30  hidden
     encoding  a64 11010101000000110010 0011 110 11111  name=AUTIBZ_HI_hints
 
   form  if_missing=NOP_HI_hints
     syntax arm=autibsp
+    operand   rw  x30  hidden
+    operand   r   sp   hidden
+    state     r?  x16
+    state     r?  PSTATE.PACM
     encoding  a64 11010101000000110010 0011 111 11111  name=AUTIBSP_HI_hints
 
   form
@@ -368,7 +397,9 @@ instruction IRG  category=bit  requires=mte
     operand   w  gprsp:64  Rd
     operand   r  gprsp:64  Rn
     operand   r  gpr:64    Rm
-    state     r  GCR_EL1
+    state     r    GCR_EL1
+    state     r    PSTATE.EL
+    state     rw?  RGSR_EL1
     encoding  a64 1 0 0 1 101 0110 Rm 000100 Rn Rd  name=IRG_64I_dp_2src
 
 
@@ -387,6 +418,7 @@ instruction PACGA  category=cfi  requires=pauth  group=pac.ga
     operand   w  gpr:64    Rd
     operand   r  gpr:64    Rn
     operand   r  gprsp:64  Rm
+    state     r  APGAKeyHi_EL1 APGAKeyLo_EL1
     encoding  a64 1 0 0 1 101 0110 Rm 001100 Rn Rd  name=PACGA_64P_dp_2src
 
 
@@ -518,7 +550,7 @@ instruction REV32_INT  category=bit  requires=aa64
     encoding  a64 1 1 0 1 101 0110 00000 0000 10 Rn Rd  name=REV32_64_dp_1src
 
 
-instruction PACDA  category=cfi  requires=pauth  group=pac.da
+instruction PACDA  category=cfi  requires=pauth  group=sign.da
 
   form
     operand   rw  gpr:64    Rd
@@ -531,7 +563,7 @@ instruction PACDA  category=cfi  requires=pauth  group=pac.da
     encoding  a64 1 1 0 11010110 00001 00 1 010 11111 Rd  name=PACDZA_64Z_dp_1src
 
 
-instruction PACDB  category=cfi  requires=pauth  group=pac.db
+instruction PACDB  category=cfi  requires=pauth  group=sign.db
 
   form
     operand   rw  gpr:64    Rd
@@ -570,69 +602,93 @@ instruction AUTDB  category=cfi  requires=pauth  group=pac.db
     encoding  a64 1 1 0 11010110 00001 00 1 111 11111 Rd  name=AUTDZB_64Z_dp_1src
 
 
-instruction PACNBIASPPC  category=cfi  requires=pauth_lr
+instruction PACNBIASPPC  category=cfi  requires=pauth_lr  group=sign.ia
 
   form
-    operand   r  pc  hidden
+    operand   r   pc   hidden
+    operand   rw  x30  hidden
+    operand   r   sp   hidden
     encoding  a64 1 1 0 1 101 0110 00001 100000 11111 11110  name=PACNBIASPPC_64LR_dp_1src
 
 
-instruction PACNBIBSPPC  category=cfi  requires=pauth_lr  group=pac.ib
+instruction PACNBIBSPPC  category=cfi  requires=pauth_lr  group=sign.ib
 
   form
-    operand   r  pc  hidden
+    operand   r   pc   hidden
+    operand   rw  x30  hidden
+    operand   r   sp   hidden
     encoding  a64 1 1 0 1 101 0110 00001 100001 11111 11110  name=PACNBIBSPPC_64LR_dp_1src
 
 
-instruction PACIA171615  category=cfi  requires=pauth_lr
+instruction PACIA171615  category=cfi  requires=pauth_lr  group=sign.ia
 
   form
+    operand   rw  x17  hidden
+    operand   r   x16  hidden
+    operand   r   x15  hidden
     encoding  a64 1 1 0 1 101 0110 00001 100010 11111 11110  name=PACIA171615_64LR_dp_1src
 
 
-instruction PACIB171615  category=cfi  requires=pauth_lr  group=pac.ib
+instruction PACIB171615  category=cfi  requires=pauth_lr  group=sign.ib
 
   form
+    operand   rw  x17  hidden
+    operand   r   x16  hidden
+    operand   r   x15  hidden
     encoding  a64 1 1 0 1 101 0110 00001 100011 11111 11110  name=PACIB171615_64LR_dp_1src
 
 
 instruction AUTIASPPCR  category=cfi  requires=pauth_lr
 
   form
-    operand   r  gpr:64  Rn
+    operand   r   gpr:64  Rn
+    operand   rw  x30     hidden
+    operand   r   sp      hidden
     encoding  a64 1 1 0 1 101 0110 00001 100100 Rn 11110  name=AUTIASPPCR_64LRR_dp_1src
 
 
 instruction AUTIBSPPCR  category=cfi  requires=pauth_lr  group=pac.ib
 
   form
-    operand   r  gpr:64  Rn
+    operand   r   gpr:64  Rn
+    operand   rw  x30     hidden
+    operand   r   sp      hidden
     encoding  a64 1 1 0 1 101 0110 00001 100101 Rn 11110  name=AUTIBSPPCR_64LRR_dp_1src
 
 
-instruction PACIASPPC  category=cfi  requires=pauth_lr
+instruction PACIASPPC  category=cfi  requires=pauth_lr  group=sign.ia,landing.signed
 
   form
-    operand   r  pc  hidden
+    operand   r   pc   hidden
+    operand   rw  x30  hidden
+    operand   r   sp   hidden
     encoding  a64 1 1 0 1 101 0110 00001 101000 11111 11110  name=PACIASPPC_64LR_dp_1src
 
 
-instruction PACIBSPPC  category=cfi  requires=pauth_lr  group=pac.ib
+instruction PACIBSPPC  category=cfi  requires=pauth_lr  group=sign.ib,landing.signed
 
   form
-    operand   r  pc  hidden
+    operand   r   pc   hidden
+    operand   rw  x30  hidden
+    operand   r   sp   hidden
     encoding  a64 1 1 0 1 101 0110 00001 101001 11111 11110  name=PACIBSPPC_64LR_dp_1src
 
 
 instruction AUTIA171615  category=cfi  requires=pauth_lr
 
   form
+    operand   rw  x17  hidden
+    operand   r   x16  hidden
+    operand   r   x15  hidden
     encoding  a64 1 1 0 1 101 0110 00001 101110 11111 11110  name=AUTIA171615_64LR_dp_1src
 
 
 instruction AUTIB171615  category=cfi  requires=pauth_lr  group=pac.ib
 
   form
+    operand   rw  x17  hidden
+    operand   r   x16  hidden
+    operand   r   x15  hidden
     encoding  a64 1 1 0 1 101 0110 00001 101111 11111 11110  name=AUTIB171615_64LR_dp_1src
 
 
@@ -1039,6 +1095,8 @@ instruction SBCS  category=arithmetic  requires=aa64  flags=test_c_write_nzcv
 instruction ADDPT  category=arithmetic  requires=cpa
 
   form
+    syntax assembly=registers3  when imm3 == 0
+    syntax assembly=lsl3
     operand   w  gprsp:64  Rd
     operand   r  gprsp:64  Rn
     operand   r  gpr:64    Rm
@@ -1049,6 +1107,8 @@ instruction ADDPT  category=arithmetic  requires=cpa
 instruction SUBPT  category=arithmetic  requires=cpa
 
   form
+    syntax assembly=registers3  when imm3 == 0
+    syntax assembly=lsl3
     operand   w  gprsp:64  Rd
     operand   r  gprsp:64  Rn
     operand   r  gpr:64    Rm

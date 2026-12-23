@@ -10,28 +10,21 @@ instruction VPMULLD forms *_KNC
   dst(0) = src(0) * knc_i32(src(1), 16)
 end instruction
 
-instruction VPMAXSD forms *_KNC
+instruction VPMAXSD, VPMAXUD, VPMINSD, VPMINUD forms *_KNC
+  use decode, only: opcode
   bits(32) :: b(16)
+  bits(1) :: greater(16)
   b = knc_i32(src(1), 16)
-  dst(0) = merge(src(0), b, src(0) sgt b)
-end instruction
-
-instruction VPMAXUD forms *_KNC
-  bits(32) :: b(16)
-  b = knc_i32(src(1), 16)
-  dst(0) = merge(src(0), b, src(0) ugt b)
-end instruction
-
-instruction VPMINSD forms *_KNC
-  bits(32) :: b(16)
-  b = knc_i32(src(1), 16)
-  dst(0) = merge(src(0), b, src(0) slt b)
-end instruction
-
-instruction VPMINUD forms *_KNC
-  bits(32) :: b(16)
-  b = knc_i32(src(1), 16)
-  dst(0) = merge(src(0), b, src(0) ult b)
+  if (opcode in {0x39, 0x3D}) then
+    greater = src(0) sgt b
+  else
+    greater = src(0) ugt b
+  end if
+  if (opcode in {0x3D, 0x3F}) then
+    dst(0) = merge(src(0), b, greater)
+  else
+    dst(0) = merge(b, src(0), greater)
+  end if
 end instruction
 
 instruction VPANDD forms *_KNC
@@ -91,126 +84,58 @@ instruction VPSRAVD forms *_KNC
 end instruction
 
 instruction VPCMPEQD forms *_KNC
-  dst(0) = knc_mask_result(src(0) == knc_i32(src(1), 16))
+  dst(0) = trunc(mask_result(src(0) == knc_i32(src(1), 16)), 16)
 end instruction
 
 instruction VPCMPGTD forms *_KNC
-  dst(0) = knc_mask_result(src(0) sgt knc_i32(src(1), 16))
+  dst(0) = trunc(mask_result(src(0) sgt knc_i32(src(1), 16)), 16)
 end instruction
 
 instruction VPTESTMD forms *_KNC
-  dst(0) = knc_mask_result((src(0) & knc_i32(src(1), 16)) != 0)
+  dst(0) = trunc(mask_result((src(0) & knc_i32(src(1), 16)) != 0), 16)
 end instruction
 
-instruction VADDPS, VADDPD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0))), r(lanes(dst(0)))
+instruction VADDPS, VADDPD, VSUBPS, VSUBPD, VMULPS, VMULPD forms *_KNC
+  use decode, only: opcode
+  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0))), x(lanes(dst(0))), y(lanes(dst(0))), r(lanes(dst(0)))
   bits(1) :: invalid(lanes(dst(0)))
   bits(8) :: e(lanes(dst(0)))
+  a = src(0)
   call knc_float_source(format(dst(0)), src(1), b, invalid)
-  call fp_add(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), b), knc_rounding(), r, e)
-  call knc_deliver(format(dst(0)), src(0), b, r, e, invalid, dst(0))
+  x = sse_input(format(dst(0)), a)
+  y = sse_input(format(dst(0)), b)
+  select case (opcode)
+  case (0x58)
+    call fp_add(format(dst(0)), x, y, knc_rounding(), r, e)
+  case (0x5C)
+    call fp_sub(format(dst(0)), x, y, knc_rounding(), r, e)
+  case default
+    call fp_mul(format(dst(0)), x, y, knc_rounding(), r, e)
+  end select
+  call knc_deliver(format(dst(0)), a, b, r, e, invalid, dst(0))
 end instruction
 
-instruction VSUBPS, VSUBPD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0))), r(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  bits(8) :: e(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), src(1), b, invalid)
-  call fp_sub(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), b), knc_rounding(), r, e)
-  call knc_deliver(format(dst(0)), src(0), b, r, e, invalid, dst(0))
-end instruction
-
-instruction VMULPS, VMULPD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0))), r(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  bits(8) :: e(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), src(1), b, invalid)
-  call fp_mul(format(dst(0)), sse_input(format(dst(0)), src(0)), sse_input(format(dst(0)), b), knc_rounding(), r, e)
-  call knc_deliver(format(dst(0)), src(0), b, r, e, invalid, dst(0))
-end instruction
-
-instruction VFMADD132PS, VFMADD132PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
+instruction VFMADD132PS, VFMADD132PD, VFMADD213PS, VFMADD213PD, VFMADD231PS, VFMADD231PD, VFMSUB132PS, VFMSUB132PD,
+  VFMSUB213PS, VFMSUB213PD, VFMSUB231PS, VFMSUB231PD, VFNMADD132PS, VFNMADD132PD, VFNMADD213PS, VFNMADD213PD,
+  VFNMADD231PS, VFNMADD231PD, VFNMSUB132PS, VFNMSUB132PD, VFNMSUB213PS, VFNMSUB213PD, VFNMSUB231PS,
+  VFNMSUB231PD forms *_KNC
+  use decode, only: opcode
+  bits(width(dst(0))) :: b(lanes(dst(0))), x(lanes(dst(0))), y(lanes(dst(0))), z(lanes(dst(0)))
   bits(1) :: invalid(lanes(dst(0)))
   call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.reg, b, operand.vvvv, 0, 0, invalid, dst(0))
-end instruction
-
-instruction VFMADD213PS, VFMADD213PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.vvvv, operand.reg, b, 0, 0, invalid, dst(0))
-end instruction
-
-instruction VFMADD231PS, VFMADD231PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.vvvv, b, operand.reg, 0, 0, invalid, dst(0))
-end instruction
-
-instruction VFMSUB132PS, VFMSUB132PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.reg, b, operand.vvvv, 0, 1, invalid, dst(0))
-end instruction
-
-instruction VFMSUB213PS, VFMSUB213PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.vvvv, operand.reg, b, 0, 1, invalid, dst(0))
-end instruction
-
-instruction VFMSUB231PS, VFMSUB231PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.vvvv, b, operand.reg, 0, 1, invalid, dst(0))
-end instruction
-
-instruction VFNMADD132PS, VFNMADD132PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.reg, b, operand.vvvv, 1, 0, invalid, dst(0))
-end instruction
-
-instruction VFNMADD213PS, VFNMADD213PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.vvvv, operand.reg, b, 1, 0, invalid, dst(0))
-end instruction
-
-instruction VFNMADD231PS, VFNMADD231PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.vvvv, b, operand.reg, 1, 0, invalid, dst(0))
-end instruction
-
-instruction VFNMSUB132PS, VFNMSUB132PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.reg, b, operand.vvvv, 1, 1, invalid, dst(0))
-end instruction
-
-instruction VFNMSUB213PS, VFNMSUB213PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.vvvv, operand.reg, b, 1, 1, invalid, dst(0))
-end instruction
-
-instruction VFNMSUB231PS, VFNMSUB231PD forms *_KNC
-  bits(width(dst(0))) :: b(lanes(dst(0)))
-  bits(1) :: invalid(lanes(dst(0)))
-  call knc_float_source(format(dst(0)), operand.rm, b, invalid)
-  call knc_fused(format(dst(0)), operand.vvvv, b, operand.reg, 1, 1, invalid, dst(0))
+  x = operand.vvvv
+  y = b
+  z = b
+  select case (opcode >> 4)
+  case (0x9)
+    x = operand.reg
+    z = operand.vvvv
+  case (0xA)
+    y = operand.reg
+  case default
+    z = operand.reg
+  end select
+  call knc_fused(format(dst(0)), x, y, z, (opcode >> 2) % 2, (opcode >> 1) % 2, invalid, dst(0))
 end instruction
 
 instruction VGETEXPPS forms *_KNC
@@ -241,33 +166,15 @@ end instruction
 instruction VCMPPS, VCMPPD forms *_KNC
   bits(width(src(0))) :: b(lanes(src(0)))
   bits(1) :: invalid(lanes(src(0))), less(lanes(src(0))), equal(lanes(src(0))), greater(lanes(src(0))),
-    unordered(lanes(src(0))), hit(lanes(src(0)))
-  bits(1) :: loud
+    unordered(lanes(src(0)))
+  bits(5) :: predicate
   bits(8) :: e(lanes(src(0)))
   call knc_float_source(format(src(0)), src(1), b, invalid)
   call fp_compare(format(src(0)), sse_input(format(src(0)), src(0)), sse_input(format(src(0)), b), less, equal, greater,
     unordered, e)
-  select case (uint(src(2)[2:0]))
-  case (0)
-    hit = equal
-  case (1)
-    hit = less
-  case (2)
-    hit = less | equal
-  case (3)
-    hit = unordered
-  case (4)
-    hit = ~equal
-  case (5)
-    hit = ~less
-  case (6)
-    hit = ~(less | equal)
-  case default
-    hit = ~unordered
-  end select
-  loud = uint(src(2)[2:0]) in {1, 2, 5, 6}
-  call knc_report(sse_seen(sse_compare_flags(format(src(0)), src(0), b, unordered, loud) | zext(invalid, 8)))
-  dst(0) = knc_mask_result(hit)
+  predicate = compare_predicates(uint(src(2)[2:0]))
+  call knc_report(sse_seen(sse_compare_flags(format(src(0)), src(0), b, unordered, predicate[4:4]) | zext(invalid, 8)))
+  dst(0) = trunc(mask_result(compare_hits(less, equal, greater, unordered, predicate)), 16)
 end instruction
 
 instruction VCVTDQ2PD forms *_KNC
@@ -292,18 +199,12 @@ end instruction
 
 instruction VCVTPD2PS forms *_KNC
   bits(64) :: b(8)
-  bits(32) :: r(8), v(8), packed(16)
+  bits(32) :: r(8)
   bits(8) :: e(8)
-  integer :: i
   b = knc_q64(src(0))
   call fp_convert(binary64, binary32, sse_input(binary64, b), knc_rounding(), r, e)
   call knc_report(sse_seen(knc_raised(e, sse_denormal(binary64, b, b))))
-  v = knc_flushed(merge(convert_nan(binary64, binary32, b, 32), r, ieee_is_nan(binary64, b)), e)
-  packed = 0
-  do i = 0, 7
-    packed(i) = v(i)
-  end do
-  dst(0) = packed
+  dst(0) = knc_flushed(merge(convert_nan(binary64, binary32, b, 32), r, ieee_is_nan(binary64, b)), e)
 end instruction
 
 instruction VMOVAPS forms *_KNC
@@ -350,53 +251,30 @@ instruction VBROADCASTSD, VBROADCASTF64X4, VPBROADCASTQ, VBROADCASTI64X4 forms *
   dst(0) = knc_q64(src(0))
 end instruction
 
-instruction VBLENDMPS forms *_KNC
+subroutine knc_blend(b)
   use decode, only: aaa
-  bits(32) :: b(16)
-  bits(1) :: invalid(16), choice(16)
-  integer :: i
-  call knc_f32(operand.rm, 16, b, invalid)
-  call knc_report_half(operand.rm, sse_seen(zext(invalid, 8)))
+  bits(*), intent(in) :: b
   if (aaa == 0) then
     dst(0) = b
   else
-    do i = 0, 15
-      choice(i) = operand.aaa[i]
-    end do
-    dst(0) = merge(b, operand.vvvv, choice)
+    call blend_lanes(operand.vvvv, b, zext(operand.aaa, 64), dst(0))
   end if
+end subroutine
+
+instruction VBLENDMPS forms *_KNC
+  bits(32) :: b(16)
+  bits(1) :: invalid(16)
+  call knc_f32(operand.rm, 16, b, invalid)
+  call knc_report_half(operand.rm, sse_seen(zext(invalid, 8)))
+  call knc_blend(b)
 end instruction
 
 instruction VPBLENDMD forms *_KNC
-  use decode, only: aaa
-  bits(32) :: b(16)
-  bits(1) :: choice(16)
-  integer :: i
-  b = knc_i32(operand.rm, 16)
-  if (aaa == 0) then
-    dst(0) = b
-  else
-    do i = 0, 15
-      choice(i) = operand.aaa[i]
-    end do
-    dst(0) = merge(b, operand.vvvv, choice)
-  end if
+  call knc_blend(knc_i32(operand.rm, 16))
 end instruction
 
 instruction VBLENDMPD, VPBLENDMQ forms *_KNC
-  use decode, only: aaa
-  bits(64) :: b(8)
-  bits(1) :: choice(8)
-  integer :: i
-  b = knc_q64(operand.rm)
-  if (aaa == 0) then
-    dst(0) = b
-  else
-    do i = 0, 7
-      choice(i) = operand.aaa[i]
-    end do
-    dst(0) = merge(b, operand.vvvv, choice)
-  end if
+  call knc_blend(knc_q64(operand.rm))
 end instruction
 
 instruction VALIGND forms *_KNC
@@ -423,219 +301,79 @@ instruction VPSHUFD forms *_KNC
   dst(0) = r
 end instruction
 
-instruction VGATHERDPS forms *_KNC
-  bits(16) :: chosen
-  bits(32) :: v
+instruction VGATHERDPS, VGATHERDPD, VPGATHERDD, VPGATHERDQ forms *_KNC
+  use decode, only: opcode, w
+  bits(lanes(operand.reg)) :: chosen
+  bits(width(mem0)) :: element
+  bits(width(operand.reg)) :: v
   bits(1) :: invalid
   integer :: i
-  chosen = knc_chosen(operand.aaa)
-  do i = 0, 15
+  if (dst(0)%number == mem0%index%number) fault (general_protection, code = 0)
+  chosen = knc_chosen(trunc(operand.aaa, lanes(operand.reg)))
+  do i = 0, lanes(operand.reg) - 1
     if (chosen[i]) then
-      call knc_f32(mem(mem0%segment, mem0%address(i), width(mem0) >> 3), 1, v, invalid)
-      call knc_report_half(mem0, zext(invalid, 8))
+      element = mem(mem0%segment, mem0%address(i), width(mem0) >> 3)
+      if (w == 1) then
+        v = element
+      else if (opcode == 0x90) then
+        v = knc_i32(element, 1)
+      else
+        call knc_f32(element, 1, v, invalid)
+        call knc_report_half(element, zext(invalid, 8))
+      end if
       operand.reg(i) = v
       operand.aaa[i] = 0
       commit
     end if
   end do
+  if (lanes(operand.reg) == 8) operand.aaa[15:8] = 0
 end instruction
 
-instruction VPGATHERDD forms *_KNC
-  bits(16) :: chosen
-  integer :: i
-  chosen = knc_chosen(operand.aaa)
-  do i = 0, 15
-    if (chosen[i]) then
-      operand.reg(i) = knc_i32(mem(mem0%segment, mem0%address(i), width(mem0) >> 3), 1)
-      operand.aaa[i] = 0
-      commit
-    end if
-  end do
-end instruction
-
-instruction VGATHERDPD, VPGATHERDQ forms *_KNC
-  bits(8) :: chosen
-  integer :: i
-  chosen = knc_chosen(trunc(operand.aaa, 8))
-  do i = 0, 7
-    if (chosen[i]) then
-      operand.reg(i) = mem(mem0%segment, mem0%address(i), 8)
-      operand.aaa[i] = 0
-      commit
-    end if
-  end do
-end instruction
-
-instruction VSCATTERDPS forms *_KNC
-  bits(16) :: chosen
+instruction VSCATTERDPS, VSCATTERDPD, VPSCATTERDD, VPSCATTERDQ forms *_KNC
+  use decode, only: opcode, w
+  bits(lanes(operand.reg)) :: chosen
   bits(width(mem0)) :: element
   bits(8) :: raised
   integer :: i
-  chosen = knc_chosen(operand.aaa)
-  do i = 0, 15
+  chosen = knc_chosen(trunc(operand.aaa, lanes(operand.reg)))
+  do i = 0, lanes(operand.reg) - 1
     if (chosen[i]) then
-      call knc_store_f32(operand.reg(i), element, raised)
-      if (width(mem0) != 32) call knc_report(raised)
+      if (w == 1) then
+        element = operand.reg(i)
+      else if (opcode == 0xA0) then
+        call knc_store_i32(operand.reg(i), element)
+      else
+        call knc_store_f32(operand.reg(i), element, raised)
+        if (width(mem0) != 32) call knc_report(raised)
+      end if
       mem(mem0%segment, mem0%address(i), width(mem0) >> 3) = element
       operand.aaa[i] = 0
       commit
     end if
   end do
+  if (lanes(operand.reg) == 8) operand.aaa[15:8] = 0
 end instruction
 
-instruction VPSCATTERDD forms *_KNC
+instruction VGATHERPF0DPS, VGATHERPF1DPS, VSCATTERPF0DPS, VSCATTERPF1DPS forms *_KNC
   bits(16) :: chosen
-  bits(width(mem0)) :: element
-  integer :: i
   chosen = knc_chosen(operand.aaa)
-  do i = 0, 15
-    if (chosen[i]) then
-      call knc_store_i32(operand.reg(i), element)
-      mem(mem0%segment, mem0%address(i), width(mem0) >> 3) = element
-      operand.aaa[i] = 0
-      commit
-    end if
-  end do
-end instruction
-
-instruction VSCATTERDPD, VPSCATTERDQ forms *_KNC
-  bits(8) :: chosen
-  integer :: i
-  chosen = knc_chosen(trunc(operand.aaa, 8))
-  do i = 0, 7
-    if (chosen[i]) then
-      mem(mem0%segment, mem0%address(i), 8) = operand.reg(i)
-      operand.aaa[i] = 0
-      commit
-    end if
-  end do
-end instruction
-
-instruction VGATHERPF0DPS forms *_KNC
-  bits(16) :: chosen
-  integer :: i
-  chosen = knc_chosen(operand.aaa)
-  do i = 0, 15
-    if (chosen[i]) prefetch({r}, mem0(i), locality = t0)
-  end do
+  call prefetch_elements(chosen, 16)
   operand.aaa = operand.aaa & ~chosen
 end instruction
 
-instruction VGATHERPF1DPS forms *_KNC
-  bits(16) :: chosen
-  integer :: i
-  chosen = knc_chosen(operand.aaa)
-  do i = 0, 15
-    if (chosen[i]) prefetch({r}, mem0(i), locality = t1)
-  end do
-  operand.aaa = operand.aaa & ~chosen
-end instruction
-
-instruction VSCATTERPF0DPS forms *_KNC
-  bits(16) :: chosen
-  integer :: i
-  chosen = knc_chosen(operand.aaa)
-  do i = 0, 15
-    if (chosen[i]) prefetch({w}, mem0(i), locality = t0)
-  end do
-  operand.aaa = operand.aaa & ~chosen
-end instruction
-
-instruction VSCATTERPF1DPS forms *_KNC
-  bits(16) :: chosen
-  integer :: i
-  chosen = knc_chosen(operand.aaa)
-  do i = 0, 15
-    if (chosen[i]) prefetch({w}, mem0(i), locality = t1)
-  end do
-  operand.aaa = operand.aaa & ~chosen
-end instruction
-
-instruction VPCMPD forms *_KNC
+instruction VPCMPD, VPCMPUD forms *_KNC
+  use decode, only: opcode
   bits(32) :: b(16)
-  bits(1) :: hit(16)
   b = knc_i32(src(1), 16)
-  select case (uint(src(2)[2:0]))
-  case (0)
-    hit = src(0) == b
-  case (1)
-    hit = src(0) slt b
-  case (2)
-    hit = src(0) sle b
-  case (4)
-    hit = src(0) != b
-  case (5)
-    hit = src(0) sge b
-  case (6)
-    hit = src(0) sgt b
-  case default
-    hit = knc_reserved_compare(src(0) == b)
-  end select
-  dst(0) = knc_mask_result(hit)
-end instruction
-
-instruction VPCMPUD forms *_KNC
-  bits(32) :: b(16)
-  bits(1) :: hit(16)
-  b = knc_i32(src(1), 16)
-  select case (uint(src(2)[2:0]))
-  case (0)
-    hit = src(0) == b
-  case (1)
-    hit = src(0) ult b
-  case (2)
-    hit = src(0) ule b
-  case (4)
-    hit = src(0) != b
-  case (5)
-    hit = src(0) uge b
-  case (6)
-    hit = src(0) ugt b
-  case default
-    hit = knc_reserved_compare(src(0) == b)
-  end select
-  dst(0) = knc_mask_result(hit)
-end instruction
-
-subroutine knc_count_flags(carry, count)
-  bits(1), intent(in) :: carry
-  bits(*), intent(in) :: count
-  CF = carry
-  ZF = count == 0
-  PF = 0
-  AF = 0
-  SF = 0
-  OF = 0
-end subroutine
-
-instruction LZCNT forms LZCNT_*_KNC
-  bits(width(dst(0))) :: r
-  r = leadz(src(0))
-  call knc_count_flags(src(0) == 0, r)
-  dst(0) = r
-end instruction
-
-instruction TZCNT forms TZCNT_*_KNC
-  bits(width(dst(0))) :: r
-  r = trailz(src(0))
-  call knc_count_flags(src(0) == 0, r)
-  dst(0) = r
-end instruction
-
-instruction POPCNT forms POPCNT_*_KNC
-  ZF = src(0) == 0
-  CF = 0
-  PF = 0
-  AF = 0
-  SF = 0
-  OF = 0
-  dst(0) = popcnt(src(0))
+  if (src(2)[1:0] == 3) then
+    dst(0) = trunc(mask_result(knc_reserved_compare(src(0) == b)), 16)
+  else
+    dst(0) = trunc(mask_result(integer_compare(src(0), b, bits(opcode % 2, 1), src(2)[2:0])), 16)
+  end if
 end instruction
 
 instruction TZCNTI
-  bits(width(dst(0))) :: above, r
+  bits(width(dst(0))) :: above
   above = merge(src(1), src(1) & (~bits(0, width(dst(0))) << (src(0) + 1)), src(0)[width(dst(0)) - 1])
-  r = trailz(above)
-  call knc_count_flags(above == 0, r)
-  dst(0) = r
+  call bit_count(above, trailz(above))
 end instruction

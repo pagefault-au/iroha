@@ -26,26 +26,16 @@ instruction GF2P8MULB, VGF2P8MULB
   dst(0) = r
 end instruction
 
-instruction GF2P8AFFINEQB, VGF2P8AFFINEQB
+instruction GF2P8AFFINEQB, VGF2P8AFFINEQB, GF2P8AFFINEINVQB, VGF2P8AFFINEINVQB
+  use decode, only: opcode
   bits(8) :: x(lanes(dst(0))), r(lanes(dst(0)))
   bits(64) :: matrix(lanes(dst(0)) >> 3)
   integer :: i
   x = src(0)
   matrix = src(1)
   do i = 0, lanes(dst(0)) - 1
+    if (opcode == 0xCF) x(i) = gf256_inverse(x(i))
     r(i) = gf2_affine_byte(matrix(i >> 3), x(i), src(2))
-  end do
-  dst(0) = r
-end instruction
-
-instruction GF2P8AFFINEINVQB, VGF2P8AFFINEINVQB
-  bits(8) :: x(lanes(dst(0))), r(lanes(dst(0)))
-  bits(64) :: matrix(lanes(dst(0)) >> 3)
-  integer :: i
-  x = src(0)
-  matrix = src(1)
-  do i = 0, lanes(dst(0)) - 1
-    r(i) = gf2_affine_byte(matrix(i >> 3), gf256_inverse(x(i)), src(2))
   end do
   dst(0) = r
 end instruction

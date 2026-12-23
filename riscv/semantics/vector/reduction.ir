@@ -1,255 +1,139 @@
-instruction VREDSUM.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc
-  integer :: i
-  acc = src(1)
-  a = src(0)
-  do i = 0, lanes(src(0)) - 1
-    if (active(i, operand.implicit) == 1) acc = acc + a(i)
-  end do
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
-end instruction
+integer, parameter :: reduce_sum  = 0
+integer, parameter :: reduce_and  = 1
+integer, parameter :: reduce_or   = 2
+integer, parameter :: reduce_xor  = 3
+integer, parameter :: reduce_minu = 4
+integer, parameter :: reduce_min  = 5
+integer, parameter :: reduce_maxu = 6
+integer, parameter :: reduce_max  = 7
 
-instruction VREDAND.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc
-  integer :: i
-  acc = src(1)
-  a = src(0)
-  do i = 0, lanes(src(0)) - 1
-    if (active(i, operand.implicit) == 1) acc = acc & a(i)
-  end do
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
-end instruction
+function reduced(op, a, b) result(r)
+  integer, intent(in) :: op
+  bits(*), intent(in) :: a, b
+  bits(width(a)) :: r
+  select case (op)
+  case (reduce_sum)
+    r = a + b
+  case (reduce_and)
+    r = a & b
+  case (reduce_or)
+    r = a | b
+  case (reduce_xor)
+    r = a ^ b
+  case (reduce_minu)
+    r = merge(b, a, b ult a)
+  case (reduce_min)
+    r = merge(b, a, b slt a)
+  case (reduce_maxu)
+    r = merge(b, a, b ugt a)
+  case (reduce_max)
+    r = merge(b, a, b sgt a)
+  end select
+end function
 
-instruction VREDOR.VS
+subroutine vector_reduce(op, signed)
+  integer, intent(in) :: op, signed
   bits(width(src(0))) :: a(lanes(src(0)))
   bits(width(dst(0))) :: acc
   integer :: i
   acc = src(1)
   a = src(0)
   do i = 0, lanes(src(0)) - 1
-    if (active(i, operand.implicit) == 1) acc = acc | a(i)
+    if (active(i, operand.implicit) == 1) then
+      if (signed == 1) then
+        acc = reduced(op, acc, sext(a(i), width(acc)))
+      else
+        acc = reduced(op, acc, zext(a(i), width(acc)))
+      end if
+    end if
   end do
   if (uint(vl) > 0) dst(0) = acc
   call vector_done()
-end instruction
+end subroutine
 
-instruction VREDXOR.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc
-  integer :: i
-  acc = src(1)
-  a = src(0)
-  do i = 0, lanes(src(0)) - 1
-    if (active(i, operand.implicit) == 1) acc = acc ^ a(i)
-  end do
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
-end instruction
-
-instruction VREDMINU.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc
-  integer :: i
-  acc = src(1)
-  a = src(0)
-  do i = 0, lanes(src(0)) - 1
-    if ((active(i, operand.implicit) & (a(i) ult acc)) == 1) acc = a(i)
-  end do
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
-end instruction
-
-instruction VREDMIN.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc
-  integer :: i
-  acc = src(1)
-  a = src(0)
-  do i = 0, lanes(src(0)) - 1
-    if ((active(i, operand.implicit) & (a(i) slt acc)) == 1) acc = a(i)
-  end do
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
-end instruction
-
-instruction VREDMAXU.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc
-  integer :: i
-  acc = src(1)
-  a = src(0)
-  do i = 0, lanes(src(0)) - 1
-    if ((active(i, operand.implicit) & (a(i) ugt acc)) == 1) acc = a(i)
-  end do
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
-end instruction
-
-instruction VREDMAX.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc
-  integer :: i
-  acc = src(1)
-  a = src(0)
-  do i = 0, lanes(src(0)) - 1
-    if ((active(i, operand.implicit) & (a(i) sgt acc)) == 1) acc = a(i)
-  end do
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
-end instruction
-
-instruction VWREDSUMU.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc
-  integer :: i
-  acc = src(1)
-  a = src(0)
-  do i = 0, lanes(src(0)) - 1
-    if (active(i, operand.implicit) == 1) acc = acc + zext(a(i), width(dst(0)))
-  end do
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
+instruction VREDSUM.VS, VWREDSUMU.VS
+  call vector_reduce(reduce_sum, 0)
 end instruction
 
 instruction VWREDSUM.VS
+  call vector_reduce(reduce_sum, 1)
+end instruction
+
+instruction VREDAND.VS
+  call vector_reduce(reduce_and, 0)
+end instruction
+
+instruction VREDOR.VS
+  call vector_reduce(reduce_or, 0)
+end instruction
+
+instruction VREDXOR.VS
+  call vector_reduce(reduce_xor, 0)
+end instruction
+
+instruction VREDMINU.VS
+  call vector_reduce(reduce_minu, 0)
+end instruction
+
+instruction VREDMIN.VS
+  call vector_reduce(reduce_min, 0)
+end instruction
+
+instruction VREDMAXU.VS
+  call vector_reduce(reduce_maxu, 0)
+end instruction
+
+instruction VREDMAX.VS
+  call vector_reduce(reduce_max, 0)
+end instruction
+
+instruction VFREDOSUM.VS, VFREDUSUM.VS, VFWREDOSUM.VS, VFWREDUSUM.VS
   bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc
+  bits(width(dst(0))) :: acc, sum, x
+  bits(5) :: rx, raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  acc = src(1)
+  a = src(0)
+  flags = 0
+  do i = 0, lanes(src(0)) - 1
+    if (active(i, operand.implicit) == 1) then
+      call element_input(a(i), x, rx)
+      call element_binary(float_add, acc, x, mode, sum, raised)
+      acc = sum
+      flags = flags | rx | raised
+    end if
+  end do
+  call report(flags, 0, arithmetic_flags)
+  if (uint(vl) > 0) dst(0) = acc
+  call vector_done()
+end instruction
+
+subroutine vector_reduce_extreme(want)
+  integer, intent(in) :: want
+  bits(width(src(0))) :: a(lanes(src(0)))
+  bits(width(dst(0))) :: acc, best
+  bits(5) :: raised, flags
   integer :: i
   acc = src(1)
   a = src(0)
-  do i = 0, lanes(src(0)) - 1
-    if (active(i, operand.implicit) == 1) acc = acc + sext(a(i), width(dst(0)))
-  end do
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
-end instruction
-
-instruction VFREDOSUM.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc, sum
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  acc = src(1)
-  a = src(0)
   flags = 0
   do i = 0, lanes(src(0)) - 1
     if (active(i, operand.implicit) == 1) then
-      call element_add(acc, a(i), mode, sum, raised)
-      acc = sum
+      call element_extreme(acc, a(i), want, best, raised)
+      acc = best
       flags = flags | raised
     end if
   end do
-  call flags_arithmetic(flags)
+  call report(flags, 0, invalid_flags)
   if (uint(vl) > 0) dst(0) = acc
   call vector_done()
-end instruction
-
-instruction VFREDUSUM.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc, sum
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  acc = src(1)
-  a = src(0)
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    if (active(i, operand.implicit) == 1) then
-      call element_add(acc, a(i), mode, sum, raised)
-      acc = sum
-      flags = flags | raised
-    end if
-  end do
-  call flags_arithmetic(flags)
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
-end instruction
+end subroutine
 
 instruction VFREDMIN.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc, least
-  bits(5) :: raised, flags
-  integer :: i
-  acc = src(1)
-  a = src(0)
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    if (active(i, operand.implicit) == 1) then
-      call element_extreme(acc, a(i), 0, least, raised)
-      acc = least
-      flags = flags | raised
-    end if
-  end do
-  call flags_invalid(flags)
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
+  call vector_reduce_extreme(0)
 end instruction
 
 instruction VFREDMAX.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc, most
-  bits(5) :: raised, flags
-  integer :: i
-  acc = src(1)
-  a = src(0)
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    if (active(i, operand.implicit) == 1) then
-      call element_extreme(acc, a(i), 1, most, raised)
-      acc = most
-      flags = flags | raised
-    end if
-  end do
-  call flags_invalid(flags)
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
-end instruction
-
-instruction VFWREDOSUM.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc, sum, wide
-  bits(5) :: widened, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  acc = src(1)
-  a = src(0)
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    if (active(i, operand.implicit) == 1) then
-      call element_widen(a(i), wide, widened)
-      call element_add(acc, wide, mode, sum, raised)
-      acc = sum
-      flags = flags | widened | raised
-    end if
-  end do
-  call flags_arithmetic(flags)
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
-end instruction
-
-instruction VFWREDUSUM.VS
-  bits(width(src(0))) :: a(lanes(src(0)))
-  bits(width(dst(0))) :: acc, sum, wide
-  bits(5) :: widened, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  acc = src(1)
-  a = src(0)
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    if (active(i, operand.implicit) == 1) then
-      call element_widen(a(i), wide, widened)
-      call element_add(acc, wide, mode, sum, raised)
-      acc = sum
-      flags = flags | widened | raised
-    end if
-  end do
-  call flags_arithmetic(flags)
-  if (uint(vl) > 0) dst(0) = acc
-  call vector_done()
+  call vector_reduce_extreme(1)
 end instruction

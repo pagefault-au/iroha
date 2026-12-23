@@ -13,8 +13,14 @@ procedure deliver(cause, code, during, address)
   call padlock_flags()
   call exception_exits(bits(cause, 8), error_code(cause), code, address)
   if (cause == 14) cr2 = address
+  if (cause == 1) dr7[13:13] = 0
+  VMX.NMI_UNBLOCKED_BY_IRET = 0
   if (during >= 0) then
     if (shutdown(during)) then
+      if (VMX.NONROOT) call vm_exit(2, 0)
+      if (SVM.GUEST_MODE) then
+        if (VMCB.INTERCEPT_VECTOR_3[31]) call svm_exit(0x7F, 0, 0)
+      end if
       CPU.SHUTDOWN = 1
       return
     end if

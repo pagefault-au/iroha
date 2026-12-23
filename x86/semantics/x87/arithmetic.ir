@@ -1,194 +1,149 @@
-instruction FADD forms FADD_*X87*
+subroutine x87_operation(op, reversed, b, b_empty, b_denormal, pops)
+  integer, intent(in) :: op, reversed, pops
+  bits(80), intent(in) :: b
+  bits(1), intent(in) :: b_empty, b_denormal
   bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(0, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r,
-    done)
-  if (done) call x87_result(r)
+  bits(1) :: a_empty, done
+  a_empty = x87_empty(bits(src(0)%number, 3))
+  if (reversed == 1) then
+    call x87_arithmetic(op, b, src(0), b_empty, a_empty, b_denormal, r, done)
+  else
+    call x87_arithmetic(op, src(0), b, a_empty, b_empty, b_denormal, r, done)
+  end if
+  if (done) then
+    if (pops == 1) then
+      call x87_result_popped(r)
+    else
+      call x87_result(r)
+    end if
+  end if
+end subroutine
+
+subroutine x87_with_register(op, reversed)
+  integer, intent(in) :: op, reversed
+  call x87_operation(op, reversed, src(1), x87_empty(bits(src(1)%number, 3)), 0, 0)
+end subroutine
+
+subroutine x87_with_register_popped(op, reversed)
+  integer, intent(in) :: op, reversed
+  call x87_operation(op, reversed, src(1), x87_empty(0), 0, 1)
+end subroutine
+
+subroutine x87_with_memory(op, reversed)
+  integer, intent(in) :: op, reversed
+  bits(80) :: b
+  bits(1) :: denormal
+  call x87_widen(src(1), b, denormal)
+  call x87_operation(op, reversed, b, 0, denormal, 0)
+end subroutine
+
+subroutine x87_with_integer(op, reversed)
+  integer, intent(in) :: op, reversed
+  bits(80) :: b
+  call x87_from_integer(src(1), b)
+  call x87_operation(op, reversed, b, 0, 0, 0)
+end subroutine
+
+instruction FADD forms FADD_*X87*
+  call x87_with_register(0, 0)
 end instruction
 
 instruction FADD forms FADD_*MEM*
-  bits(80) :: b, r
-  bits(1) :: denormal, done
-  call x87_widen(src(1), b, denormal)
-  call x87_arithmetic(0, src(0), b, x87_empty(0), 0, denormal, r, done)
-  if (done) call x87_result(r)
+  call x87_with_memory(0, 0)
 end instruction
 
 instruction FIADD
-  bits(80) :: b, r
-  bits(1) :: done
-  call x87_from_integer(src(1), b)
-  call x87_arithmetic(0, src(0), b, x87_empty(0), 0, 0, r, done)
-  if (done) call x87_result(r)
+  call x87_with_integer(0, 0)
 end instruction
 
 instruction FADDP
-  bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(0, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(0), 0, r, done)
-  if (done) call x87_result_popped(r)
+  call x87_with_register_popped(0, 0)
 end instruction
 
 instruction FMUL forms FMUL_*X87*
-  bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(2, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r,
-    done)
-  if (done) call x87_result(r)
+  call x87_with_register(2, 0)
 end instruction
 
 instruction FMUL forms FMUL_*MEM*
-  bits(80) :: b, r
-  bits(1) :: denormal, done
-  call x87_widen(src(1), b, denormal)
-  call x87_arithmetic(2, src(0), b, x87_empty(0), 0, denormal, r, done)
-  if (done) call x87_result(r)
+  call x87_with_memory(2, 0)
 end instruction
 
 instruction FIMUL
-  bits(80) :: b, r
-  bits(1) :: done
-  call x87_from_integer(src(1), b)
-  call x87_arithmetic(2, src(0), b, x87_empty(0), 0, 0, r, done)
-  if (done) call x87_result(r)
+  call x87_with_integer(2, 0)
 end instruction
 
 instruction FMULP
-  bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(2, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(0), 0, r, done)
-  if (done) call x87_result_popped(r)
+  call x87_with_register_popped(2, 0)
 end instruction
 
 instruction FSUB forms FSUB_*X87*
-  bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(1, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r,
-    done)
-  if (done) call x87_result(r)
+  call x87_with_register(1, 0)
 end instruction
 
 instruction FSUB forms FSUB_*MEM*
-  bits(80) :: b, r
-  bits(1) :: denormal, done
-  call x87_widen(src(1), b, denormal)
-  call x87_arithmetic(1, src(0), b, x87_empty(0), 0, denormal, r, done)
-  if (done) call x87_result(r)
+  call x87_with_memory(1, 0)
 end instruction
 
 instruction FISUB
-  bits(80) :: b, r
-  bits(1) :: done
-  call x87_from_integer(src(1), b)
-  call x87_arithmetic(1, src(0), b, x87_empty(0), 0, 0, r, done)
-  if (done) call x87_result(r)
+  call x87_with_integer(1, 0)
 end instruction
 
 instruction FSUBP
-  bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(1, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(0), 0, r, done)
-  if (done) call x87_result_popped(r)
+  call x87_with_register_popped(1, 0)
 end instruction
 
 instruction FSUBR forms FSUBR_*X87*
-  bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(1, src(1), src(0), x87_empty(bits(src(1)%number, 3)), x87_empty(bits(src(0)%number, 3)), 0, r,
-    done)
-  if (done) call x87_result(r)
+  call x87_with_register(1, 1)
 end instruction
 
 instruction FSUBR forms FSUBR_*MEM*
-  bits(80) :: b, r
-  bits(1) :: denormal, done
-  call x87_widen(src(1), b, denormal)
-  call x87_arithmetic(1, b, src(0), 0, x87_empty(0), denormal, r, done)
-  if (done) call x87_result(r)
+  call x87_with_memory(1, 1)
 end instruction
 
 instruction FISUBR
-  bits(80) :: b, r
-  bits(1) :: done
-  call x87_from_integer(src(1), b)
-  call x87_arithmetic(1, b, src(0), 0, x87_empty(0), 0, r, done)
-  if (done) call x87_result(r)
+  call x87_with_integer(1, 1)
 end instruction
 
 instruction FSUBRP
-  bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(1, src(1), src(0), x87_empty(0), x87_empty(bits(src(0)%number, 3)), 0, r, done)
-  if (done) call x87_result_popped(r)
+  call x87_with_register_popped(1, 1)
 end instruction
 
 instruction FDIV forms FDIV_*X87*
-  bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(3, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(bits(src(1)%number, 3)), 0, r,
-    done)
-  if (done) call x87_result(r)
+  call x87_with_register(3, 0)
 end instruction
 
 instruction FDIV forms FDIV_*MEM*
-  bits(80) :: b, r
-  bits(1) :: denormal, done
-  call x87_widen(src(1), b, denormal)
-  call x87_arithmetic(3, src(0), b, x87_empty(0), 0, denormal, r, done)
-  if (done) call x87_result(r)
+  call x87_with_memory(3, 0)
 end instruction
 
 instruction FIDIV
-  bits(80) :: b, r
-  bits(1) :: done
-  call x87_from_integer(src(1), b)
-  call x87_arithmetic(3, src(0), b, x87_empty(0), 0, 0, r, done)
-  if (done) call x87_result(r)
+  call x87_with_integer(3, 0)
 end instruction
 
 instruction FDIVP
-  bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(3, src(0), src(1), x87_empty(bits(src(0)%number, 3)), x87_empty(0), 0, r, done)
-  if (done) call x87_result_popped(r)
+  call x87_with_register_popped(3, 0)
 end instruction
 
 instruction FDIVR forms FDIVR_*X87*
-  bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(3, src(1), src(0), x87_empty(bits(src(1)%number, 3)), x87_empty(bits(src(0)%number, 3)), 0, r,
-    done)
-  if (done) call x87_result(r)
+  call x87_with_register(3, 1)
 end instruction
 
 instruction FDIVR forms FDIVR_*MEM*
-  bits(80) :: b, r
-  bits(1) :: denormal, done
-  call x87_widen(src(1), b, denormal)
-  call x87_arithmetic(3, b, src(0), 0, x87_empty(0), denormal, r, done)
-  if (done) call x87_result(r)
+  call x87_with_memory(3, 1)
 end instruction
 
 instruction FIDIVR
-  bits(80) :: b, r
-  bits(1) :: done
-  call x87_from_integer(src(1), b)
-  call x87_arithmetic(3, b, src(0), 0, x87_empty(0), 0, r, done)
-  if (done) call x87_result(r)
+  call x87_with_integer(3, 1)
 end instruction
 
 instruction FDIVRP
-  bits(80) :: r
-  bits(1) :: done
-  call x87_arithmetic(3, src(1), src(0), x87_empty(0), x87_empty(bits(src(0)%number, 3)), 0, r, done)
-  if (done) call x87_result_popped(r)
+  call x87_with_register_popped(3, 1)
 end instruction
 
 instruction FABS
   bits(1) :: empty
   empty = x87_empty(0)
   call x87_raise(zext(empty, 6), 0, empty)
-  call x87_codes_open()
   if (empty) then
     if (FCW[0]) call x87_result(x87_indefinite())
   else
@@ -200,7 +155,6 @@ instruction FCHS
   bits(1) :: empty
   empty = x87_empty(0)
   call x87_raise(zext(empty, 6), 0, empty)
-  call x87_codes_open()
   if (empty) then
     if (FCW[0]) call x87_result(x87_indefinite())
   else
@@ -230,7 +184,6 @@ instruction FSQRT
     end if
   end if
   call x87_raise(raised, c1, stack)
-  call x87_codes_open()
   if (x87_writes(raised)) call x87_result(r)
 end instruction
 
@@ -249,7 +202,6 @@ instruction FRNDINT
     c1 = e[fp_rounded_up]
   end if
   call x87_raise(raised, c1, stack)
-  call x87_codes_open()
   if (x87_writes(raised)) call x87_result(r)
 end instruction
 
@@ -281,8 +233,8 @@ instruction FSCALE
           r = x87_indefinite()
         end if
       end if
-    else if (ca == 0 | ca == 3) then
-      r = a
+    else if (ca == 0 | ca == 3 | cb == 0) then
+      r = x87_canonical(a)
     else
       if (b[78:64] uge 0x400F) then
         n = 65536
@@ -293,7 +245,24 @@ instruction FSCALE
       end if
       call x87_parts(a, m, x)
       goal = x + n
-      if (goal > 0x7FFE) then
+      if (goal > 0x7FFE & ~FCW[3]) then
+        raised[3] = 1
+        if (goal - 24576 > 0x7FFE) then
+          raised[5] = 1
+          c1 = 1
+          r = cat(a[79], bits(0x7FFF, 15), bits(0x8000000000000000, 64))
+        else
+          r = cat(a[79], bits(goal - 24576, 15), m)
+        end if
+      else if (goal < 1 & ~FCW[4]) then
+        raised[4] = 1
+        if (goal + 24576 < 1) then
+          raised[5] = 1
+          r = cat(a[79], bits(0, 79))
+        else
+          r = cat(a[79], bits(goal + 24576, 15), m)
+        end if
+      else if (goal > 0x7FFE) then
         call fp_mul(extended80, cat(a[79], bits(0x7FFE, 15), m), 0x40008000000000000000, x87_rounding(), r, e)
         raised = raised | x87_numeric(e)
         c1 = e[fp_rounded_up]
@@ -306,11 +275,9 @@ instruction FSCALE
       else
         r = cat(a[79], bits(goal, 15), m)
       end if
-      if (x87_writes(raised)) r = x87_delivered(r, raised)
     end if
   end if
   call x87_raise(raised, c1, stack)
-  call x87_codes_open()
   if (x87_writes(raised)) call x87_result(r)
 end instruction
 
@@ -348,13 +315,9 @@ instruction FXTRACT
     end if
   end if
   call x87_raise(raised, c1, stack)
-  if (raised[2]) then
-    call x87_codes(x87_special_code(FSW.C3), x87_special_code(FSW.C2), x87_special_code(FSW.C0))
-  else
-    call x87_codes_open()
-  end if
   if (x87_writes(raised)) then
     reg0 = exponent
+    call x87_retag(x87_slot(0), 0)
     call x87_push(significand)
   end if
 end instruction
@@ -401,52 +364,45 @@ instruction FPATAN
   if (proceed) then
     x = x87_canonical(x)
     y = x87_canonical(y)
-    if (x87_goldmont()) then
-      if (kx in {0, 3} | ky in {0, 3} | x[78:0] == y[78:0]) then
-        call x87_atan_angle(x, y, kx, ky, r, c1)
-        if (r[78:0] != 0) raised = raised | 0x20
-      else
-        call x87_atan_finite(x, y, r, c1, tiny)
-        raised = raised | 0x20
-        if (tiny) raised = raised | 0x10
-      end if
+    if (kx in {0, 3} | ky in {0, 3} | x[78:0] == y[78:0]) then
+      call x87_atan_angle(x, y, kx, ky, r, c1)
+      if (r[78:0] != 0) raised = raised | 0x20
     else
-      r = x87_arctangent(y, x)
-      raised = raised | x87_transcendental_flags(r, 0,
-        merge(1, x87_transcendental_inexact(), kx in {1, 2} & ky in {1, 2}))
-      c1 = x87_transcendental_c1(FSW.C1)
-      r = x87_delivered(r, raised)
+      call x87_atan_finite(x, y, r, c1, tiny)
+      raised = raised | 0x20
+      if (tiny) raised = raised | 0x10
     end if
   end if
   call x87_raise(raised, c1, stack)
-  call x87_codes_open()
   if (x87_writes(raised)) then
     reg1 = r
-    call x87_pop()
+    call x87_pop_after_store(1)
   end if
 end instruction
 
 instruction FYL2X
   bits(80) :: x, y, r
   bits(3) :: kx, ky
-  bits(6) :: raised
+  bits(6) :: raised, more
   bits(1) :: stack, proceed, c1
   x = reg0
   y = reg1
   call x87_binary_checks(y, x, x87_empty(1), x87_empty(0), ky, kx, raised, stack, proceed, r)
   c1 = 0
-  if (proceed) then
+  if (proceed | raised[1]) then
     if (x[79] & kx != 0) then
-      raised = raised | 0x01
+      raised = 0x01
       r = x87_indefinite()
     else if (kx == 0) then
       if (ky == 0) then
-        raised = raised | 0x01
+        raised = 0x01
         r = x87_indefinite()
       else
-        if (ky != 3) raised = raised | 0x04
+        raised = merge(0x00, 0x04, ky == 3)
         r = cat(~y[79], bits(0x7FFF, 15), bits(0x8000000000000000, 64))
       end if
+    else if (~proceed) then
+      r = x
     else if (kx == 3 & ky == 0) then
       raised = raised | 0x01
       r = x87_indefinite()
@@ -460,31 +416,30 @@ instruction FYL2X
     else if (ky == 0 | x == 0x3FFF8000000000000000) then
       r = cat(y[79] ^ (x[78:64] ult 0x3FFF), bits(0, 79))
     else
-      r = x87_log2_times(x87_canonical(y), x87_canonical(x))
-      raised = raised | x87_transcendental_flags(r, 0,
-        merge(1, x87_transcendental_inexact(), ky != 0 & x[78:64] != 0 & x[62:0] != 0))
-      c1 = x87_transcendental_c1(FSW.C1)
-      r = x87_delivered(r, raised)
+      call x87_log2_finite(y, x, r, c1, more)
+      raised = raised | more
     end if
   end if
   call x87_raise(raised, c1, stack)
-  call x87_codes_open()
   if (x87_writes(raised)) then
     reg1 = r
-    call x87_pop()
+    call x87_pop_after_store(1)
   end if
 end instruction
 
 instruction FYL2XP1
   bits(80) :: x, y, r
   bits(3) :: kx, ky
-  bits(6) :: raised
+  bits(6) :: raised, more
   bits(1) :: stack, proceed, c1
   x = reg0
   y = reg1
   call x87_binary_checks(y, x, x87_empty(1), x87_empty(0), ky, kx, raised, stack, proceed, r)
   c1 = 0
-  if (proceed) then
+  if (raised[1] & kx == 3 & x[79]) then
+    raised = 0x01
+    r = x87_indefinite()
+  else if (proceed) then
     if (kx == 0 & ky == 3) then
       raised = raised | 0x01
       r = x87_indefinite()
@@ -492,19 +447,27 @@ instruction FYL2XP1
       r = cat(y[79] ^ x[79], bits(0, 79))
     else if (ky == 3 & x[78:64] ult 0x3FFD) then
       r = cat(y[79] ^ x[79], bits(0x7FFF, 15), bits(0x8000000000000000, 64))
+    else if (kx == 3 & (x[79] | ky == 0)) then
+      raised = 0x01
+      r = x87_indefinite()
+    else if (kx == 3) then
+      r = cat(y[79], bits(0x7FFF, 15), bits(0x8000000000000000, 64))
+    else if (ky == 0) then
+      r = cat(y[79] ^ x[79], bits(0, 79))
+    else if (ky == 3) then
+      r = cat(y[79] ^ x[79], bits(0x7FFF, 15), bits(0x8000000000000000, 64))
+    else if (x[79] & x[78:64] uge 0x3FFF) then
+      r = x
+      raised = raised | 0x20
     else
-      r = x87_log2_plus_one_times(x87_canonical(y), x87_canonical(x))
-      raised = raised | x87_transcendental_flags(r, 0,
-        merge(1, x87_transcendental_inexact(), kx in {1, 2} & ky in {1, 2} & x[78:64] ult 0x3FFE))
-      c1 = x87_transcendental_c1(FSW.C1)
-      r = x87_delivered(r, raised)
+      call x87_log2_plus_one_finite(y, x, r, c1, more)
+      raised = raised | more
     end if
   end if
   call x87_raise(raised, c1, stack)
-  call x87_codes_open()
   if (x87_writes(raised)) then
     reg1 = r
-    call x87_pop()
+    call x87_pop_after_store(1)
   end if
 end instruction
 
@@ -512,31 +475,23 @@ instruction F2XM1
   bits(80) :: a, r
   bits(3) :: ca
   bits(6) :: raised
-  bits(1) :: stack, proceed, c1, tiny, goldmont
+  bits(1) :: stack, proceed, c1, tiny
   a = src(0)
   call x87_unary_checks(a, x87_empty(0), ca, raised, stack, proceed, r)
   c1 = 0
   if (proceed) then
     r = a
-    goldmont = x87_goldmont()
-    if (goldmont & ca == 3) then
+    if (ca == 3) then
       if (a[79]) r = 0xBFFF8000000000000000
-    else if (goldmont & a[78:64] uge 0x3FFF) then
+    else if (a[78:64] uge 0x3FFF) then
       if (a == 0xBFFF8000000000000000) r = 0xBFFE8000000000000000
       raised = 0x20
-    else if (goldmont & ca != 0) then
+    else if (ca != 0) then
       call x87_exp2_finite(a, r, c1, tiny)
       raised = raised | 0x20
       if (tiny) raised = raised | 0x10
-    else if (ca != 0) then
-      r = x87_exp2_minus_one(x87_canonical(a))
-      raised = raised | x87_transcendental_flags(r, a[78:63] == 0,
-        merge(x87_transcendental_inexact(), 1, a[78:0] == 0x3FFF8000000000000000))
-      c1 = x87_transcendental_c1(FSW.C1)
-      r = x87_delivered(r, raised)
     end if
   end if
   call x87_raise(raised, c1, stack)
-  call x87_codes_open()
   if (x87_writes(raised)) call x87_result(r)
 end instruction

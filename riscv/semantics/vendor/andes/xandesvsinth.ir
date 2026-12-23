@@ -1,0 +1,25 @@
+instruction NDS.VLE4.V
+  bits(8) :: pair
+  integer :: i, first, count
+  first = uint(vstart) / 2
+  count = (uint(vl) + 1) / 2
+  do i = 0, lanes(reg0) / 2 - 1
+    if (i >= first & i < count) then
+      vstart = bits(2 * i, width(vstart))
+      commit
+      pair = mem(mem0%address + bits(i, width(mem0%address)), 1)
+      reg0(2 * i) = pair[3:0]
+      reg0(2 * i + 1) = pair[7:4]
+      commit
+    end if
+  end do
+  call finish_load(2 * first, 2 * count)
+end instruction
+
+instruction NDS.VFWCVT.F.N.V, NDS.VFWCVT.F.B.V
+  call vector_from_integer(1, ieee_nearest, 0)
+end instruction
+
+instruction NDS.VFWCVT.F.NU.V, NDS.VFWCVT.F.BU.V
+  call vector_from_integer(0, ieee_nearest, 0)
+end instruction

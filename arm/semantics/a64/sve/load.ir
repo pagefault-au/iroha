@@ -3,47 +3,25 @@ function sve_mem_misaligned(address, nbytes) result(bad)
   integer, intent(in) :: nbytes
   bits(1) :: bad
   bad = (address & bits(nbytes - 1, 64)) != 0
-  if (bad) then
-    select case (regime_of(PSTATE.EL))
-    case (1)
-      bad = SCTLR_EL1.A
-    case (2)
-      bad = SCTLR_EL2.A
-    case (3)
-      bad = SCTLR_EL3.A
-    end select
-  end if
+  if (bad) bad = alignment_control()
 end function
 
 subroutine sve_mem_check_sp(base)
   use decode, only: Rn
   bits(64), intent(in) :: base
-  bits(1) :: check
-  if (Rn == 31 & base[3:0] != 0) then
-    select case (PSTATE.EL)
-    case (0)
-      check = merge(SCTLR_EL2.SA0, SCTLR_EL1.SA0, el0_in_host())
-    case (1)
-      check = SCTLR_EL1.SA
-    case (2)
-      check = SCTLR_EL2.SA
-    case (3)
-      check = SCTLR_EL3.SA
-    end select
-    if (check) fault (sp_alignment)
-  end if
+  if (Rn == 31) call check_stack(base)
 end subroutine
 
-function sve_mem_scalar(base, pg, esize) result(address)
+function sve_mem_scalar(base, pg, esize, n) result(address)
   use decode, only: Rn
   bits(64), intent(in) :: base
   bits(*), intent(in) :: pg
-  integer, intent(in) :: esize
+  integer, intent(in) :: esize, n
   bits(64) :: address
   integer :: i
   address = base
   if (Rn == 31 & base[3:0] != 0) then
-    do i = 0, width(pg) / (esize >> 3) - 1
+    do i = 0, n - 1
       if (pg[i * (esize >> 3)]) then
         call sve_mem_check_sp(base)
         exit
@@ -52,21 +30,21 @@ function sve_mem_scalar(base, pg, esize) result(address)
   end if
 end function
 
-function sve_mem_immediate(base, pg, esize, msize, count) result(address)
+function sve_mem_immediate(base, pg, esize, n, msize, count) result(address)
   use decode, only: imm4
   bits(64), intent(in) :: base
   bits(*), intent(in) :: pg
-  integer, intent(in) :: esize, msize, count
+  integer, intent(in) :: esize, n, msize, count
   bits(64) :: address
-  address = sve_mem_scalar(base, pg, esize) + sext(bits(imm4, 4), 64) * bits(width(pg) * count * msize / esize, 64)
+  address = sve_mem_scalar(base, pg, esize, n) + sext(bits(imm4, 4), 64) * bits(n * count * (msize >> 3), 64)
 end function
 
-function sve_mem_register(base, pg, esize, msize, index) result(address)
+function sve_mem_register(base, pg, esize, n, msize, index) result(address)
   bits(64), intent(in) :: base, index
   bits(*), intent(in) :: pg
-  integer, intent(in) :: esize, msize
+  integer, intent(in) :: esize, n, msize
   bits(64) :: address
-  address = sve_mem_scalar(base, pg, esize) + index * bits(msize >> 3, 64)
+  address = sve_mem_scalar(base, pg, esize, n) + index * bits(msize >> 3, 64)
 end function
 
 function sve_mem_indexed(base, offsets, i, esize, offset_bits, xs, scale) result(address)
@@ -91,42 +69,42 @@ function sve_mem_whole(base, nbytes, alignment, writing) result(address)
   address = base + sext(bits(imm9h * 8 + imm9l, 9), 64) * bits(nbytes, 64)
 end function
 
-function sve_mem_octaword(base, vlbits, writing) result(address)
+function sve_mem_octaword(base, writing) result(address)
   use decode, only: imm8h, imm8l
   bits(64), intent(in) :: base
-  integer, intent(in) :: vlbits
   bits(1), intent(in) :: writing
   bits(64) :: address
-  if (vlbits < 256) fault (unknown_reason)
+  if (vector_length() < 256) fault (unknown_reason)
   call sve_mem_check_sp(base)
-  if (sve_mem_misaligned(base, 32)) call alignment_fault(writing)
+  if (sve_mem_misaligned(base, 32) | ((base[4:0] != 0) & ~ordered_unaligned())) call alignment_fault(writing)
   address = base + bits((imm8h * 8 + imm8l) * 32, 64)
 end function
 
-subroutine sve_mem_load_whole(d, base, alignment)
+subroutine sve_mem_load_whole(d, base, nbytes, alignment)
   bits(*), intent(out) :: d
   bits(64), intent(in) :: base
-  integer, intent(in) :: alignment
+  integer, intent(in) :: nbytes, alignment
   bits(64) :: address
   integer :: i
-  address = sve_mem_whole(base, width(d) >> 3, alignment, 0)
+  address = sve_mem_whole(base, nbytes, alignment, 0)
+  d = 0
   do i = 0, (width(d) >> 3) - 1
-    d[i * 8 + 7:i * 8] = mem(address + bits(i, 64), 1)
+    if (i < nbytes) d[i * 8 + 7:i * 8] = mem(address + bits(i, 64), 1)
   end do
 end subroutine
 
 instruction LDR_P_BI
-  call sve_mem_load_whole(reg0, reg1, 2)
+  call sve_mem_load_whole(reg0, reg1, vector_length() / 64, 2)
 end instruction
 
 instruction LDR_Z_BI
-  call sve_mem_load_whole(reg0, reg1, 16)
+  call sve_mem_load_whole(reg0, reg1, vector_length() / 8, 16)
 end instruction
 
 instruction LDAPRO_Z_BI
   bits(64) :: address
-  address = sve_mem_octaword(reg1, width(reg0), 0)
-  reg0 = zext(mem(address, 32), width(reg0))
+  address = sve_mem_octaword(reg1, 0)
+  reg0 = zext(ld64_endian(mem(address, 32)), width(reg0))
   fence({r}, {r, w})
 end instruction
 
@@ -134,10 +112,10 @@ integer, parameter :: sve_mem_normal      = 0
 integer, parameter :: sve_mem_first_fault = 1
 integer, parameter :: sve_mem_non_fault   = 2
 
-subroutine sve_mem_read(d, address, msize, signed, suppress, pred_bit, stopped)
+subroutine sve_mem_read(d, address, msize, signed, suppress, stopped)
   bits(*), intent(out) :: d
   bits(64), intent(in) :: address
-  integer, intent(in) :: msize, pred_bit
+  integer, intent(in) :: msize
   bits(1), intent(in) :: signed, suppress
   bits(1), intent(out) :: stopped
   bits(msize) :: data
@@ -148,12 +126,16 @@ subroutine sve_mem_read(d, address, msize, signed, suppress, pred_bit, stopped)
     call alignment_fault(0)
   end if
   if (stopped) then
-    ffr[width(ffr) - 1:pred_bit] = 0
     d = 0
   else
-    data = mem(address, msize >> 3)
+    data = ld64_endian(mem(address, msize >> 3))
     d = merge(sext(data, width(d)), zext(data, width(d)), signed)
   end if
+end subroutine
+
+subroutine sve_mem_clear_ffr(first, count)
+  integer, intent(in) :: first, count
+  ffr[first + count - 1:first] = 0
 end subroutine
 
 subroutine sve_mem_load(d, pg, base, msize, signed, policy)
@@ -169,11 +151,12 @@ subroutine sve_mem_load(d, pg, base, msize, signed, policy)
   do i = 0, lanes(d) - 1
     k = i * (width(d) >> 3)
     if (pg[k] & ~stopped) then
-      call sve_mem_read(d(i), base + bits(i * (msize >> 3), 64), msize, signed, suppress, k, stopped)
+      call sve_mem_read(d(i), base + bits(i * (msize >> 3), 64), msize, signed, suppress, stopped)
       suppress = policy != sve_mem_normal
     else
       d(i) = 0
     end if
+    if (stopped) call sve_mem_clear_ffr(k, width(d) >> 3)
   end do
 end subroutine
 
@@ -192,144 +175,145 @@ subroutine sve_mem_gather(d, pg, base, offsets, offset_bits, xs, scale, msize, s
     k = i * (width(d) >> 3)
     if (pg[k] & ~stopped) then
       address = sve_mem_indexed(base, offsets, i, width(d), offset_bits, xs, scale)
-      call sve_mem_read(d(i), address, msize, signed, suppress, k, stopped)
+      call sve_mem_read(d(i), address, msize, signed, suppress, stopped)
       suppress = policy == sve_mem_first_fault
     else
       d(i) = 0
     end if
+    if (stopped) call sve_mem_clear_ffr(k, width(d) >> 3)
   end do
 end subroutine
 
 instruction LD1B_Z_P_BI, LD1H_Z_P_BI, LD1W_Z_P_BI, LD1D_Z_P_BI
-  call sve_mem_load(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), width(mem0), 1), width(mem0), 0,
-    sve_mem_normal)
+  call sve_mem_load(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), lanes(reg0), width(mem0), 1), width(mem0),
+    0, sve_mem_normal)
 end instruction
 
 instruction LD1SB_Z_P_BI, LD1SH_Z_P_BI, LD1SW_Z_P_BI
-  call sve_mem_load(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), width(mem0), 1), width(mem0), 1,
-    sve_mem_normal)
+  call sve_mem_load(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), lanes(reg0), width(mem0), 1), width(mem0),
+    1, sve_mem_normal)
 end instruction
 
 instruction LDNF1B_Z_P_BI, LDNF1H_Z_P_BI, LDNF1W_Z_P_BI, LDNF1D_Z_P_BI
-  call sve_mem_load(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), width(mem0), 1), width(mem0), 0,
-    sve_mem_non_fault)
+  call sve_mem_load(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), lanes(reg0), width(mem0), 1), width(mem0),
+    0, sve_mem_non_fault)
 end instruction
 
 instruction LDNF1SB_Z_P_BI, LDNF1SH_Z_P_BI, LDNF1SW_Z_P_BI
-  call sve_mem_load(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), width(mem0), 1), width(mem0), 1,
-    sve_mem_non_fault)
+  call sve_mem_load(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), lanes(reg0), width(mem0), 1), width(mem0),
+    1, sve_mem_non_fault)
 end instruction
 
 instruction LDNT1B_Z_P_BI, LDNT1H_Z_P_BI, LDNT1W_Z_P_BI, LDNT1D_Z_P_BI
   locality(nta)
-  call sve_mem_load(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), width(mem0), 1), width(mem0), 0,
-    sve_mem_normal)
+  call sve_mem_load(reg0, reg1, sve_mem_immediate(reg2, reg1, width(reg0), lanes(reg0), width(mem0), 1), width(mem0),
+    0, sve_mem_normal)
 end instruction
 
 instruction LD1B_Z_P_BR, LD1H_Z_P_BR, LD1W_Z_P_BR, LD1D_Z_P_BR
-  call sve_mem_load(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), width(mem0), reg3), width(mem0), 0,
-    sve_mem_normal)
+  call sve_mem_load(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), lanes(reg0), width(mem0), reg3),
+    width(mem0), 0, sve_mem_normal)
 end instruction
 
 instruction LD1SB_Z_P_BR, LD1SH_Z_P_BR, LD1SW_Z_P_BR
-  call sve_mem_load(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), width(mem0), reg3), width(mem0), 1,
-    sve_mem_normal)
+  call sve_mem_load(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), lanes(reg0), width(mem0), reg3),
+    width(mem0), 1, sve_mem_normal)
 end instruction
 
 instruction LDFF1B_Z_P_BR, LDFF1H_Z_P_BR, LDFF1W_Z_P_BR, LDFF1D_Z_P_BR
-  call sve_mem_load(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), width(mem0), reg3), width(mem0), 0,
-    sve_mem_first_fault)
+  call sve_mem_load(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), lanes(reg0), width(mem0), reg3),
+    width(mem0), 0, sve_mem_first_fault)
 end instruction
 
 instruction LDFF1SB_Z_P_BR, LDFF1SH_Z_P_BR, LDFF1SW_Z_P_BR
-  call sve_mem_load(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), width(mem0), reg3), width(mem0), 1,
-    sve_mem_first_fault)
+  call sve_mem_load(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), lanes(reg0), width(mem0), reg3),
+    width(mem0), 1, sve_mem_first_fault)
 end instruction
 
 instruction LDNT1B_Z_P_BR, LDNT1H_Z_P_BR, LDNT1W_Z_P_BR, LDNT1D_Z_P_BR
   locality(nta)
-  call sve_mem_load(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), width(mem0), reg3), width(mem0), 0,
-    sve_mem_normal)
-end instruction
-
-instruction LD1B_Z_P_BZ, LD1H_Z_P_BZ, LD1W_Z_P_BZ, LD1D_Z_P_BZ forms *_x32_unscaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 32, imm0, 1, width(mem0), 0,
-    sve_mem_normal)
-end instruction
-
-instruction LD1H_Z_P_BZ, LD1W_Z_P_BZ, LD1D_Z_P_BZ forms *_x32_scaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 32, imm0, width(mem0) >> 3,
+  call sve_mem_load(reg0, reg1, sve_mem_register(reg2, reg1, width(reg0), lanes(reg0), width(mem0), reg3),
     width(mem0), 0, sve_mem_normal)
 end instruction
 
-instruction LD1B_Z_P_BZ, LD1H_Z_P_BZ, LD1W_Z_P_BZ, LD1D_Z_P_BZ forms *_64_unscaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 64, 0, 1, width(mem0), 0,
-    sve_mem_normal)
+instruction LD1B_Z_P_BZ, LD1H_Z_P_BZ, LD1W_Z_P_BZ, LD1D_Z_P_BZ forms *_x32_unscaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 32, imm0, 1,
+    width(mem0), 0, sve_mem_normal)
 end instruction
 
-instruction LD1H_Z_P_BZ, LD1W_Z_P_BZ, LD1D_Z_P_BZ forms *_64_scaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 64, 0, width(mem0) >> 3, width(mem0),
+instruction LD1H_Z_P_BZ, LD1W_Z_P_BZ, LD1D_Z_P_BZ forms *_x32_scaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 32, imm0,
+    width(mem0) >> 3, width(mem0), 0, sve_mem_normal)
+end instruction
+
+instruction LD1B_Z_P_BZ, LD1H_Z_P_BZ, LD1W_Z_P_BZ, LD1D_Z_P_BZ forms *_64_unscaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 64, 0, 1, width(mem0),
     0, sve_mem_normal)
 end instruction
 
-instruction LD1SB_Z_P_BZ, LD1SH_Z_P_BZ, LD1SW_Z_P_BZ forms *_x32_unscaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 32, imm0, 1, width(mem0), 1,
-    sve_mem_normal)
+instruction LD1H_Z_P_BZ, LD1W_Z_P_BZ, LD1D_Z_P_BZ forms *_64_scaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 64, 0,
+    width(mem0) >> 3, width(mem0), 0, sve_mem_normal)
 end instruction
 
-instruction LD1SH_Z_P_BZ, LD1SW_Z_P_BZ forms *_x32_scaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 32, imm0, width(mem0) >> 3,
+instruction LD1SB_Z_P_BZ, LD1SH_Z_P_BZ, LD1SW_Z_P_BZ forms *_x32_unscaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 32, imm0, 1,
     width(mem0), 1, sve_mem_normal)
 end instruction
 
-instruction LD1SB_Z_P_BZ, LD1SH_Z_P_BZ, LD1SW_Z_P_BZ forms *_64_unscaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 64, 0, 1, width(mem0), 1,
-    sve_mem_normal)
+instruction LD1SH_Z_P_BZ, LD1SW_Z_P_BZ forms *_x32_scaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 32, imm0,
+    width(mem0) >> 3, width(mem0), 1, sve_mem_normal)
 end instruction
 
-instruction LD1SH_Z_P_BZ, LD1SW_Z_P_BZ forms *_64_scaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 64, 0, width(mem0) >> 3, width(mem0),
+instruction LD1SB_Z_P_BZ, LD1SH_Z_P_BZ, LD1SW_Z_P_BZ forms *_64_unscaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 64, 0, 1, width(mem0),
     1, sve_mem_normal)
 end instruction
 
-instruction LDFF1B_Z_P_BZ, LDFF1H_Z_P_BZ, LDFF1W_Z_P_BZ, LDFF1D_Z_P_BZ forms *_x32_unscaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 32, imm0, 1, width(mem0), 0,
-    sve_mem_first_fault)
+instruction LD1SH_Z_P_BZ, LD1SW_Z_P_BZ forms *_64_scaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 64, 0,
+    width(mem0) >> 3, width(mem0), 1, sve_mem_normal)
 end instruction
 
-instruction LDFF1H_Z_P_BZ, LDFF1W_Z_P_BZ, LDFF1D_Z_P_BZ forms *_x32_scaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 32, imm0, width(mem0) >> 3,
+instruction LDFF1B_Z_P_BZ, LDFF1H_Z_P_BZ, LDFF1W_Z_P_BZ, LDFF1D_Z_P_BZ forms *_x32_unscaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 32, imm0, 1,
     width(mem0), 0, sve_mem_first_fault)
 end instruction
 
-instruction LDFF1B_Z_P_BZ, LDFF1H_Z_P_BZ, LDFF1W_Z_P_BZ, LDFF1D_Z_P_BZ forms *_64_unscaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 64, 0, 1, width(mem0), 0,
-    sve_mem_first_fault)
+instruction LDFF1H_Z_P_BZ, LDFF1W_Z_P_BZ, LDFF1D_Z_P_BZ forms *_x32_scaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 32, imm0,
+    width(mem0) >> 3, width(mem0), 0, sve_mem_first_fault)
 end instruction
 
-instruction LDFF1H_Z_P_BZ, LDFF1W_Z_P_BZ, LDFF1D_Z_P_BZ forms *_64_scaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 64, 0, width(mem0) >> 3, width(mem0),
+instruction LDFF1B_Z_P_BZ, LDFF1H_Z_P_BZ, LDFF1W_Z_P_BZ, LDFF1D_Z_P_BZ forms *_64_unscaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 64, 0, 1, width(mem0),
     0, sve_mem_first_fault)
 end instruction
 
-instruction LDFF1SB_Z_P_BZ, LDFF1SH_Z_P_BZ, LDFF1SW_Z_P_BZ forms *_x32_unscaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 32, imm0, 1, width(mem0), 1,
-    sve_mem_first_fault)
+instruction LDFF1H_Z_P_BZ, LDFF1W_Z_P_BZ, LDFF1D_Z_P_BZ forms *_64_scaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 64, 0,
+    width(mem0) >> 3, width(mem0), 0, sve_mem_first_fault)
 end instruction
 
-instruction LDFF1SH_Z_P_BZ, LDFF1SW_Z_P_BZ forms *_x32_scaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 32, imm0, width(mem0) >> 3,
+instruction LDFF1SB_Z_P_BZ, LDFF1SH_Z_P_BZ, LDFF1SW_Z_P_BZ forms *_x32_unscaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 32, imm0, 1,
     width(mem0), 1, sve_mem_first_fault)
 end instruction
 
+instruction LDFF1SH_Z_P_BZ, LDFF1SW_Z_P_BZ forms *_x32_scaled
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 32, imm0,
+    width(mem0) >> 3, width(mem0), 1, sve_mem_first_fault)
+end instruction
+
 instruction LDFF1SB_Z_P_BZ, LDFF1SH_Z_P_BZ, LDFF1SW_Z_P_BZ forms *_64_unscaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 64, 0, 1, width(mem0), 1,
-    sve_mem_first_fault)
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 64, 0, 1, width(mem0),
+    1, sve_mem_first_fault)
 end instruction
 
 instruction LDFF1SH_Z_P_BZ, LDFF1SW_Z_P_BZ forms *_64_scaled
-  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0)), reg3, 64, 0, width(mem0) >> 3, width(mem0),
-    1, sve_mem_first_fault)
+  call sve_mem_gather(reg0, reg1, sve_mem_scalar(reg2, reg1, width(reg0), lanes(reg0)), reg3, 64, 0,
+    width(mem0) >> 3, width(mem0), 1, sve_mem_first_fault)
 end instruction
 
 instruction LD1B_Z_P_AI, LD1H_Z_P_AI, LD1W_Z_P_AI, LD1D_Z_P_AI
@@ -379,7 +363,7 @@ subroutine sve_mem_broadcast(d, pg, base, msize, signed)
       if (~loaded) then
         call sve_mem_check_sp(base)
         address = base + bits(imm6 * (msize >> 3), 64)
-        call sve_mem_read(value, address, msize, signed, 0, 0, stopped)
+        call sve_mem_read(value, address, msize, signed, 0, stopped)
         loaded = 1
       end if
       d(i) = value
@@ -405,8 +389,8 @@ subroutine sve_mem_replicate(d, pg, base, offset, block_bits)
   bits(width(d)) :: block(block_bits / width(d))
   bits(64) :: address
   integer :: i
-  if (width(pg) * 8 < block_bits) fault (unknown_reason)
-  address = sve_mem_scalar(base, pg, width(d)) + offset
+  if (lanes(d) * width(d) < block_bits) fault (unknown_reason)
+  address = sve_mem_scalar(base, pg, width(d), lanes(d)) + offset
   call sve_mem_load(block, pg, address, width(d), 0, sve_mem_normal)
   do i = 0, lanes(d) - 1
     d(i) = block(i % lanes(block))
@@ -429,22 +413,22 @@ instruction LD1ROB_Z_P_BR, LD1ROH_Z_P_BR, LD1ROW_Z_P_BR, LD1ROD_Z_P_BR
   call sve_mem_replicate(reg0, reg1, reg2, reg3 * bits(width(mem0) >> 3, 64), 256)
 end instruction
 
-subroutine sve_mem_deinterleave(pg, base, esize, count)
+subroutine sve_mem_deinterleave(pg, base, esize, n, count)
   use decode, only: Zt
   bits(*), intent(in) :: pg
   bits(64), intent(in) :: base
-  integer, intent(in) :: esize, count
+  integer, intent(in) :: esize, n, count
   bits(width(pg) * 8) :: values(count)
   bits(64) :: address
   integer :: i, j, nbytes
   nbytes = esize >> 3
   values = 0
-  do i = 0, width(pg) / nbytes - 1
+  do i = 0, n - 1
     if (pg[i * nbytes]) then
       address = base + bits(i * count * nbytes, 64)
       if (sve_mem_misaligned(address, nbytes)) call alignment_fault(0)
       do j = 0, count - 1
-        values(j)[(i + 1) * esize - 1:i * esize] = mem(address + bits(j * nbytes, 64), nbytes)
+        values(j)[(i + 1) * esize - 1:i * esize] = ld64_endian(mem(address + bits(j * nbytes, 64), nbytes))
       end do
     end if
   end do
@@ -454,27 +438,33 @@ subroutine sve_mem_deinterleave(pg, base, esize, count)
 end subroutine
 
 instruction LD2B_Z_P_BI, LD2H_Z_P_BI, LD2W_Z_P_BI, LD2D_Z_P_BI, LD2Q_Z_P_BI
-  call sve_mem_deinterleave(reg1, sve_mem_immediate(reg2, reg1, width(mem0), width(mem0), 2), width(mem0), 2)
+  call sve_mem_deinterleave(reg1, sve_mem_immediate(reg2, reg1, width(mem0), lanes(mem0), width(mem0), 2),
+    width(mem0), lanes(mem0), 2)
 end instruction
 
 instruction LD3B_Z_P_BI, LD3H_Z_P_BI, LD3W_Z_P_BI, LD3D_Z_P_BI, LD3Q_Z_P_BI
-  call sve_mem_deinterleave(reg1, sve_mem_immediate(reg2, reg1, width(mem0), width(mem0), 3), width(mem0), 3)
+  call sve_mem_deinterleave(reg1, sve_mem_immediate(reg2, reg1, width(mem0), lanes(mem0), width(mem0), 3),
+    width(mem0), lanes(mem0), 3)
 end instruction
 
 instruction LD4B_Z_P_BI, LD4H_Z_P_BI, LD4W_Z_P_BI, LD4D_Z_P_BI, LD4Q_Z_P_BI
-  call sve_mem_deinterleave(reg1, sve_mem_immediate(reg2, reg1, width(mem0), width(mem0), 4), width(mem0), 4)
+  call sve_mem_deinterleave(reg1, sve_mem_immediate(reg2, reg1, width(mem0), lanes(mem0), width(mem0), 4),
+    width(mem0), lanes(mem0), 4)
 end instruction
 
 instruction LD2B_Z_P_BR, LD2H_Z_P_BR, LD2W_Z_P_BR, LD2D_Z_P_BR, LD2Q_Z_P_BR
-  call sve_mem_deinterleave(reg1, sve_mem_register(reg2, reg1, width(mem0), width(mem0), reg3), width(mem0), 2)
+  call sve_mem_deinterleave(reg1, sve_mem_register(reg2, reg1, width(mem0), lanes(mem0), width(mem0), reg3),
+    width(mem0), lanes(mem0), 2)
 end instruction
 
 instruction LD3B_Z_P_BR, LD3H_Z_P_BR, LD3W_Z_P_BR, LD3D_Z_P_BR, LD3Q_Z_P_BR
-  call sve_mem_deinterleave(reg1, sve_mem_register(reg2, reg1, width(mem0), width(mem0), reg3), width(mem0), 3)
+  call sve_mem_deinterleave(reg1, sve_mem_register(reg2, reg1, width(mem0), lanes(mem0), width(mem0), reg3),
+    width(mem0), lanes(mem0), 3)
 end instruction
 
 instruction LD4B_Z_P_BR, LD4H_Z_P_BR, LD4W_Z_P_BR, LD4D_Z_P_BR, LD4Q_Z_P_BR
-  call sve_mem_deinterleave(reg1, sve_mem_register(reg2, reg1, width(mem0), width(mem0), reg3), width(mem0), 4)
+  call sve_mem_deinterleave(reg1, sve_mem_register(reg2, reg1, width(mem0), lanes(mem0), width(mem0), reg3),
+    width(mem0), lanes(mem0), 4)
 end instruction
 
 subroutine sve_mem_hint(address, nbytes, hint)
@@ -493,34 +483,34 @@ subroutine sve_mem_prf_contiguous(pg, hint, base, nbytes)
   bits(4), intent(in) :: hint
   bits(64), intent(in) :: base
   integer, intent(in) :: nbytes
-  integer :: i
+  integer :: i, n
+  n = vector_length() / 8 / nbytes
   do i = 0, width(pg) / nbytes - 1
-    if (pg[i * nbytes]) call sve_mem_hint(base + bits(i * nbytes, 64), nbytes, hint)
+    if (i < n & pg[i * nbytes]) call sve_mem_hint(base + bits(i * nbytes, 64), nbytes, hint)
   end do
 end subroutine
 
-function sve_mem_prf_base(base, pg) result(address)
+function sve_mem_prf_base(base) result(address)
   use decode, only: imm6
   bits(64), intent(in) :: base
-  bits(*), intent(in) :: pg
   bits(64) :: address
-  address = base + sext(bits(imm6, 6), 64) * bits(width(pg), 64)
+  address = base + sext(bits(imm6, 6), 64) * bits(vector_length() / 8, 64)
 end function
 
 instruction PRFB_I_P_BI
-  call sve_mem_prf_contiguous(reg0, imm0, sve_mem_prf_base(reg1, reg0), 1)
+  call sve_mem_prf_contiguous(reg0, imm0, sve_mem_prf_base(reg1), 1)
 end instruction
 
 instruction PRFH_I_P_BI
-  call sve_mem_prf_contiguous(reg0, imm0, sve_mem_prf_base(reg1, reg0), 2)
+  call sve_mem_prf_contiguous(reg0, imm0, sve_mem_prf_base(reg1), 2)
 end instruction
 
 instruction PRFW_I_P_BI
-  call sve_mem_prf_contiguous(reg0, imm0, sve_mem_prf_base(reg1, reg0), 4)
+  call sve_mem_prf_contiguous(reg0, imm0, sve_mem_prf_base(reg1), 4)
 end instruction
 
 instruction PRFD_I_P_BI
-  call sve_mem_prf_contiguous(reg0, imm0, sve_mem_prf_base(reg1, reg0), 8)
+  call sve_mem_prf_contiguous(reg0, imm0, sve_mem_prf_base(reg1), 8)
 end instruction
 
 instruction PRFB_I_P_BR

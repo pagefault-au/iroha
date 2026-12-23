@@ -133,20 +133,12 @@ instruction LSR_Z_ZI
   dst(0) = src(0) >> uint(src(1))
 end instruction
 
-function sve_int_fp_sign(x, negate) result(r)
-  bits(*), intent(in) :: x
-  bits(1), intent(in) :: negate
-  bits(width(x)) :: r(lanes(x))
-  r = merge(ieee_negated(x), ieee_magnitude(x), negate)
-  if (arm_fp_control()[1]) r = merge(x, r, ieee_is_nan(arm_fmt(width(x)), x))
-end function
-
 instruction FTSSEL_Z_ZZ
   bits(width(dst(0))) :: x(lanes(dst(0)))
   integer :: n
   n = width(dst(0))
   x = merge(ieee_one(arm_fmt(n), n), src(0), (src(1) & 1) != 0)
-  dst(0) = merge(sve_int_fp_sign(x, 1), x, (src(1) & 2) != 0)
+  dst(0) = merge(arm_fneg(x), x, (src(1) & 2) != 0)
 end instruction
 
 bits(10), parameter :: sve_int_expa_h(32) = [

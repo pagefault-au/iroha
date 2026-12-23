@@ -22,160 +22,114 @@ function scalar_fp_from_fixed(x, n, signed, fraction) result(v)
   v = arm_fp_result(f, r, exc)
 end function
 
-function scalar_fp_to_fixed(x, n, signed, mode, fraction) result(r)
-  bits(*), intent(in) :: x
-  bits(1), intent(in) :: signed
-  integer, intent(in) :: n, mode, fraction
-  bits(width(x)) :: a
-  bits(64) :: wide, scaled
-  bits(n) :: r
-  bits(8) :: exc, unused
-  integer :: f
-  f = arm_fmt(width(x))
-  a = scalar_fp_integer_input(f, x)
-  if (fraction == 0) then
-    call fp_to_int(f, a, n, signed, mode, r, exc)
-  else
-    if (f == binary64) then
-      wide = a
-    else
-      call fp_convert(f, binary64, a, ieee_nearest, wide, unused)
-    end if
-    call fp_scale(binary64, wide, fraction, ieee_nearest, scaled, unused)
-    call fp_to_int(binary64, scaled, n, signed, mode, r, exc)
-  end if
-  if (exc[fp_invalid]) then
-    r = merge(ieee_sign_mask(n), bits(0, n), signed)
-    if (~ieee_sign(a)) r = ~r
-    if (ieee_is_nan(f, a)) r = 0
-    exc[fp_inexact] = 0
-  end if
-  call arm_fp_flags(exc)
-end function
-
 instruction SCVTF_FLOAT_FIX
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_from_fixed(src(1), width(dst(0)), 1, uint(src(2))))
+  v(dst(0)%number) = arm_scalar_merged(scalar_fp_from_fixed(src(1), width(dst(0)), 1, uint(src(2))), src(0)%number)
 end instruction
 
 instruction UCVTF_FLOAT_FIX
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_from_fixed(src(1), width(dst(0)), 0, uint(src(2))))
+  v(dst(0)%number) = arm_scalar_merged(scalar_fp_from_fixed(src(1), width(dst(0)), 0, uint(src(2))), src(0)%number)
 end instruction
 
 instruction SCVTF_FLOAT_INT, SCVTF_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_from_fixed(src(1), width(dst(0)), 1, 0))
+  v(dst(0)%number) = arm_scalar_merged(scalar_fp_from_fixed(src(1), width(dst(0)), 1, 0), src(0)%number)
 end instruction
 
 instruction UCVTF_FLOAT_INT, UCVTF_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_from_fixed(src(1), width(dst(0)), 0, 0))
+  v(dst(0)%number) = arm_scalar_merged(scalar_fp_from_fixed(src(1), width(dst(0)), 0, 0), src(0)%number)
 end instruction
 
 instruction FCVTZS_FLOAT_FIX
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 1, ieee_to_zero, uint(src(1)))
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 1, ieee_to_zero, uint(src(1)))
 end instruction
 
 instruction FCVTZU_FLOAT_FIX
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 0, ieee_to_zero, uint(src(1)))
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 0, ieee_to_zero, uint(src(1)))
 end instruction
 
 instruction FCVTNS_FLOAT
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 1, ieee_nearest, 0)
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 1, ieee_nearest, 0)
 end instruction
 
 instruction FCVTNU_FLOAT
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 0, ieee_nearest, 0)
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 0, ieee_nearest, 0)
 end instruction
 
 instruction FCVTAS_FLOAT
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 1, ieee_away, 0)
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 1, ieee_away, 0)
 end instruction
 
 instruction FCVTAU_FLOAT
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 0, ieee_away, 0)
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 0, ieee_away, 0)
 end instruction
 
 instruction FCVTPS_FLOAT
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 1, ieee_up, 0)
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 1, ieee_up, 0)
 end instruction
 
 instruction FCVTPU_FLOAT
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 0, ieee_up, 0)
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 0, ieee_up, 0)
 end instruction
 
 instruction FCVTMS_FLOAT
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 1, ieee_down, 0)
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 1, ieee_down, 0)
 end instruction
 
 instruction FCVTMU_FLOAT
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 0, ieee_down, 0)
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 0, ieee_down, 0)
 end instruction
 
 instruction FCVTZS_FLOAT_INT
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 1, ieee_to_zero, 0)
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 1, ieee_to_zero, 0)
 end instruction
 
 instruction FCVTZU_FLOAT_INT
-  dst(0) = scalar_fp_to_fixed(src(0), width(dst(0)), 0, ieee_to_zero, 0)
+  dst(0) = arm_to_integer(src(0), width(dst(0)), 0, ieee_to_zero, 0)
 end instruction
 
 instruction FCVTNS_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_to_fixed(src(1), width(dst(0)), 1, ieee_nearest, 0))
+  v(dst(0)%number) = arm_scalar_merged(arm_to_integer(src(1), width(dst(0)), 1, ieee_nearest, 0), src(0)%number)
 end instruction
 
 instruction FCVTNU_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_to_fixed(src(1), width(dst(0)), 0, ieee_nearest, 0))
+  v(dst(0)%number) = arm_scalar_merged(arm_to_integer(src(1), width(dst(0)), 0, ieee_nearest, 0), src(0)%number)
 end instruction
 
 instruction FCVTAS_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_to_fixed(src(1), width(dst(0)), 1, ieee_away, 0))
+  v(dst(0)%number) = arm_scalar_merged(arm_to_integer(src(1), width(dst(0)), 1, ieee_away, 0), src(0)%number)
 end instruction
 
 instruction FCVTAU_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_to_fixed(src(1), width(dst(0)), 0, ieee_away, 0))
+  v(dst(0)%number) = arm_scalar_merged(arm_to_integer(src(1), width(dst(0)), 0, ieee_away, 0), src(0)%number)
 end instruction
 
 instruction FCVTPS_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_to_fixed(src(1), width(dst(0)), 1, ieee_up, 0))
+  v(dst(0)%number) = arm_scalar_merged(arm_to_integer(src(1), width(dst(0)), 1, ieee_up, 0), src(0)%number)
 end instruction
 
 instruction FCVTPU_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_to_fixed(src(1), width(dst(0)), 0, ieee_up, 0))
+  v(dst(0)%number) = arm_scalar_merged(arm_to_integer(src(1), width(dst(0)), 0, ieee_up, 0), src(0)%number)
 end instruction
 
 instruction FCVTMS_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_to_fixed(src(1), width(dst(0)), 1, ieee_down, 0))
+  v(dst(0)%number) = arm_scalar_merged(arm_to_integer(src(1), width(dst(0)), 1, ieee_down, 0), src(0)%number)
 end instruction
 
 instruction FCVTMU_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_to_fixed(src(1), width(dst(0)), 0, ieee_down, 0))
+  v(dst(0)%number) = arm_scalar_merged(arm_to_integer(src(1), width(dst(0)), 0, ieee_down, 0), src(0)%number)
 end instruction
 
 instruction FCVTZS_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_to_fixed(src(1), width(dst(0)), 1, ieee_to_zero, 0))
+  v(dst(0)%number) = arm_scalar_merged(arm_to_integer(src(1), width(dst(0)), 1, ieee_to_zero, 0), src(0)%number)
 end instruction
 
 instruction FCVTZU_SISD
-  dst(0)%register = scalar_fp_pack(src(0)%number, scalar_fp_to_fixed(src(1), width(dst(0)), 0, ieee_to_zero, 0))
+  v(dst(0)%number) = arm_scalar_merged(arm_to_integer(src(1), width(dst(0)), 0, ieee_to_zero, 0), src(0)%number)
 end instruction
 
 instruction FJCVTZS
-  bits(64) :: a, mantissa
   bits(32) :: r
-  bits(8) :: exc
   bits(1) :: exact
-  integer :: shift
-  a = scalar_fp_integer_input(binary64, src(0))
-  call fp_to_int(binary64, a, 32, 1, ieee_to_zero, r, exc)
-  if (exc[fp_invalid]) then
-    shift = uint(a[62:52]) - 1075
-    mantissa = cat(bits(1, 1), a[51:0])
-    r = 0
-    if (shift < 0) r = trunc(mantissa >> (0 - shift), 32)
-    if ((shift >= 0) & (shift < 32)) r = trunc(mantissa << shift, 32)
-    if (a[63]) r = -r
-    exc[fp_inexact] = 0
-  end if
-  call arm_fp_flags(exc)
-  exact = ~(exc[fp_invalid] | exc[fp_inexact] | (ieee_is_zero(binary64, a) & (src(0) != 0)))
+  call arm_to_integer_wrapping(src(0), r, exact)
   call flags_set(cat(bits(0, 1), exact, bits(0, 2)))
   dst(0) = r
 end instruction

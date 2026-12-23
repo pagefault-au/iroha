@@ -1,3 +1,14 @@
+function it_restricted() result(yes)
+  bits(1) :: yes
+  if (PSTATE.EL == 2) then
+    yes = aarch32.HSCTLR.ITD
+  else if (EL1.aarch32) then
+    yes = merge(aarch32.SCTLR_secure.ITD, aarch32.SCTLR.ITD, secure_bank())
+  else
+    yes = merge(SCTLR_EL2.ITD, SCTLR_EL1.ITD, in_host())
+  end if
+end function
+
 function executes(code) result(yes)
   bits(4), intent(in) :: code
   bits(1) :: yes
@@ -498,17 +509,86 @@ function offset_address(base, offset, add) result(address)
   address = merge(base + offset, base - offset, add)
 end function
 
+function secure_bank() result(yes)
+  bits(1) :: yes
+  yes = feature(aa32el3) & EL3.aarch32 & ((PSTATE.EL == 3) | ~aarch32.SCR.NS)
+end function
+
+function alignment_checked() result(yes)
+  bits(1) :: yes
+  if (PSTATE.EL == 2) then
+    yes = aarch32.HSCTLR.A
+  else if ((PSTATE.EL == 3) | (EL1.aarch32 & ~in_host())) then
+    yes = merge(aarch32.SCTLR_secure.A, aarch32.SCTLR.A, secure_bank())
+  else
+    yes = alignment_control()
+  end if
+end function
+
 subroutine check_aligned32(address, nbytes, always, writing)
   bits(32), intent(in) :: address
   integer, intent(in) :: nbytes
   bits(1), intent(in) :: always, writing
-  if (((address & bits(nbytes - 1, 32)) != 0) & (always | aarch32.SCTLR.A)) call alignment_fault(writing)
+  if (((address & bits(nbytes - 1, 32)) != 0) & (always | alignment_checked())) call alignment_fault(writing)
+end subroutine
+
+function wraps(address, nbytes) result(yes)
+  bits(32), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(1) :: yes
+  yes = (nbytes > 1) & (address ugt bits(0 - nbytes, 32))
+end function
+
+function unaligned_data_at(address, nbytes) result(value)
+  bits(32), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(8 * nbytes) :: value
+  integer :: k
+  if (wraps(address, nbytes)) then
+    do k = 0, nbytes - 1
+      value[8 * k + 7:8 * k] = mem(zext(address + bits(k, 32), 64), 1)
+    end do
+    if (PSTATE.E) value = bytes_reversed_within(value, 8 * nbytes)
+  else
+    value = data_at(address, nbytes)
+  end if
+end function
+
+subroutine unaligned_store_at(address, nbytes, value)
+  bits(32), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(8 * nbytes), intent(in) :: value
+  bits(8 * nbytes) :: data
+  integer :: k
+  if (wraps(address, nbytes)) then
+    data = merge(bytes_reversed_within(value, 8 * nbytes), value, PSTATE.E)
+    do k = 0, nbytes - 1
+      mem(zext(address + bits(k, 32), 64), 1) = data[8 * k + 7:8 * k]
+    end do
+  else
+    call store_at(address, nbytes, value)
+  end if
+end subroutine
+
+function data_at(address, nbytes) result(value)
+  bits(32), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(8 * nbytes) :: value
+  value = mem(zext(address, 64), nbytes)
+  if (PSTATE.E) value = bytes_reversed_within(value, 8 * nbytes)
+end function
+
+subroutine store_at(address, nbytes, value)
+  bits(32), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(8 * nbytes), intent(in) :: value
+  mem(zext(address, 64), nbytes) = merge(bytes_reversed_within(value, 8 * nbytes), value, PSTATE.E)
 end subroutine
 
 function word_at(address) result(value)
   bits(32), intent(in) :: address
   bits(32) :: value
-  value = mem(zext(address, 64), 4)
+  value = data_at(address, 4)
 end function
 
 subroutine load_register(address, nbytes, signed, number, place)
@@ -518,7 +598,7 @@ subroutine load_register(address, nbytes, signed, number, place)
   bits(32), intent(out) :: place
   bits(8 * nbytes) :: raw
   call check_aligned32(address, nbytes, 0, 0)
-  raw = mem(zext(address, 64), nbytes)
+  raw = unaligned_data_at(address, nbytes)
   call write_core(merge(sext(raw, 32), zext(raw, 32), signed), number, 1, place)
 end subroutine
 
@@ -526,7 +606,7 @@ subroutine store_register(address, nbytes, value)
   bits(32), intent(in) :: address, value
   integer, intent(in) :: nbytes
   call check_aligned32(address, nbytes, 0, 1)
-  mem(zext(address, 64), nbytes) = trunc(value, 8 * nbytes)
+  call unaligned_store_at(address, nbytes, trunc(value, 8 * nbytes))
 end subroutine
 
 subroutine load_offset(base, offset, add, nbytes, signed, number, place)
@@ -545,7 +625,7 @@ subroutine load_back(base, base_number, offset, add, index, nbytes, signed, numb
   bits(32) :: moved
   moved = offset_address(base, offset, add)
   call load_register(merge(moved, base, index), nbytes, signed, number, place)
-  base_place = merge(written_back_base(), moved, number == base_number)
+  base_place = merge(written_back_base(place), moved, number == base_number)
 end subroutine
 
 subroutine store_offset(base, offset, add, nbytes, value)
@@ -577,8 +657,8 @@ end subroutine
 subroutine store_dual(address, first, second)
   bits(32), intent(in) :: address, first, second
   call check_aligned32(address, 4, 1, 1)
-  mem(zext(address, 64), 4) = first
-  mem(zext(address + 4, 64), 4) = second
+  call store_at(address, 4, first)
+  call store_at(address + 4, 4, second)
 end subroutine
 
 function listed_bytes(list) result(size)
@@ -594,18 +674,23 @@ subroutine load_multiple(list, start, base, wback, moved, place, counter)
   bits(1), intent(in) :: wback
   bits(32), intent(out) :: place
   bits(64), intent(out) :: counter
-  bits(32) :: address
+  bits(32) :: address, loaded
   integer :: k
   call check_aligned32(start, 4, 1, 0)
   address = start
+  loaded = 0
   do k = 0, 14
     if (list[k] == 1) then
-      if ((k != base) | (wback == 0)) r(k) = word_at(address)
+      if ((k == base) & (wback == 1)) then
+        loaded = word_at(address)
+      else
+        r(k) = word_at(address)
+      end if
       address = address + 4
     end if
   end do
   if (list[15] == 1) call interworking_branch(word_at(address), counter)
-  if (wback == 1) place = merge(written_back_base(), moved, listed(list, base))
+  if (wback == 1) place = merge(written_back_base(loaded), moved, listed(list, base))
 end subroutine
 
 function listed(list, number) result(yes)
@@ -630,12 +715,12 @@ subroutine store_multiple(list, start, base, wback, counter)
   do k = 0, 14
     if (list[k] == 1) then
       value = r(k)
-      if ((k == base) & (wback == 1) & ((list & bits((1 << k) - 1, 16)) != 0)) value = stored_base()
-      mem(zext(address, 64), 4) = value
+      if ((k == base) & (wback == 1) & ((list & bits((1 << k) - 1, 16)) != 0)) value = stored_base(value)
+      call store_at(address, 4, value)
       address = address + 4
     end if
   end do
-  if (list[15] == 1) mem(zext(address, 64), 4) = pc_value(counter, 1, 0)
+  if (list[15] == 1) call store_at(address, 4, pc_value(counter, 1, 0))
 end subroutine
 
 function user_start(base, list, before, up) result(address)
@@ -662,63 +747,84 @@ subroutine return_state(address, moved, wback, place, counter)
   end if
 end subroutine
 
+subroutine monitor_mode_trap()
+  fault (monitor_trap, code = zext(merge(bits(2, 2), bits(0, 2), secure_el2_enabled()), 32) << 26)
+end subroutine
+
 subroutine save_state(wanted, offset, increment, wback)
   bits(5), intent(in) :: wanted
   bits(32), intent(in) :: offset
   bits(1), intent(in) :: increment, wback
   bits(32) :: base, address
-  if (PSTATE.EL == 2) fault (unknown_reason)
-  base = mode_sp(wanted)
+  bits(1) :: to_monitor
+  to_monitor = (wanted == 0b10110) & feature(el3) & secure_at(PSTATE.EL)
+  if ((PSTATE.EL == 2) | (PSTATE.M in {0b10000, 0b11111}) | (wanted == 0b11010)) fault (unknown_reason)
+  if (to_monitor & ~EL3.aarch32) call monitor_mode_trap()
+  if (~to_monitor & ((wanted == 0b10110) | ~mode_valid(wanted))) fault (unknown_reason)
+  base = banked_read(banked_sp(wanted))
   address = base + offset
   call check_aligned32(address, 4, 1, 1)
-  mem(zext(address, 64), 4) = r14
-  mem(zext(address + 4, 64), 4) = aarch32.SPSR
-  if (wback == 1) call mode_sp_write(wanted, merge(base + 8, base - 8, increment))
+  call store_at(address, 4, r14)
+  call store_at(address + 4, 4, aarch32.SPSR)
+  if (wback == 1) call banked_write(banked_sp(wanted), merge(base + 8, base - 8, increment))
 end subroutine
 
-function mode_sp(wanted) result(value)
-  bits(5), intent(in) :: wanted
-  bits(32) :: value
-  value = sp_usr
-  select case (wanted)
+function banked_sp(mode) result(code)
+  bits(5), intent(in) :: mode
+  bits(6) :: code
+  code = 5
+  select case (mode)
   case (0b10001)
-    value = sp_fiq
+    code = 13
   case (0b10010)
-    value = sp_irq
+    code = 17
   case (0b10011)
-    value = sp_svc
+    code = 19
   case (0b10110)
-    value = sp_mon
+    code = 29
   case (0b10111)
-    value = sp_abt
+    code = 21
   case (0b11010)
-    value = sp_hyp
+    code = 31
   case (0b11011)
-    value = sp_und
+    code = 23
   end select
 end function
 
-subroutine mode_sp_write(wanted, value)
-  bits(5), intent(in) :: wanted
-  bits(32), intent(in) :: value
-  select case (wanted)
-  case (0b10001)
-    sp_fiq = value
-  case (0b10010)
-    sp_irq = value
-  case (0b10011)
-    sp_svc = value
-  case (0b10110)
-    sp_mon = value
-  case (0b10111)
-    sp_abt = value
-  case (0b11010)
-    sp_hyp = value
-  case (0b11011)
-    sp_und = value
+function banked_accessible(code) result(yes)
+  bits(6), intent(in) :: code
+  bits(1) :: yes
+  select case (code)
+  case (0, 1, 2, 3, 4)
+    yes = PSTATE.M == 0b10001
+  case (5)
+    yes = PSTATE.M != 0b11111
+  case (6)
+    yes = ~(PSTATE.M in {0b11010, 0b11111})
+  case (16, 17, 48)
+    yes = PSTATE.M != 0b10010
+  case (18, 19, 50)
+    yes = PSTATE.M != 0b10011
+  case (20, 21, 52)
+    yes = PSTATE.M != 0b10111
+  case (22, 23, 54)
+    yes = PSTATE.M != 0b11011
+  case (28, 29, 60)
+    yes = feature(el3) & secure_at(PSTATE.EL) & (PSTATE.M != 0b10110)
+  case (30)
+    yes = feature(el2) & (PSTATE.M in {0b10110, 0b11010})
+  case (31, 62)
+    yes = feature(el2) & (PSTATE.M == 0b10110)
   case default
-    sp_usr = value
+    yes = PSTATE.M != 0b10001
   end select
+  if (PSTATE.EL == 0) yes = 0
+end function
+
+subroutine check_banked(code)
+  bits(6), intent(in) :: code
+  if (~banked_accessible(code)) fault (unknown_reason)
+  if ((code in {28, 29, 60}) & ~EL3.aarch32) call monitor_mode_trap()
 end subroutine
 
 function banked_read(code) result(value)
@@ -868,49 +974,6 @@ subroutine banked_write(code, value)
   end select
 end subroutine
 
-function user_register(number) result(value)
-  integer, intent(in) :: number
-  bits(32) :: value
-  value = 0
-  select case (number)
-  case (8)
-    value = r8_usr
-  case (9)
-    value = r9_usr
-  case (10)
-    value = r10_usr
-  case (11)
-    value = r11_usr
-  case (12)
-    value = r12_usr
-  case (13)
-    value = sp_usr
-  case (14)
-    value = lr_usr
-  end select
-end function
-
-subroutine user_register_write(number, value)
-  integer, intent(in) :: number
-  bits(32), intent(in) :: value
-  select case (number)
-  case (8)
-    r8_usr = value
-  case (9)
-    r9_usr = value
-  case (10)
-    r10_usr = value
-  case (11)
-    r11_usr = value
-  case (12)
-    r12_usr = value
-  case (13)
-    sp_usr = value
-  case (14)
-    lr_usr = value
-  end select
-end subroutine
-
 function current_status() result(status)
   bits(32) :: status
   status = cat(N, Z, C, V, Q, PSTATE.IT[1:0], bits(0, 1), PSTATE.SSBS, PSTATE.PAN, PSTATE.DIT, PSTATE.IL, GE,
@@ -932,6 +995,7 @@ function mode_level(wanted) result(level)
   bits(5), intent(in) :: wanted
   bits(2) :: level
   level = 1
+  if (feature(el3) & EL3.aarch32 & ~aarch32.SCR.NS) level = 3
   if (wanted == 0b10110) level = 3
   if (wanted == 0b11010) level = 2
   if (wanted == 0b10000) level = 0
@@ -940,7 +1004,11 @@ end function
 function mode_valid(wanted) result(yes)
   bits(5), intent(in) :: wanted
   bits(1) :: yes
-  yes = wanted in {0b10000, 0b10001, 0b10010, 0b10011, 0b10110, 0b10111, 0b11010, 0b11011, 0b11111}
+  yes = feature(aa32el1) & (wanted in {0b10001, 0b10010, 0b10011, 0b10111, 0b11011, 0b11111})
+  if (wanted == 0b10000) yes = feature(aa32el0)
+  if (wanted == 0b10110) yes = feature(aa32el3) & EL3.aarch32
+  if (wanted == 0b11010) yes = feature(aa32el2) & (~feature(el3) | merge(aarch32.SCR.NS, SCR_EL3.NS, EL3.aarch32))
+  if (feature(rme) & SCR_EL3.NSE & ~SCR_EL3.NS) yes = 0
 end function
 
 subroutine write_mode(wanted)
@@ -956,6 +1024,7 @@ subroutine write_mode_by_instruction(wanted)
   bits(1) :: valid
   valid = mode_valid(wanted) & (mode_level(wanted) ule PSTATE.EL)
   if (((PSTATE.M == 0b11010) | (wanted == 0b11010)) & (PSTATE.M != wanted)) valid = 0
+  if ((PSTATE.M == 0b10110) & feature(el2) & (mode_level(wanted) == 1) & aarch32.SCR.NS & aarch32.HCR.TGE) valid = 0
   if (valid == 1) then
     call write_mode(wanted)
   else
@@ -992,36 +1061,64 @@ subroutine write_status_by_instruction(value, bytes)
   end if
 end subroutine
 
-subroutine return_from_exception(address, status, target)
-  bits(32), intent(in) :: address, status
-  bits(64), intent(out) :: target
+function restored_it(status) result(state)
+  bits(32), intent(in) :: status
+  bits(8) :: state
+  state = cat(status[15:10], status[26:25])
+  if (~PSTATE.IL) then
+    if ((state[3:0] == 0) | ~status[5] | (it_restricted() & (state[2:0] != 0))) state = 0
+  end if
+end function
+
+subroutine restore_status(status)
+  bits(32), intent(in) :: status
   bits(1) :: illegal
-  bits(8) :: restored
-  illegal = ~mode_valid(status[4:0]) | (mode_level(status[4:0]) ugt PSTATE.EL) | (status[4] == 0)
-  if (illegal == 1) then
+  bits(2) :: level
+  level = mode_level(status[4:0])
+  illegal = ~mode_valid(status[4:0]) | (level ugt PSTATE.EL) | (el2_enabled() & (level == 1) & traps_general())
+  if (illegal) level = PSTATE.EL
+  PSTATE.SS = step_after_return(zext(status, 64), level)
+  if (illegal) then
     PSTATE.IL = 1
+    if (feature(ssbs)) PSTATE.SSBS = unknown_bit(PSTATE.SSBS)
+    if (feature(uinj)) PSTATE.UINJ = 0
   else
     PSTATE.IL = status[20]
     call write_mode(status[4:0])
-    if (feature(ssbs) == 1) PSTATE.SSBS = status[23]
+    if (feature(ssbs)) PSTATE.SSBS = status[23]
   end if
-  restored = cat(status[15:10], status[26:25])
-  if (((restored[7:4] != 0) & (restored[3:0] == 0)) | (status[5] == 0)) restored = 0
   N = status[31]
   Z = status[30]
   C = status[29]
   V = status[28]
-  if (feature(pan) == 1) PSTATE.PAN = status[22]
+  if (feature(pan)) PSTATE.PAN = status[22]
   Q = status[27]
-  PSTATE.IT = restored
-  if (feature(dit) == 1) PSTATE.DIT = status[21]
+  PSTATE.IT = restored_it(status)
+  if (feature(dit)) PSTATE.DIT = status[21]
   GE = status[19:16]
   PSTATE.E = status[9]
   PSTATE.A = status[8]
   PSTATE.I = status[7]
   PSTATE.F = status[6]
   PSTATE.T = status[5]
+end subroutine
+
+subroutine debug_restore_status(status)
+  bits(32), intent(in) :: status
+  call restore_status(status)
+  PSTATE.IT = 0
+  PSTATE.T = 1
+  DLR_EL0 = unknown_register(DLR_EL0)
+  DSPSR_EL0 = unknown_register(DSPSR_EL0)
+  call show_debug_view()
+end subroutine
+
+subroutine return_from_exception(address, status, target)
+  bits(32), intent(in) :: address, status
+  bits(64), intent(out) :: target
+  call restore_status(status)
   ExclusiveMonitor = 0
+  EventRegister = 1
   target = zext(merge(address & 0xFFFFFFFE, address & 0xFFFFFFFC, status[5]), 64)
 end subroutine
 
@@ -1037,3 +1134,356 @@ subroutine alu_exception_return(address, place)
     place = target[31:0]
   end if
 end subroutine
+
+function bank_of(wanted) result(code)
+  bits(5), intent(in) :: wanted
+  bits(6) :: code
+  code = 22
+  select case (wanted)
+  case (0b10001)
+    code = 14
+  case (0b10010)
+    code = 16
+  case (0b10011)
+    code = 18
+  case (0b10110)
+    code = 28
+  case (0b10111)
+    code = 20
+  case (0b11010)
+    code = 30
+  end select
+end function
+
+function unknown_word(old) result(value)
+  bits(32), intent(in) :: old
+  bits(32) :: value
+  value = trunc(unknown_register(zext(old, 64)), 32)
+end function
+
+subroutine leave_monitor()
+  if (PSTATE.M == 0b10110) aarch32.SCR.NS = 0
+end subroutine
+
+subroutine enter_controls(wanted, from_secure)
+  bits(5), intent(in) :: wanted
+  bits(1), intent(in) :: from_secure
+  bits(1) :: hyp
+  hyp = wanted == 0b11010
+  PSTATE.E = merge(aarch32.HSCTLR.EE, merge(aarch32.SCTLR_secure.EE, aarch32.SCTLR.EE, secure_bank()), hyp)
+  if (feature(pan) & ~hyp) then
+    if ((wanted == 0b10110) & ~from_secure) then
+      PSTATE.PAN = 0
+    else if (~merge(aarch32.SCTLR_secure.SPAN, aarch32.SCTLR.SPAN, secure_bank())) then
+      PSTATE.PAN = 1
+    end if
+  end if
+end subroutine
+
+subroutine enter_masks(wanted)
+  bits(5), intent(in) :: wanted
+  bits(1) :: a, i, f
+  a = ~(wanted in {0b10011, 0b11011})
+  i = 1
+  f = wanted in {0b10001, 0b10110, 0b11010}
+  if ((wanted == 0b11010) & feature(el3)) then
+    a = ~merge(aarch32.SCR.EA, SCR_EL3.EA, EL3.aarch32)
+    i = ~merge(aarch32.SCR.IRQ, SCR_EL3.IRQ, EL3.aarch32)
+    f = ~merge(aarch32.SCR.FIQ, SCR_EL3.FIQ, EL3.aarch32)
+  end if
+  PSTATE.A = PSTATE.A | a
+  PSTATE.I = PSTATE.I | i
+  PSTATE.F = PSTATE.F | f
+end subroutine
+
+subroutine enter_mode(wanted, link, vector)
+  bits(5), intent(in) :: wanted
+  bits(32), intent(in) :: link, vector
+  bits(32) :: status
+  bits(6) :: place
+  bits(1) :: from_secure, hyp
+  hyp = wanted == 0b11010
+  status = current_status()
+  from_secure = secure_at(PSTATE.EL)
+  if (~hyp) call leave_monitor()
+  call write_mode(wanted)
+  place = bank_of(wanted)
+  PSTATE.IL = 0
+  PSTATE.IT = 0
+  call enter_controls(wanted, from_secure)
+  if (Halted) then
+    call banked_write(place, unknown_word(banked_read(place)))
+    call banked_write(place + 32, unknown_word(banked_read(place + 32)))
+    PSTATE.T = 1
+    PSTATE.SS = unknown_bit(PSTATE.SS)
+    PSTATE.A = unknown_bit(PSTATE.A)
+    PSTATE.I = unknown_bit(PSTATE.I)
+    PSTATE.F = unknown_bit(PSTATE.F)
+    if (feature(ssbs)) PSTATE.SSBS = unknown_bit(PSTATE.SSBS)
+    DLR_EL0 = unknown_register(DLR_EL0)
+    DSPSR_EL0 = unknown_register(DSPSR_EL0)
+    EDSCR.ERR = 1
+    call show_debug_view()
+  else
+    call banked_write(place, link)
+    call banked_write(place + 32, status)
+    PSTATE.T = merge(aarch32.HSCTLR.TE, merge(aarch32.SCTLR_secure.TE, aarch32.SCTLR.TE, secure_bank()), hyp)
+    PSTATE.SS = 0
+    call enter_masks(wanted)
+    if (feature(ssbs)) then
+      PSTATE.SSBS = merge(aarch32.HSCTLR.DSSBS,
+        merge(aarch32.SCTLR_secure.DSSBS, aarch32.SCTLR.DSSBS, secure_bank()), hyp)
+    end if
+    pc = zext(vector, 64)
+  end if
+end subroutine
+
+function short_fault_status(status) result(value)
+  bits(6), intent(in) :: status
+  bits(5) :: value
+  value = 0b01000
+  select case (status)
+  case (0b000101)
+    value = 0b00101
+  case (0b000110)
+    value = 0b00111
+  case (0b001001)
+    value = 0b00011
+  case (0b001010)
+    value = 0b00110
+  case (0b001101)
+    value = 0b01101
+  case (0b001110)
+    value = 0b01111
+  case (0b010001)
+    value = 0b10110
+  case (0b010101)
+    value = 0b01100
+  case (0b010110)
+    value = 0b01110
+  case (0b011000)
+    value = 0b11001
+  case (0b011001)
+    value = 0b11000
+  case (0b011101)
+    value = 0b11100
+  case (0b011110)
+    value = 0b11110
+  case (0b100001)
+    value = 0b00001
+  case (0b100010)
+    value = 0b00010
+  case (0b110000)
+    value = 0b10000
+  case (0b110100)
+    value = 0b10100
+  case (0b110101)
+    value = 0b10101
+  case (0b111101)
+    value = 0b01001
+  case (0b111110)
+    value = 0b01011
+  end select
+end function
+
+function reports_long(monitor, any_format, external) result(long)
+  bits(1), intent(in) :: monitor, any_format, external
+  bits(1) :: long, own
+  own = merge(aarch32.TTBCR_secure.EAE, aarch32.TTBCR.EAE, secure_bank())
+  long = own
+  if (feature(aa32el3) & monitor & ~secure_bank()) then
+    long = aarch32.TTBCR_secure.EAE | ((any_format | external) & ((PSTATE.EL == 2) | own))
+  end if
+end function
+
+subroutine record_data_abort(value, address, secure)
+  bits(32), intent(in) :: value, address
+  bits(1), intent(in) :: secure
+  if (feature(aa32el3) & secure) then
+    aarch32.DFSR_secure = value
+    aarch32.DFAR_secure = address
+  else
+    aarch32.DFSR = value
+    aarch32.DFAR = address
+  end if
+end subroutine
+
+subroutine record_fetch_abort(value, address, secure)
+  bits(32), intent(in) :: value, address
+  bits(1), intent(in) :: secure
+  if (feature(aa32el3) & secure) then
+    aarch32.IFSR_secure = value
+    aarch32.IFAR_secure = address
+  else
+    aarch32.IFSR = value
+    aarch32.IFAR = address
+  end if
+end subroutine
+
+subroutine report_abort(cause, code, address, monitor)
+  integer, intent(in) :: cause
+  bits(26), intent(in) :: code
+  bits(32), intent(in) :: address
+  bits(1), intent(in) :: monitor
+  bits(32) :: value, fetched, place
+  bits(6) :: status
+  bits(5) :: short
+  bits(1) :: long, secure, asynchronous, external, fetching
+  status = code[5:0]
+  if (cause == 34) status = 0b100001
+  if (cause in {48, 49, 52, 53, 56, 58}) status = 0b100010
+  fetching = ~(cause in {36, 37, 47, 52, 53})
+  asynchronous = (status == 0b010001) | (status == 0b011001)
+  external = (status[5:4] == 1) & ~asynchronous
+  long = reports_long(monitor, fetching, external)
+  secure = monitor | secure_bank()
+  short = short_fault_status(status)
+  value = zext(cat(short[4], bits(0, 6), short[3:0]), 32)
+  if (long) value = zext(cat(bits(1, 1), bits(0, 3), status), 32)
+  if (fetching) then
+    if (cause in {32, 33}) value[12:12] = code[9]
+    place = merge(aarch32.IFAR_secure, aarch32.IFAR, secure)
+    call record_fetch_abort(value, merge(unknown_word(place), address, cause == 56), secure)
+  else
+    value[13:11] = cat(code[8], code[9], code[6])
+    if (asynchronous & feature(ras)) value[15:14] = code[11:10]
+    if (~long & ~code[24]) value[7:4] = code[19:16]
+    if (code[8] & code[20] & ~code[24]) then
+      fetched = unknown_word(merge(aarch32.IFSR_secure, aarch32.IFSR, secure))
+      if (~long) then
+        if (cache_maintenance_fault_in_ifsr()) then
+          fetched = value
+          value[10:10] = 0
+          value[3:0] = 4
+        end if
+      end if
+      if (feature(aa32el3) & secure) then
+        aarch32.IFSR_secure = fetched
+      else
+        aarch32.IFSR = fetched
+      end if
+    end if
+    place = merge(aarch32.DFAR_secure, aarch32.DFAR, secure)
+    call record_data_abort(value, merge(unknown_word(place), address, asynchronous), secure)
+  end if
+end subroutine
+
+subroutine report_to_hyp(cause, class, code, address)
+  integer, intent(in) :: cause
+  bits(6), intent(in) :: class
+  bits(26), intent(in) :: code
+  bits(32), intent(in) :: address
+  bits(32) :: value
+  value = cat(class, ~code[25], code[24:0])
+  if (cause == 40) value = 0x02000000
+  if (cause in {48, 49, 56, 58}) value = cat(bits(0b10000, 5), PSTATE.EL == 2, bits(1, 1), bits(0b100010, 25))
+  if (cause in {52, 53}) value = cat(bits(0b10010, 5), PSTATE.EL == 2, bits(1, 1), code[24:6], bits(0b100010, 6))
+  aarch32.HSR = value
+  if (cause in {32, 33, 34, 48, 49, 58}) then
+    aarch32.HIFAR = address
+    aarch32.HDFAR = unknown_word(aarch32.HDFAR)
+  else if (cause in {36, 37, 47, 52, 53}) then
+    aarch32.HIFAR = unknown_word(aarch32.HIFAR)
+    aarch32.HDFAR = merge(unknown_word(aarch32.HDFAR), address, cause == 47)
+  end if
+end subroutine
+
+function low_vector_base() result(base)
+  bits(32) :: base
+  base = merge(aarch32.VBAR_secure, aarch32.VBAR, secure_bank())
+  if (merge(aarch32.SCTLR_secure.V, aarch32.SCTLR.V, secure_bank())) base = 0xFFFF0000
+end function
+
+subroutine enter_aarch32(level, cause, class, code, address, back)
+  bits(2), intent(in) :: level
+  integer, intent(in) :: cause
+  bits(6), intent(in) :: class
+  bits(26), intent(in) :: code
+  bits(32), intent(in) :: address, back
+  bits(32) :: base, link, trapped
+  bits(5) :: wanted, offset
+  bits(1) :: monitor
+  wanted = 0b11011
+  offset = 0x04
+  if (cause in {17, 18, 19}) then
+    wanted = 0b10011
+    offset = 0x08
+  end if
+  if (cause in {32, 33, 34, 48, 49, 56, 58}) then
+    wanted = 0b10111
+    offset = 0x0C
+  end if
+  if (cause in {36, 37, 47, 52, 53}) then
+    wanted = 0b10111
+    offset = 0x10
+  end if
+  if (cause == 40) then
+    trapped = aarch32.FPEXC
+    trapped[29:29] = 1
+    trapped[26:26] = 1
+    trapped[10:8] = 7
+    trapped[7:7] = code[7]
+    trapped[4:0] = code[4:0]
+    aarch32.FPEXC = trapped
+  end if
+  select case (cause)
+  case (48, 49)
+    aarch32.DBGDSCRext.MOE = 1
+  case (52, 53)
+    aarch32.DBGDSCRext.MOE = 10
+  case (56)
+    aarch32.DBGDSCRext.MOE = 3
+  case (58)
+    aarch32.DBGDSCRext.MOE = 5
+  end select
+  link = back
+  if (level == 2) then
+    call report_to_hyp(cause, class, code, address)
+    if (PSTATE.EL != 2) offset = 0x14
+    call enter_mode(0b11010, link, cat(aarch32.HVBAR[31:5], offset))
+  else
+    monitor = level == 3
+    if (offset == 0x04) link = back + merge(bits(2, 32), bits(4, 32), PSTATE.T)
+    if (offset == 0x0C) link = back + 4
+    if (offset == 0x10) link = back + 8
+    if (wanted == 0b10111) call report_abort(cause, code, address, monitor)
+    base = low_vector_base()
+    if (monitor) then
+      wanted = 0b10110
+      base = aarch32.MVBAR
+    end if
+    call enter_mode(wanted, link, cat(base[31:5], offset))
+  end if
+end subroutine
+
+subroutine enter_aarch32_interrupt(level, fast, back)
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: fast
+  bits(32), intent(in) :: back
+  bits(5) :: offset
+  offset = merge(bits(0x1C, 5), bits(0x18, 5), fast)
+  if (level == 2) then
+    call enter_mode(0b11010, back, cat(aarch32.HVBAR[31:5], offset))
+  else if (level == 3) then
+    call enter_mode(0b10110, back + 4, cat(aarch32.MVBAR[31:5], offset))
+  else
+    call enter_mode(merge(bits(0b10001, 5), bits(0b10010, 5), fast), back + 4, cat(low_vector_base()[31:5], offset))
+  end if
+end subroutine
+
+function neon_saturate(x, n, unsigned) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: unsigned
+  bits(n) :: r(lanes(x))
+  bits(1) :: clipped
+  integer :: i
+  do i = 0, lanes(x) - 1
+    if (unsigned) then
+      call saturate_unsigned(x(i), n, r(i), clipped)
+    else
+      call saturate_signed(x(i), n, r(i), clipped)
+    end if
+    if (clipped) aarch32.FPSCR.QC = 1
+  end do
+end function

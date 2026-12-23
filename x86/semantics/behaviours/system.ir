@@ -1,46 +1,13 @@
-behaviour null_segment_base() result(base)
-  bits(64) :: base
+behaviour null_segment(old) result(new)
+  bits(96), intent(in) :: old
+  bits(96) :: new
   select chip
-  case (null_sel_clr_base)
-    base = 0
+  case (null_sel_clr_base | amd_zen2)
+    new = 0
+  case (amd)
+    new = old
   case default
-    base = undefined
-  end select
-end behaviour
-
-behaviour null_segment_limit() result(limit)
-  bits(32) :: limit
-  select chip
-  case (null_sel_clr_base)
-    limit = 0
-  case default
-    limit = undefined
-  end select
-end behaviour
-
-behaviour null_fs_gs_base(old) result(base)
-  bits(64), intent(in) :: old
-  bits(64) :: base
-  select chip
-  case (null_sel_clr_base)
-    base = 0
-  case (amd & !null_sel_clr_base)
-    base = old
-  case default
-    base = undefined
-  end select
-end behaviour
-
-behaviour null_fs_gs_limit(old) result(limit)
-  bits(32), intent(in) :: old
-  bits(32) :: limit
-  select chip
-  case (null_sel_clr_base)
-    limit = 0
-  case (amd & !null_sel_clr_base)
-    limit = old
-  case default
-    limit = undefined
+    new = cat(bits(0xFFFF_FFFF, 32), bits(0, 64))
   end select
 end behaviour
 
@@ -48,25 +15,86 @@ behaviour msw_upper(high) result(upper)
   bits(16), intent(in) :: high
   bits(16) :: upper
   select chip
-  case (amd)
-    upper = high
   case default
-    upper = undefined
+    upper = high
   end select
 end behaviour
 
-behaviour alias_far_counter() result(counter)
+behaviour alias_far_counter(next) result(counter)
+  use decode, only: lock, rep, segment
+  bits(16), intent(in) :: next
   bits(16) :: counter
   select chip
   case default
-    counter = undefined
+    counter = (next - 2 - zext(lock, 16) - merge(bits(1, 16), bits(0, 16), rep != 0)
+      - merge(bits(1, 16), bits(0, 16), segment != none))
   end select
 end behaviour
 
-behaviour access_rights_gap() result(gap)
+behaviour access_rights_gap(stored) result(gap)
+  bits(4), intent(in) :: stored
   bits(4) :: gap
   select chip
   case default
-    gap = undefined
+    gap = stored
+  end select
+end behaviour
+
+behaviour xinuse_reported(used) result(reported)
+  bits(64), intent(in) :: used
+  bits(64) :: reported
+  select chip
+  case (sandybridge & !skylake)
+    reported = used | zext(cat(used[2], bits(0, 1)), 64)
+  case default
+    reported = used
+  end select
+end behaviour
+
+behaviour split_access_wraps() result(wraps)
+  bits(1) :: wraps
+  select chip
+  case (goldmont)
+    wraps = 0
+  case default
+    wraps = 1
+  end select
+end behaviour
+
+behaviour general_detect_clears_hits() result(clears)
+  bits(1) :: clears
+  select chip
+  case (goldmont)
+    clears = 1
+  case default
+    clears = 0
+  end select
+end behaviour
+
+behaviour cr0_stored(value) result(stored)
+  bits(64), intent(in) :: value
+  bits(64) :: stored
+  select chip
+  case (i486)
+    stored = (value & 0xE005_003F) | 0x10
+  case default
+    stored = value
+  end select
+end behaviour
+
+behaviour doitm_middle_level() result(level)
+  bits(2) :: level
+  select chip
+  case default
+    level = 2
+  end select
+end behaviour
+
+behaviour read_register_carry(valid) result(cf)
+  bits(1), intent(in) :: valid
+  bits(1) :: cf
+  select chip
+  case default
+    cf = valid
   end select
 end behaviour

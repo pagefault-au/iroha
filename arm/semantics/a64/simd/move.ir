@@ -102,23 +102,12 @@ instruction TRN2_ADVSIMD
   dst(0) = elem64_interleave(src(0), src(1), 1, 2)
 end instruction
 
-function elem64_unzip(a, b, part) result(out)
-  bits(*), intent(in) :: a, b
-  integer, intent(in) :: part
-  bits(width(a)) :: out(lanes(a))
-  integer :: i
-  do i = 0, lanes(a) / 2 - 1
-    out(i) = a(2 * i + part)
-    out(lanes(a) / 2 + i) = b(2 * i + part)
-  end do
-end function
-
 instruction UZP1_ADVSIMD
-  dst(0) = elem64_unzip(src(0), src(1), 0)
+  dst(0) = unzip_lanes(src(0), src(1), 0)
 end instruction
 
 instruction UZP2_ADVSIMD
-  dst(0) = elem64_unzip(src(0), src(1), 1)
+  dst(0) = unzip_lanes(src(0), src(1), 1)
 end instruction
 
 instruction EXT_ADVSIMD
@@ -168,8 +157,17 @@ instruction MOVI_ADVSIMD forms *_M_sm
   dst(0) = elem64_shift_imm(src(0), uint(src(1)), 32, 1)
 end instruction
 
-instruction MOVI_ADVSIMD forms *_N_b, *_D_ds, *_D2_d
+instruction MOVI_ADVSIMD forms *_N_b
   dst(0) = src(0)
+end instruction
+
+instruction MOVI_ADVSIMD forms *_D_ds, *_D2_d
+  bits(64) :: value
+  integer :: i
+  do i = 0, 7
+    value[8 * i + 7:8 * i] = merge(bits(255, 8), bits(0, 8), src(0)[i])
+  end do
+  dst(0) = value
 end instruction
 
 instruction MVNI_ADVSIMD forms *_L_*
@@ -189,10 +187,7 @@ instruction BIC_ADVSIMD_IMM
 end instruction
 
 instruction FMOV_ADVSIMD
-  integer :: exponent, fraction
-  exponent = ieee_exponent_bits(arm_fmt(width(dst(0))))
-  fraction = width(dst(0)) - 1 - exponent
-  dst(0) = cat(src(0)[7], ~src(0)[6], sext(src(0)[6], exponent - 3), src(0)[5:0], bits(0, fraction - 4))
+  dst(0) = arm_fp_immediate(src(0), width(dst(0)))
 end instruction
 
 subroutine elem64_narrow(source, amount, round, out)

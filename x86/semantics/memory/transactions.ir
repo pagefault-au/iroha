@@ -39,28 +39,41 @@ subroutine transaction_restore()
   RTM.SUSLDTRK = 0
 end subroutine
 
-subroutine transaction_suspended_abort(next)
+subroutine transaction_roll_back(status, next)
+  bits(32), intent(in) :: status
   bits(*), intent(out) :: next
-  GPR0 = cat(bits(0, 58), RTM.NEST_COUNT ugt 1, bits(0, 5))
+  GPR0 = zext(status, 64)
   next = RTM.FALLBACK_RIP[width(next) - 1:0]
   call transaction_restore()
 end subroutine
+
+function transaction_nested() result(status)
+  bits(32) :: status
+  status = cat(bits(0, 26), RTM.NEST_COUNT ugt 1, bits(0, 5))
+end function
+
+function transactions_disabled() result(disabled)
+  bits(1) :: disabled
+  disabled = ~feature(rtm) | feature(rtm_always_abort)
+end function
 
 instruction XBEGIN
   bits(width(reg0)) :: fallback
   bits(8) :: depth
   fallback = near_target(reg0, rel0)
   depth = RTM.NEST_COUNT
-  if (RTM.SUSLDTRK) then
-    call transaction_suspended_abort(reg0)
+  if (transactions_disabled()) then
+    reg0 = fallback
+    GPR0 = 0
+  else if (RTM.SUSLDTRK) then
+    call transaction_roll_back(transaction_nested(), reg0)
   else if (RTM.ABORT | (depth uge RTM.MAX_NEST)) then
     if (depth != 0) then
-      reg0 = RTM.FALLBACK_RIP[width(reg0) - 1:0]
-      call transaction_restore()
+      call transaction_roll_back(RTM.ABORT_STATUS, reg0)
     else
       reg0 = fallback
+      GPR0 = zext(RTM.ABORT_STATUS, 64)
     end if
-    GPR0 = zext(RTM.ABORT_STATUS, 64)
   else
     if (depth == 0) then
       call transaction_checkpoint()
@@ -74,12 +87,10 @@ end instruction
 instruction XEND
   if (~RTM.ACTIVE) fault (general_protection, code = 0)
   if (RTM.SUSLDTRK) then
-    call transaction_suspended_abort(reg0)
+    call transaction_roll_back(transaction_nested(), reg0)
   else if (RTM.NEST_COUNT == 1) then
     if (RTM.ABORT) then
-      call transaction_restore()
-      GPR0 = zext(RTM.ABORT_STATUS, 64)
-      reg0 = RTM.FALLBACK_RIP[width(reg0) - 1:0]
+      call transaction_roll_back(RTM.ABORT_STATUS, reg0)
     else
       RTM.NEST_COUNT = 0
       RTM.ACTIVE = 0
@@ -90,44 +101,28 @@ instruction XEND
 end instruction
 
 instruction XABORT
-  bits(32) :: status
-  status = cat(imm0, bits(0, 18), RTM.NEST_COUNT ugt 1, bits(1, 5))
-  if (RTM.ACTIVE) then
-    call transaction_restore()
-    reg0 = status
-    reg1 = RTM.FALLBACK_RIP[width(reg1) - 1:0]
-  end if
+  if (RTM.ACTIVE) call transaction_roll_back(cat(imm0, bits(0, 24)) | transaction_nested() | 1, reg1)
 end instruction
 
 instruction XTEST
-  ZF = ~(RTM.ACTIVE | HLE.ACTIVE)
-  CF = 0
-  PF = 0
-  AF = 0
-  SF = 0
-  OF = 0
+  call flags_carry_zero(0, ~(RTM.ACTIVE | HLE.ACTIVE))
 end instruction
 
-instruction XSUSLDTRK
+subroutine transaction_tracking(suspended)
+  bits(1), intent(in) :: suspended
   if (RTM.ACTIVE) then
-    if (RTM.SUSLDTRK) then
-      call transaction_restore()
-      GPR0 = zext(RTM.ABORT_STATUS, 64)
-      ip = RTM.FALLBACK_RIP
+    if (RTM.SUSLDTRK == suspended) then
+      call transaction_roll_back(RTM.ABORT_STATUS, ip)
     else
-      RTM.SUSLDTRK = 1
+      RTM.SUSLDTRK = suspended
     end if
   end if
+end subroutine
+
+instruction XSUSLDTRK
+  call transaction_tracking(1)
 end instruction
 
 instruction XRESLDTRK
-  if (RTM.ACTIVE) then
-    if (~RTM.SUSLDTRK) then
-      call transaction_restore()
-      GPR0 = zext(RTM.ABORT_STATUS, 64)
-      ip = RTM.FALLBACK_RIP
-    else
-      RTM.SUSLDTRK = 0
-    end if
-  end if
+  call transaction_tracking(0)
 end instruction

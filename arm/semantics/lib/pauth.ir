@@ -110,14 +110,7 @@ function arm_pac_enabled(data_key, key_b) result(enabled)
   bits(1), intent(in) :: data_key, key_b
   bits(1) :: enabled
   bits(64) :: control
-  select case (regime_of(PSTATE.EL))
-  case (1)
-    control = SCTLR_EL1
-  case (2)
-    control = SCTLR_EL2
-  case (3)
-    control = SCTLR_EL3
-  end select
+  control = current_control()
   enabled = merge(merge(control[13], control[27], key_b), merge(control[30], control[31], key_b), data_key)
 end function
 
@@ -171,9 +164,9 @@ subroutine arm_pac_layout(pointer, data_key, signing, original, mask, tagged)
   if (feature(lva3) & d128) minimum = merge(9, 8, two_ranges)
   maximum = merge(merge(47, 48, granule64), 39, feature(ttst))
   size = uint(merge(control[21:16], control[5:0], upper))
+  large = (regime == 3) & feature(lva3) & (size < 12)
   if (size < minimum) size = minimum
   if (size > maximum) size = maximum
-  large = (regime == 3) & feature(lva3) & (size < 12)
   field = bits(-1, 64) << (64 - size)
   if (tagged) then
     field = field & 0x00ffffffffffffff

@@ -37,7 +37,7 @@ instruction V4FMADDPS  category=fp_arithmetic  requires=avx512_4fmaps_512  tags=
     operand   r.masked   zmm:[16]f32  vvvv  group=4
     operand   r.masked   mem:[4]f32   rm
     state     fp  mxcsr
-    encoding  EVEX.512.F2.0F38.W0 9A /r  tuple=tuple1_4x  element=32
+    encoding  EVEX.512.F2.0F38.W0 9A /r  tuple=tuple1_4x  element=32  ac_exempt=1
 
 
 instruction V4FMADDSS  category=fp_arithmetic  requires=avx512_4fmaps_scalar  tags=memory_fault_suppression,multisource4,simd_scalar
@@ -48,7 +48,7 @@ instruction V4FMADDSS  category=fp_arithmetic  requires=avx512_4fmaps_scalar  ta
     operand   r.masked   xmm:f32     vvvv  group=4
     operand   r.masked   mem:[4]f32  rm
     state     fp  mxcsr
-    encoding  EVEX.LIG.F2.0F38.W0 9B /r  tuple=tuple1_4x  element=32  vector=128
+    encoding  EVEX.LIG.F2.0F38.W0 9B /r  tuple=tuple1_4x  element=32  vector=128  ac_exempt=1
 
 
 instruction V4FNMADDPS  category=fp_arithmetic  requires=avx512_4fmaps_512  tags=memory_fault_suppression,multisource4
@@ -58,7 +58,7 @@ instruction V4FNMADDPS  category=fp_arithmetic  requires=avx512_4fmaps_512  tags
     operand   r.masked   zmm:[16]f32  vvvv  group=4
     operand   r.masked   mem:[4]f32   rm
     state     fp  mxcsr
-    encoding  EVEX.512.F2.0F38.W0 AA /r  tuple=tuple1_4x  element=32
+    encoding  EVEX.512.F2.0F38.W0 AA /r  tuple=tuple1_4x  element=32  ac_exempt=1
 
 
 instruction V4FNMADDSS  category=fp_arithmetic  requires=avx512_4fmaps_scalar  tags=memory_fault_suppression,multisource4,simd_scalar
@@ -69,7 +69,7 @@ instruction V4FNMADDSS  category=fp_arithmetic  requires=avx512_4fmaps_scalar  t
     operand   r.masked   xmm:f32     vvvv  group=4
     operand   r.masked   mem:[4]f32  rm
     state     fp  mxcsr
-    encoding  EVEX.LIG.F2.0F38.W0 AB /r  tuple=tuple1_4x  element=32  vector=128
+    encoding  EVEX.LIG.F2.0F38.W0 AB /r  tuple=tuple1_4x  element=32  vector=128  ac_exempt=1
 
 
 instruction VDPBF16PS  category=fp_arithmetic  requires=avx512_bf16_128
@@ -1079,14 +1079,14 @@ instruction VFMADDCPH  category=fp_arithmetic  requires=avx512_fp16_128  group=a
 instruction VFMADDCSH  category=fp_arithmetic  requires=avx512_fp16_scalar  group=avx512_e10  rules=complex_first_source
 
   form XMM2f16_MASKmskw_XMM2f16_MEM2f16_AVX512  tags=memory_fault_suppression,no_src_dest_match,simd_scalar
-    operand   rw.masked  xmm:[1][2]f16  reg
+    operand   rw.masked  xmm:[1][2]f16  reg  upper=vvvv
     operand   r          xmm:[1][2]f16  vvvv
     operand   r.masked   mem:[1][2]f16  rm
     state     fp  mxcsr
     encoding  EVEX.LIG.F3.MAP6.W0 57 /r  tuple=one  element=32  vector=128
 
   form XMM2f16_MASKmskw_XMM2f16_XMM2f16_AVX512  tags=no_src_dest_match,simd_scalar  rules=complex_second_source
-    operand   rw.masked  xmm:[1][2]f16  reg
+    operand   rw.masked  xmm:[1][2]f16  reg  upper=vvvv
     operand   r          xmm:[1][2]f16  vvvv
     operand   r.masked   xmm:[1][2]f16  rm
     state     fp.sae  mxcsr
@@ -1474,9 +1474,9 @@ instruction VFMADDSUB231PH  category=fp_arithmetic  requires=avx512_fp16_128
       encoding  EVEX.{vl}.66.MAP6.W0 B6 /r  tuple=full  element=16
 
   form YMMf16_MASKmskw_YMMf16_YMMf16_AVX512  requires=avx512_fp16_256
-    operand   rw        ymm:[16]f16  reg
-    operand   r.masked  ymm:[16]f16  vvvv
-    operand   r.masked  ymm:[16]f16  rm
+    operand   rw.masked  ymm:[16]f16  reg
+    operand   r.masked   ymm:[16]f16  vvvv
+    operand   r.masked   ymm:[16]f16  rm
     state     fp  mxcsr
     encoding  EVEX.256.66.MAP6.W0 B6 /r
 
@@ -4637,7 +4637,7 @@ instruction VP4DPWSSD  category=multiply  requires=avx512_4vnniw_512  tags=memor
     operand   rw.masked  zmm:[16]i32  reg
     operand   r.masked   zmm:[32]i16  vvvv  group=4
     operand   r.masked   mem:[4]u32   rm
-    encoding  EVEX.512.F2.0F38.W0 52 /r  tuple=tuple1_4x  element=32
+    encoding  EVEX.512.F2.0F38.W0 52 /r  tuple=tuple1_4x  element=32  ac_exempt=1
 
 
 instruction VP4DPWSSDS  category=fixed_point  requires=avx512_4vnniw_512  tags=memory_fault_suppression,multisource4
@@ -4646,7 +4646,7 @@ instruction VP4DPWSSDS  category=fixed_point  requires=avx512_4vnniw_512  tags=m
     operand   rw.masked  zmm:[16]i32  reg
     operand   r.masked   zmm:[32]i16  vvvv  group=4
     operand   r.masked   mem:[4]u32   rm
-    encoding  EVEX.512.F2.0F38.W0 53 /r  tuple=tuple1_4x  element=32
+    encoding  EVEX.512.F2.0F38.W0 53 /r  tuple=tuple1_4x  element=32  ac_exempt=1
 
 
 instruction VPDPBSSD  category=multiply

@@ -129,19 +129,20 @@ instruction STM_U
   use decode, only: P, U
   bits(32) :: address
   integer :: k
+  if (PSTATE.EL == 2) fault (unknown_reason)
   address = user_start(operand.Rn, imm0, bits(P, 1), bits(U, 1))
   call check_aligned32(address, 4, 1, 1)
   do k = 0, 14
     if (imm0[k] == 1) then
       if (k < 8) then
-        mem(zext(address, 64), 4) = r(k)
+        call store_at(address, 4, r(k))
       else
-        mem(zext(address, 64), 4) = user_register(k)
+        call store_at(address, 4, banked_read(bits(k - 8, 6)))
       end if
       address = address + 4
     end if
   end do
-  if (imm0[15] == 1) mem(zext(address, 64), 4) = pc_value(pc, 1, 0)
+  if (imm0[15] == 1) call store_at(address, 4, pc_value(pc, 1, 0))
 end instruction
 
 instruction LDM_U
@@ -150,6 +151,7 @@ instruction LDM_U
   bits(32) :: address
   integer :: k
   list = bits(register_list, 16)
+  if (PSTATE.EL == 2) fault (unknown_reason)
   address = user_start(operand.Rn, list, bits(P, 1), bits(U, 1))
   call check_aligned32(address, 4, 1, 0)
   do k = 0, 14
@@ -157,7 +159,7 @@ instruction LDM_U
       if (k < 8) then
         r(k) = word_at(address)
       else
-        call user_register_write(k, word_at(address))
+        call banked_write(bits(k - 8, 6), word_at(address))
       end if
       address = address + 4
     end if
@@ -193,12 +195,12 @@ instruction RFE forms RFEDA_A1_AS
   call return_state(operand.Rn - 4, operand.Rn - 8, bits(W, 1), operand.Rn, reg1)
 end instruction
 
-instruction RFE forms RFEDB_A1_AS
+instruction RFE forms RFEDB_A1_AS, RFE_T1_AS
   use decode, only: W
   call return_state(operand.Rn - 8, operand.Rn - 8, bits(W, 1), operand.Rn, reg1)
 end instruction
 
-instruction RFE forms RFEIA_A1_AS
+instruction RFE forms RFEIA_A1_AS, RFE_T2_AS
   use decode, only: W
   call return_state(operand.Rn, operand.Rn + 8, bits(W, 1), operand.Rn, reg1)
 end instruction
@@ -206,16 +208,6 @@ end instruction
 instruction RFE forms RFEIB_A1_AS
   use decode, only: W
   call return_state(operand.Rn + 4, operand.Rn + 8, bits(W, 1), operand.Rn, reg1)
-end instruction
-
-instruction RFE forms RFE_T1_AS
-  use decode, only: W
-  call return_state(operand.Rn - 8, operand.Rn - 8, bits(W, 1), operand.Rn, pc)
-end instruction
-
-instruction RFE forms RFE_T2_AS
-  use decode, only: W
-  call return_state(operand.Rn, operand.Rn + 8, bits(W, 1), operand.Rn, pc)
 end instruction
 
 instruction SRS forms SRSDA_A1_AS

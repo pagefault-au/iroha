@@ -1,3 +1,47 @@
+function first_source() result(value)
+  use decode, only: space
+  bits(32) :: value
+  value = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
+end function
+
+function shifted_source(kind, count) result(value)
+  use decode, only: space
+  bits(2), intent(in) :: kind
+  bits(5), intent(in) :: count
+  bits(32) :: value
+  value = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), kind, count, C)
+end function
+
+subroutine shift_source(kind, count, value, carry)
+  use decode, only: space
+  bits(2), intent(in) :: kind
+  bits(5), intent(in) :: count
+  bits(32), intent(out) :: value
+  bits(1), intent(out) :: carry
+  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), kind, count, C, value,
+    carry)
+end subroutine
+
+subroutine write_result(value)
+  use decode, only: space
+  bits(32), intent(in) :: value
+  call write_core(value, operand.Rd%number, space == a32, operand.Rd)
+end subroutine
+
+subroutine write_logic(value, carry)
+  use decode, only: space
+  bits(32), intent(in) :: value
+  bits(1), intent(in) :: carry
+  call logic_result(value, carry, operand.Rd%number, space == a32, operand.Rd)
+end subroutine
+
+subroutine write_sum(x, y, carry_in)
+  use decode, only: space
+  bits(32), intent(in) :: x, y
+  bits(1), intent(in) :: carry_in
+  call arith_result(x, y, carry_in, operand.Rd%number, space == a32, operand.Rd)
+end subroutine
+
 instruction BX, BXJ
   use decode, only: space
   call interworking_branch(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), reg1)
@@ -17,27 +61,27 @@ instruction CLZ
 end instruction
 
 instruction CRC32_A32 forms CRC32B_A1
-  operand.Rd = checksum(operand.Rn, trunc(operand.Rm, 8), 0xEDB88320)
+  operand.Rd = crc32_update(operand.Rn, trunc(operand.Rm, 8), 0xEDB88320)
 end instruction
 
 instruction CRC32_A32 forms CRC32H_A1
-  operand.Rd = checksum(operand.Rn, trunc(operand.Rm, 16), 0xEDB88320)
+  operand.Rd = crc32_update(operand.Rn, trunc(operand.Rm, 16), 0xEDB88320)
 end instruction
 
 instruction CRC32_A32 forms CRC32W_A1
-  operand.Rd = checksum(operand.Rn, operand.Rm, 0xEDB88320)
+  operand.Rd = crc32_update(operand.Rn, operand.Rm, 0xEDB88320)
 end instruction
 
 instruction CRC32C_A32 forms CRC32CB_A1
-  operand.Rd = checksum(operand.Rn, trunc(operand.Rm, 8), 0x82F63B78)
+  operand.Rd = crc32_update(operand.Rn, trunc(operand.Rm, 8), 0x82F63B78)
 end instruction
 
 instruction CRC32C_A32 forms CRC32CH_A1
-  operand.Rd = checksum(operand.Rn, trunc(operand.Rm, 16), 0x82F63B78)
+  operand.Rd = crc32_update(operand.Rn, trunc(operand.Rm, 16), 0x82F63B78)
 end instruction
 
 instruction CRC32C_A32 forms CRC32CW_A1
-  operand.Rd = checksum(operand.Rn, operand.Rm, 0x82F63B78)
+  operand.Rd = crc32_update(operand.Rn, operand.Rm, 0x82F63B78)
 end instruction
 
 instruction QADD
@@ -75,38 +119,25 @@ instruction QDSUB
 end instruction
 
 instruction AND_R forms AND_r_A1, AND_r_T2
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call write_core(first & second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() & shifted_source(imm0, imm1))
 end instruction
 
 instruction AND_R forms AND_r_A1_RRX, AND_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call write_core(first & second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() & shifted_source(3, 0))
 end instruction
 
 instruction AND_R forms ANDS_r_A1, ANDS_r_T2
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C, second,
-    carry)
-  call logic_result(first & second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(imm0, imm1, second, carry)
+  call write_logic(first_source() & second, carry)
 end instruction
 
 instruction AND_R forms ANDS_r_A1_RRX, ANDS_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C, second, carry)
-  call logic_result(first & second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(3, 0, second, carry)
+  call write_logic(first_source() & second, carry)
 end instruction
 
 instruction AND_R forms AND_r_T1
@@ -121,38 +152,25 @@ instruction AND_R forms ANDS_r_T1
 end instruction
 
 instruction EOR_R forms EOR_r_A1, EOR_r_T2
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call write_core(first ^ second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() ^ shifted_source(imm0, imm1))
 end instruction
 
 instruction EOR_R forms EOR_r_A1_RRX, EOR_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call write_core(first ^ second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() ^ shifted_source(3, 0))
 end instruction
 
 instruction EOR_R forms EORS_r_A1, EORS_r_T2
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C, second,
-    carry)
-  call logic_result(first ^ second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(imm0, imm1, second, carry)
+  call write_logic(first_source() ^ second, carry)
 end instruction
 
 instruction EOR_R forms EORS_r_A1_RRX, EORS_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C, second, carry)
-  call logic_result(first ^ second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(3, 0, second, carry)
+  call write_logic(first_source() ^ second, carry)
 end instruction
 
 instruction EOR_R forms EOR_r_T1
@@ -167,38 +185,25 @@ instruction EOR_R forms EORS_r_T1
 end instruction
 
 instruction ORR_R forms ORR_r_A1, ORR_r_T2
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call write_core(first | second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() | shifted_source(imm0, imm1))
 end instruction
 
 instruction ORR_R forms ORR_r_A1_RRX, ORR_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call write_core(first | second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() | shifted_source(3, 0))
 end instruction
 
 instruction ORR_R forms ORRS_r_A1, ORRS_r_T2
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C, second,
-    carry)
-  call logic_result(first | second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(imm0, imm1, second, carry)
+  call write_logic(first_source() | second, carry)
 end instruction
 
 instruction ORR_R forms ORRS_r_A1_RRX, ORRS_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C, second, carry)
-  call logic_result(first | second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(3, 0, second, carry)
+  call write_logic(first_source() | second, carry)
 end instruction
 
 instruction ORR_R forms ORR_r_T1
@@ -213,38 +218,25 @@ instruction ORR_R forms ORRS_r_T1
 end instruction
 
 instruction BIC_R forms BIC_r_A1, BIC_r_T2
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call write_core(first & ~second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() & ~shifted_source(imm0, imm1))
 end instruction
 
 instruction BIC_R forms BIC_r_A1_RRX, BIC_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call write_core(first & ~second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() & ~shifted_source(3, 0))
 end instruction
 
 instruction BIC_R forms BICS_r_A1, BICS_r_T2
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C, second,
-    carry)
-  call logic_result(first & ~second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(imm0, imm1, second, carry)
+  call write_logic(first_source() & ~second, carry)
 end instruction
 
 instruction BIC_R forms BICS_r_A1_RRX, BICS_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C, second, carry)
-  call logic_result(first & ~second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(3, 0, second, carry)
+  call write_logic(first_source() & ~second, carry)
 end instruction
 
 instruction BIC_R forms BIC_r_T1
@@ -259,32 +251,25 @@ instruction BIC_R forms BICS_r_T1
 end instruction
 
 instruction MOV_R forms MOV_r_A1, MOV_r_T3
-  use decode, only: space
-  call write_core(shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1,
-    C), operand.Rd%number, space == a32, operand.Rd)
+  call write_result(shifted_source(imm0, imm1))
 end instruction
 
 instruction MOV_R forms MOV_r_A1_RRX, MOV_r_T3_RRX
-  use decode, only: space
-  call write_core(shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C),
-    operand.Rd%number, space == a32, operand.Rd)
+  call write_result(shifted_source(3, 0))
 end instruction
 
 instruction MOV_R forms MOVS_r_A1, MOVS_r_T3
-  use decode, only: space
   bits(32) :: second
   bits(1) :: carry
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C, second,
-    carry)
-  call logic_result(second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(imm0, imm1, second, carry)
+  call write_logic(second, carry)
 end instruction
 
 instruction MOV_R forms MOVS_r_A1_RRX, MOVS_r_T3_RRX
-  use decode, only: space
   bits(32) :: second
   bits(1) :: carry
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C, second, carry)
-  call logic_result(second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(3, 0, second, carry)
+  call write_logic(second, carry)
 end instruction
 
 instruction MOV_R forms MOV_r_T1
@@ -306,38 +291,33 @@ instruction MOV_R forms MOVS_r_T2
 end instruction
 
 instruction MVN_R forms MVN_r_A1
-  use decode, only: space
-  call write_core(~shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1,
-    C), operand.Rd%number, space == a32, operand.Rd)
+  call write_result(~shifted_source(imm0, imm1))
 end instruction
 
 instruction MVN_R forms MVN_r_T2
   call write_core(~shifted_immediate(operand.Rm, imm0, imm1, C), operand.Rd%number, 0, operand.Rd)
 end instruction
 
+instruction MVN_R forms MVN_r_T1
+  dst(0) = ~src(0)
+end instruction
+
 instruction MVN_R forms MVN_r_A1_RRX, MVN_r_T2_RRX
-  use decode, only: space
-  bits(32) :: second
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  if (space == t16) second = operand.Rm
-  call write_core(~second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(~shifted_source(3, 0))
 end instruction
 
 instruction MVN_R forms MVNS_r_A1, MVNS_r_T2
-  use decode, only: space
   bits(32) :: second
   bits(1) :: carry
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C, second,
-    carry)
-  call logic_result(~second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(imm0, imm1, second, carry)
+  call write_logic(~second, carry)
 end instruction
 
 instruction MVN_R forms MVNS_r_A1_RRX, MVNS_r_T2_RRX
-  use decode, only: space
   bits(32) :: second
   bits(1) :: carry
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C, second, carry)
-  call logic_result(~second, carry, operand.Rd%number, space == a32, operand.Rd)
+  call shift_source(3, 0, second, carry)
+  call write_logic(~second, carry)
 end instruction
 
 instruction MVN_R forms MVNS_r_T1
@@ -348,62 +328,47 @@ instruction MVN_R forms MVNS_r_T1
 end instruction
 
 instruction TST_R forms TST_r_A1, TST_r_T2
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C, second,
-    carry)
-  call flags_nzc(first & second, carry)
+  call shift_source(imm0, imm1, second, carry)
+  call flags_nzc(first_source() & second, carry)
+end instruction
+
+instruction TST_R forms TST_r_T1
+  call flags_nz(src(0) & src(1))
 end instruction
 
 instruction TST_R forms TST_r_A1_RRX, TST_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C, second, carry)
-  if (space == t16) then
-    second = operand.Rm
-    carry = C
-  end if
-  call flags_nzc(first & second, carry)
+  call shift_source(3, 0, second, carry)
+  call flags_nzc(first_source() & second, carry)
 end instruction
 
 instruction TEQ_R forms TEQ_r_A1, TEQ_r_T1
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C, second,
-    carry)
-  call flags_nzc(first ^ second, carry)
+  call shift_source(imm0, imm1, second, carry)
+  call flags_nzc(first_source() ^ second, carry)
 end instruction
 
 instruction TEQ_R forms TEQ_r_A1_RRX, TEQ_r_T1_RRX
-  use decode, only: space
-  bits(32) :: first, second
+  bits(32) :: second
   bits(1) :: carry
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  call shift_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C, second, carry)
-  call flags_nzc(first ^ second, carry)
+  call shift_source(3, 0, second, carry)
+  call flags_nzc(first_source() ^ second, carry)
 end instruction
 
 instruction CMP_R forms CMP_r_A1, CMP_r_T3
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call flags_subtract(first, second)
+  call flags_subtract(first_source(), shifted_source(imm0, imm1))
+end instruction
+
+instruction CMP_R forms CMP_r_T1
+  call flags_subtract(src(0), src(1))
 end instruction
 
 instruction CMP_R forms CMP_r_A1_RRX, CMP_r_T3_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  if (space == t16) second = operand.Rm
-  call flags_subtract(first, second)
+  call flags_subtract(first_source(), shifted_source(3, 0))
 end instruction
 
 instruction CMP_R forms CMP_r_T2
@@ -413,53 +378,35 @@ instruction CMP_R forms CMP_r_T2
 end instruction
 
 instruction CMN_R forms CMN_r_A1, CMN_r_T2
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call flags_add(first, second, 0)
+  call flags_add(first_source(), shifted_source(imm0, imm1), 0)
+end instruction
+
+instruction CMN_R forms CMN_r_T1
+  call flags_add(src(0), src(1), 0)
 end instruction
 
 instruction CMN_R forms CMN_r_A1_RRX, CMN_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  if (space == t16) second = operand.Rm
-  call flags_add(first, second, 0)
+  call flags_add(first_source(), shifted_source(3, 0), 0)
 end instruction
 
 instruction ADD_R forms ADD_r_A1, ADD_r_T3
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call write_core(first + second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() + shifted_source(imm0, imm1))
+end instruction
+
+instruction ADD_R forms ADD_r_T1
+  dst(0) = src(0) + src(1)
 end instruction
 
 instruction ADD_R forms ADD_r_A1_RRX, ADD_r_T3_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  if (space == t16) second = operand.Rm
-  call write_core(first + second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() + shifted_source(3, 0))
 end instruction
 
 instruction ADD_R forms ADDS_r_A1, ADDS_r_T3
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call arith_result(first, second, 0, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(first_source(), shifted_source(imm0, imm1), 0)
 end instruction
 
 instruction ADD_R forms ADDS_r_A1_RRX, ADDS_r_T3_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call arith_result(first, second, 0, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(first_source(), shifted_source(3, 0), 0)
 end instruction
 
 instruction ADD_R forms ADDS_r_T1
@@ -479,35 +426,19 @@ instruction ADD_R forms ADD_r_T2
 end instruction
 
 instruction ADC_R forms ADC_r_A1, ADC_r_T2
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call write_core(first + second + zext(C, 32), operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() + shifted_source(imm0, imm1) + zext(C, 32))
 end instruction
 
 instruction ADC_R forms ADC_r_A1_RRX, ADC_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call write_core(first + second + zext(C, 32), operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() + shifted_source(3, 0) + zext(C, 32))
 end instruction
 
 instruction ADC_R forms ADCS_r_A1, ADCS_r_T2
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call arith_result(first, second, C, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(first_source(), shifted_source(imm0, imm1), C)
 end instruction
 
 instruction ADC_R forms ADCS_r_A1_RRX, ADCS_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call arith_result(first, second, C, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(first_source(), shifted_source(3, 0), C)
 end instruction
 
 instruction ADC_R forms ADC_r_T1
@@ -525,36 +456,23 @@ instruction ADC_R forms ADCS_r_T1
 end instruction
 
 instruction SUB_R forms SUB_r_A1, SUB_r_T2
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call write_core(first - second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() - shifted_source(imm0, imm1))
+end instruction
+
+instruction SUB_R forms SUB_r_T1
+  dst(0) = src(0) - src(1)
 end instruction
 
 instruction SUB_R forms SUB_r_A1_RRX, SUB_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  if (space == t16) second = operand.Rm
-  call write_core(first - second, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() - shifted_source(3, 0))
 end instruction
 
 instruction SUB_R forms SUBS_r_A1, SUBS_r_T2
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call arith_result(first, ~second, 1, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(first_source(), ~shifted_source(imm0, imm1), 1)
 end instruction
 
 instruction SUB_R forms SUBS_r_A1_RRX, SUBS_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call arith_result(first, ~second, 1, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(first_source(), ~shifted_source(3, 0), 1)
 end instruction
 
 instruction SUB_R forms SUBS_r_T1
@@ -566,35 +484,19 @@ instruction SUB_R forms SUBS_r_T1
 end instruction
 
 instruction SBC_R forms SBC_r_A1, SBC_r_T2
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call write_core(first + ~second + zext(C, 32), operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() + ~shifted_source(imm0, imm1) + zext(C, 32))
 end instruction
 
 instruction SBC_R forms SBC_r_A1_RRX, SBC_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call write_core(first + ~second + zext(C, 32), operand.Rd%number, space == a32, operand.Rd)
+  call write_result(first_source() + ~shifted_source(3, 0) + zext(C, 32))
 end instruction
 
 instruction SBC_R forms SBCS_r_A1, SBCS_r_T2
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call arith_result(first, ~second, C, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(first_source(), ~shifted_source(imm0, imm1), C)
 end instruction
 
 instruction SBC_R forms SBCS_r_A1_RRX, SBCS_r_T2_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call arith_result(first, ~second, C, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(first_source(), ~shifted_source(3, 0), C)
 end instruction
 
 instruction SBC_R forms SBC_r_T1
@@ -612,95 +514,51 @@ instruction SBC_R forms SBCS_r_T1
 end instruction
 
 instruction RSB_R forms RSB_r_A1, RSB_r_T1
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call write_core(second - first, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(shifted_source(imm0, imm1) - first_source())
 end instruction
 
 instruction RSB_R forms RSB_r_A1_RRX, RSB_r_T1_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call write_core(second - first, operand.Rd%number, space == a32, operand.Rd)
+  call write_result(shifted_source(3, 0) - first_source())
 end instruction
 
 instruction RSB_R forms RSBS_r_A1, RSBS_r_T1
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call arith_result(~first, second, 1, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(~first_source(), shifted_source(imm0, imm1), 1)
 end instruction
 
 instruction RSB_R forms RSBS_r_A1_RRX, RSBS_r_T1_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call arith_result(~first, second, 1, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(~first_source(), shifted_source(3, 0), 1)
 end instruction
 
 instruction RSC_R forms RSC_r_A1
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call write_core(~first + second + zext(C, 32), operand.Rd%number, space == a32, operand.Rd)
+  call write_result(~first_source() + shifted_source(imm0, imm1) + zext(C, 32))
 end instruction
 
 instruction RSC_R forms RSC_r_A1_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call write_core(~first + second + zext(C, 32), operand.Rd%number, space == a32, operand.Rd)
+  call write_result(~first_source() + shifted_source(3, 0) + zext(C, 32))
 end instruction
 
 instruction RSC_R forms RSCS_r_A1
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call arith_result(~first, second, C, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(~first_source(), shifted_source(imm0, imm1), C)
 end instruction
 
 instruction RSC_R forms RSCS_r_A1_RRX
-  use decode, only: space
-  bits(32) :: first, second
-  first = read_core(operand.Rn, operand.Rn%number, space == a32, space == t16)
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call arith_result(~first, second, C, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(~first_source(), shifted_source(3, 0), C)
 end instruction
 
 instruction ADD_SP_R forms ADD_SP_r_A1, ADD_SP_r_T3
-  use decode, only: space
-  call write_core(reg1
-    + shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C),
-    operand.Rd%number, space == a32, operand.Rd)
+  call write_result(reg1 + shifted_source(imm0, imm1))
 end instruction
 
 instruction ADD_SP_R forms ADD_SP_r_A1_RRX, ADD_SP_r_T3_RRX
-  use decode, only: space
-  call write_core(reg1
-    + shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C),
-    operand.Rd%number, space == a32, operand.Rd)
+  call write_result(reg1 + shifted_source(3, 0))
 end instruction
 
 instruction ADD_SP_R forms ADDS_SP_r_A1, ADDS_SP_r_T3
-  use decode, only: space
-  bits(32) :: second
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call arith_result(reg1, second, 0, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(reg1, shifted_source(imm0, imm1), 0)
 end instruction
 
 instruction ADD_SP_R forms ADDS_SP_r_A1_RRX, ADDS_SP_r_T3_RRX
-  use decode, only: space
-  bits(32) :: second
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call arith_result(reg1, second, 0, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(reg1, shifted_source(3, 0), 0)
 end instruction
 
 instruction ADD_SP_R forms ADD_SP_r_T1
@@ -715,31 +573,19 @@ instruction ADD_SP_R forms ADD_SP_r_T2
 end instruction
 
 instruction SUB_SP_R forms SUB_SP_r_A1, SUB_SP_r_T1
-  use decode, only: space
-  call write_core(reg1
-    - shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C),
-    operand.Rd%number, space == a32, operand.Rd)
+  call write_result(reg1 - shifted_source(imm0, imm1))
 end instruction
 
 instruction SUB_SP_R forms SUB_SP_r_A1_RRX, SUB_SP_r_T1_RRX
-  use decode, only: space
-  call write_core(reg1
-    - shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C),
-    operand.Rd%number, space == a32, operand.Rd)
+  call write_result(reg1 - shifted_source(3, 0))
 end instruction
 
 instruction SUB_SP_R forms SUBS_SP_r_A1, SUBS_SP_r_T1
-  use decode, only: space
-  bits(32) :: second
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), imm0, imm1, C)
-  call arith_result(reg1, ~second, 1, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(reg1, ~shifted_source(imm0, imm1), 1)
 end instruction
 
 instruction SUB_SP_R forms SUBS_SP_r_A1_RRX, SUBS_SP_r_T1_RRX
-  use decode, only: space
-  bits(32) :: second
-  second = shifted_immediate(read_core(operand.Rm, operand.Rm%number, space == a32, space == t16), 3, 0, C)
-  call arith_result(reg1, ~second, 1, operand.Rd%number, space == a32, operand.Rd)
+  call write_sum(reg1, ~shifted_source(3, 0), 1)
 end instruction
 
 instruction AND_RR forms AND_rr_A1
@@ -954,10 +800,12 @@ instruction MSR_I
 end instruction
 
 instruction MRS_BR
+  call check_banked(imm0)
   operand.Rd = banked_read(imm0)
 end instruction
 
 instruction MSR_BR
+  call check_banked(imm0)
   call banked_write(imm0, operand.Rn)
 end instruction
 
@@ -965,6 +813,8 @@ instruction ERET_A32
   bits(32) :: address
   if (PSTATE.M in {0b10000, 0b11111}) then
     if (exception_return_undefined() == 1) fault (unknown_reason)
+  else if (Halted) then
+    call debug_restore_status(aarch32.SPSR)
   else
     address = r14
     if (PSTATE.EL == 2) address = aarch32.ELR_hyp
@@ -973,7 +823,8 @@ instruction ERET_A32
 end instruction
 
 instruction BKPT
-  fault (bkpt32, code = zext(src(0), 32))
+  use decode, only: space
+  fault (bkpt32, code = zext(cat(space == t16, bits(0, 9), zext(src(0), 16)), 32))
 end instruction
 
 instruction HVC_A32
@@ -988,8 +839,5 @@ end instruction
 instruction HLT_A32
   use decode, only: space
   touch read src(0)
-  DLR_EL0 = zext(pc_value(pc, space == a32, space == t16) - merge(bits(8, 32), bits(4, 32), space == a32), 64)
-  DSPSR_EL0 = zext(current_status(), 64)
-  EDSCR.STATUS = 0b101111
-  Halted = 1
+  call enter_halt(pc - merge(bits(2, 64), bits(4, 64), space == t16))
 end instruction

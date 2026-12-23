@@ -1,17 +1,6 @@
-subroutine thv_expand(x, value, flags)
-  bits(*), intent(in) :: x
-  bits(*), intent(out) :: value
-  bits(5), intent(out) :: flags
-  if (width(x) == width(value)) then
-    value = x
-    flags = 0
-  else
-    call element_widen(x, value, flags)
-  end if
-end subroutine
-
-subroutine thv_add(d, a, b, m)
+subroutine thv_binary(d, op, a, b, class, m)
   bits(*), intent(out) :: d
+  integer, intent(in) :: op, class
   bits(*), intent(in) :: a, b, m
   bits(width(d)) :: r(lanes(d)), x, y
   bits(5) :: flags, raised, fx, fy
@@ -20,71 +9,13 @@ subroutine thv_add(d, a, b, m)
   flags = 0
   do i = 0, lanes(d) - 1
     if (thv_active(i, m) == 1) then
-      call thv_expand(element_at(a, i), x, fx)
-      call thv_expand(element_at(b, i), y, fy)
-      call element_add(x, y, mode, r(i), raised)
+      call element_input(element_at(a, i), x, fx)
+      call element_input(element_at(b, i), y, fy)
+      call element_binary(op, x, y, mode, r(i), raised)
       flags = flags | fx | fy | raised
     end if
   end do
-  call flags_arithmetic(flags)
-  call thv_store(d, r, m)
-end subroutine
-
-subroutine thv_subtract(d, a, b, m)
-  bits(*), intent(out) :: d
-  bits(*), intent(in) :: a, b, m
-  bits(width(d)) :: r(lanes(d)), x, y
-  bits(5) :: flags, raised, fx, fy
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(d) - 1
-    if (thv_active(i, m) == 1) then
-      call thv_expand(element_at(a, i), x, fx)
-      call thv_expand(element_at(b, i), y, fy)
-      call element_subtract(x, y, mode, r(i), raised)
-      flags = flags | fx | fy | raised
-    end if
-  end do
-  call flags_arithmetic(flags)
-  call thv_store(d, r, m)
-end subroutine
-
-subroutine thv_multiply(d, a, b, m)
-  bits(*), intent(out) :: d
-  bits(*), intent(in) :: a, b, m
-  bits(width(d)) :: r(lanes(d)), x, y
-  bits(5) :: flags, raised, fx, fy
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(d) - 1
-    if (thv_active(i, m) == 1) then
-      call thv_expand(element_at(a, i), x, fx)
-      call thv_expand(element_at(b, i), y, fy)
-      call element_multiply(x, y, mode, r(i), raised)
-      flags = flags | fx | fy | raised
-    end if
-  end do
-  call flags_arithmetic(flags)
-  call thv_store(d, r, m)
-end subroutine
-
-subroutine thv_divide(d, a, b, m)
-  bits(*), intent(out) :: d
-  bits(*), intent(in) :: a, b, m
-  bits(width(d)) :: r(lanes(d))
-  bits(5) :: flags, raised
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(d) - 1
-    if (thv_active(i, m) == 1) then
-      call element_divide(element_at(a, i), element_at(b, i), mode, r(i), raised)
-      flags = flags | raised
-    end if
-  end do
-  call flags_divide(flags)
+  call report(flags, 0, class)
   call thv_store(d, r, m)
 end subroutine
 
@@ -102,7 +33,7 @@ subroutine thv_extreme(d, a, b, maximum, m)
       flags = flags | raised
     end if
   end do
-  call flags_invalid(flags)
+  call report(flags, 0, invalid_flags)
   call thv_store(d, r, m)
 end subroutine
 
@@ -117,8 +48,8 @@ subroutine thv_fused(d, a, b, c, negate_product, negate_addend, m)
   flags = 0
   do i = 0, lanes(d) - 1
     if (thv_active(i, m) == 1) then
-      call thv_expand(a(i), x, fx)
-      call thv_expand(element_at(b, i), y, fy)
+      call element_input(a(i), x, fx)
+      call element_input(element_at(b, i), y, fy)
       z = c(i)
       if (negate_product == 1) x = negated(x)
       if (negate_addend == 1) z = negated(z)
@@ -126,48 +57,54 @@ subroutine thv_fused(d, a, b, c, negate_product, negate_addend, m)
       flags = flags | fx | fy | raised
     end if
   end do
-  call flags_arithmetic(flags)
+  call report(flags, 0, arithmetic_flags)
   call thv_store(d, r, m)
 end subroutine
 
 instruction TH.VFADD.VV, TH.VFWADD.VV, TH.VFWADD.WV
-  call thv_add(dst(0), src(0), src(1), operand.implicit)
+  call thv_binary(dst(0), float_add, src(0), src(1), arithmetic_flags, operand.implicit)
 end instruction
 
 instruction TH.VFADD.VF, TH.VFWADD.VF, TH.VFWADD.WF
-  call thv_add(dst(0), src(0), scalar_element(src(1), src(1)%register), operand.implicit)
+  call thv_binary(dst(0), float_add, src(0), scalar_element(src(1), src(1)%register), arithmetic_flags,
+    operand.implicit)
 end instruction
 
 instruction TH.VFSUB.VV, TH.VFWSUB.VV, TH.VFWSUB.WV
-  call thv_subtract(dst(0), src(0), src(1), operand.implicit)
+  call thv_binary(dst(0), float_subtract, src(0), src(1), arithmetic_flags, operand.implicit)
 end instruction
 
 instruction TH.VFSUB.VF, TH.VFWSUB.VF, TH.VFWSUB.WF
-  call thv_subtract(dst(0), src(0), scalar_element(src(1), src(1)%register), operand.implicit)
+  call thv_binary(dst(0), float_subtract, src(0), scalar_element(src(1), src(1)%register), arithmetic_flags,
+    operand.implicit)
 end instruction
 
 instruction TH.VFMUL.VV, TH.VFWMUL.VV
-  call thv_multiply(dst(0), src(0), src(1), operand.implicit)
+  call thv_binary(dst(0), float_multiply, src(0), src(1), arithmetic_flags, operand.implicit)
 end instruction
 
 instruction TH.VFMUL.VF, TH.VFWMUL.VF
-  call thv_multiply(dst(0), src(0), scalar_element(src(1), src(1)%register), operand.implicit)
+  call thv_binary(dst(0), float_multiply, src(0), scalar_element(src(1), src(1)%register), arithmetic_flags,
+    operand.implicit)
 end instruction
 
 instruction TH.VFDIV.VV
-  call thv_divide(dst(0), src(0), src(1), operand.implicit)
+  call thv_binary(dst(0), float_divide, src(0), src(1), divide_flags, operand.implicit)
 end instruction
 
 instruction TH.VFDIV.VF
-  call thv_divide(dst(0), src(0), scalar_element(src(1), src(1)%register), operand.implicit)
+  call thv_binary(dst(0), float_divide, src(0), scalar_element(src(1), src(1)%register), divide_flags,
+    operand.implicit)
 end instruction
 
 instruction TH.VFRSUB.VF
-  call thv_subtract(dst(0), scalar_element(src(1), src(1)%register), src(0), operand.implicit)
+  call thv_binary(dst(0), float_subtract, scalar_element(src(1), src(1)%register), src(0), arithmetic_flags,
+    operand.implicit)
 end instruction
 
 instruction TH.VFRDIV.VF
-  call thv_divide(dst(0), scalar_element(src(1), src(1)%register), src(0), operand.implicit)
+  call thv_binary(dst(0), float_divide, scalar_element(src(1), src(1)%register), src(0), divide_flags,
+    operand.implicit)
 end instruction
 
 instruction TH.VFMIN.VV
@@ -293,7 +230,7 @@ instruction TH.VFSQRT.V
       flags = flags | raised
     end if
   end do
-  call flags_root(flags)
+  call report(flags, 0, root_flags)
   call thv_store(dst(0), r, operand.implicit)
 end instruction
 

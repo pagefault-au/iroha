@@ -37,18 +37,21 @@ function pointer_selector(p) result(selector)
   if (width(p) >= 32) selector = p[width(p) - 1:width(p) - 16]
 end function
 
-function pair_offset(p) result(offset)
-  bits(*), intent(in) :: p
-  bits(64) :: offset
-  offset = zext(p[(width(p) >> 1) - 1:0], 64)
-end function
+procedure memory_pointer(offset, selector)
+  bits(64), intent(out) :: offset
+  bits(16), intent(out) :: selector
+  integer :: n
+  n = (width(mem0) >> 3) - 2
+  offset = zext(mem(mem0%segment, mem0%address, n), 64)
+  selector = mem(mem0%segment, mem0%address + n, 2)
+end procedure
 
-function pair_selector(p) result(selector)
-  bits(*), intent(in) :: p
-  bits(16) :: selector
-  selector = 0
-  if (width(p) >= 32) selector = p[(width(p) >> 1) + 15:width(p) >> 1]
-end function
+subroutine alignment_checked(checked, address, n)
+  bits(1), intent(in) :: checked
+  bits(64), intent(in) :: address
+  integer, intent(in) :: n
+  if (checked & cr0.AM & (CPL == 3) & ((address & bits(n - 1, 64)) != 0)) fault (alignment_check, code = 0)
+end subroutine
 
 subroutine transfer_descriptor(selector, address, d)
   bits(16), intent(in) :: selector
@@ -108,16 +111,18 @@ subroutine gate_fetch(selector, high)
   high = upper
 end subroutine
 
-subroutine call_gate_target(selector, g, high, same, entered, address, d, offset)
+subroutine call_gate_target(selector, g, same, entered, address, d, offset)
   bits(16), intent(in) :: selector
-  bits(64), intent(in) :: g, high
+  bits(64), intent(in) :: g
   bits(1), intent(in) :: same
   bits(16), intent(out) :: entered
   bits(64), intent(out) :: address, d, offset
+  bits(64) :: high
   if ((g[46:45] ult CPL) | (selector[1:0] ugt g[46:45]) | cr4.FRED) then
     fault (general_protection, code = selector_error_code(selector))
   end if
   if (g[47] == 0) fault (segment_not_present, code = selector_error_code(selector))
+  call gate_fetch(selector, high)
   call gate_code_segment_values(gate_selector(g), 0, same, address, d)
   entered = gate_selector(g)
   offset = gate_offset(g, high)
@@ -136,6 +141,13 @@ subroutine code_entry(d, offset, ext, landing)
   end if
 end subroutine
 
+subroutine interrupt_target(late, d, offset, ext)
+  bits(1), intent(in) :: late, ext
+  bits(64), intent(in) :: d, offset
+  bits(64) :: landing
+  if (late == interrupt_target_judged_late()) call code_entry(d, offset, ext, landing)
+end subroutine
+
 subroutine load_code_segment(selector, address, d, level)
   bits(16), intent(in) :: selector
   bits(64), intent(in) :: address, d
@@ -147,14 +159,22 @@ subroutine load_code_segment(selector, address, d, level)
   cs = cat(selector[15:2], level)
 end subroutine
 
-subroutine load_code_segment_real(selector)
+subroutine load_code_segment_virtual(selector)
   bits(16), intent(in) :: selector
   CS.BASE = zext(selector, 64) << 4
-  if (virtual_8086()) then
-    CS.LIMIT = 0xFFFF
-    CS.ATTR = 0xFB
-  end if
+  CS.LIMIT = 0xFFFF
+  CS.ATTR = 0xF3
   cs = selector
+end subroutine
+
+subroutine load_code_segment_real(selector)
+  bits(16), intent(in) :: selector
+  if (virtual_8086()) then
+    call load_code_segment_virtual(selector)
+  else
+    CS.BASE = zext(selector, 64) << 4
+    cs = selector
+  end if
 end subroutine
 
 subroutine stack_switch(level, ext, selector, pointer)
@@ -216,10 +236,10 @@ subroutine inner_stack_values(selector, level, ext, address, d, null)
   d = low
 end subroutine
 
-function segment_room(limit, attributes, pointer, count) result(holds)
+function segment_room(limit, attributes, pointer, count, item) result(holds)
   bits(32), intent(in) :: limit, attributes
   bits(64), intent(in) :: pointer
-  bits(32), intent(in) :: count
+  bits(32), intent(in) :: count, item
   bits(1) :: holds
   bits(32) :: mask, first, last
   mask = 0xFFFF
@@ -228,16 +248,18 @@ function segment_room(limit, attributes, pointer, count) result(holds)
   last = (pointer[31:0] - 1) & mask
   if (attributes[2]) then
     holds = (first ule last) & (first ugt limit)
+  else if ((first ugt last) & ~attributes[14]) then
+    holds = (limit uge 0xFFFF) & ((first & (item - 1)) == 0)
   else
     holds = (first ule last) & (last ule limit)
   end if
 end function
 
-function stack_room(d, pointer, count) result(holds)
+function stack_room(d, pointer, count, item) result(holds)
   bits(64), intent(in) :: d, pointer
-  bits(32), intent(in) :: count
+  bits(32), intent(in) :: count, item
   bits(1) :: holds
-  holds = segment_room(descriptor_limit(d), descriptor_attributes(d), pointer, count)
+  holds = segment_room(descriptor_limit(d), descriptor_attributes(d), pointer, count, item)
 end function
 
 function inner_stack_address(d, pointer) result(address)
@@ -277,8 +299,9 @@ subroutine store_stack_pointer(wide, large, pointer)
   end if
 end subroutine
 
-subroutine far_return_values(selector, address, d)
+subroutine far_return_values(selector, same_level, address, d)
   bits(16), intent(in) :: selector
+  bits(1), intent(in) :: same_level
   bits(64), intent(out) :: address, d
   bits(1) :: found
   bits(64) :: place, low
@@ -286,7 +309,7 @@ subroutine far_return_values(selector, address, d)
   call descriptor_fetch(selector, found, place, low)
   if (~found | ~descriptor_code(low)) fault (general_protection, code = selector_error_code(selector))
   if (long_mode() & low[53] & low[54]) fault (general_protection, code = selector_error_code(selector))
-  if ((selector[1:0] ult CPL) | (cr4.FRED & long_mode() & (selector[1:0] ugt CPL))) then
+  if ((selector[1:0] ult CPL) | (same_level & (selector[1:0] ugt CPL))) then
     fault (general_protection, code = selector_error_code(selector))
   end if
   if (descriptor_conforming(low)) then
@@ -294,7 +317,7 @@ subroutine far_return_values(selector, address, d)
   else
     if (low[46:45] != selector[1:0]) fault (general_protection, code = selector_error_code(selector))
   end if
-  if (cr4.FRED & long_mode() & (CPL == 0) & ~low[53]) fault (general_protection, code = selector_error_code(selector))
+  if (same_level & (CPL == 0) & ~low[53]) fault (general_protection, code = selector_error_code(selector))
   if (low[47] == 0) fault (segment_not_present, code = selector_error_code(selector))
   address = place
   d = low
@@ -311,7 +334,7 @@ subroutine return_stack_values(selector, level, wide, address, d, null)
   place = 0
   low = 0
   if (selector_null(selector)) then
-    if (~(long_mode() & wide & (level != 3))) fault (general_protection, code = 0)
+    if (~(long_mode() & wide & (level != 3) & (selector[1:0] == level))) fault (general_protection, code = 0)
     null = 1
   else
     null = 0
@@ -333,24 +356,19 @@ function segment_kept(selector, attributes, level) result(kept)
   kept = ~(selector_null(selector) | ((attributes[6:5] ult level) & (~attributes[3] | ~attributes[2])))
 end function
 
+subroutine clear_segment(selector, attributes)
+  bits(16), intent(out) :: selector
+  bits(32), intent(out) :: attributes
+  selector = 0
+  attributes = 0x10000
+end subroutine
+
 subroutine outer_data_segments(level)
   bits(2), intent(in) :: level
-  if (~segment_kept(es, ES.ATTR, level)) then
-    es = 0
-    ES.ATTR = 0x10000
-  end if
-  if (~segment_kept(ds, DS.ATTR, level)) then
-    ds = 0
-    DS.ATTR = 0x10000
-  end if
-  if (~segment_kept(fs, FS.ATTR, level)) then
-    fs = 0
-    FS.ATTR = 0x10000
-  end if
-  if (~segment_kept(gs, GS.ATTR, level)) then
-    gs = 0
-    GS.ATTR = 0x10000
-  end if
+  if (~segment_kept(es, ES.ATTR, level)) call clear_segment(es, ES.ATTR)
+  if (~segment_kept(ds, DS.ATTR, level)) call clear_segment(ds, DS.ATTR)
+  if (~segment_kept(fs, FS.ATTR, level)) call clear_segment(fs, FS.ATTR)
+  if (~segment_kept(gs, GS.ATTR, level)) call clear_segment(gs, GS.ATTR)
 end subroutine
 
 subroutine far_jump(selector, offset, kind, address, d, landing)
@@ -359,7 +377,7 @@ subroutine far_jump(selector, offset, kind, address, d, landing)
   integer, intent(out) :: kind
   bits(64), intent(out) :: address, d, landing
   bits(16) :: entered
-  bits(64) :: place, low, high, inside, inner_d, entry, at
+  bits(64) :: place, low, inside, inner_d, entry, at
   call transfer_descriptor(selector, place, low)
   at = 0
   if (low[44]) then
@@ -373,8 +391,7 @@ subroutine far_jump(selector, offset, kind, address, d, landing)
     call wait_for_endbranch(CPL)
     kind = 0
   else if ((low[43:40] == 12) | (~long_mode() & (low[43:40] == 4))) then
-    call gate_fetch(selector, high)
-    call call_gate_target(selector, low, high, 1, entered, inside, inner_d, entry)
+    call call_gate_target(selector, low, 1, entered, inside, inner_d, entry)
     call code_entry(inner_d, entry, 0, at)
     call load_code_segment(entered, inside, inner_d, CPL)
     call wait_for_endbranch(CPL)
@@ -391,62 +408,78 @@ subroutine far_jump(selector, offset, kind, address, d, landing)
   landing = at
 end subroutine
 
+subroutine gate_frame(n, count, stack, loaded, inner, from, mask, d, offset, next, top, landing)
+  integer, intent(in) :: n
+  bits(5), intent(in) :: count
+  bits(64), intent(in) :: stack, loaded, from, mask, d, offset, next
+  bits(16), intent(in) :: inner
+  bits(64), intent(out) :: top, landing
+  bits(64) :: place, extra
+  bits(32) :: room
+  integer :: i
+  extra = zext(count, 64) << (n >> 1)
+  room = bits(4 * n, 32) + extra[31:0]
+  if (~stack_room(stack, loaded, room, bits(n, 32))) fault (stack_fault, code = selector_error_code(inner))
+  place = loaded - zext(room, 64)
+  linear(inner_stack_address(stack, place + 3 * n + extra), n) = zext(ss, 8 * n)
+  commit
+  linear(inner_stack_address(stack, place + 2 * n + extra), n) = rsp[8 * n - 1:0]
+  commit
+  do i = 1, uint(count)
+    linear(inner_stack_address(stack, place + n + bits(n * i, 64)), n) = mem(ss, (from + bits(n * i - n, 64)) & mask, n)
+  end do
+  linear(inner_stack_address(stack, place + n), n) = zext(cs, 8 * n)
+  commit
+  linear(inner_stack_address(stack, place), n) = next[8 * n - 1:0]
+  commit
+  call code_entry(d, offset, 0, landing)
+  top = place
+end subroutine
+
+subroutine same_level_frame(n, from, mask, next, top)
+  integer, intent(in) :: n
+  bits(64), intent(in) :: from, mask, next
+  bits(64), intent(out) :: top
+  bits(64) :: place
+  place = (from - 2 * n) & mask
+  call push_far_frame(0, ss, place, n, next)
+  top = place
+end subroutine
+
 subroutine call_through_gate(selector, g, next)
   bits(16), intent(in) :: selector
   bits(64), intent(in) :: g, next
   bits(16) :: entered, inner
-  bits(64) :: high, address, d, offset, landing, loaded, top, place, stack, from, mask
-  bits(32) :: room, extra
+  bits(64) :: address, d, offset, landing, loaded, top, place, stack, from, mask
   bits(2) :: level
   bits(1) :: null, wide, large
-  integer :: i
   wide = code64()
   large = SS.ATTR[14]
   mask = 0xFFFF
   if (large) mask = 0xFFFF_FFFF
   if (wide) mask = 0xFFFF_FFFF_FFFF_FFFF
   from = rsp & mask
-  call gate_fetch(selector, high)
-  call call_gate_target(selector, g, high, 0, entered, address, d, offset)
+  call call_gate_target(selector, g, 0, entered, address, d, offset)
   if (~descriptor_conforming(d) & (d[46:45] ult CPL)) then
     level = d[46:45]
     call stack_switch(level, 0, inner, loaded)
     call inner_stack_values(inner, level, 0, place, stack, null)
-    extra = zext(g[36:32], 32)
     if (long_mode()) then
       top = loaded - 32
       if (~canonical(top) | ~canonical(loaded - 1)) fault (stack_fault, code = selector_error_code(inner))
-      call code_entry(d, offset, 0, landing)
-      linear(top, 8) = next
-      linear(top + 8, 8) = zext(cs, 64)
-      linear(top + 16, 8) = rsp
       linear(top + 24, 8) = zext(ss, 64)
+      commit
+      linear(top + 16, 8) = rsp
+      commit
+      linear(top + 8, 8) = zext(cs, 64)
+      commit
+      linear(top, 8) = next
+      commit
+      call code_entry(d, offset, 0, landing)
     else if (g[43]) then
-      room = 16 + (extra << 2)
-      if (~stack_room(stack, loaded, room)) fault (stack_fault, code = selector_error_code(inner))
-      call code_entry(d, offset, 0, landing)
-      top = loaded - zext(room, 64)
-      do i = 1, uint(g[36:32])
-        linear(inner_stack_address(stack, top + 4 + bits(4 * i, 64)), 4) = mem(ss, (from + bits(4 * i - 4, 64)) & mask,
-          4)
-      end do
-      linear(inner_stack_address(stack, top), 4) = next[31:0]
-      linear(inner_stack_address(stack, top + 4), 4) = zext(cs, 32)
-      linear(inner_stack_address(stack, top + 8 + zext(extra << 2, 64)), 4) = rsp[31:0]
-      linear(inner_stack_address(stack, top + 12 + zext(extra << 2, 64)), 4) = zext(ss, 32)
+      call gate_frame(4, g[36:32], stack, loaded, inner, from, mask, d, offset, next, top, landing)
     else
-      room = 8 + (extra << 1)
-      if (~stack_room(stack, loaded, room)) fault (stack_fault, code = selector_error_code(inner))
-      call code_entry(d, offset, 0, landing)
-      top = loaded - zext(room, 64)
-      do i = 1, uint(g[36:32])
-        linear(inner_stack_address(stack, top + 2 + bits(2 * i, 64)), 2) = mem(ss, (from + bits(2 * i - 2, 64)) & mask,
-          2)
-      end do
-      linear(inner_stack_address(stack, top), 2) = next[15:0]
-      linear(inner_stack_address(stack, top + 2), 2) = cs
-      linear(inner_stack_address(stack, top + 4 + zext(extra << 1, 64)), 2) = rsp[15:0]
-      linear(inner_stack_address(stack, top + 6 + zext(extra << 1, 64)), 2) = ss
+      call gate_frame(2, g[36:32], stack, loaded, inner, from, mask, d, offset, next, top, landing)
     end if
     if (shadow_stack_enabled() & (CPL == 3)) then
       if (long_mode()) then
@@ -465,23 +498,14 @@ subroutine call_through_gate(selector, g, next)
   else
     if (long_mode()) then
       top = rsp - 16
-      touch write mem(ss, top, 16)
-      call code_entry(d, offset, 0, landing)
-      mem(ss, top, 16) = cat(zext(cs, 64), next)
-      rsp = top
+      call push_far_frame(~code64(), ss, top, 8, next)
     else if (g[43]) then
-      top = (from - 8) & mask
-      touch write mem(ss, top, 8)
-      call code_entry(d, offset, 0, landing)
-      mem(ss, top, 8) = cat(zext(cs, 32), next[31:0])
-      call store_stack_pointer(0, large, top)
+      call same_level_frame(4, from, mask, next, top)
     else
-      top = (from - 4) & mask
-      touch write mem(ss, top, 4)
-      call code_entry(d, offset, 0, landing)
-      mem(ss, top, 4) = cat(cs, next[15:0])
-      call store_stack_pointer(0, large, top)
+      call same_level_frame(2, from, mask, next, top)
     end if
+    call code_entry(d, offset, 0, landing)
+    call store_stack_pointer(long_mode(), large, top)
     if (shadow_stack_enabled()) call shadow_stack_entry(ssp, 0, 1, 1, 1)
     call load_code_segment(entered, address, d, CPL)
     call wait_for_endbranch(CPL)
@@ -489,30 +513,48 @@ subroutine call_through_gate(selector, g, next)
   ip = landing
 end subroutine
 
-subroutine far_return(frame, pointer, release, moved)
-  bits(*), intent(in) :: frame, pointer
+function return_selector(segment, address, n) result(selector)
+  bits(*), intent(in) :: segment, address
+  integer, intent(in) :: n
+  bits(16) :: selector
+  if (return_selector_whole()) then
+    selector = trunc(mem(segment, address, n), 16)
+  else
+    selector = mem(segment, address, 2)
+  end if
+end function
+
+procedure far_return(release)
   bits(16), intent(in) :: release
-  bits(*), intent(out) :: moved
   bits(16) :: selector, outer
   bits(64) :: offset, landing, address, d, place, stack, popped, lip, previous, top, entered
-  bits(width(frame)) :: second
-  bits(width(pointer)) :: kept
+  bits(width(reg2)) :: kept
+  bits(2) :: word
   bits(1) :: null, wide, checked
-  selector = pair_selector(frame)
-  offset = pair_offset(frame)
-  kept = trunc(zext(pointer, 64) + (width(frame) >> 3) + zext(release, 64), width(pointer))
+  integer :: i, n
+  n = width(mem0) >> 4
+  selector = 0
+  offset = 0
+  do i = 0, 2
+    word = return_word(bits(i, 2))
+    if (word == 0) then
+      offset = zext(mem(mem0%segment, mem0%address, n), 64)
+    else if (word == 1) then
+      selector = return_selector(mem0%segment, mem0%address + n, n)
+    end if
+  end do
+  kept = trunc(zext(reg2, 64) + 2 * n + zext(release, 64), width(reg2))
   if (real_address() | virtual_8086()) then
     if (offset ugt zext(CS.LIMIT, 64)) fault (general_protection, code = 0)
-    moved = kept
+    reg2 = kept
     call load_code_segment_real(selector)
     ip = offset
   else
-    call far_return_values(selector, address, d)
+    call far_return_values(selector, cr4.FRED & long_mode(), address, d)
     if (selector[1:0] ugt CPL) then
       wide = long_mode() & d[53]
-      second = mem(ss, zext(kept, 64), width(frame) >> 3)
-      outer = pair_selector(second)
-      popped = pair_offset(second)
+      outer = mem(ss, zext(kept + n, 64), 2)
+      popped = zext(mem(ss, zext(kept, 64), n), 64)
       call return_stack_values(outer, selector[1:0], wide, place, stack, null)
       call code_entry(d, offset, 0, landing)
       lip = descriptor_base(d) + landing
@@ -545,10 +587,11 @@ subroutine far_return(frame, pointer, release, moved)
       call load_stack_segment(outer, place, stack, null)
       call load_code_segment(selector, address, d, selector[1:0])
       CPL = selector[1:0]
+      UMONITOR.ARMED = 0
     else
       call code_entry(d, offset, 0, landing)
+      wide = long_mode() & d[53]
       if (shadow_stack_enabled()) then
-        wide = long_mode() & d[53]
         lip = descriptor_base(d) + landing
         if (~wide) lip = zext(lip[31:0], 64)
         if (ssp[2:0] != 0) fault (control_protection, code = 2)
@@ -556,9 +599,13 @@ subroutine far_return(frame, pointer, release, moved)
         if (~wide & (previous[63:32] != 0)) fault (general_protection, code = 0)
         ssp = previous
       end if
-      moved = kept
+      if (wide == code64()) then
+        reg2 = kept
+      else
+        call store_stack_pointer(wide, SS.ATTR[14], zext(esp, 64) + 2 * n + zext(release, 64))
+      end if
       call load_code_segment(selector, address, d, selector[1:0])
     end if
     ip = landing
   end if
-end subroutine
+end procedure

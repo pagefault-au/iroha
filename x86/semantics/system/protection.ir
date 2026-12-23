@@ -83,13 +83,8 @@ instruction PCONFIG
       reason = 5
     end if
   end if
-  ZF = reason != 0
+  call flags_carry_zero(0, reason != 0)
   reg0 = reason
-  CF = 0
-  PF = 0
-  AF = 0
-  SF = 0
-  OF = 0
 end instruction
 
 instruction PBNDKB
@@ -106,13 +101,8 @@ instruction PBNDKB
     linear(reg2, 256) = cat(bits(0, 760), input[1287:1280], bits(0, 256), PBNDKB.ENCRYPTED_DATA, bits(0, 224),
       PBNDKB.IV, bits(0, 64), PBNDKB.MAC)
   end if
-  ZF = failed
+  call flags_carry_zero(0, failed)
   reg0 = zext(failed, 64)
-  CF = 0
-  PF = 0
-  AF = 0
-  SF = 0
-  OF = 0
 end instruction
 
 instruction CLAC
@@ -136,16 +126,23 @@ end instruction
 
 instruction BOUND
   bits(width(src(0))) :: lower, upper
-  lower = src(1)(0)
-  upper = src(1)(1)
-  if (src(0) slt lower | src(0) sgt upper) then
-    if (mpx_enabled()) then
-      bndstatus = 0
-      commit
-    end if
+  lower = mem(mem0%segment, mem0%address, width(src(0)) >> 3)
+  if (~bound_reads_both() & (src(0) slt lower)) call bound_exceeded()
+  upper = mem(mem0%segment, second_address(mem0%address, width(src(0)) >> 3), width(src(0)) >> 3)
+  if ((src(0) slt lower) | (src(0) sgt upper)) call bound_exceeded()
+end instruction
+
+subroutine bound_exceeded()
+  if (mpx_enabled()) then
+    bndstatus = 0
+    commit
+  end if
+  if (bound_resumes_after()) then
+    trap (bound_range)
+  else
     fault (bound_range)
   end if
-end instruction
+end subroutine
 
 function mpx_enabled() result(on)
   bits(1) :: on

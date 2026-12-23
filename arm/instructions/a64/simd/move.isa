@@ -170,7 +170,7 @@ instruction DUP_ADVSIMD_GEN  category=move  requires=advsimd
     encoding  a64 0 Q 0 0 111 00 00 imm5 0 0001 1 Rn Rd  name=DUP_asimdins_DR_r  when imm5 not in {0,16} & (imm5 not in {8,24} | Q == 1)
 
 
-instruction SMOV_ADVSIMD  category=move  requires=advsimd
+instruction SMOV_ADVSIMD  category=move  requires=advsimd  group=fp,nonstreaming.element
   syntax arm=smov
 
   form
@@ -186,7 +186,7 @@ instruction SMOV_ADVSIMD  category=move  requires=advsimd
     encoding  a64 0 1 0 01110000 imm5 0 0101 1 Rn Rd  name=SMOV_asimdins_X_x  when imm5 not in {0,8,16,24}
 
 
-instruction UMOV_ADVSIMD  category=move  requires=advsimd
+instruction UMOV_ADVSIMD  category=move  requires=advsimd  group=fp,nonstreaming.element
   syntax arm=umov
 
   form
@@ -231,18 +231,23 @@ instruction MOVI_ADVSIMD  category=move  requires=advsimd
   syntax arm=movi
 
   form
+    syntax assembly=value  when cmode[2:1] == 0
+    syntax assembly=value_lsl
     operand   w  vec:T32  Rd
     operand   r  imm:u8   abcdefgh
     operand   r  imm:u5   cmode.shift32
     encoding  a64 0 Q 0 0111100000 a b c cmode[3:1] 0 0 1 d e f g h Rd  name=MOVI_asimdimm_L_sl  when cmode[3] == 0
 
   form
+    syntax assembly=value  when cmode[1] == 0
+    syntax assembly=value_lsl
     operand   w  vec:T16  Rd
     operand   r  imm:u8   abcdefgh
     operand   r  imm:u4   cmode.shift16
     encoding  a64 0 Q 0 0111100000 a b c cmode 0 1 d e f g h Rd  name=MOVI_asimdimm_L_hl  when cmode in {8,10}
 
   form
+    syntax assembly=value_msl
     operand   w  vec:T32  Rd
     operand   r  imm:u8   abcdefgh
     operand   r  imm:u5   cmode.ones
@@ -268,12 +273,16 @@ instruction ORR_ADVSIMD_IMM  category=logic  requires=advsimd
   syntax arm=orr
 
   form
+    syntax assembly=value  when cmode[2:1] == 0
+    syntax assembly=value_lsl
     operand   rw  vec:T32  Rd
     operand   r   imm:u8   abcdefgh
     operand   r   imm:u5   cmode.shift32
     encoding  a64 0 Q 0 0111100000 a b c cmode 0 1 d e f g h Rd  name=ORR_asimdimm_L_sl  when cmode[0] == 1 & cmode[3] == 0
 
   form
+    syntax assembly=value  when cmode[1] == 0
+    syntax assembly=value_lsl
     operand   rw  vec:T16  Rd
     operand   r   imm:u8   abcdefgh
     operand   r   imm:u4   cmode.shift16
@@ -303,18 +312,23 @@ instruction MVNI_ADVSIMD  category=move  requires=advsimd
   syntax arm=mvni
 
   form
+    syntax assembly=value  when cmode[2:1] == 0
+    syntax assembly=value_lsl
     operand   w  vec:T32  Rd
     operand   r  imm:u8   abcdefgh
     operand   r  imm:u5   cmode.shift32
     encoding  a64 0 Q 1 0111100000 a b c cmode[3:1] 0 0 1 d e f g h Rd  name=MVNI_asimdimm_L_sl  when cmode[3] == 0
 
   form
+    syntax assembly=value  when cmode[1] == 0
+    syntax assembly=value_lsl
     operand   w  vec:T16  Rd
     operand   r  imm:u8   abcdefgh
     operand   r  imm:u4   cmode.shift16
     encoding  a64 0 Q 1 0111100000 a b c cmode 0 1 d e f g h Rd  name=MVNI_asimdimm_L_hl  when cmode in {8,10}
 
   form
+    syntax assembly=value_msl
     operand   w  vec:T32  Rd
     operand   r  imm:u8   abcdefgh
     operand   r  imm:u5   cmode.ones
@@ -325,12 +339,16 @@ instruction BIC_ADVSIMD_IMM  category=logic  requires=advsimd
   syntax arm=bic
 
   form
+    syntax assembly=value  when cmode[2:1] == 0
+    syntax assembly=value_lsl
     operand   rw  vec:T32  Rd
     operand   r   imm:u8   abcdefgh
     operand   r   imm:u5   cmode.shift32
     encoding  a64 0 Q 1 0111100000 a b c cmode 0 1 d e f g h Rd  name=BIC_asimdimm_L_sl  when cmode[0] == 1 & cmode[3] == 0
 
   form
+    syntax assembly=value  when cmode[1] == 0
+    syntax assembly=value_lsl
     operand   rw  vec:T16  Rd
     operand   r   imm:u8   abcdefgh
     operand   r   imm:u4   cmode.shift16
@@ -370,7 +388,8 @@ instruction SSHLL_ADVSIMD  category=shift  requires=advsimd
     operand   r  vec:T.immh    Rn
     operand   r  imm:u5        lshift.long
     encoding  a64 0 Q 0 0 111 10 immh immb 10100 1 Rn Rd  name=SSHLL_asimdshf_L  when immh != 0 & immh[3] == 0
-    alias sxtl  when immb == 0 & immh in {1,2,4,8}
+    alias sxtl2  assembly=registers2  when Q == 1 & immb == 0 & immh in {1,2,4,8}
+    alias sxtl  assembly=registers2  when immb == 0 & immh in {1,2,4,8}
 
 
 instruction USHLL_ADVSIMD  category=shift  requires=advsimd
@@ -382,4 +401,5 @@ instruction USHLL_ADVSIMD  category=shift  requires=advsimd
     operand   r  vec:uT.immh    Rn
     operand   r  imm:u5         lshift.long
     encoding  a64 0 Q 1 0 111 10 immh immb 10100 1 Rn Rd  name=USHLL_asimdshf_L  when immh != 0 & immh[3] == 0
-    alias uxtl  when immb == 0 & immh in {1,2,4,8}
+    alias uxtl2  assembly=registers2  when Q == 1 & immb == 0 & immh in {1,2,4,8}
+    alias uxtl  assembly=registers2  when immb == 0 & immh in {1,2,4,8}

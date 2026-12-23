@@ -17,13 +17,21 @@ function bytes_reversed_within(x, piece) result(y)
   end do
 end function
 
-function checksum(sum, data, taps) result(next)
-  bits(32), intent(in) :: sum, taps
-  bits(*), intent(in) :: data
-  bits(32) :: next
-  integer :: k
-  next = sum
-  do k = 0, width(data) - 1
-    next = (next >> 1) ^ merge(taps, 0, next[0] ^ data[k])
+function extend_lanes(x, n, signed) result(y)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n
+  bits(1), intent(in) :: signed
+  bits(n) :: y(lanes(x))
+  y = merge(sext(x, n), zext(x, n), signed)
+end function
+
+function unzip_lanes(a, b, part) result(out)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: part
+  bits(width(a)) :: out(lanes(a))
+  integer :: i
+  do i = 0, lanes(a) / 2 - 1
+    out(i) = a(2 * i + part)
+    out(lanes(a) / 2 + i) = b(2 * i + part)
   end do
 end function

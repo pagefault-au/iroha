@@ -637,7 +637,7 @@ instruction VADDPD  category=fp_arithmetic  requires=avx
 
   form XMMf64_MASKmskw_XMMf64_MEMf64_AVX512  requires=avx512f_128  group=avx512_e2  tags=memory_fault_suppression
     operand   w.masked  xmm:[2]f64   reg
-    operand   r         xmm:[2]f64   vvvv
+    operand   r.masked  xmm:[2]f64   vvvv
     operand   r.masked  mem:[vl]f64  rm
     state     fp  mxcsr
     encoding  EVEX.128.66.0F.W1 58 /r  tuple=full  element=64
@@ -1327,14 +1327,14 @@ instruction VFCMADDCPH  category=fp_arithmetic  requires=avx512_fp16_128  group=
 instruction VFCMADDCSH  category=fp_arithmetic  requires=avx512_fp16_scalar  group=avx512_e10  rules=complex_first_source
 
   form XMM2f16_MASKmskw_XMM2f16_MEM2f16_AVX512  tags=memory_fault_suppression,no_src_dest_match,simd_scalar
-    operand   rw.masked  xmm:[1][2]f16  reg
+    operand   rw.masked  xmm:[1][2]f16  reg  upper=vvvv
     operand   r          xmm:[1][2]f16  vvvv
     operand   r.masked   mem:[1][2]f16  rm
     state     fp  mxcsr
     encoding  EVEX.LIG.F2.MAP6.W0 57 /r  tuple=one  element=32  vector=128
 
   form XMM2f16_MASKmskw_XMM2f16_XMM2f16_AVX512  tags=no_src_dest_match,simd_scalar  rules=complex_second_source
-    operand   rw.masked  xmm:[1][2]f16  reg
+    operand   rw.masked  xmm:[1][2]f16  reg  upper=vvvv
     operand   r          xmm:[1][2]f16  vvvv
     operand   r.masked   xmm:[1][2]f16  rm
     state     fp.sae  mxcsr
@@ -1406,7 +1406,7 @@ instruction VFCMULCSH  category=fp_arithmetic  requires=avx512_fp16_scalar  grou
     encoding  EVEX.LIG.F2.MAP6.W0 D7 /r  vector=128  round=rc
 
 
-instruction VFIXUPIMMPD  category=fp_arithmetic  requires=avx512f_128  group=avx512_e2
+instruction VFIXUPIMMPD  category=fp_arithmetic  requires=avx512f_128  group=avx512_e2nxm
 
   form XMMf64_MASKmskw_XMMf64_MEMf64_IMM8_AVX512  tags=memory_fault_suppression
     operand   rw.masked  xmm:[2]f64   reg
@@ -1451,7 +1451,7 @@ instruction VFIXUPIMMPD  category=fp_arithmetic  requires=avx512f_128  group=avx
     encoding  EVEX.LIG.66.0F3A.W1 54 /r  vector=512  round=sae
 
 
-instruction VFIXUPIMMPS  category=fp_arithmetic  requires=avx512f_128  group=avx512_e2
+instruction VFIXUPIMMPS  category=fp_arithmetic  requires=avx512f_128  group=avx512_e2nxm
 
   form XMMf32_MASKmskw_XMMf32_MEMf32_IMM8_AVX512  tags=memory_fault_suppression
     operand   rw.masked  xmm:[4]f32   reg
@@ -1496,10 +1496,10 @@ instruction VFIXUPIMMPS  category=fp_arithmetic  requires=avx512f_128  group=avx
     encoding  EVEX.LIG.66.0F3A.W0 54 /r  vector=512  round=sae
 
 
-instruction VFIXUPIMMSD  category=fp_arithmetic  requires=avx512f_scalar
+instruction VFIXUPIMMSD  category=fp_arithmetic  requires=avx512f_scalar  group=avx512_e3nxm
 
   form XMMf64_MASKmskw_XMMf64_MEMf64_IMM8_AVX512  tags=memory_fault_suppression,simd_scalar
-    operand   rw.masked  xmm:f64  reg
+    operand   rw.masked  xmm:f64  reg  upper=vvvv
     operand   r          xmm:f64  vvvv
     operand   r.masked   mem:f64  rm
     operand   r          imm:u8   imm
@@ -1507,7 +1507,7 @@ instruction VFIXUPIMMSD  category=fp_arithmetic  requires=avx512f_scalar
     encoding  EVEX.LIG.66.0F3A.W1 55 /r  tuple=one  element=64  vector=128
 
   form XMMf64_MASKmskw_XMMf64_XMMf64_IMM8_AVX512  tags=simd_scalar
-    operand   rw.masked  xmm:f64  reg
+    operand   rw.masked  xmm:f64  reg  upper=vvvv
     operand   r          xmm:f64  vvvv
     operand   r.masked   xmm:f64  rm
     operand   r          imm:u8   imm
@@ -1516,10 +1516,10 @@ instruction VFIXUPIMMSD  category=fp_arithmetic  requires=avx512f_scalar
     encoding  EVEX.LIG.66.0F3A.W1 55 /r  vector=128  round=sae
 
 
-instruction VFIXUPIMMSS  category=fp_arithmetic  requires=avx512f_scalar
+instruction VFIXUPIMMSS  category=fp_arithmetic  requires=avx512f_scalar  group=avx512_e3nxm
 
   form XMMf32_MASKmskw_XMMf32_MEMf32_IMM8_AVX512  tags=memory_fault_suppression,simd_scalar
-    operand   rw.masked  xmm:f32  reg
+    operand   rw.masked  xmm:f32  reg  upper=vvvv
     operand   r          xmm:f32  vvvv
     operand   r.masked   mem:f32  rm
     operand   r          imm:u8   imm
@@ -1527,7 +1527,7 @@ instruction VFIXUPIMMSS  category=fp_arithmetic  requires=avx512f_scalar
     encoding  EVEX.LIG.66.0F3A.W0 55 /r  tuple=one  element=32  vector=128
 
   form XMMf32_MASKmskw_XMMf32_XMMf32_IMM8_AVX512  tags=simd_scalar
-    operand   rw.masked  xmm:f32  reg
+    operand   rw.masked  xmm:f32  reg  upper=vvvv
     operand   r          xmm:f32  vvvv
     operand   r.masked   xmm:f32  rm
     operand   r          imm:u8   imm
@@ -2164,7 +2164,7 @@ instruction VMAXPD  category=fp_compare  requires=avx  group=avx512_e2
 
   form XMMf64_MASKmskw_XMMf64_MEMf64_AVX512  requires=avx512f_128  tags=memory_fault_suppression
     operand   w.masked  xmm:[2]f64   reg
-    operand   r         xmm:[2]f64   vvvv
+    operand   r.masked  xmm:[2]f64   vvvv
     operand   r.masked  mem:[vl]f64  rm
     state     fp  mxcsr
     encoding  EVEX.128.66.0F.W1 5F /r  tuple=full  element=64
@@ -2660,7 +2660,7 @@ instruction VMINPD  category=fp_compare  requires=avx  group=avx512_e2
 
   form XMMf64_MASKmskw_XMMf64_MEMf64_AVX512  requires=avx512f_128  tags=memory_fault_suppression
     operand   w.masked  xmm:[2]f64   reg
-    operand   r         xmm:[2]f64   vvvv
+    operand   r.masked  xmm:[2]f64   vvvv
     operand   r.masked  mem:[vl]f64  rm
     state     fp  mxcsr
     encoding  EVEX.128.66.0F.W1 5D /r  tuple=full  element=64
@@ -2928,7 +2928,7 @@ instruction VMULPD  category=fp_arithmetic  requires=avx
 
   form XMMf64_MASKmskw_XMMf64_MEMf64_AVX512  requires=avx512f_128  group=avx512_e2  tags=memory_fault_suppression
     operand   w.masked  xmm:[2]f64   reg
-    operand   r         xmm:[2]f64   vvvv
+    operand   r.masked  xmm:[2]f64   vvvv
     operand   r.masked  mem:[vl]f64  rm
     state     fp  mxcsr
     encoding  EVEX.128.66.0F.W1 59 /r  tuple=full  element=64
@@ -4582,7 +4582,7 @@ instruction VSQRTPD  category=fp_arithmetic  requires=avx  group=avx512_e2
 
   form XMMf64_MASKmskw_XMMf64_AVX512  requires=avx512f_128
     operand   w.masked  xmm:[2]f64  reg
-    operand   r         xmm:[2]f64  rm
+    operand   r.masked  xmm:[2]f64  rm
     state     fp  mxcsr
     encoding  EVEX.128.66.0F.W1 51 /r
 
@@ -4824,7 +4824,7 @@ instruction VSUBPD  category=fp_arithmetic  requires=avx
 
   form XMMf64_MASKmskw_XMMf64_MEMf64_AVX512  requires=avx512f_128  group=avx512_e2  tags=memory_fault_suppression
     operand   w.masked  xmm:[2]f64   reg
-    operand   r         xmm:[2]f64   vvvv
+    operand   r.masked  xmm:[2]f64   vvvv
     operand   r.masked  mem:[vl]f64  rm
     state     fp  mxcsr
     encoding  EVEX.128.66.0F.W1 5C /r  tuple=full  element=64

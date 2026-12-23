@@ -1,0 +1,29 @@
+subroutine nds_load_nibbles(signed)
+  bits(1), intent(in) :: signed
+  bits(4) :: part
+  integer :: i, first, count
+  first = uint(vstart)
+  count = uint(vl)
+  do i = 0, lanes(reg0) - 1
+    if (i >= first & i < count) then
+      vstart = bits(i, width(vstart))
+      commit
+      if (active(i, operand.implicit) == 1) then
+        part = trunc(mem(mem0%address + bits(i / 2, width(mem0%address)), 1) >> (4 * (i % 2)), 4)
+        reg0(i) = merge(sext(part, 8), zext(part, 8), signed)
+      else if (vtype.vma == 1) then
+        if (mask_fills() == 1) reg0(i) = ~bits(0, 8)
+      end if
+      commit
+    end if
+  end do
+  call finish_load(first, count)
+end subroutine
+
+instruction NDS.VLN8.V
+  call nds_load_nibbles(1)
+end instruction
+
+instruction NDS.VLNU8.V
+  call nds_load_nibbles(0)
+end instruction

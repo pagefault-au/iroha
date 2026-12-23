@@ -292,11 +292,9 @@ each n=0..3
 
 register dr4  bits=64  at=dr6@0  kind=debug  file=dr  number=4
   bitness 16,32  bits=32
-  raise invalid_opcode  when cr4.DE == 1
 
 register dr5  bits=64  at=dr7@0  kind=debug  file=dr  number=5
   bitness 16,32  bits=32
-  raise invalid_opcode  when cr4.DE == 1
 
 register dr6  bits=64  kind=debug  file=dr  number=6  reset=0xffff0ff0
   bitness 16,32  bits=32
@@ -357,6 +355,7 @@ register CPU.HALTED                    bits=1
 register CPU.INSTRUCTION_LENGTH        bits=4
 register CPU.SHUTDOWN                  bits=1
 register CPU.SYSCALL_SUPPORTED         bits=1
+register CPU.WAIT_FOR_SIPI             bits=1
 register CPU.X87.DEPRECATED_SELECTORS  bits=1
 register CPU.X87.FDP_EXCEPTION_ONLY    bits=1
 
@@ -381,14 +380,11 @@ register CPUID.80000008.0.EBX     bits=32
 register CPUID.80000008.0.EDX     bits=32
 register CPUID.8000000A.0.EBX     bits=32  => svm
 register CPUID.8000000A.0.EDX     bits=32  => svm
+register CPUID.8000001F.0.EAX     bits=32  => sev
+register CPUID.8000001F.0.ECX     bits=32  => sev
 register CPUID.C0000001.EDX       bits=32
 register CPUID.MAXLINADDR         bits=8
 register CPUID.MAXPHYADDR         bits=8
-
-register KL.AUTHENTIC   bits=1
-register KL.CIPHERTEXT  bits=256
-register KL.KEY         bits=256
-register KL.TAG         bits=128
 
 register LWP.CORE_ID            bits=8
 register LWP.ENABLED            bits=1
@@ -462,11 +458,16 @@ register VMX.BLOCKED_BY_MOV_SS      bits=1   => vtx
 register VMX.CR_FIXED_OK            bits=1   => vtx
 register VMX.CURRENT_VMCS           bits=64  => vtx
 register VMX.DUAL_MONITOR_ACTIVE    bits=1   => vtx
+register VMX.ENTRY_FAILED           bits=32  => vtx
 register VMX.EPTP_SWITCH            bits=64  => vtx
+register VMX.INJECTING              bits=1   => vtx
 register VMX.INVEPT_TYPES           bits=4   => vtx
 register VMX.INVVPID_TYPES          bits=4   => vtx
+register VMX.MTF_PENDING            bits=1   => vtx
 register VMX.NONROOT                bits=1   => vtx
 register VMX.OPERATION              bits=1   => vtx
+register VMX.PREEMPTION_TIMER       bits=32  => vtx
+register VMX.THRESHOLD_PENDING      bits=1   => vtx
 register VMX.VMXON_REGION           bits=64  => vtx
 
 register CYRIX.CCR1        bits=8
@@ -483,20 +484,59 @@ register GEODE.DMM_BASE  bits=64
 register GEODE.DMM_HDR   bits=32
 register GEODE.DMI_CTL   bits=32
 
-register NEC.MD_WRITE_ENABLE  bits=1                  => nec_emulation
-register NEC.XA               bits=1                  => nec_xa
-register NEC.RB               bits=4                  => nec_v25
-register NEC.ISPR             bits=8                  => nec_v25
-register NEC.SFR              bits=2048  kind=memory  => nec_v25
-register NEC.REGISTER_FILE    bits=4096  kind=memory  => nec_v25
-register NEC.WDM              bits=8                  => nec_v55
+register NEC.MD_WRITE_ENABLE  bits=1                      => nec_emulation
+register NEC.XA               bits=1                      => nec_xa
+register NEC.RB               bits=4     reset=0xf        => nec_v25
+register NEC.IBRK             bits=1     reset=0x1        => nec_v25
+register NEC.F0               bits=1     at=NEC.SFR@1875  => nec_v25 & nec_v55 == 0
+register NEC.F1               bits=1     at=NEC.SFR@1877  => nec_v25 & nec_v55 == 0
+register NEC.ISPR             bits=8                      => nec_v25
+register NEC.SFR              bits=2048  kind=memory      => nec_v25
+register NEC.REGISTER_FILE    bits=4096  kind=memory      => nec_v25
+register NEC.WDM              bits=8                      => nec_v55
 register REAL.IVT             bits=8192  kind=memory
 
-register SVM.GUEST_MODE   bits=1   => svm
-register SVM.GIF          bits=1   => svm
-register SVM.VMCB_PA      bits=64  => svm
-register SVM.PAUSE_COUNT  bits=16  => svm
-register SVM.PAUSE_LAST   bits=64  => svm
+register SVM.GUEST_MODE         bits=1   => svm
+register SVM.GIF                bits=1   => svm
+register SVM.VMCB_PA            bits=64  => svm
+register SVM.PAUSE_COUNT        bits=16  => svm
+register SVM.PAUSE_LAST         bits=64  => svm
+register SVM.HOST.ES.SEL        bits=16  => svm
+register SVM.HOST.ES.BASE       bits=64  => svm
+register SVM.HOST.ES.LIMIT      bits=32  => svm
+register SVM.HOST.ES.ATTR       bits=32  => svm
+register SVM.HOST.CS.SEL        bits=16  => svm
+register SVM.HOST.CS.BASE       bits=64  => svm
+register SVM.HOST.CS.LIMIT      bits=32  => svm
+register SVM.HOST.CS.ATTR       bits=32  => svm
+register SVM.HOST.SS.SEL        bits=16  => svm
+register SVM.HOST.SS.BASE       bits=64  => svm
+register SVM.HOST.SS.LIMIT      bits=32  => svm
+register SVM.HOST.SS.ATTR       bits=32  => svm
+register SVM.HOST.DS.SEL        bits=16  => svm
+register SVM.HOST.DS.BASE       bits=64  => svm
+register SVM.HOST.DS.LIMIT      bits=32  => svm
+register SVM.HOST.DS.ATTR       bits=32  => svm
+register SVM.HOST.GDTR          bits=80  => svm
+register SVM.HOST.IDTR          bits=80  => svm
+register SVM.HOST.EFER          bits=64  => svm
+register SVM.HOST.CR0           bits=64  => svm
+register SVM.HOST.CR3           bits=64  => svm
+register SVM.HOST.CR4           bits=64  => svm
+register SVM.HOST.RFLAGS        bits=64  => svm
+register SVM.HOST.RIP           bits=64  => svm
+register SVM.HOST.RSP           bits=64  => svm
+register SVM.HOST.RAX           bits=64  => svm
+register SVM.HOST.PAT           bits=64  => svm
+register SVM.HOST.S_CET         bits=64  => svm
+register SVM.HOST.SSP           bits=64  => svm
+register SVM.HOST.ISST_ADDR     bits=64  => svm
+register SVM.HOST.SPEC_CTRL     bits=64  => svm
+register SVM.HOST.DBGCTL        bits=64  => svm
+register SVM.HOST.BR_FROM       bits=64  => svm
+register SVM.HOST.BR_TO         bits=64  => svm
+register SVM.HOST.LASTEXCPFROM  bits=64  => svm
+register SVM.HOST.LASTEXCPTO    bits=64  => svm
 
 register TLB.ALL_AT                bits=64  reset=0x0
 register TLB.CLOCK                 bits=64  reset=0x0
@@ -505,11 +545,12 @@ register TLB.BROADCAST_INVALIDATE  bits=1
 register TLB.INVALIDATE            bits=96
 register TLB.RMP_INVALIDATE        bits=41
 
-register VMCS.CLEAR             bits=64
-register VMCS.CONTROLS_VALID    bits=1
-register VMCS.HOST_STATE_VALID  bits=1
-register VMCS.LAUNCHED          bits=1
-register VMCS.SHADOW            bits=1
+register VMCS.CLEAR                     bits=64
+register VMCS.CONTROLS_VALID            bits=1
+register VMCS.EXECUTION_CONTROLS_VALID  bits=1
+register VMCS.HOST_STATE_VALID          bits=1
+register VMCS.LAUNCHED                  bits=1
+register VMCS.SHADOW                    bits=1
 
 register CPL                           bits=2    kind=privilege  reset=0x0
 register CR4.SUPPORTED                 bits=64
@@ -533,6 +574,10 @@ register MONITOR.ARMED                 bits=1
 register MSR.FEATURE_CONTROL.VMXON_OK  bits=1                                                => vtx
 register NMI.BLOCKED                   bits=1
 register NMI.VIRTUAL_BLOCKED           bits=1
+register PENDING_DB.BREAKPOINTS        bits=4
+register PENDING_DB.BUS_LOCK           bits=1
+register PENDING_DB.ENABLED            bits=1
+register PENDING_DB.RTM                bits=1
 register PENDING_DB.SINGLE_STEP        bits=1
 register PENDING_DB.TASK_SWITCH        bits=1
 register PKRU                          bits=32   kind=protection_keys  reset=0x0  init=keep  => pku
@@ -879,14 +924,31 @@ register VMCB.IOPM_BASE_PA               bits=64  kind=system  file=vmcb.control
 register VMCB.MSRPM_BASE_PA              bits=64  kind=system  file=vmcb.control  number=0x048  => svm
 register VMCB.TSC_OFFSET                 bits=64  kind=system  file=vmcb.control  number=0x050  => svm
 register VMCB.GUEST_ASID                 bits=32  kind=system  file=vmcb.control  number=0x058  => svm
+register VMCB.TLB_CONTROL                bits=8   kind=system  file=vmcb.control  number=0x05c  => svm
 register VMCB.VIRTUAL_INTERRUPT_CONTROL  bits=64  kind=system  file=vmcb.control  number=0x060  => svm
 register VMCB.V_TPR                      bits=8   at=VMCB.VIRTUAL_INTERRUPT_CONTROL@0           => svm
+register VMCB.V_GIF                      bits=1   at=VMCB.VIRTUAL_INTERRUPT_CONTROL@9           => v_gif
 register VMCB.V_NMI_MASK                 bits=1   at=VMCB.VIRTUAL_INTERRUPT_CONTROL@12          => nmi_virt
 register VMCB.V_INTR_MASKING             bits=1   at=VMCB.VIRTUAL_INTERRUPT_CONTROL@24          => svm
+register VMCB.V_GIF_ENABLE               bits=1   at=VMCB.VIRTUAL_INTERRUPT_CONTROL@25          => v_gif
 register VMCB.V_NMI_ENABLE               bits=1   at=VMCB.VIRTUAL_INTERRUPT_CONTROL@26          => nmi_virt
+register VMCB.INTERRUPT_SHADOW           bits=64  kind=system  file=vmcb.control  number=0x068  => svm
+register VMCB.EXITCODE                   bits=64  kind=system  file=vmcb.control  number=0x070  => svm
+register VMCB.EXITINFO1                  bits=64  kind=system  file=vmcb.control  number=0x078  => svm
+register VMCB.EXITINFO2                  bits=64  kind=system  file=vmcb.control  number=0x080  => svm
+register VMCB.EXITINTINFO                bits=64  kind=system  file=vmcb.control  number=0x088  => svm
 register VMCB.NESTED_CONTROL             bits=64  kind=system  file=vmcb.control  number=0x090  => svm
+register VMCB.AVIC_APIC_BAR              bits=64  kind=system  file=vmcb.control  number=0x098  => avic
 register VMCB.NP_ENABLE                  bits=1   at=VMCB.NESTED_CONTROL@0
 register VMCB.INVLPGB_ENABLE             bits=1   at=VMCB.NESTED_CONTROL@7                      => tlbsync_int
+register VMCB.EVENTINJ                   bits=64  kind=system  file=vmcb.control  number=0x0a8  => svm
+register VMCB.N_CR3                      bits=64  kind=system  file=vmcb.control  number=0x0b0  => nested_pt
+register VMCB.VIRTUAL_EXTENSIONS         bits=64  kind=system  file=vmcb.control  number=0x0b8  => svm
+register VMCB.LBR_VIRTUALIZATION_ENABLE  bits=1   at=VMCB.VIRTUAL_EXTENSIONS@0                  => lbr_virt
+register VMCB.NRIP                       bits=64  kind=system  file=vmcb.control  number=0x0c8  => nrip_save
+register VMCB.AVIC_BACKING_PAGE          bits=64  kind=system  file=vmcb.control  number=0x0e0  => avic
+register VMCB.AVIC_LOGICAL_TABLE         bits=64  kind=system  file=vmcb.control  number=0x0f0  => avic
+register VMCB.AVIC_PHYSICAL_TABLE        bits=64  kind=system  file=vmcb.control  number=0x0f8  => avic
 register VMCB.ES.SEL                     bits=16  kind=system  file=vmcb.save     number=0x000  => svm
 register VMCB.ES.ATTR                    bits=16  kind=system  file=vmcb.save     number=0x002  => svm
 register VMCB.ES.LIMIT                   bits=32  kind=system  file=vmcb.save     number=0x004  => svm
@@ -933,6 +995,9 @@ register VMCB.DR6                        bits=64  kind=system  file=vmcb.save   
 register VMCB.RFLAGS                     bits=64  kind=system  file=vmcb.save     number=0x170  => svm
 register VMCB.RIP                        bits=64  kind=system  file=vmcb.save     number=0x178  => svm
 register VMCB.RSP                        bits=64  kind=system  file=vmcb.save     number=0x1d8  => svm
+register VMCB.S_CET                      bits=64  kind=system  file=vmcb.save     number=0x1e0  => cet_ss
+register VMCB.SSP                        bits=64  kind=system  file=vmcb.save     number=0x1e8  => cet_ss
+register VMCB.ISST_ADDR                  bits=64  kind=system  file=vmcb.save     number=0x1f0  => cet_ss
 register VMCB.RAX                        bits=64  kind=system  file=vmcb.save     number=0x1f8  => svm
 register VMCB.MSR.STAR                   bits=64  kind=system  file=vmcb.save     number=0x200  => svm
 register VMCB.MSR.LSTAR                  bits=64  kind=system  file=vmcb.save     number=0x208  => svm
@@ -943,6 +1008,13 @@ register VMCB.MSR.SYSENTER_CS            bits=64  kind=system  file=vmcb.save   
 register VMCB.MSR.SYSENTER_ESP           bits=64  kind=system  file=vmcb.save     number=0x230  => svm
 register VMCB.MSR.SYSENTER_EIP           bits=64  kind=system  file=vmcb.save     number=0x238  => svm
 register VMCB.CR2                        bits=64  kind=system  file=vmcb.save     number=0x240  => svm
+register VMCB.G_PAT                      bits=64  kind=system  file=vmcb.save     number=0x268  => nested_pt
+register VMCB.DBGCTL                     bits=64  kind=system  file=vmcb.save     number=0x270  => lbr_virt
+register VMCB.BR_FROM                    bits=64  kind=system  file=vmcb.save     number=0x278  => lbr_virt
+register VMCB.BR_TO                      bits=64  kind=system  file=vmcb.save     number=0x280  => lbr_virt
+register VMCB.LASTEXCPFROM               bits=64  kind=system  file=vmcb.save     number=0x288  => lbr_virt
+register VMCB.LASTEXCPTO                 bits=64  kind=system  file=vmcb.save     number=0x290  => lbr_virt
+register VMCB.SPEC_CTRL                  bits=64  kind=system  file=vmcb.save     number=0x2e0  => v_spec_ctrl
 
 register VMCS.EPTP_INDEX                                       bits=16  kind=system  file=vmcs  number=0x0004  => vtx
 register VMCS.GUEST_INTERRUPT_STATUS                           bits=16  kind=system  file=vmcs  number=0x0810  => vtx

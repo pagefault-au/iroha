@@ -3,6 +3,8 @@ instruction CLGI
     fault (invalid_opcode)
   else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[5]) then
     call svm_exit(0x85, 0, 0)
+  else if (SVM.GUEST_MODE & VMCB.V_GIF_ENABLE) then
+    VMCB.V_GIF = 0
   else
     SVM.GIF = 0
   end if
@@ -13,6 +15,8 @@ instruction STGI
     fault (invalid_opcode)
   else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[4]) then
     call svm_exit(0x84, 0, 0)
+  else if (SVM.GUEST_MODE & VMCB.V_GIF_ENABLE) then
+    VMCB.V_GIF = 1
   else
     SVM.GIF = 1
   end if
@@ -48,7 +52,7 @@ instruction VMLOAD
     fault (invalid_opcode)
   else if (svm_address_refused(address)) then
     fault (general_protection, code = 0)
-  else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[2]) then
+  else if (SVM.GUEST_MODE & (VMCB.INTERCEPT_VECTOR_4[2] | svm_save_refused())) then
     call svm_exit(0x82, 0, 0)
   else
     fs = VMCB.FS.SEL
@@ -85,7 +89,7 @@ instruction VMSAVE
     fault (invalid_opcode)
   else if (svm_address_refused(address)) then
     fault (general_protection, code = 0)
-  else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[3]) then
+  else if (SVM.GUEST_MODE & (VMCB.INTERCEPT_VECTOR_4[3] | svm_save_refused())) then
     call svm_exit(0x83, 0, 0)
   else
     VMCB.FS.SEL = fs
@@ -116,7 +120,8 @@ instruction VMSAVE
 end instruction
 
 instruction VMRUN
-  bits(64) :: address
+  bits(64) :: address, first, second, third, fourth
+  bits(1) :: refused
   address = zext(src(0), 64)
   if (svm_refused()) then
     fault (invalid_opcode)
@@ -124,53 +129,31 @@ instruction VMRUN
     fault (general_protection, code = 0)
   else if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_4[0]) then
     call svm_exit(0x80, 0, 0)
-  else if (vmrun_refused() | vmrun_controls_refused(address)) then
-    call svm_host_save()
-    call svm_exit(0xFFFF_FFFF_FFFF_FFFF, 0, 0)
   else
-    call svm_host_save()
-    SVM.VMCB_PA = address
-    es = VMCB.ES.SEL
-    ES.BASE = VMCB.ES.BASE
-    ES.LIMIT = VMCB.ES.LIMIT
-    ES.ATTR = vmcb_attributes(VMCB.ES.ATTR)
-    cs = VMCB.CS.SEL
-    CS.BASE = VMCB.CS.BASE
-    CS.LIMIT = VMCB.CS.LIMIT
-    CS.ATTR = vmcb_attributes(VMCB.CS.ATTR)
-    ss = VMCB.SS.SEL
-    SS.BASE = VMCB.SS.BASE
-    SS.LIMIT = VMCB.SS.LIMIT
-    SS.ATTR = vmcb_attributes(VMCB.SS.ATTR)
-    ds = VMCB.DS.SEL
-    DS.BASE = VMCB.DS.BASE
-    DS.LIMIT = VMCB.DS.LIMIT
-    DS.ATTR = vmcb_attributes(VMCB.DS.ATTR)
-    gdtr = cat(VMCB.GDTR.BASE, VMCB.GDTR.LIMIT[15:0])
-    idtr = cat(VMCB.IDTR.BASE, VMCB.IDTR.LIMIT[15:0])
-    EFER = VMCB.EFER
-    cr0 = VMCB.CR0
-    cr4 = VMCB.CR4
-    cr3 = VMCB.CR3
-    cr2 = VMCB.CR2
-    flags = VMCB.RFLAGS
-    ip = VMCB.RIP
-    rsp = VMCB.RSP
-    rax = VMCB.RAX
-    dr7 = VMCB.DR7
-    dr6 = VMCB.DR6
-    if (~VMCB.CR0[0]) then
-      CPL = 0
-    else if (VMCB.RFLAGS[17]) then
-      CPL = 3
-    else
-      CPL = VMCB.CPL[1:0]
+    refused = vmrun_refused()
+    if (~refused & VMCB.CR0[31] & VMCB.CR4[5] & ~VMCB.EFER[8] & ~VMCB.NP_ENABLE) then
+      call read_pdptes(VMCB.CR3 & 0xFFFF_FFE0, first, second, third, fourth, refused)
+      if (~refused) then
+        PDPTE0 = first
+        PDPTE1 = second
+        PDPTE2 = third
+        PDPTE3 = fourth
+      end if
     end if
-    SVM.GUEST_MODE = 1
-    call vmrun_controls(address)
-    SVM.GIF = 1
-    commit
-    call vmrun_inject()
+    call svm_host_saved()
+    SVM.VMCB_PA = address
+    if (refused) then
+      commit
+      call svm_exit(0xFFFF_FFFF_FFFF_FFFF, 0, 0)
+    else
+      call svm_guest_loaded()
+      SVM.GUEST_MODE = 1
+      SVM.GIF = 1
+      if (VMCB.EVENTINJ[31]) then
+        commit
+        call vmrun_inject(VMCB.EVENTINJ)
+      end if
+    end if
   end if
 end instruction
 

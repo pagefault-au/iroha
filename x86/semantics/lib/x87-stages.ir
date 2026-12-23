@@ -14,16 +14,31 @@ procedure x87_pointers()
   if (x87_opcode_kept(FSW.ES)) FOP = bits((opcode % 8) * 256 + mod * 64 + reg * 8 + rm, 11)
 end procedure
 
-procedure x87_operand_pointer()
-  if (CPU.X87.FDP_EXCEPTION_ONLY == 0 | FSW.ES == 1) then
-    if (x87_real_layout()) then
-      FDP = zext(linear_address(operand.rm%segment, operand.rm%address)[31:0], 64)
-      FPU.DS = 0
-    else
-      FDP = operand.rm%address
-      FPU.DS = merge(0, seg(operand.rm%segment), CPU.X87.DEPRECATED_SELECTORS)
-    end if
+subroutine x87_set_operand_pointer(address)
+  use decode, only: bitness
+  bits(*), intent(in) :: address
+  if (x87_operand_pointer_kept(FSW.ES)) then
+    if (bitness != 64) FDP = zext(FDP[31:0], 64)
+  else if (x87_real_layout()) then
+    FDP = zext(linear_address(operand.rm%segment, address)[31:0], 64)
+    FPU.DS = 0
+  else
+    FDP = zext(address, 64)
+    FPU.DS = merge(0, seg(operand.rm%segment), CPU.X87.DEPRECATED_SELECTORS)
   end if
+end subroutine
+
+subroutine x87_set_operand_pointer80(moved)
+  bits(1), intent(in) :: moved
+  if (width(operand.rm%address) == 16 & moved & x87_pointer_from_second_part()) then
+    call x87_set_operand_pointer(zext(operand.rm%address + 8, 32) - 8)
+  else
+    call x87_set_operand_pointer(operand.rm%address)
+  end if
+end subroutine
+
+procedure x87_operand_pointer()
+  call x87_set_operand_pointer(operand.rm%address)
 end procedure
 
 procedure mmx_environment()

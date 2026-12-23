@@ -1,0 +1,196 @@
+subroutine transfer(target, writing, value)
+  bits(*), intent(inout) :: target
+  bits(1), intent(in) :: writing
+  bits(*), intent(inout) :: value
+  if (~writing) then
+    value = target[width(value) - 1:0]
+  else if (width(target) > width(value)) then
+    target = cat(target[width(target) - 1:width(value)], value)
+  else
+    target = value
+  end if
+end subroutine
+
+function is_timer(number) result(yes)
+  integer, intent(in) :: number
+  bits(1) :: yes
+  yes = ((number >= 0xDF10) & (number <= 0xDF12)) | ((number >= 0xDF18) & (number <= 0xDF1A))
+end function
+
+subroutine transfer_host_timer(number, writing, value)
+  integer, intent(in) :: number
+  bits(1), intent(in) :: writing
+  bits(*), intent(inout) :: value
+  bits(1) :: secure
+  secure = secure_below_el3()
+  select case (number)
+  case (0xDF10)
+    if (secure) then
+      call transfer(CNTHPS_TVAL_EL2, writing, value)
+    else
+      call transfer(CNTHP_TVAL_EL2, writing, value)
+    end if
+  case (0xDF11)
+    if (secure) then
+      call transfer(CNTHPS_CTL_EL2, writing, value)
+    else
+      call transfer(CNTHP_CTL_EL2, writing, value)
+    end if
+  case (0xDF12)
+    if (secure) then
+      call transfer(CNTHPS_CVAL_EL2, writing, value)
+    else
+      call transfer(CNTHP_CVAL_EL2, writing, value)
+    end if
+  case (0xDF18)
+    if (secure) then
+      call transfer(CNTHVS_TVAL_EL2, writing, value)
+    else
+      call transfer(CNTHV_TVAL_EL2, writing, value)
+    end if
+  case (0xDF19)
+    if (secure) then
+      call transfer(CNTHVS_CTL_EL2, writing, value)
+    else
+      call transfer(CNTHV_CTL_EL2, writing, value)
+    end if
+  case (0xDF1A)
+    if (secure) then
+      call transfer(CNTHVS_CVAL_EL2, writing, value)
+    else
+      call transfer(CNTHV_CVAL_EL2, writing, value)
+    end if
+  end select
+end subroutine
+
+function counter_hidden(place, fixed, writing) result(yes)
+  bits(64), intent(in) :: place
+  bits(1), intent(in) :: fixed, writing
+  bits(1) :: yes
+  bits(64) :: permitted
+  permitted = PMUACR_EL1 >> place
+  yes = (PSTATE.EL == 0) & ~EL2.aarch32 & PMUSERENR_EL0.UEN & (~permitted[0] | (writing & fixed))
+end function
+
+subroutine check_counter(place, absent)
+  bits(5), intent(in) :: place
+  bits(1), intent(out) :: absent
+  bits(1) :: guest
+  guest = (PSTATE.EL ult 2) & el2_enabled()
+  absent = (place uge PMCR_EL0.N) | (guest & (place uge MDCR_EL2.HPMN))
+  if (absent & absent_event_counter_undefined()) fault (unknown_reason)
+end subroutine
+
+subroutine transfer_selected_event(number, writing, value)
+  integer, intent(in) :: number
+  bits(1), intent(in) :: writing
+  bits(*), intent(inout) :: value
+  bits(1) :: absent, hidden, cycles
+  absent = 0
+  hidden = 0
+  cycles = (number == 0xDCE9) & (PMSELR_EL0.SEL == 31)
+  if (~cycles) call check_counter(PMSELR_EL0.SEL, absent)
+  if (feature(pmuv3p9)) then
+    hidden = counter_hidden(zext(PMSELR_EL0.SEL, 64), merge(PMUSERENR_EL0.CR, PMUSERENR_EL0.ER, cycles), writing)
+  end if
+  if (absent | hidden) then
+    if (~writing) value = 0
+  else if (cycles) then
+    call transfer(PMCCFILTR_EL0, writing, value)
+  else if (number == 0xDCE9) then
+    call transfer(event_type(uint(PMSELR_EL0.SEL)), writing, value)
+  else
+    call transfer(event_counter(uint(PMSELR_EL0.SEL)), writing, value)
+  end if
+end subroutine
+
+function is_event(number) result(yes)
+  integer, intent(in) :: number
+  bits(1) :: yes
+  yes = (number >= 0xDF40) & (number <= 0xDF7E) & (number != 0xDF5F)
+end function
+
+function counter_place(number) result(place)
+  integer, intent(in) :: number
+  integer :: place
+  place = 64
+  if ((number >= 0xDF40) & (number <= 0xDF7F)) place = number & 31
+  if (number == 0xDCE8) place = 31
+  if ((number == 0xDCA0) | (number == 0xDCB0)) place = 32
+end function
+
+subroutine transfer_counter(number, writing, value, done)
+  integer, intent(in) :: number
+  bits(1), intent(in) :: writing
+  bits(*), intent(inout) :: value
+  bits(1), intent(inout) :: done
+  bits(1) :: absent, fixed, hidden
+  integer :: place
+  if (feature(vhe) & is_timer(number) & in_host()) then
+    call transfer_host_timer(number, writing, value)
+    done = 1
+  end if
+  if ((number == 0xDCE9) | (number == 0xDCEA)) then
+    call transfer_selected_event(number, writing, value)
+    done = 1
+  end if
+  place = counter_place(number)
+  if (is_event(number)) then
+    call check_counter(bits(place, 5), absent)
+    if (absent) then
+      if (~writing) value = 0
+      done = 1
+    end if
+  end if
+  if (feature(pmuv3p9) & (place < 64)) then
+    fixed = PMUSERENR_EL0.ER
+    if (place == 31) fixed = PMUSERENR_EL0.CR
+    if (place == 32) fixed = PMUSERENR_EL0.IR
+    hidden = counter_hidden(bits(place, 64), fixed, writing)
+    if (hidden) then
+      if (~writing) value = 0
+      done = 1
+    end if
+  end if
+  if (feature(amuv1p1) & ~writing & (number >= 0xDEE0) & (number <= 0xDEEF)) then
+    if (AMCR_EL0.CG1RZ & ~at_highest_level()) then
+      value = 0
+      done = 1
+    end if
+  end if
+end subroutine
+
+subroutine transfer_debug_register(number, writing, value, done)
+  integer, intent(in) :: number
+  bits(1), intent(in) :: writing
+  bits(*), intent(in) :: value
+  bits(1), intent(inout) :: done
+  if (writing) then
+    if (number == 0x8084) OSLSR_EL1.OSLK = value[0]
+    if ((number == 0x8032) & (OSLSR_EL1.OSLK == 0)) done = 1
+  end if
+end subroutine
+
+function at_highest_level() result(yes)
+  bits(1) :: yes
+  yes = (PSTATE.EL == 3) | (~feature(el3) & ((PSTATE.EL == 2) | (~feature(el2) & (PSTATE.EL == 1))))
+end function
+
+subroutine transfer_deferred_error(writing, value, done)
+  bits(1), intent(in) :: writing
+  bits(*), intent(inout) :: value
+  bits(1), intent(inout) :: done
+  bits(1) :: below, hidden, virtual, delegated
+  below = PSTATE.EL != 3
+  hidden = below & feature(el3) & ~Halted & merge(aarch32.SCR.EA, SCR_EL3.EA, EL3.aarch32)
+  delegated = below & feature(el3) & feature(e3dse) & ~PSTATE.nRW & SCR_EL3.EnDSE
+  virtual = (PSTATE.EL == 1) & el2_enabled() & (HCR_EL2.AMO | masked_errors_to_el2())
+  if (virtual) then
+    call transfer(VDISR_EL2, writing, value)
+  else if (delegated) then
+    call transfer(VDISR_EL3, writing, value)
+  else if (hidden) then
+    if (~writing) value = 0
+  end if
+  done = done | virtual | delegated | hidden
+end subroutine

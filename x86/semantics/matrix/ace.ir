@@ -73,10 +73,10 @@ instruction TOP2BF16PS
   do r = 0, 15
     fresh(r) = operand.reg(r)
     if (r < rows) then
-      first = amx_product(amx_lanes(amx_daz(amx_wide(flat(operand.rm)[32 * r + 15:32 * r])), pair),
-        amx_daz(amx_wide(pair[15:0])))
-      second = amx_product(amx_lanes(amx_daz(amx_wide(flat(operand.rm)[32 * r + 31:32 * r + 16])), pair),
-        amx_daz(amx_wide(pair[31:16])))
+      first = amx_product(amx_lanes(single_flushed(amx_wide(flat(operand.rm)[32 * r + 15:32 * r])), pair),
+        single_flushed(amx_wide(pair[15:0])))
+      second = amx_product(amx_lanes(single_flushed(amx_wide(flat(operand.rm)[32 * r + 31:32 * r + 16])), pair),
+        single_flushed(amx_wide(pair[31:16])))
       fresh(r) = flat(amx_sum(split(operand.reg(r), 32), amx_plain_sum(first, second)))
     end if
   end do

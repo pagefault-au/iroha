@@ -174,52 +174,50 @@ instruction SDIV
   end if
 end instruction
 
+function shift_count(value) result(count)
+  bits(*), intent(in) :: value
+  integer :: count
+  count = uint(value & bits(width(value) - 1, width(value)))
+end function
+
 instruction LSLV
-  dst(0) = src(0) << uint(src(1)) % width(dst(0))
+  dst(0) = src(0) << shift_count(src(1))
 end instruction
 
 instruction LSRV
-  dst(0) = src(0) >> uint(src(1)) % width(dst(0))
+  dst(0) = src(0) >> shift_count(src(1))
 end instruction
 
 instruction ASRV
-  dst(0) = sar(src(0), uint(src(1)) % width(dst(0)))
+  dst(0) = sar(src(0), shift_count(src(1)))
 end instruction
 
 instruction RORV
-  dst(0) = ror(src(0), uint(src(1)) % width(dst(0)))
+  dst(0) = ror(src(0), shift_count(src(1)))
 end instruction
 
 instruction CRC32 forms CRC32B_*
-  dst(0) = checksum(src(0), trunc(src(1), 8), 0xedb88320)
+  dst(0) = crc32_update(src(0), trunc(src(1), 8), 0xedb88320)
 end instruction
 
 instruction CRC32 forms CRC32H_*
-  dst(0) = checksum(src(0), trunc(src(1), 16), 0xedb88320)
+  dst(0) = crc32_update(src(0), trunc(src(1), 16), 0xedb88320)
 end instruction
 
-instruction CRC32 forms CRC32W_*
-  dst(0) = checksum(src(0), src(1), 0xedb88320)
-end instruction
-
-instruction CRC32 forms CRC32X_*
-  dst(0) = checksum(src(0), src(1), 0xedb88320)
+instruction CRC32 forms CRC32[WX]_*
+  dst(0) = crc32_update(src(0), src(1), 0xedb88320)
 end instruction
 
 instruction CRC32C forms CRC32CB_*
-  dst(0) = checksum(src(0), trunc(src(1), 8), 0x82f63b78)
+  dst(0) = crc32_update(src(0), trunc(src(1), 8), 0x82f63b78)
 end instruction
 
 instruction CRC32C forms CRC32CH_*
-  dst(0) = checksum(src(0), trunc(src(1), 16), 0x82f63b78)
+  dst(0) = crc32_update(src(0), trunc(src(1), 16), 0x82f63b78)
 end instruction
 
-instruction CRC32C forms CRC32CW_*
-  dst(0) = checksum(src(0), src(1), 0x82f63b78)
-end instruction
-
-instruction CRC32C forms CRC32CX_*
-  dst(0) = checksum(src(0), src(1), 0x82f63b78)
+instruction CRC32C forms CRC32C[WX]_*
+  dst(0) = crc32_update(src(0), src(1), 0x82f63b78)
 end instruction
 
 instruction SUBP
@@ -230,6 +228,29 @@ instruction SUBPS
   call add_and_set_flags(sext(src(0)[55:0], 64), ~sext(src(1)[55:0], 64), 1, dst(0))
 end instruction
 
+subroutine spread_tag(excluded, chosen)
+  bits(16), intent(in) :: excluded
+  bits(4), intent(out) :: chosen
+  bits(16) :: seed
+  integer :: i, allowed, step, place
+  chosen = 0
+  allowed = popcnt(~excluded)
+  if (allowed == 0) return
+  seed = RGSR_EL1.SEED
+  step = uint(RGSR_EL1.TAG) + 1
+  if (step >= allowed) step = 0
+  place = step + allowed * uint(seed) / 65536
+  if (place >= allowed) place = place - allowed
+  do i = 0, 15
+    if (~excluded[i]) then
+      if (place == 0) chosen = bits(i, 4)
+      place = place - 1
+    end if
+  end do
+  RGSR_EL1.TAG = bits(step, 4)
+  RGSR_EL1.SEED = cat(seed[5] ^ seed[3] ^ seed[2] ^ seed[0], seed[15:1])
+end subroutine
+
 instruction IRG
   bits(64) :: value
   bits(16) :: excluded, seed
@@ -239,17 +260,19 @@ instruction IRG
   chosen = 0
   if (arm_mte_enabled(PSTATE.EL)) then
     excluded = src(1)[15:0] | GCR_EL1.Exclude
-    if (GCR_EL1.RRND) then
-      if (excluded != 0xffff) chosen = random_tag(excluded)
+    if (feature(mte_eirg) & ~GCR_EL1.RRND) then
+      call spread_tag(excluded, chosen)
     else
       seed = RGSR_EL1.SEED
       do i = 0, 3
         offset[i] = seed[5] ^ seed[3] ^ seed[2] ^ seed[0]
         seed = cat(offset[i], seed[15:1])
       end do
-      RGSR_EL1.SEED = seed
       chosen = next_tag(RGSR_EL1.TAG, offset, excluded)
-      RGSR_EL1.TAG = chosen
+      if (~GCR_EL1.RRND) then
+        RGSR_EL1.SEED = seed
+        RGSR_EL1.TAG = chosen
+      end if
     end if
   end if
   value[59:56] = chosen

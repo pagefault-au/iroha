@@ -5,6 +5,8 @@ instruction TTRANSPOSED, TCONJTFP16
   integer :: i, j, rows, columns
   rows = amx_rows(operand.reg%number)
   columns = amx_colsb(operand.reg%number)
+  if (~amx_shaped(operand.reg%number, rows, columns)) fault (invalid_opcode)
+  if (~amx_shaped(operand.rm%number, columns >> 2, 4 * rows)) fault (invalid_opcode)
   do i = 0, 15
     do j = 0, 15
       row(j) = operand.rm(j)[32 * i + 31:32 * i]
@@ -24,8 +26,10 @@ instruction TMMULTF32PS, TTMMULTF32PS
   rows = amx_rows(operand.reg%number)
   columns = amx_colsb(operand.reg%number)
   if (pp == 1) then
+    call amx_check_product(operand.reg%number, operand.rm%number, operand.vvvv%number, 0)
     depth = amx_colsb(operand.rm%number) >> 2
   else
+    call amx_check_product(operand.reg%number, operand.rm%number, operand.vvvv%number, 1)
     depth = amx_rows(operand.rm%number)
   end if
   do m = 0, 15
@@ -54,6 +58,7 @@ instruction TTDPBF16PS, TTDPFP16PS
   bits(512) :: fresh(16)
   bits(16) :: low, high
   integer :: m, k, rows, columns, depth
+  call amx_check_product(operand.reg%number, operand.rm%number, operand.vvvv%number, 1)
   rows = amx_rows(operand.reg%number)
   columns = amx_colsb(operand.reg%number)
   depth = amx_rows(operand.rm%number)
@@ -87,6 +92,7 @@ instruction TTCMMIMFP16PS, TTCMMRLFP16PS, TCONJTCMMIMFP16PS
   bits(512) :: fresh(16)
   bits(16) :: low, high
   integer :: m, k, rows, columns, depth
+  call amx_check_product(operand.reg%number, operand.rm%number, operand.vvvv%number, 1)
   rows = amx_rows(operand.reg%number)
   columns = amx_colsb(operand.reg%number)
   depth = amx_rows(operand.rm%number)

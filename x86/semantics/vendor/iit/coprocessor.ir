@@ -1,20 +1,16 @@
 instruction FSBP0
-  call x87_vendor_available()
   IIT.BANK = 0
 end instruction
 
 instruction FSBP1
-  call x87_vendor_available()
   IIT.BANK = 1
 end instruction
 
 instruction FSBP2
-  call x87_vendor_available()
   IIT.BANK = 2
 end instruction
 
 instruction FSBP3
-  call x87_vendor_available()
   IIT.BANK = 3
 end instruction
 
@@ -25,6 +21,7 @@ subroutine iit_operation(op, a, b, r, raised, up)
   bits(6), intent(out) :: raised
   bits(1), intent(out) :: up
   bits(3) :: ca, cb
+  bits(6) :: more
   bits(8) :: e
   ca = x87_class(a)
   cb = x87_class(b)
@@ -43,9 +40,13 @@ subroutine iit_operation(op, a, b, r, raised, up)
       raised = raised | 0x01
       r = x87_indefinite()
     else
-      raised = raised | x87_numeric(e)
+      more = x87_numeric(e)
+      if ((more & ~FCW[5:0] & 0x18) != 0) then
+        call x87_compute_wrapped(op, x87_canonical(a), x87_canonical(b), more[3], r, e)
+        more[5] = e[fp_inexact]
+      end if
+      raised = raised | more
       up = e[fp_rounded_up]
-      r = x87_delivered(r, raised)
     end if
   end if
 end subroutine
@@ -72,7 +73,6 @@ instruction F4X4
   bits(80) :: x, y, z, w, xn, yn, zn, wn
   bits(6) :: ex, ey, ez, ew, raised
   bits(1) :: ux, uy, uz, uw
-  call x87_vendor_available()
   x = st0
   y = st1
   z = st2
@@ -89,5 +89,4 @@ instruction F4X4
     st3 = wn
   end if
   call x87_raise(raised, uw, 0)
-  call x87_codes_open()
 end instruction

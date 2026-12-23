@@ -14,22 +14,43 @@ instruction VGATHERDPS, VGATHERDPD, VGATHERQPS, VGATHERQPD, VPGATHERDD, VPGATHER
   if (none) operand.reg(0) = operand.reg(0)
 end instruction
 
+function upper_half(n) result(r)
+  integer, intent(in) :: n
+  bits(width(operand.reg) * lanes(operand.reg)) :: r
+  r = zmm(n)[2 * width(r) - 1:width(r)]
+end function
+
+subroutine keep_upper_half(n, kept)
+  use decode, only: opcode, w
+  integer, intent(in) :: n
+  bits(*), intent(in) :: kept
+  if (opcode in {0x91, 0x93} & w == 0) zmm(n)[2 * width(kept) - 1:width(kept)] = kept
+end subroutine
+
 instruction VGATHERDPS, VGATHERDPD, VGATHERQPS, VGATHERQPD, VPGATHERDD, VPGATHERDQ, VPGATHERQD,
   VPGATHERQQ forms *_?MMi??_VL*
   bits(width(operand.vvvv)) :: chosen(lanes(operand.vvvv))
+  bits(width(operand.reg) * lanes(operand.reg)) :: kept, above
   bits(1) :: none
   integer :: i
+  kept = upper_half(operand.reg%number)
+  above = flat(sar(split(upper_half(operand.vvvv%number), width(operand.vvvv)), width(operand.vvvv) - 1))
   none = sign_bits(operand.vvvv) == 0
   do i = 0, lanes(operand.vvvv) - 1
     chosen(i) = sext(operand.vvvv(i)[width(operand.vvvv) - 1], width(operand.vvvv))
   end do
   operand.vvvv = chosen
+  call keep_upper_half(operand.vvvv%number, above)
   commit
   do i = 0, lanes(operand.reg) - 1
     if (chosen(i)[0]) operand.reg(i) = mem(mem0%segment, mem0%address(i), width(operand.reg) >> 3)
     operand.vvvv(i) = 0
+    call keep_upper_half(operand.reg%number, kept)
+    call keep_upper_half(operand.vvvv%number, above)
     commit
   end do
+  call keep_upper_half(operand.reg%number, kept & 0)
+  call keep_upper_half(operand.vvvv%number, above & 0)
   if (none) operand.reg(0) = operand.reg(0)
 end instruction
 
@@ -46,58 +67,33 @@ instruction VSCATTERDPS, VSCATTERDPD, VSCATTERQPS, VSCATTERQPD, VPSCATTERDD, VPS
   operand.aaa = 0
 end instruction
 
-instruction VGATHERPF0DPS forms *_AVX512PF_*
+subroutine prefetch_elements(chosen, n)
+  use decode, only: reg
+  bits(*), intent(in) :: chosen
+  integer, intent(in) :: n
   integer :: i
-  do i = 0, 15
-    if (operand.aaa[i]) prefetch({r}, mem0(i), locality = t0)
+  do i = 0, n - 1
+    if (chosen[i]) then
+      select case (reg)
+      case (1)
+        prefetch({r}, mem0(i), locality = t0)
+      case (2)
+        prefetch({r}, mem0(i), locality = t1)
+      case (5)
+        prefetch({w}, mem0(i), locality = t0)
+      case default
+        prefetch({w}, mem0(i), locality = t1)
+      end select
+    end if
   end do
-end instruction
+end subroutine
 
-instruction VGATHERPF0DPD, VGATHERPF0QPS, VGATHERPF0QPD forms *_AVX512PF_*
-  integer :: i
-  do i = 0, 7
-    if (operand.aaa[i]) prefetch({r}, mem0(i), locality = t0)
-  end do
-end instruction
-
-instruction VGATHERPF1DPS forms *_AVX512PF_*
-  integer :: i
-  do i = 0, 15
-    if (operand.aaa[i]) prefetch({r}, mem0(i), locality = t1)
-  end do
-end instruction
-
-instruction VGATHERPF1DPD, VGATHERPF1QPS, VGATHERPF1QPD forms *_AVX512PF_*
-  integer :: i
-  do i = 0, 7
-    if (operand.aaa[i]) prefetch({r}, mem0(i), locality = t1)
-  end do
-end instruction
-
-instruction VSCATTERPF0DPS forms *_AVX512PF_*
-  integer :: i
-  do i = 0, 15
-    if (operand.aaa[i]) prefetch({w}, mem0(i), locality = t0)
-  end do
-end instruction
-
-instruction VSCATTERPF0DPD, VSCATTERPF0QPS, VSCATTERPF0QPD forms *_AVX512PF_*
-  integer :: i
-  do i = 0, 7
-    if (operand.aaa[i]) prefetch({w}, mem0(i), locality = t0)
-  end do
-end instruction
-
-instruction VSCATTERPF1DPS forms *_AVX512PF_*
-  integer :: i
-  do i = 0, 15
-    if (operand.aaa[i]) prefetch({w}, mem0(i), locality = t1)
-  end do
-end instruction
-
-instruction VSCATTERPF1DPD, VSCATTERPF1QPS, VSCATTERPF1QPD forms *_AVX512PF_*
-  integer :: i
-  do i = 0, 7
-    if (operand.aaa[i]) prefetch({w}, mem0(i), locality = t1)
-  end do
+instruction VGATHERPF0DPS, VGATHERPF0DPD, VGATHERPF0QPS, VGATHERPF0QPD, VGATHERPF1DPS, VGATHERPF1DPD, VGATHERPF1QPS,
+  VGATHERPF1QPD, VSCATTERPF0DPS, VSCATTERPF0DPD, VSCATTERPF0QPS, VSCATTERPF0QPD, VSCATTERPF1DPS, VSCATTERPF1DPD,
+  VSCATTERPF1QPS, VSCATTERPF1QPD forms *_AVX512PF_*
+  use decode, only: opcode, w
+  integer :: n
+  n = 8
+  if (opcode == 0xC6 & w == 0) n = 16
+  call prefetch_elements(operand.aaa, n)
 end instruction

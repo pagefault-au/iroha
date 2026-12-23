@@ -162,7 +162,7 @@ function sifive_exp(x, fmt) result(r)
   limit = 6
   if (fmt == binary16) limit = 3
   exponent = uint(magnitude(x) >> f) - bias
-  if (is_nan(fmt, x)) then
+  if (ieee_is_nan(fmt, x)) then
     r = canonical_nan(fmt, width(x))
   else if (exponent >= limit) then
     r = merge(bits(0, width(x)), ieee_infinity(fmt, width(x)), ieee_sign(x))
@@ -187,7 +187,7 @@ function sifive_exp(x, fmt) result(r)
     m16 = zext(sifive_m16(uint(fixed[15:8])), 64)
     m8 = zext(sifive_m8(uint(fixed[22:16])), 64)
     upper = sifive_upper(uint(fixed[30:23]))
-    lo = bits(1 << 26, 64) + (((m16 << 40) + (m24 << 32) + m16 * m24) >> 46)
+    lo = bits(1 << 26, 64) + (((m16 << 8) + m24 + ((m16 * m24) >> 32)) >> 14)
     mid = lo + ((m8 * lo) >> 25)
     hi = (zext(upper[23:0], 64) * mid) >> 23
     exponent = sint(upper[31:24]) + bias

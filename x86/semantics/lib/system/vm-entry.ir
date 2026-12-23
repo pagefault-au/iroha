@@ -1,0 +1,550 @@
+bits(2), parameter :: entry_execution_controls = 0
+bits(2), parameter :: entry_transition_controls = 1
+bits(2), parameter :: entry_host_state = 2
+
+integer, parameter :: vm_control_capability(5) = [0x481, 0x482, 0x48B, 0x483, 0x484]
+integer, parameter :: vm_control_true_capability(5) = [0x48D, 0x48E, 0x48B, 0x48F, 0x490]
+
+integer, parameter :: vm_dependent_control(14) = [5, 54, 68, 72, 73, 73, 7, 7, 81, 71, 86, 87, 118, 160]
+integer, parameter :: vm_required_control(14) = [3, 5, 53, 53, 53, 0, 73, 111, 65, 65, 65, 65, 6, 65]
+
+integer, parameter :: vm_page_field(11) = [
+  0x2000, 0x2002, 0x2004, 0x2012, 0x2014, 0x200E, 0x2024, 0x2026, 0x2028, 0x202A, 0x2030]
+integer, parameter :: vm_page_control(11) = [57, 57, 60, 53, 64, 81, 160, 78, 78, 82, 87]
+
+integer, parameter :: vm_area_count(3) = [0x400E, 0x4010, 0x4014]
+integer, parameter :: vm_area_address(3) = [0x2006, 0x2008, 0x200A]
+
+integer, parameter :: vm_guest_linear_field(5) = [0x680E, 0x6810, 0x6814, 0x6816, 0x6818]
+integer, parameter :: vm_data_segment(4) = [0, 3, 4, 5]
+
+behaviour vm_entry_order() result(order)
+  bits(6) :: order
+  select chip
+  case (goldmont)
+    order = cat(entry_execution_controls, entry_host_state, entry_transition_controls)
+  case default
+    order = cat(entry_host_state, entry_transition_controls, entry_execution_controls)
+  end select
+end behaviour
+
+behaviour vm_entry_host_size_step() result(step)
+  bits(2) :: step
+  select chip
+  case (goldmont)
+    step = entry_transition_controls
+  case default
+    step = entry_host_state
+  end select
+end behaviour
+
+function vm_controls() result(controls)
+  bits(192) :: controls
+  bits(32) :: primary, secondary, functions
+  primary = vmcs(0x4002)[31:0]
+  secondary = merge(vmcs(0x401E)[31:0], bits(0, 32), primary[31])
+  functions = merge(vmcs(0x2018)[31:0], bits(0, 32), secondary[13])
+  controls = cat(functions, vmcs(0x4012)[31:0], vmcs(0x400C)[31:0], secondary, primary, vmcs(0x4000)[31:0])
+end function
+
+function vm_control_reserved(controls, word) result(refused)
+  bits(192), intent(in) :: controls
+  integer, intent(in) :: word
+  bits(1) :: refused
+  bits(32) :: value
+  bits(64) :: capability
+  value = controls[32 * word + 31:32 * word]
+  capability = merge(msr(vm_control_true_capability(word)), msr(vm_control_capability(word)), MSR.VMX_BASIC.TRUE_CTLS)
+  refused = ((~value & capability[31:0]) | (value & ~capability[63:32])) != 0
+end function
+
+function vm_linear_refused(address) result(refused)
+  bits(64), intent(in) :: address
+  bits(1) :: refused
+  refused = feature(intel64) & ~linear_canonical(address)
+end function
+
+function vm_pat_refused(value) result(refused)
+  bits(64), intent(in) :: value
+  bits(1) :: refused
+  bits(8) :: kind
+  integer :: i
+  refused = 0
+  do i = 0, 7
+    kind = value[8 * i + 7:8 * i]
+    refused = refused | (kind ugt 7) | (kind[2:1] == 1)
+  end do
+end function
+
+function vm_performance_control_refused(value) result(refused)
+  bits(64), intent(in) :: value
+  bits(1) :: refused
+  bits(128) :: leaf
+  bits(64) :: general, fixed, metrics
+  leaf = cpuid(0xA, 0)
+  general = (bits(1, 64) << leaf[15:8]) - 1
+  fixed = ((bits(1, 64) << leaf[100:96]) - 1) << 32
+  metrics = zext(CPUID.1.0.ECX[15] & msr(0x345)[15], 64) << 48
+  refused = (value & ~(general | fixed | metrics)) != 0
+end function
+
+function vm_efer_refused(value, wide, paging) result(refused)
+  bits(64), intent(in) :: value
+  bits(1), intent(in) :: wide, paging
+  bits(1) :: refused
+  bits(64) :: known
+  known = 0x501
+  if (feature(nx)) known = 0xD01
+  refused = ((value & ~known) != 0) | (value[10] != wide) | (paging & (value[8] != wide))
+end function
+
+function vm_cet_refused(control, pointer, table, wide) result(refused)
+  bits(64), intent(in) :: control, pointer, table
+  bits(1), intent(in) :: wide
+  bits(1) :: refused
+  refused = ((control[9:6] != 0) | (control[11:10] == 3) | vm_linear_refused(control) | vm_linear_refused(table)
+    | (pointer[1:0] != 0) | (~wide & ((control[63:32] != 0) | (pointer[63:32] != 0))) | vm_linear_refused(pointer))
+end function
+
+function vm_fred_refused(configuration_field) result(refused)
+  integer, intent(in) :: configuration_field
+  bits(1) :: refused
+  bits(64) :: configuration, stack, shadow
+  integer :: i
+  configuration = vmcs(configuration_field)
+  refused = configuration[2] | (configuration[5:4] != 0) | configuration[11] | vm_linear_refused(configuration)
+  do i = 1, 3
+    stack = vmcs(configuration_field + 2 * i)
+    shadow = vmcs(configuration_field + 8 + 2 * i)
+    refused = (refused | (stack[5:0] != 0) | vm_linear_refused(stack) | (shadow[2:0] != 0)
+      | vm_linear_refused(shadow))
+  end do
+end function
+
+function vm_transition_controls_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  refused = (vm_control_reserved(controls, 3) | vm_control_reserved(controls, 4) | (~SMM & (controls[139:138] != 0))
+    | (controls[139:138] == 3) | (controls[127] & ((vmcs(0x2044) & ~msr(0x493)) != 0)))
+end function
+
+function vm_host_size_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  refused = (controls[105] != EFER.LMA) | (controls[137] & ~controls[105])
+end function
+
+function vm_areas_refused() result(refused)
+  bits(1) :: refused
+  bits(64) :: address, last
+  bits(32) :: count
+  integer :: i
+  refused = 0
+  do i = 0, 2
+    count = vmcs(vm_area_count(i))[31:0]
+    address = vmcs(vm_area_address(i))
+    last = address + (zext(count, 64) << 4) - 1
+    refused = refused | ((count != 0) & ((address[3:0] != 0) | vmx_address_outside(address)
+      | vmx_address_outside(last)))
+  end do
+end function
+
+function vm_event_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(32) :: event, length
+  bits(8) :: vector
+  bits(3) :: kind
+  bits(1) :: coded, usual, trap_flag, transfer
+  event = vmcs(0x4016)[31:0]
+  length = vmcs(0x401A)[31:0]
+  vector = event[7:0]
+  kind = event[10:8]
+  coded = kind == 3 & (~controls[71] | vmcs(0x6800)[0])
+  usual = vector in {8, 10, 11, 12, 13, 14, 17}
+  trap_flag = merge(msr(0x48E)[59], msr(0x482)[59], MSR.VMX_BASIC.TRUE_CTLS)
+  transfer = kind == 7 & (vector in {1, 2}) & vmcs(0x6804)[32]
+  refused = ((event[30:14] != 0) | event[12] | (event[13] & (kind != 3 | ~MSR.VMX_BASIC.NESTED_EXCEPTIONS))
+    | (kind == 1) | (kind == 2 & vector != 2) | (kind == 3 & vector ugt 31)
+    | (kind == 7 & ~transfer & (vector != 0 | ~trap_flag)) | (event[11] & ~coded)
+    | (coded & (event[11] != usual) & ~MSR.VMX_BASIC.NO_HW_ERRCODE) | (event[11] & vmcs(0x4018)[31:16] != 0)
+    | (((kind in {4, 5, 6}) | transfer) & (length ugt 15 | (length == 0 & ~msr(0x485)[30]))))
+  refused = refused & event[31]
+end function
+
+function vm_threshold_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(32) :: threshold
+  bits(64) :: page
+  threshold = VMCS.TPR_THRESHOLD
+  page = VMCS.VIRTUAL_APIC_ADDRESS
+  refused = 0
+  if (controls[53] & ~controls[73]) then
+    refused = threshold[31:4] != 0
+    if (~controls[64] & ~vmx_address_refused(page)) then
+      refused = refused | (threshold[3:0] ugt physical(page + 0x80, 4)[7:4])
+    end if
+  end if
+end function
+
+function vm_execution_controls_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(64) :: descriptor
+  integer :: i
+  refused = vm_areas_refused() | vm_event_refused(controls) | vm_threshold_refused(controls)
+  do i = 0, 2
+    refused = refused | vm_control_reserved(controls, i)
+  end do
+  do i = 0, 13
+    refused = refused | (controls[vm_dependent_control(i)] & ~controls[vm_required_control(i)])
+  end do
+  do i = 0, 10
+    refused = refused | (controls[vm_page_control(i)] & vmx_address_refused(vmcs(vm_page_field(i))))
+  end do
+  descriptor = vmcs(0x2016)
+  refused = (refused | (controls[49] & ((VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS & ~msr(0x492)) != 0))
+    | (VMCS.CR3_TARGET_COUNT ugt zext(msr(0x485)[24:16], 32)) | (controls[64] & controls[68])
+    | (controls[7] & ((vmcs(0x0002)[15:8] != 0) | (descriptor[5:0] != 0) | vmx_address_outside(descriptor)))
+    | (controls[69] & (vmcs(0x0000)[15:0] == 0)) | (controls[65] & eptp_refused(VMCS.EPT_POINTER))
+    | (controls[77] & ((VMCS.VM_FUNCTION_CONTROLS & ~msr(0x491)) != 0)) | (controls[89] & (VMCS.TSC_MULTIPLIER == 0)))
+end function
+
+function vm_host_state_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(64) :: cr0_, cr4_, target
+  bits(1) :: wide
+  integer :: i
+  wide = controls[105]
+  cr0_ = vmcs(0x6C00)
+  cr4_ = vmcs(0x6C04)
+  target = vmcs(0x6C16)
+  refused = (cr0_fixed_refused(cr0_, 0) | cr4_vmx_refused(cr4_) | (cr4_[23] & ~cr0_[16])
+    | cr3_beyond(vmcs(0x6C02))
+    | (controls[108] & vm_performance_control_refused(vmcs(0x2C04))) | (controls[115] & vm_pat_refused(vmcs(0x2C00)))
+    | (controls[117] & vm_efer_refused(vmcs(0x2C02), wide, 1))
+    | (controls[124] & vm_cet_refused(vmcs(0x6C18), vmcs(0x6C1A), vmcs(0x6C1C), wide))
+    | (controls[125] & (vmcs(0x2C06)[63:32] != 0)) | (controls[127] & vmcs(0x2044)[1] & vm_fred_refused(0x2C08)))
+  do i = 0, 6
+    refused = refused | (vmcs(0xC00 + 2 * i)[2:0] != 0) | vm_linear_refused(vmcs(0x6C06 + 2 * i))
+  end do
+  refused = refused | (vmcs(0xC02)[15:0] == 0) | (vmcs(0xC0C)[15:0] == 0) | (~wide & (vmcs(0xC04)[15:0] == 0))
+  if (wide) then
+    refused = refused | ~cr4_[5] | vm_linear_refused(target)
+  else
+    refused = refused | cr4_[17] | cr4_[32] | (target[63:32] != 0)
+  end if
+end function
+
+function vm_entry_refusal() result(error)
+  bits(32) :: error
+  bits(192) :: controls
+  bits(6) :: order
+  bits(2) :: step
+  bits(1) :: size, execution, transition, host, refused
+  integer :: i
+  controls = vm_controls()
+  size = vm_host_size_refused(controls)
+  execution = ~VMCS.EXECUTION_CONTROLS_VALID | vm_execution_controls_refused(controls)
+  transition = ~VMCS.CONTROLS_VALID | vm_transition_controls_refused(controls)
+  host = ~VMCS.HOST_STATE_VALID | vm_host_state_refused(controls)
+  if (vm_entry_host_size_step() == entry_host_state) then
+    host = host | size
+  else
+    transition = transition | size
+  end if
+  order = vm_entry_order()
+  error = 0
+  do i = 0, 2
+    step = order[2 * i + 1:2 * i]
+    refused = merge(execution, transition, step == entry_execution_controls)
+    if (step == entry_host_state) refused = host
+    if (error == 0 & refused) error = merge(bits(8, 32), bits(7, 32), step == entry_host_state)
+  end do
+end function
+
+function vm_guest_control_registers_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(64) :: cr0_, cr4_, bounds
+  bits(1) :: wide
+  wide = controls[137]
+  cr0_ = vmcs(0x6800)
+  cr4_ = vmcs(0x6804)
+  bounds = vmcs(0x2812)
+  refused = (cr0_fixed_refused(cr0_, controls[71]) | cr4_vmx_refused(cr4_) | (cr0_[31] & ~cr0_[0])
+    | (cr4_[23] & ~cr0_[16]) | (wide & (~cr0_[31] | ~cr4_[5])) | (~wide & (cr4_[17] | cr4_[32]))
+    | cr3_beyond(vmcs(0x6802))
+    | (controls[141] & vm_performance_control_refused(vmcs(0x2808))) | (controls[142] & vm_pat_refused(vmcs(0x2804)))
+    | (controls[143] & vm_efer_refused(vmcs(0x2806), wide, cr0_[31]))
+    | (controls[144] & ((bounds[11:2] != 0) | vm_linear_refused(bounds)))
+    | (controls[148] & vm_cet_refused(vmcs(0x6828), vmcs(0x682A), vmcs(0x682C), wide))
+    | (controls[150] & (vmcs(0x2818)[63:32] != 0)) | (controls[147] & (vmcs(0x814)[15:8] != 0))
+    | (controls[151] & vm_fred_refused(0x281A)))
+end function
+
+function vm_guest_pdptes_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(64) :: entry, table
+  integer :: i
+  refused = 0
+  if (vmcs(0x6800)[31] & vmcs(0x6804)[5] & ~controls[137]) then
+    table = vmcs(0x6802) & 0xFFFF_FFE0
+    do i = 0, 3
+      if (controls[65]) then
+        entry = vmcs(0x280A + 2 * i)
+      else
+        entry = physical(table + 8 * i, 8)
+      end if
+      refused = refused | pdpte_refused(entry)
+    end do
+  end if
+end function
+
+function vm_debug_control_refused(value) result(refused)
+  bits(64), intent(in) :: value
+  bits(1) :: refused
+  refused = ((value[63:16] != 0) | (value[5:3] != 0) | (value[2] & ~feature(bus_lock_detect))
+    | (value[15] & ~feature(rtm)))
+end function
+
+function vm_segment_form_refused(segment, kind) result(refused)
+  integer, intent(in) :: segment
+  bits(1), intent(in) :: kind
+  bits(1) :: refused
+  bits(32) :: rights, limit
+  rights = vmcs(0x4814 + 2 * segment)[31:0]
+  limit = vmcs(0x4800 + 2 * segment)[31:0]
+  refused = ((rights[4] != kind) | ~rights[7] | (rights[11:8] != 0) | (rights[31:17] != 0)
+    | (rights[15] & (limit[11:0] != 0xFFF)) | (~rights[15] & (limit[31:20] != 0)))
+end function
+
+function vm_virtual_segments_refused() result(refused)
+  bits(1) :: refused
+  integer :: i
+  refused = 0
+  do i = 0, 5
+    refused = (refused | (vmcs(0x6806 + 2 * i) != (zext(vmcs(0x800 + 2 * i)[15:0], 64) << 4))
+      | (vmcs(0x4800 + 2 * i)[31:0] != 0xFFFF) | (vmcs(0x4814 + 2 * i)[31:0] != 0xF3))
+  end do
+end function
+
+function vm_code_segment_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(32) :: code, stack
+  code = vmcs(0x4816)[31:0]
+  stack = vmcs(0x4818)[31:0]
+  select case (uint(code[3:0]))
+  case (3)
+    refused = ~controls[71] | (code[6:5] != 0)
+  case (9, 11)
+    refused = code[6:5] != stack[6:5]
+  case (13, 15)
+    refused = code[6:5] ugt stack[6:5]
+  case default
+    refused = 1
+  end select
+  refused = refused | vm_segment_form_refused(1, 1) | (controls[137] & code[13] & code[14])
+end function
+
+function vm_stack_segment_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(32) :: rights
+  bits(2) :: level
+  rights = vmcs(0x4818)[31:0]
+  level = vmcs(0x804)[1:0]
+  refused = ~rights[16] & (vm_segment_form_refused(2, 1) | ~(rights[3:0] in {3, 7}) | (vmcs(0x680A)[63:32] != 0))
+  refused = (refused | (~controls[71] & ((rights[6:5] != level) | (level != vmcs(0x802)[1:0])))
+    | ((rights[6:5] != 0) & ((vmcs(0x4816)[3:0] == 3) | ~vmcs(0x6800)[0])))
+end function
+
+function vm_data_segments_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(32) :: rights
+  integer :: i, segment
+  refused = 0
+  do i = 0, 3
+    segment = vm_data_segment(i)
+    rights = vmcs(0x4814 + 2 * segment)[31:0]
+    refused = refused | (~rights[16] & (vm_segment_form_refused(segment, 1) | ~rights[0] | (rights[3] & ~rights[1])
+      | (~controls[71] & (rights[3:2] != 3) & (rights[6:5] ult vmcs(0x800 + 2 * segment)[1:0]))
+      | ((i < 2) & (vmcs(0x6806 + 2 * segment)[63:32] != 0))))
+  end do
+end function
+
+function vm_system_segments_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(32) :: task, table
+  task = vmcs(0x4822)[31:0]
+  table = vmcs(0x4820)[31:0]
+  refused = vmcs(0x80E)[2] | task[16] | vm_segment_form_refused(7, 0) | ~((task[3:0] == 11)
+    | (~controls[137] & (task[3:0] == 3)))
+  if (~table[16]) then
+    refused = (refused | vmcs(0x80C)[2] | vm_segment_form_refused(6, 0) | (table[3:0] != 2)
+      | vm_linear_refused(vmcs(0x6812)))
+  end if
+end function
+
+function vm_guest_segments_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(64) :: status
+  integer :: i
+  status = VMCS.GUEST_RFLAGS
+  refused = ((status[63:22] != 0) | status[15] | status[5] | status[3] | ~status[1]
+    | (status[17] & (controls[137] | ~vmcs(0x6800)[0]))
+    | (controls[130] & (vm_debug_control_refused(vmcs(0x2802)) | (vmcs(0x681A)[63:32] != 0)))
+    | (vmcs(0x4810)[31:16] != 0) | (vmcs(0x4812)[31:16] != 0) | vm_system_segments_refused(controls))
+  do i = 0, 4
+    refused = refused | vm_linear_refused(vmcs(vm_guest_linear_field(i)))
+  end do
+  if (status[17]) then
+    refused = refused | vm_virtual_segments_refused()
+  else
+    refused = (refused | vm_code_segment_refused(controls) | (vmcs(0x6808)[63:32] != 0)
+      | vm_stack_segment_refused(controls) | vm_data_segments_refused(controls))
+  end if
+end function
+
+function vm_guest_link_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(64) :: link
+  bits(32) :: revision
+  link = VMCS.VMCS_LINK_POINTER
+  refused = 0
+  if (link != 0xFFFF_FFFF_FFFF_FFFF) then
+    refused = vmx_address_refused(link) | (link == merge(vmcs(0x200C), VMX.CURRENT_VMCS, SMM & ~controls[138]))
+    if (~refused) then
+      revision = physical(link, 4)
+      refused = (revision[30:0] != MSR.VMX_BASIC.REVISION) | (revision[31] != controls[78])
+    end if
+  end if
+end function
+
+function vm_guest_activity_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(32) :: activity, blocking, event
+  bits(3) :: kind
+  bits(1) :: allowed
+  activity = vmcs(0x4826)[31:0]
+  blocking = vmcs(0x4824)[31:0]
+  event = vmcs(0x4016)[31:0]
+  kind = event[10:8]
+  select case (uint(activity[1:0]))
+  case (0)
+    allowed = 1
+  case (1)
+    allowed = (kind in {0, 2}) | (kind == 7 & event[7:0] == 0) | (kind == 3 & (event[7:0] in {1, 18}))
+  case (2)
+    allowed = kind == 2 | (kind == 3 & event[7:0] == 18)
+  case default
+    allowed = 0
+  end select
+  refused = ((activity ugt 3) | (event[31] & ~allowed) | (activity != 0 & (blocking[1:0] != 0))
+    | (activity == 1 & (~msr(0x485)[6] | vmcs(0x4818)[6:5] != 0)) | (activity == 2 & ~msr(0x485)[7])
+    | (activity == 3 & (~msr(0x485)[8] | controls[138])))
+end function
+
+function vm_guest_blocking_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  bits(32) :: blocking, event
+  bits(1) :: interrupt, nmi
+  blocking = vmcs(0x4824)[31:0]
+  event = vmcs(0x4016)[31:0]
+  interrupt = event[31] & event[10:8] == 0
+  nmi = event[31] & event[10:8] == 2
+  refused = ((blocking[31:5] != 0) | (blocking[1:0] == 3) | (interrupt & ~VMCS.GUEST_RFLAGS[9])
+    | (interrupt & (blocking[1:0] != 0)) | (nmi & (blocking[1] | (blocking[3] & controls[5])))
+    | (blocking[2] & ~SMM) | (~blocking[2] & controls[138]) | (blocking[4] & (blocking[1] | ~feature(sgx))))
+end function
+
+function vm_guest_pending_refused() result(refused)
+  bits(1) :: refused
+  bits(64) :: pending, known
+  bits(2) :: blocking
+  bits(1) :: step
+  pending = vmcs(0x6822)
+  blocking = vmcs(0x4824)[1:0]
+  known = 0x500F
+  if (feature(bus_lock_detect)) known[11] = 1
+  if (feature(rtm)) known[16] = 1
+  step = VMCS.GUEST_RFLAGS[8] & ~vmcs(0x2802)[1]
+  refused = (((pending & ~known) != 0) | (((blocking != 0) | (vmcs(0x4826)[31:0] == 1)) & (pending[14] != step))
+    | (pending[16] & (blocking[1] | (pending != 0x1_1000))))
+end function
+
+function vm_guest_target_refused(controls) result(refused)
+  bits(192), intent(in) :: controls
+  bits(1) :: refused
+  if (controls[137] & vmcs(0x4816)[13]) then
+    refused = vm_linear_refused(sar(VMCS.GUEST_RIP, 1))
+  else
+    refused = VMCS.GUEST_RIP[63:32] != 0
+  end if
+  refused = (refused | vm_linear_refused(vmcs(0x6824)) | vm_linear_refused(vmcs(0x6826))
+    | (vmcs(0x4824)[0] & ~VMCS.GUEST_RFLAGS[9]))
+end function
+
+function vm_entry_guest_failure() result(failure)
+  bits(4) :: failure
+  bits(192) :: controls
+  bits(1) :: masked_nmi
+  controls = vm_controls()
+  masked_nmi = vmcs(0x4016)[31] & vmcs(0x4016)[10:8] == 2 & vmcs(0x4824)[0]
+  failure = 0
+  if (vm_guest_pending_refused() | vm_guest_target_refused(controls)) failure = 8
+  if (masked_nmi) failure = 11
+  if (vm_guest_activity_refused(controls) | vm_guest_blocking_refused(controls)) failure = 8
+  if (vm_guest_link_refused(controls)) failure = 12
+  if (vm_guest_segments_refused(controls)) failure = 8
+  if (vm_guest_pdptes_refused(controls)) failure = 10
+  if (vm_guest_control_registers_refused(controls)) failure = 8
+end function
+
+subroutine vm_launch(launch)
+  bits(1), intent(in) :: launch
+  bits(32) :: error
+  bits(4) :: failure
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT) then
+    if (launch) then
+      call vm_exit(20, 0)
+    else
+      call vm_exit(24, 0)
+    end if
+  else if (~vmcs_valid() | VMCS.SHADOW) then
+    call vm_fail_invalid()
+  else if (VMX.BLOCKED_BY_MOV_SS) then
+    call vm_fail_valid(26)
+  else if (launch & VMCS.LAUNCHED) then
+    call vm_fail_valid(4)
+  else if (~launch & ~VMCS.LAUNCHED) then
+    call vm_fail_valid(5)
+  else
+    error = vm_entry_refusal()
+    if (error != 0) then
+      call vm_fail_valid(error)
+    else
+      failure = vm_entry_guest_failure()
+      if (failure[3]) then
+        call vm_exit(0x8000_0021, zext(failure[2:0], 64))
+      else
+        ip = VMCS.GUEST_RIP
+        rsp = VMCS.GUEST_RSP
+        flags = VMCS.GUEST_RFLAGS
+        call vm_entry_load(launch)
+      end if
+    end if
+  end if
+end subroutine

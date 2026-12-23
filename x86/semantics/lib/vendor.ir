@@ -35,12 +35,7 @@ subroutine cyrix_round(x, mode, to)
     c1 = e[fp_rounded_up]
   end if
   call x87_raise(raised, c1, stack)
-  call x87_codes_open()
   if (x87_writes(raised)) to = r
-end subroutine
-
-subroutine x87_vendor_available()
-  if ((cr0.EM == 1) | (cr0.TS == 1)) fault (device_not_available)
 end subroutine
 
 function eflags_image() result(image)
@@ -277,6 +272,16 @@ function padlock_big_long(block, t) result(w)
   bits(64) :: w
   w = trunc(block >> (64 * t), 64)
   w = cat(w[7:0], w[15:8], w[23:16], w[31:24], w[39:32], w[47:40], w[55:48], w[63:56])
+end function
+
+function padlock_hash_block(h, block) result(r)
+  bits(*), intent(in) :: h, block
+  bits(32) :: r(lanes(h))
+  if (lanes(h) == 5) then
+    r = padlock_sha1_block(h, block)
+  else
+    r = padlock_sha256_block(h, block)
+  end if
 end function
 
 function padlock_sha512_block(h, block) result(r)
@@ -755,19 +760,6 @@ subroutine sm2_put_point(segment, address, x, y)
   mem(segment, address + 33, 32) = sm2_octets(y)
 end subroutine
 
-subroutine sm2_shared(d, r, own_x, px, py, rx, ry, x, y)
-  bits(256), intent(in) :: d, r, own_x, px, py, rx, ry
-  bits(256), intent(out) :: x, y
-  bits(256) :: n, t, qx, qy, p(3)
-  n = sm2_order()
-  t = sm2_add_mod(d, sm2_mul(sm2_wide(own_x), r, n), n)
-  p(0) = px
-  p(1) = py
-  p(2) = 1
-  call sm2_affine(sm2_sum(p, sm2_multiply(sm2_wide(rx), rx, ry)), qx, qy)
-  call sm2_affine(sm2_multiply(t, qx, qy), x, y)
-end subroutine
-
 subroutine sm2_der(r, s, der, length)
   bits(256), intent(in) :: r, s
   bits(576), intent(out) :: der
@@ -839,7 +831,7 @@ subroutine sm2_stream(z, zlen, segment, target, source, from, count, zero)
   bits(1) :: none
   integer :: chunk, j, index
   none = 1
-  do chunk = 0, (uint(count) + 255) / 256 - 1
+  do chunk = 0, uint((zext(count, 72) + 255) >> 8) - 1
     t = sm2_derive(zext(z, 2048), zlen, bits(chunk + 1, 32), segment, target)
     do j = 0, 31
       index = 32 * chunk + j

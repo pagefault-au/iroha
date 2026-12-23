@@ -34,28 +34,28 @@ instruction POP  category=stack  requires=i86  tags=fixed_base0,notsx,scalable,s
     operand   rw  sp       hidden
     encoding  0F  when opcode_0f_role == pop_cs
 
-  form DS  group=descriptor_read,enclave_illegal
+  form DS  flags=test_virtual8086  group=descriptor_read,enclave_illegal
     operand   w   ds          implicit
     operand   -   stackpop:v  hidden
     operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz  hidden
-    state     w  DS.ATTR DS.BASE DS.LIMIT
+    state     w?  DS.ATTR DS.BASE DS.LIMIT
     encoding  1F  when not64
 
-  form ES  group=descriptor_read,enclave_illegal
+  form ES  flags=test_virtual8086  group=descriptor_read,enclave_illegal
     operand   w   es          implicit
     operand   -   stackpop:v  hidden
     operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz  hidden
-    state     w  ES.ATTR ES.BASE ES.LIMIT
+    state     w?  ES.ATTR ES.BASE ES.LIMIT
     encoding  07  when not64
 
-  form FS  group=descriptor_read,enclave_illegal
+  form FS  flags=test_virtual8086  group=descriptor_read,enclave_illegal
     operand   w   fs          implicit
     operand   -   stackpop:v  hidden
     operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz  hidden
-    state     w  FS.ATTR FS.LIMIT FS.BASE
+    state     w?  FS.ATTR FS.LIMIT FS.BASE
     encoding  0F A1  default_size=d64
 
   form GPRv_58  tags=fixed_base0,scalable,stackpop0
@@ -74,12 +74,12 @@ instruction POP  category=stack  requires=i86  tags=fixed_base0,notsx,scalable,s
     encoding  8F /0  default_size=d64
     encoding  8F /r  alternate  default_size=d64  when i86_aliases == 1 & reg >= 1
 
-  form GS  group=descriptor_read,enclave_illegal
+  form GS  flags=test_virtual8086  group=descriptor_read,enclave_illegal
     operand   w   gs          implicit
     operand   -   stackpop:v  hidden
     operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz  hidden
-    state     w  GS.ATTR GS.LIMIT GS.BASE
+    state     w?  GS.ATTR GS.LIMIT GS.BASE
     encoding  0F A9  default_size=d64
 
   form MEMv  tags=fixed_base1,scalable,stackpop1
@@ -90,12 +90,14 @@ instruction POP  category=stack  requires=i86  tags=fixed_base0,notsx,scalable,s
     encoding  8F /0  default_size=d64
     encoding  8F /r  alternate  default_size=d64  when i86_aliases == 1 & reg >= 1
 
-  form SS  group=descriptor_read,enclave_illegal
+  form SS  flags=test_virtual8086  group=descriptor_read,enclave_illegal
     operand   w   ss          implicit
     operand   -   stackpop:v  hidden
     operand   r   mem:v       hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz  hidden
-    state     w  SHADOW.MOV_SS SHADOW.STI SS.ATTR SS.BASE SS.LIMIT
+    state     w   SHADOW.MOV_SS SHADOW.STI
+    state     w?  SS.ATTR SS.BASE SS.LIMIT
+    state     r?  CS.ATTR EFER
     encoding  17  when not64
 
 
@@ -163,6 +165,7 @@ instruction POPF  category=stack  requires=i86  flags=pop_flags16  group=pop_fla
     operand   r   mem:i16       hidden  base=reg1  fixed_segment=ss
     operand   rw  gpr.sp:ssz    hidden
     state     r?  CPL cr4
+    state     w?  NEC.F0 NEC.F1 NEC.IBRK
     encoding  o16 9D
 
 
@@ -363,7 +366,7 @@ instruction PUSHF  category=stack  requires=i86  flags=push_flags16  group=pushf
     operand   r   flags:u16      hidden
     operand   w   mem:i16        hidden  base=reg2  fixed_segment=ss
     operand   rw  gpr.sp:ssz     hidden
-    state     r?  cr4
+    state     r?  NEC.F0 NEC.F1 NEC.IBRK NEC.RB cr4
     encoding  o16 9C
 
 

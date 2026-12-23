@@ -1,99 +1,171 @@
+function monitored_load(address, nbytes, exclusive, acquire) result(value)
+  bits(32), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: exclusive, acquire
+  bits(32) :: value
+  call check_aligned32(address, nbytes, 1, 0)
+  if (exclusive) call mark_exclusive(zext(address, 64), nbytes)
+  if (acquire) fence({w}, {r})
+  value = zext(data_at(address, nbytes), 32)
+  if (acquire) fence({r}, {r, w})
+end function
+
+subroutine monitored_load_dual(first, second, acquire)
+  bits(32), intent(out) :: first, second
+  bits(1), intent(in) :: acquire
+  bits(32) :: address
+  address = operand.Rn
+  call check_aligned32(address, 8, 1, 0)
+  call mark_exclusive(zext(address, 64), 8)
+  if (acquire) fence({w}, {r})
+  call load_dual(address, first, second)
+  if (acquire) fence({r}, {r, w})
+end subroutine
+
+subroutine released_store(nbytes)
+  integer, intent(in) :: nbytes
+  call check_aligned32(operand.Rn, nbytes, 1, 1)
+  fence({r, w}, {w})
+  call store_at(operand.Rn, nbytes, trunc(operand.Rt, 8 * nbytes))
+end subroutine
+
+subroutine monitored_store(address, nbytes, release)
+  bits(32), intent(in) :: address
+  integer, intent(in) :: nbytes
+  bits(1), intent(in) :: release
+  bits(1) :: passed
+  call check_aligned32(address, nbytes, 1, 1)
+  call exclusive_pass(zext(address, 64), nbytes, passed)
+  if (passed == 1) then
+    if (release) fence({r, w}, {w})
+    call store_at(address, nbytes, trunc(operand.Rt, 8 * nbytes))
+  end if
+  operand.Rd = zext(~passed, 32)
+end subroutine
+
+subroutine monitored_store_dual(second, release)
+  bits(32), intent(in) :: second
+  bits(1), intent(in) :: release
+  bits(1) :: passed
+  call check_aligned32(operand.Rn, 8, 1, 1)
+  call exclusive_pass(zext(operand.Rn, 64), 8, passed)
+  if (passed == 1) then
+    if (release) fence({r, w}, {w})
+    call store_dual(operand.Rn, operand.Rt, second)
+  end if
+  operand.Rd = zext(~passed, 32)
+end subroutine
+
 instruction LDA
-  call check_aligned32(operand.Rn, 4, 1, 0)
-  operand.Rt = word_at(operand.Rn)
+  operand.Rt = monitored_load(operand.Rn, 4, 0, 1)
 end instruction
 
 instruction LDAH
-  call check_aligned32(operand.Rn, 2, 1, 0)
-  operand.Rt = zext(mem(zext(operand.Rn, 64), 2), 32)
+  operand.Rt = monitored_load(operand.Rn, 2, 0, 1)
 end instruction
 
 instruction LDAB
-  operand.Rt = zext(mem(zext(operand.Rn, 64), 1), 32)
+  operand.Rt = monitored_load(operand.Rn, 1, 0, 1)
 end instruction
 
 instruction STL
-  call check_aligned32(operand.Rn, 4, 1, 1)
-  mem(zext(operand.Rn, 64), 4) = operand.Rt
+  call released_store(4)
 end instruction
 
 instruction STLH
-  call check_aligned32(operand.Rn, 2, 1, 1)
-  mem(zext(operand.Rn, 64), 2) = operand.Rt[15:0]
+  call released_store(2)
 end instruction
 
 instruction STLB
-  mem(zext(operand.Rn, 64), 1) = operand.Rt[7:0]
+  call released_store(1)
 end instruction
 
-instruction LDREX, LDAEX
-  call check_aligned32(operand.Rn, 4, 1, 0)
-  call mark_exclusive(zext(operand.Rn, 64), 4)
-  operand.Rt = word_at(operand.Rn)
+instruction LDREX forms LDREX_A1
+  operand.Rt = monitored_load(operand.Rn, 4, 1, 0)
 end instruction
 
-instruction LDREXH, LDAEXH
-  call check_aligned32(operand.Rn, 2, 1, 0)
-  call mark_exclusive(zext(operand.Rn, 64), 2)
-  operand.Rt = zext(mem(zext(operand.Rn, 64), 2), 32)
+instruction LDREX forms LDREX_T1
+  use decode, only: imm8
+  operand.Rt = monitored_load(operand.Rn + bits(uint(imm8) * 4, 32), 4, 1, 0)
 end instruction
 
-instruction LDREXB, LDAEXB
-  call mark_exclusive(zext(operand.Rn, 64), 1)
-  operand.Rt = zext(mem(zext(operand.Rn, 64), 1), 32)
+instruction LDREXH
+  operand.Rt = monitored_load(operand.Rn, 2, 1, 0)
 end instruction
 
-instruction LDREXD, LDAEXD forms LDREXD_A1, LDAEXD_A1
-  bits(32) :: address
-  address = operand.Rn
-  call check_aligned32(address, 8, 1, 0)
-  call mark_exclusive(zext(address, 64), 8)
-  call load_dual(address, operand.Rt, r(operand.Rt%number + 1))
+instruction LDREXB
+  operand.Rt = monitored_load(operand.Rn, 1, 1, 0)
 end instruction
 
-instruction LDREXD, LDAEXD forms LDREXD_T1, LDAEXD_T1
-  bits(32) :: address
-  address = operand.Rn
-  call check_aligned32(address, 8, 1, 0)
-  call mark_exclusive(zext(address, 64), 8)
-  call load_dual(address, operand.Rt, reg1)
+instruction LDAEX
+  operand.Rt = monitored_load(operand.Rn, 4, 1, 1)
 end instruction
 
-instruction STREX, STLEX
-  bits(1) :: passed
-  call check_aligned32(operand.Rn, 4, 1, 1)
-  call exclusive_pass(zext(operand.Rn, 64), 4, passed)
-  if (passed == 1) mem(zext(operand.Rn, 64), 4) = operand.Rt
-  operand.Rd = zext(~passed, 32)
+instruction LDAEXH
+  operand.Rt = monitored_load(operand.Rn, 2, 1, 1)
 end instruction
 
-instruction STREXH, STLEXH
-  bits(1) :: passed
-  call check_aligned32(operand.Rn, 2, 1, 1)
-  call exclusive_pass(zext(operand.Rn, 64), 2, passed)
-  if (passed == 1) mem(zext(operand.Rn, 64), 2) = operand.Rt[15:0]
-  operand.Rd = zext(~passed, 32)
+instruction LDAEXB
+  operand.Rt = monitored_load(operand.Rn, 1, 1, 1)
 end instruction
 
-instruction STREXB, STLEXB
-  bits(1) :: passed
-  call exclusive_pass(zext(operand.Rn, 64), 1, passed)
-  if (passed == 1) mem(zext(operand.Rn, 64), 1) = operand.Rt[7:0]
-  operand.Rd = zext(~passed, 32)
+instruction LDREXD forms LDREXD_A1
+  call monitored_load_dual(operand.Rt, r(operand.Rt%number + 1), 0)
 end instruction
 
-instruction STREXD, STLEXD forms STREXD_A1, STLEXD_A1
-  bits(1) :: passed
-  call check_aligned32(operand.Rn, 8, 1, 1)
-  call exclusive_pass(zext(operand.Rn, 64), 8, passed)
-  if (passed == 1) call store_dual(operand.Rn, operand.Rt, r(operand.Rt%number + 1))
-  operand.Rd = zext(~passed, 32)
+instruction LDREXD forms LDREXD_T1
+  call monitored_load_dual(operand.Rt, reg1, 0)
 end instruction
 
-instruction STREXD, STLEXD forms STREXD_T1, STLEXD_T1
-  bits(1) :: passed
-  call check_aligned32(operand.Rn, 8, 1, 1)
-  call exclusive_pass(zext(operand.Rn, 64), 8, passed)
-  if (passed == 1) call store_dual(operand.Rn, operand.Rt, reg2)
-  operand.Rd = zext(~passed, 32)
+instruction LDAEXD forms LDAEXD_A1
+  call monitored_load_dual(operand.Rt, r(operand.Rt%number + 1), 1)
+end instruction
+
+instruction LDAEXD forms LDAEXD_T1
+  call monitored_load_dual(operand.Rt, reg1, 1)
+end instruction
+
+instruction STREX forms STREX_A1
+  call monitored_store(operand.Rn, 4, 0)
+end instruction
+
+instruction STREX forms STREX_T1
+  use decode, only: imm8
+  call monitored_store(operand.Rn + bits(uint(imm8) * 4, 32), 4, 0)
+end instruction
+
+instruction STREXH
+  call monitored_store(operand.Rn, 2, 0)
+end instruction
+
+instruction STREXB
+  call monitored_store(operand.Rn, 1, 0)
+end instruction
+
+instruction STLEX
+  call monitored_store(operand.Rn, 4, 1)
+end instruction
+
+instruction STLEXH
+  call monitored_store(operand.Rn, 2, 1)
+end instruction
+
+instruction STLEXB
+  call monitored_store(operand.Rn, 1, 1)
+end instruction
+
+instruction STREXD forms STREXD_A1
+  call monitored_store_dual(r(operand.Rt%number + 1), 0)
+end instruction
+
+instruction STREXD forms STREXD_T1
+  call monitored_store_dual(reg2, 0)
+end instruction
+
+instruction STLEXD forms STLEXD_A1
+  call monitored_store_dual(r(operand.Rt%number + 1), 1)
+end instruction
+
+instruction STLEXD forms STLEXD_T1
+  call monitored_store_dual(reg2, 1)
 end instruction

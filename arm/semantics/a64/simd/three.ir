@@ -92,8 +92,8 @@ function avec_halve(a, b, signed, subtract, rounded) result(r)
   bits(1), intent(in) :: signed, subtract, rounded
   bits(width(a)) :: r(lanes(a))
   bits(width(a) + 1) :: x(lanes(a)), y(lanes(a))
-  x = avec_extend(a, width(x), signed)
-  y = avec_extend(b, width(y), signed)
+  x = extend_lanes(a, width(x), signed)
+  y = extend_lanes(b, width(y), signed)
   r = trunc((x + merge(-y, y, subtract) + zext(rounded, width(x))) >> 1, width(a))
 end function
 
@@ -197,13 +197,14 @@ instruction UMLSL_ADVSIMD_VEC
 end instruction
 
 instruction PMULL_ADVSIMD
+  use decode, only: Q
   integer :: i, base
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  base = lanes(src(0)) - lanes(dst(0))
-  do i = 0, lanes(dst(0)) - 1
+  bits(2 * width(src(0))) :: r(64 / width(src(0)))
+  base = uint(Q) * lanes(r)
+  do i = 0, lanes(r) - 1
     r(i) = carryless_multiply(src(0)(base + i), src(1)(base + i))
   end do
-  dst(0) = r
+  dst(0)%register = flat(r)
 end instruction
 
 instruction PMUL_ADVSIMD
@@ -213,19 +214,8 @@ instruction PMUL_ADVSIMD
   end do
 end instruction
 
-function avec_pair(a, b, which) result(r)
-  bits(*), intent(in) :: a, b
-  integer, intent(in) :: which
-  bits(width(a)) :: r(lanes(a))
-  integer :: i
-  do i = 0, lanes(a) / 2 - 1
-    r(i) = a(2 * i + which)
-    r(i + lanes(a) / 2) = b(2 * i + which)
-  end do
-end function
-
 instruction ADDP_ADVSIMD_VEC
-  dst(0) = avec_pair(src(0), src(1), 0) + avec_pair(src(0), src(1), 1)
+  dst(0) = unzip_lanes(src(0), src(1), 0) + unzip_lanes(src(0), src(1), 1)
 end instruction
 
 instruction SMAX_ADVSIMD
@@ -245,19 +235,19 @@ instruction UMIN_ADVSIMD
 end instruction
 
 instruction SMAXP_ADVSIMD
-  dst(0) = avec_minmax(avec_pair(src(0), src(1), 0), avec_pair(src(0), src(1), 1), 1, 1)
+  dst(0) = avec_minmax(unzip_lanes(src(0), src(1), 0), unzip_lanes(src(0), src(1), 1), 1, 1)
 end instruction
 
 instruction SMINP_ADVSIMD
-  dst(0) = avec_minmax(avec_pair(src(0), src(1), 0), avec_pair(src(0), src(1), 1), 0, 1)
+  dst(0) = avec_minmax(unzip_lanes(src(0), src(1), 0), unzip_lanes(src(0), src(1), 1), 0, 1)
 end instruction
 
 instruction UMAXP_ADVSIMD
-  dst(0) = avec_minmax(avec_pair(src(0), src(1), 0), avec_pair(src(0), src(1), 1), 1, 0)
+  dst(0) = avec_minmax(unzip_lanes(src(0), src(1), 0), unzip_lanes(src(0), src(1), 1), 1, 0)
 end instruction
 
 instruction UMINP_ADVSIMD
-  dst(0) = avec_minmax(avec_pair(src(0), src(1), 0), avec_pair(src(0), src(1), 1), 0, 0)
+  dst(0) = avec_minmax(unzip_lanes(src(0), src(1), 0), unzip_lanes(src(0), src(1), 1), 0, 0)
 end instruction
 
 function avec_dot(acc, a, b, signed_a, signed_b, matrix) result(r)
@@ -272,7 +262,7 @@ function avec_dot(acc, a, b, signed_a, signed_b, matrix) result(r)
     ib = merge(8 * (i % 2), 4 * i, matrix)
     total = acc(i)
     do j = 0, count - 1
-      total = total + avec_extend(a(ia + j), 32, signed_a) * avec_extend(b(ib + j), 32, signed_b)
+      total = total + extend_lanes(a(ia + j), 32, signed_a) * extend_lanes(b(ib + j), 32, signed_b)
     end do
     r(i) = total
   end do
@@ -316,7 +306,7 @@ instruction FADD_ADVSIMD
 end instruction
 
 instruction FADDP_ADVSIMD_VEC
-  dst(0) = avec_fadd(avec_pair(src(0), src(1), 0), avec_pair(src(0), src(1), 1))
+  dst(0) = avec_fadd(unzip_lanes(src(0), src(1), 0), unzip_lanes(src(0), src(1), 1))
 end instruction
 
 instruction FSUB_ADVSIMD
@@ -350,86 +340,56 @@ end instruction
 instruction FMLS_ADVSIMD_VEC
   integer :: i
   do i = 0, lanes(dst(0)) - 1
-    dst(0)(i) = arm_fma(avec_neg(src(1)(i)), src(2)(i), src(0)(i))
+    dst(0)(i) = arm_fma(arm_fneg(src(1)(i)), src(2)(i), src(0)(i))
   end do
 end instruction
 
 instruction FSCALE_ADVSIMD
-  integer :: i, fmt, exp, scale, low, high
-  bits(width(src(0))) :: r
-  bits(8) :: exc
-  fmt = arm_fmt(width(src(0)))
+  integer :: i
   do i = 0, lanes(dst(0)) - 1
-    exp = uint(ieee_magnitude(src(0)(i)) >> ieee_stored(fmt))
-    low = -ieee_digits(fmt) - exp
-    high = (1 << ieee_exponent_bits(fmt)) - 1 + ieee_digits(fmt) - exp
-    scale = sint(src(1)(i))
-    if (scale < low) scale = low
-    if (scale > high) scale = high
-    call fp_scale(fmt, arm_fp_input(fmt, src(0)(i)), scale, arm_round(), r, exc)
-    if (ieee_is_nan(fmt, src(0)(i))) r = ieee_quieted(fmt, src(0)(i))
-    dst(0)(i) = arm_fp_result(fmt, r, exc)
+    dst(0)(i) = arm_fscale(arm_fmt(width(src(0))), src(0)(i), src(1)(i))
   end do
 end instruction
 
-function avec_fminmax(a, b, maximum, numeric) result(r)
-  bits(*), intent(in) :: a, b
-  bits(1), intent(in) :: maximum, numeric
-  bits(width(a)) :: r(lanes(a))
-  integer :: i
-  do i = 0, lanes(a) - 1
-    r(i) = arm_fminmax(a(i), b(i), maximum, numeric)
-  end do
-end function
-
 instruction FMAX_ADVSIMD
-  dst(0) = avec_fminmax(src(0), src(1), 1, 0)
+  dst(0) = fp_extremum(src(0), src(1), 1, 0)
 end instruction
 
 instruction FMIN_ADVSIMD
-  dst(0) = avec_fminmax(src(0), src(1), 0, 0)
+  dst(0) = fp_extremum(src(0), src(1), 0, 0)
 end instruction
 
 instruction FMAXNM_ADVSIMD
-  dst(0) = avec_fminmax(src(0), src(1), 1, 1)
+  dst(0) = fp_extremum(src(0), src(1), 1, 1)
 end instruction
 
 instruction FMINNM_ADVSIMD
-  dst(0) = avec_fminmax(src(0), src(1), 0, 1)
+  dst(0) = fp_extremum(src(0), src(1), 0, 1)
 end instruction
 
 instruction FMAXP_ADVSIMD_VEC
-  dst(0) = avec_fminmax(avec_pair(src(0), src(1), 0), avec_pair(src(0), src(1), 1), 1, 0)
+  dst(0) = fp_extremum(unzip_lanes(src(0), src(1), 0), unzip_lanes(src(0), src(1), 1), 1, 0)
 end instruction
 
 instruction FMINP_ADVSIMD_VEC
-  dst(0) = avec_fminmax(avec_pair(src(0), src(1), 0), avec_pair(src(0), src(1), 1), 0, 0)
+  dst(0) = fp_extremum(unzip_lanes(src(0), src(1), 0), unzip_lanes(src(0), src(1), 1), 0, 0)
 end instruction
 
 instruction FMAXNMP_ADVSIMD_VEC
-  dst(0) = avec_fminmax(avec_pair(src(0), src(1), 0), avec_pair(src(0), src(1), 1), 1, 1)
+  dst(0) = fp_extremum(unzip_lanes(src(0), src(1), 0), unzip_lanes(src(0), src(1), 1), 1, 1)
 end instruction
 
 instruction FMINNMP_ADVSIMD_VEC
-  dst(0) = avec_fminmax(avec_pair(src(0), src(1), 0), avec_pair(src(0), src(1), 1), 0, 1)
+  dst(0) = fp_extremum(unzip_lanes(src(0), src(1), 0), unzip_lanes(src(0), src(1), 1), 0, 1)
 end instruction
 
 function avec_abs_extreme(a, b, maximum) result(r)
   bits(*), intent(in) :: a, b
   bits(1), intent(in) :: maximum
   bits(width(a)) :: r(lanes(a))
-  bits(1) :: sa, sb
-  integer :: fmt, i
-  fmt = arm_fmt(width(a))
-  r = avec_minmax(ieee_magnitude(a), ieee_magnitude(b), maximum, 0)
+  integer :: i
   do i = 0, lanes(a) - 1
-    if (ieee_is_nan(fmt, a(i)) | ieee_is_nan(fmt, b(i))) then
-      sa = ieee_is_signalling(fmt, a(i))
-      sb = ieee_is_signalling(fmt, b(i))
-      if (sa | sb) call arm_fp_signal(1)
-      r(i) = ieee_quieted(fmt, merge(a(i), b(i), sa | (~sb & ieee_is_nan(fmt, a(i)))))
-      if (FPCR.DN) r(i) = ieee_quiet_nan(fmt, width(a))
-    end if
+    r(i) = arm_fp_absolute_extreme(arm_fmt(width(a)), a(i), b(i), maximum)
   end do
 end function
 
@@ -450,12 +410,12 @@ function avec_rotate(x, angle) result(r)
     re = x(2 * i)
     im = x(2 * i + 1)
     if (angle == 90 | angle == 270) then
-      re = avec_neg(x(2 * i + 1))
+      re = arm_fneg(x(2 * i + 1))
       im = x(2 * i)
     end if
     if (angle >= 180) then
-      re = avec_neg(re)
-      im = avec_neg(im)
+      re = arm_fneg(re)
+      im = arm_fneg(im)
     end if
     r(2 * i) = re
     r(2 * i + 1) = im
@@ -478,17 +438,6 @@ instruction FCMLA_ADVSIMD_VEC
   dst(0) = r
 end instruction
 
-function avec_f16_operand(a) result(r)
-  bits(16), intent(in) :: a
-  bits(32) :: r
-  bits(8) :: exc
-  if (ieee_is_nan(binary16, a)) then
-    r = cat(a[15], bits(255, 8), a[9:0], bits(0, 13))
-  else
-    call fp_convert(binary16, binary32, arm_fp_input(binary16, a), ieee_nearest, r, exc)
-  end if
-end function
-
 function avec_fmlal(acc, a, b, subtract, base) result(r)
   bits(32), intent(in) :: acc
   bits(16), intent(in) :: a, b
@@ -497,9 +446,9 @@ function avec_fmlal(acc, a, b, subtract, base) result(r)
   bits(32) :: r(lanes(acc)), x, y
   integer :: i
   do i = 0, lanes(acc) - 1
-    x = avec_f16_operand(a(base + i))
-    y = avec_f16_operand(b(base + i))
-    if (subtract) x = avec_neg(x)
+    x = arm_half_operand(a(base + i))
+    y = arm_half_operand(b(base + i))
+    if (subtract) x = arm_fneg(x)
     r(i) = arm_fma(x, y, acc(i))
   end do
 end function
@@ -520,35 +469,10 @@ instruction FMLSL_ADVSIMD_VEC forms FMLSL2_*
   dst(0) = avec_fmlal(src(0), split(v(operand.Rn%number), 16), split(v(operand.Rm%number), 16), 1, lanes(src(0)))
 end instruction
 
-function avec_f16_dot(a, b, ia, ib) result(r)
-  bits(16), intent(in) :: a, b
-  integer, intent(in) :: ia, ib
-  bits(32) :: r, x(4)
-  integer :: i, selected
-  x(0) = avec_f16_operand(a(ia))
-  x(1) = avec_f16_operand(a(ia + 1))
-  x(2) = avec_f16_operand(b(ib))
-  x(3) = avec_f16_operand(b(ib + 1))
-  selected = -1
-  do i = 0, 3
-    if (ieee_is_nan(binary32, x(3 - i))) selected = 3 - i
-  end do
-  do i = 0, 3
-    if (ieee_is_signalling(binary32, x(3 - i))) selected = 3 - i
-  end do
-  if (selected >= 0) then
-    if (ieee_is_signalling(binary32, x(selected))) call arm_fp_signal(1)
-    r = ieee_quieted(binary32, x(selected))
-    if (FPCR.DN) r = avec_default_nan(binary32)
-  else
-    r = arm_fadd(arm_fmul(x(0), x(2)), arm_fmul(x(1), x(3)))
-  end if
-end function
-
 instruction FDOT_ADVSIMD_FP16FP32
   integer :: i
   do i = 0, lanes(src(0)) - 1
-    dst(0)(i) = arm_fadd(src(0)(i), avec_f16_dot(src(1), src(2), 2 * i, 2 * i))
+    dst(0)(i) = arm_fadd(src(0)(i), arm_half_dot(src(1), src(2), 2 * i, 2 * i))
   end do
 end instruction
 
@@ -572,72 +496,17 @@ instruction FMMLA_ADVSIMD_FP16FP32
   do i = 0, 3
     ia = 4 * (i / 2)
     ib = 4 * (i % 2)
-    p = avec_f16_dot(src(1), src(2), ia, ib)
-    q = avec_f16_dot(src(1), src(2), ia + 2, ib + 2)
+    p = arm_half_dot(src(1), src(2), ia, ib)
+    q = arm_half_dot(src(1), src(2), ia + 2, ib + 2)
     r(i) = arm_fadd(src(0)(i), arm_fadd(p, q))
   end do
   dst(0) = r
 end instruction
 
-function avec_bf_input(a, flush) result(r)
-  bits(32), intent(in) :: a
-  bits(1), intent(in) :: flush
-  bits(32) :: r
-  r = merge(ieee_signed_zero(a), a, flush & ieee_is_subnormal(binary32, a))
-end function
-
-function avec_bf_result(a, exc, extended) result(r)
-  bits(32), intent(in) :: a
-  bits(8), intent(in) :: exc
-  bits(1), intent(in) :: extended
-  bits(32) :: r
-  bits(1) :: tiny
-  r = a
-  tiny = merge(exc[fp_tiny_after], exc[fp_tiny_before], extended & arm_fp_control()[1])
-  if (tiny & (~extended | FPCR.FZ)) r = ieee_signed_zero(a)
-  if (~extended & exc[fp_overflow]) r = ieee_signed_zero(a) | ieee_infinity(binary32, 32)
-  if (ieee_is_nan(binary32, a)) r = avec_default_nan(binary32)
-end function
-
-function avec_bfdot(acc, a, b, ia, ib) result(r)
-  bits(32), intent(in) :: acc
-  bits(16), intent(in) :: a, b
-  integer, intent(in) :: ia, ib
-  bits(32) :: r, x, y, prod, p(2)
-  bits(64) :: dx, dy, dp(2), total
-  bits(8) :: exc
-  bits(1) :: extended, flush
-  integer :: i, mode
-  extended = feature(ebf16) & FPCR.EBF
-  flush = ~extended | (FPCR.FZ & ~arm_fp_control()[1]) | arm_fp_control()[0]
-  mode = merge(arm_round(), ieee_to_odd, extended)
-  do i = 0, 1
-    x = avec_bf_input(cat(a(ia + i), bits(0, 16)), flush)
-    y = avec_bf_input(cat(b(ib + i), bits(0, 16)), flush)
-    if (extended) then
-      call fp_convert(binary32, binary64, x, ieee_nearest, dx, exc)
-      call fp_convert(binary32, binary64, y, ieee_nearest, dy, exc)
-      call fp_mul(binary64, dx, dy, ieee_nearest, dp(i), exc)
-    else
-      call fp_mul(binary32, x, y, mode, prod, exc)
-      p(i) = avec_bf_result(prod, exc, 0)
-    end if
-  end do
-  if (extended) then
-    call fp_add(binary64, dp(0), dp(1), merge(ieee_down, ieee_to_odd, mode == ieee_down), total, exc)
-    call fp_convert(binary64, binary32, total, mode, prod, exc)
-  else
-    call fp_add(binary32, p(0), p(1), mode, prod, exc)
-  end if
-  prod = avec_bf_result(prod, exc, extended)
-  call fp_add(binary32, avec_bf_input(acc, flush), avec_bf_input(prod, flush), mode, r, exc)
-  r = avec_bf_result(r, exc, extended)
-end function
-
 instruction BFDOT_ADVSIMD_VEC
   integer :: i
   do i = 0, lanes(src(0)) - 1
-    dst(0)(i) = avec_bfdot(src(0)(i), src(1), src(2), 2 * i, 2 * i)
+    dst(0)(i) = arm_bf_dot(src(0)(i), src(1), src(2), 2 * i, 2 * i)
   end do
 end instruction
 
@@ -647,8 +516,8 @@ instruction BFMMLA_ADVSIMD
   do i = 0, 3
     ia = 4 * (i / 2)
     ib = 4 * (i % 2)
-    partial = avec_bfdot(src(0)(i), src(1), src(2), ia, ib)
-    r(i) = avec_bfdot(partial, src(1), src(2), ia + 2, ib + 2)
+    partial = arm_bf_dot(src(0)(i), src(1), src(2), ia, ib)
+    r(i) = arm_bf_dot(partial, src(1), src(2), ia + 2, ib + 2)
   end do
   dst(0) = r
 end instruction
@@ -656,23 +525,9 @@ end instruction
 instruction BFMLAL_ADVSIMD_VEC
   use decode, only: Q
   integer :: i
-  bits(32) :: a, b, c, r(4)
-  bits(8) :: exc
+  bits(32) :: r(4)
   do i = 0, 3
-    a = cat(src(1)(2 * i + Q), bits(0, 16))
-    b = cat(src(2)(2 * i + Q), bits(0, 16))
-    c = src(0)(i)
-    if (arm_fp_control()[1]) then
-      call fp_fma(binary32, avec_bf_input(a, 1), avec_bf_input(b, 1), avec_bf_input(c, 1), ieee_nearest, r(i), exc)
-      if (exc[fp_tiny_after]) r(i) = ieee_signed_zero(r(i))
-      if (ieee_is_nan(binary32, r(i))) then
-        if (ieee_is_nan(binary32, c)) r(i) = ieee_quieted(binary32, c)
-        r(i) = arm_nan_pair(binary32, a, b, r(i))
-        if (FPCR.DN) r(i) = avec_default_nan(binary32)
-      end if
-    else
-      r(i) = arm_fma(a, b, c)
-    end if
+    r(i) = arm_bf_fma(src(1)(2 * i + Q), src(2)(2 * i + Q), src(0)(i))
   end do
   dst(0) = r
 end instruction
@@ -783,7 +638,7 @@ function avec_f8_dot(acc, a, b, ia, ib, count) result(r)
   call fp_add(binary128, wide, scaled, ieee_to_odd, next, exc)
   call fp_convert(binary128, fmt, next, ieee_nearest, r, exc)
   if (exc[fp_overflow] & FPMR.OSM) r = ieee_signed_zero(r) | ieee_greatest(fmt, width(acc))
-  if (ieee_is_nan(fmt, r)) r = avec_default_nan(fmt)
+  if (ieee_is_nan(fmt, r)) r = arm_default_nan(fmt)
 end function
 
 instruction FDOT_ADVSIMD_2WAYVEC, FDOT_ADVSIMD_4WAYVEC
@@ -806,11 +661,11 @@ function avec_f8_fma(acc, a, b, offset) result(r)
   end do
 end function
 
-instruction FMLALLBB_ADVSIMD_VEC forms FMLALLBB_*
+instruction FMLALB_ADVSIMD_VEC, FMLALLBB_ADVSIMD_VEC forms FMLALB_*, FMLALLBB_*
   dst(0) = avec_f8_fma(src(0), src(1), src(2), 0)
 end instruction
 
-instruction FMLALLBB_ADVSIMD_VEC forms FMLALLBT_*
+instruction FMLALB_ADVSIMD_VEC, FMLALLBB_ADVSIMD_VEC forms FMLALT_*, FMLALLBT_*
   dst(0) = avec_f8_fma(src(0), src(1), src(2), 1)
 end instruction
 
@@ -820,14 +675,6 @@ end instruction
 
 instruction FMLALLBB_ADVSIMD_VEC forms FMLALLTT_*
   dst(0) = avec_f8_fma(src(0), src(1), src(2), 3)
-end instruction
-
-instruction FMLALB_ADVSIMD_VEC forms FMLALB_*
-  dst(0) = avec_f8_fma(src(0), src(1), src(2), 0)
-end instruction
-
-instruction FMLALB_ADVSIMD_VEC forms FMLALT_*
-  dst(0) = avec_f8_fma(src(0), src(1), src(2), 1)
 end instruction
 
 instruction FMMLA_FP8FP16, FMMLA_FP8FP32

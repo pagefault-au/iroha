@@ -25,20 +25,7 @@ function sme_v_start(index, scale) result(address)
   bits(64), intent(in) :: index
   integer, intent(in) :: scale
   bits(64) :: address
-  bits(1) :: check
-  if (operand.Rn%number == 31 & operand.Rn[3:0] != 0) then
-    select case (PSTATE.EL)
-    case (0)
-      check = merge(SCTLR_EL2.SA0, SCTLR_EL1.SA0, el0_in_host())
-    case (1)
-      check = SCTLR_EL1.SA
-    case (2)
-      check = SCTLR_EL2.SA
-    case (3)
-      check = SCTLR_EL3.SA
-    end select
-    if (check) fault (sp_alignment)
-  end if
+  if (operand.Rn%number == 31) call check_stack(operand.Rn)
   address = operand.Rn + index * bits(scale, 64)
 end function
 
@@ -73,10 +60,11 @@ subroutine sme_v_access(address, mask, slots, elements, size, writing, nt)
       if (mask[offset]) then
         addr = address + bits(offset, 64)
         if (nt) locality(nta)
+        if (sve_mem_misaligned(addr, size)) call alignment_fault(writing)
         if (writing) then
-          mem(addr, size) = src(r)(i)
+          mem(addr, size) = ld64_endian(src(r)(i))
         else
-          dst(r)(i) = mem(addr, size)
+          dst(r)(i) = ld64_endian(mem(addr, size))
         end if
       else if (~writing) then
         dst(r)(i) = 0

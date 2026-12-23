@@ -61,6 +61,8 @@ instruction BL_I  category=jump  requires=aa32  flags=test_nzcv
 instruction RFE  category=system  requires=aa32  group=memory32  ud=hyp
 
   form
+    syntax arm=rfeda
+    syntax assembly=writeback  when W == 1
     operand   r  core:32     Rn  nopc
       when W == 1 -> rw
     operand   r  mem:[2]u32  hidden  base=reg0
@@ -69,6 +71,8 @@ instruction RFE  category=system  requires=aa32  group=memory32  ud=hyp
     accept rfefa
 
   form
+    syntax arm=rfedb
+    syntax assembly=writeback  when W == 1
     operand   r  core:32     Rn  nopc
       when W == 1 -> rw
     operand   r  mem:[2]u32  hidden  base=reg0
@@ -77,14 +81,19 @@ instruction RFE  category=system  requires=aa32  group=memory32  ud=hyp
     accept rfeea
 
   form
+    syntax arm=rfeia
+    syntax assembly=writeback  when W == 1
     operand   r  core:32     Rn  nopc
       when W == 1 -> rw
     operand   r  mem:[2]u32  hidden  base=reg0
     operand   w  pc          hidden
     encoding  a32 1111100 0 1 0 W 1 Rn (0)(0)(0)(0)(1)(0)(1)(0)(0)(0)(0) (0)(0)(0)(0)(0)  name=RFEIA_A1_AS
     accept rfefd
+    accept rfe
 
   form
+    syntax arm=rfeib
+    syntax assembly=writeback  when W == 1
     operand   r  core:32     Rn  nopc
       when W == 1 -> rw
     operand   r  mem:[2]u32  hidden  base=reg0
@@ -93,23 +102,30 @@ instruction RFE  category=system  requires=aa32  group=memory32  ud=hyp
     accept rfeed
 
   form  flags=test_nzcv
+    syntax arm=rfedb
+    syntax assembly=writeback  when W == 1
     operand   r  core:32     Rn  nopc
       when W == 1 -> rw
     operand   r  mem:[2]u32  hidden  base=reg0
+    operand   w  pc          hidden
     encoding  t32 111 0100 00 0 W 1 Rn (1) (1) (0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)  name=RFE_T1_AS  rules=not_last_in_it_block
-    accept rfefa
+    accept rfeea
 
   form  flags=test_nzcv
+    syntax arm=rfeia
+    syntax assembly=writeback  when W == 1
     operand   r  core:32     Rn  nopc
       when W == 1 -> rw
     operand   r  mem:[2]u32  hidden  base=reg0
+    operand   w  pc          hidden
     encoding  t32 111 0100 11 0 W 1 Rn (1) (1) (0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)(0)  name=RFE_T2_AS  rules=not_last_in_it_block
     accept rfefd
+    accept rfe
 
 
 instruction SRS  category=system  requires=aa32  group=memory32  ud=hyp
   syntax arm=srsdb
-  state     r  PSTATE.M
+  syntax assembly=writeback_mode  when W == 1
 
   form
     syntax arm=srsda
@@ -118,6 +134,7 @@ instruction SRS  category=system  requires=aa32  group=memory32  ud=hyp
     operand   r  imm:u5      mode
     operand   w  mem:[2]u32  hidden  base=reg0
     encoding  a32 1111100 0 0 1 W 0 (1)(1)(0)(1) (0)(0)(0)(0)(0)(1)(0)(1)(0)(0)(0) mode  name=SRSDA_A1_AS
+    accept srsed
 
   form
     operand   r  r13         implicit
@@ -125,6 +142,7 @@ instruction SRS  category=system  requires=aa32  group=memory32  ud=hyp
     operand   r  imm:u5      mode
     operand   w  mem:[2]u32  hidden  base=reg0
     encoding  a32 1111100 1 0 1 W 0 (1)(1)(0)(1) (0)(0)(0)(0)(0)(1)(0)(1)(0)(0)(0) mode  name=SRSDB_A1_AS
+    accept srsfd
 
   form
     syntax arm=srsia
@@ -133,6 +151,8 @@ instruction SRS  category=system  requires=aa32  group=memory32  ud=hyp
     operand   r  imm:u5      mode
     operand   w  mem:[2]u32  hidden  base=reg0
     encoding  a32 1111100 0 1 1 W 0 (1)(1)(0)(1) (0)(0)(0)(0)(0)(1)(0)(1)(0)(0)(0) mode  name=SRSIA_A1_AS
+    accept srsea
+    accept srs
 
   form
     syntax arm=srsib
@@ -141,6 +161,7 @@ instruction SRS  category=system  requires=aa32  group=memory32  ud=hyp
     operand   r  imm:u5      mode
     operand   w  mem:[2]u32  hidden  base=reg0
     encoding  a32 1111100 1 1 1 W 0 (1)(1)(0)(1) (0)(0)(0)(0)(0)(1)(0)(1)(0)(0)(0) mode  name=SRSIB_A1_AS
+    accept srsfa
 
   form  flags=test_nzcv
     operand   r  r13         implicit
@@ -148,6 +169,7 @@ instruction SRS  category=system  requires=aa32  group=memory32  ud=hyp
     operand   r  imm:u5      mode
     operand   w  mem:[2]u32  hidden  base=reg0
     encoding  t32 111 0100 00 0 W 0 (1)(1)(0)(1) (1) (1) (0)(0)(0)(0)(0)(0)(0)(0)(0) mode  name=SRS_T1_AS
+    accept srsfd
 
   form  flags=test_nzcv
     syntax arm=srsia
@@ -156,6 +178,8 @@ instruction SRS  category=system  requires=aa32  group=memory32  ud=hyp
     operand   r  imm:u5      mode
     operand   w  mem:[2]u32  hidden  base=reg0
     encoding  t32 111 0100 11 0 W 0 (1)(1)(0)(1) (1) (1) (0)(0)(0)(0)(0)(0)(0)(0)(0) mode  name=SRS_T2_AS
+    accept srsea
+    accept srs
 
 
 instruction STMDA  category=store  requires=aa32  group=memory32  flags=test_nzcv
@@ -248,7 +272,7 @@ instruction STM_U  category=store  requires=aa32  group=memory32  flags=test_nzc
     operand   r  core:32      Rn  nopc
     operand   r  imm:reglist  register_list
     operand   w  mem:u32      hidden  base=reg0
-    state     r  PSTATE.M
+    state     r  PSTATE.EL
     encoding  a32 cond 10 0 P U 1 (0) 0 Rn register_list  name=STM_u_A1_AS  rules=empty_list
 
 
@@ -304,8 +328,8 @@ instruction LDM_U  category=load  requires=aa32  group=memory32  flags=test_nzcv
     operand   r  core:32      Rn  nopc
     operand   w  imm:reglist  register_list
     operand   r  mem:u32      hidden  base=reg0
-    state     r  PSTATE.M
-    encoding  a32 cond 10 0 P U 1 (0) 1 Rn 0 register_list:15  name=LDM_u_A1_AS  rules=empty_list
+    state     r  PSTATE.EL
+    encoding  a32 cond 10 0 P U 1 (0) 1 Rn M register_list:15  name=LDM_u_A1_AS  rules=empty_list  when M == 0
 
 
 instruction STMIB  category=store  requires=aa32  group=memory32  flags=test_nzcv
@@ -340,8 +364,9 @@ instruction LDM_E  category=system  requires=aa32  group=memory32  flags=test_nz
   form
     operand   r  core:32      Rn  nopc
       when W == 1 -> rw
-    operand   w  imm:reglist  register_list
+    operand   w  imm:reglist  registers.M
     operand   r  mem:u32      hidden  base=reg0
     operand   w  pc           hidden
     state     r  PSTATE.M
-    encoding  a32 cond 10 0 P U 1 W 1 Rn 1 register_list:15  name=LDM_e_A1_AS  rules=writeback_in_list
+    state     r  PSTATE.EL aarch32.SPSR
+    encoding  a32 cond 10 0 P U 1 W 1 Rn M register_list:15  name=LDM_e_A1_AS  rules=writeback_in_list  when M == 1

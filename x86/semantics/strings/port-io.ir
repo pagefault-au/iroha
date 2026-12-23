@@ -1,24 +1,33 @@
 instruction INSB, INSW, INSD
+  bits(width(mem0)) :: value
+  call check_io_break()
+  if (input_checks_destination()) touch write mem0
   fence({r, w, i, o}, {i}, complete)
-  mem0 = port(reg1, width(mem0) >> 3)
+  value = port(reg1, width(mem0) >> 3)
+  call string_fault_state(1, 0)
+  mem0 = value
   fence({i}, {r, w, i, o})
   reg0 = string_next(reg0, width(mem0))
 end instruction
 
 instruction REP_INSB, REP_INSW, REP_INSD
-  bits(width(reg2)) :: left
+  bits(width(mem0)) :: value
+  call check_io_break()
   if (reg2 != 0) then
-    left = reg2 - 1
+    if (input_checks_destination()) touch write mem0
     fence({r, w, i, o}, {i}, complete)
-    mem0 = port(reg1, width(mem0) >> 3)
+    value = port(reg1, width(mem0) >> 3)
+    call repeat_fault_state(1, 0, 2)
+    mem0 = value
     fence({i}, {r, w, i, o})
     reg0 = string_next(reg0, width(mem0))
-    reg2 = left
-    if (left != 0) repeat
+    call repeat_next(1)
   end if
 end instruction
 
 instruction OUTSB, OUTSW, OUTSD
+  call check_io_break()
+  call string_fault_state(0, 1)
   fence({r, w, i, o}, {o}, complete)
   port(reg0, width(mem0) >> 3) = mem0
   fence({o}, {r, w, x, i, o}, complete)
@@ -26,14 +35,13 @@ instruction OUTSB, OUTSW, OUTSD
 end instruction
 
 instruction REP_OUTSB, REP_OUTSW, REP_OUTSD
-  bits(width(reg2)) :: left
+  call check_io_break()
   if (reg2 != 0) then
-    left = reg2 - 1
+    call repeat_fault_state(0, 1, 1)
     fence({r, w, i, o}, {o}, complete)
     port(reg0, width(mem0) >> 3) = mem0
     fence({o}, {r, w, x, i, o}, complete)
     reg1 = string_next(reg1, width(mem0))
-    reg2 = left
-    if (left != 0) repeat
+    call repeat_next(1)
   end if
 end instruction

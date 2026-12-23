@@ -2,11 +2,50 @@ behaviour x87_opcode_kept(unmasked) result(kept)
   bits(1), intent(in) :: unmasked
   bits(1) :: kept
   select chip
-  case (amd)
-    kept = 1
-  case (intel & !pentium4 & !intel64)
+  case (amd | intel & !pentium4 & !intel64)
     kept = 1
   case default
     kept = unmasked
+  end select
+end behaviour
+
+behaviour x87_pointer_from_second_part() result(second)
+  bits(1) :: second
+  select chip
+  case (haswell & !skylake)
+    second = 1
+  case default
+    second = 0
+  end select
+end behaviour
+
+behaviour x87_operand_pointer_kept(unmasked) result(kept)
+  bits(1), intent(in) :: unmasked
+  bits(1) :: kept
+  select chip
+  case (skylake)
+    kept = ~unmasked
+  case default
+    kept = CPU.X87.FDP_EXCEPTION_ONLY & ~unmasked
+  end select
+end behaviour
+
+behaviour x87_environment_loaded_whole() result(whole)
+  bits(1) :: whole
+  select chip
+  case (goldmont)
+    whole = 1
+  case default
+    whole = 0
+  end select
+end behaviour
+
+behaviour x87_ten_bytes_whole() result(whole)
+  bits(1) :: whole
+  select chip
+  case (goldmont)
+    whole = 1
+  case default
+    whole = 0
   end select
 end behaviour

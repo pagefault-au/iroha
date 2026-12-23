@@ -22,7 +22,7 @@ instruction LPAD  category=cfi  requires=zicfilp  group=lpad
 
   form
     operand   r  imm:u20  imm20
-    state     r   x7
+    state     r   x7 pc
     state     rw  ELP
     encoding  imm20 00000 0010111  when feature.zicfilp == 1
 
@@ -30,24 +30,24 @@ instruction LPAD  category=cfi  requires=zicfilp  group=lpad
 instruction SSPUSH  category=cfi  requires=zicfiss  group=shadow_push
 
   form
-    operand   r   gpr:xlen  rs2
-    operand   w   mem:xlen  base=reg1  hidden
-    operand   rw  ssp:xlen  hidden
+    operand   r?    gpr:xlen  rs2
+    operand   w?    mem:xlen  base=reg1  hidden
+    operand   r?w?  ssp:xlen  hidden
     encoding  1100111 rs2 00000 100 00000 1110011  when feature.zicfiss == 1 & rs2 in {1,5}
 
 
 instruction SSPOPCHK  category=cfi  requires=zicfiss  group=shadow_pop
 
   form
-    operand   r   gpr:xlen  rs1
-    operand   r   mem:xlen  base=reg1  hidden
-    operand   rw  ssp:xlen  hidden
+    operand   r?    gpr:xlen  rs1
+    operand   r?    mem:xlen  base=reg1  hidden
+    operand   r?w?  ssp:xlen  hidden
     encoding  110011011100 rs1 100 00000 1110011  when feature.zicfiss == 1 & rs1 in {1,5}
 
 
 instruction SSRDP  category=cfi  requires=zicfiss  group=shadow_stack
 
   form
-    operand   w  gpr:xlen  rd
-    operand   r  ssp:xlen  hidden
+    operand   w   gpr:xlen  rd
+    operand   r?  ssp:xlen  hidden
     encoding  110011011100 00000 100 rd 1110011  when feature.zicfiss == 1 & rd != 0

@@ -1,0 +1,21 @@
+instruction NDS.FCVT.S.BF16
+  bits(16) :: a
+  bits(32) :: r
+  bits(1) :: da
+  bits(8) :: e
+  call float_operand(bfloat16, src(0), src(0)%register, a, da)
+  call fp_convert(bfloat16, binary32, a, ieee_nearest, r, e)
+  call deliver_number(binary32, r, e, da, class_invalid, dst(0))
+end instruction
+
+instruction NDS.FCVT.BF16.S
+  bits(32) :: a
+  bits(16) :: r
+  bits(1) :: da
+  bits(8) :: e
+  integer :: mode
+  mode = vector_rounding()
+  call float_operand(binary32, src(0), src(0)%register, a, da)
+  call fp_convert(binary32, bfloat16, a, mode, r, e)
+  call deliver_number(bfloat16, r, e, da, class_arithmetic, dst(0))
+end instruction

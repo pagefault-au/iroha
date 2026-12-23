@@ -1,0 +1,108 @@
+function ept_misconfigured(entry, level, maps) result(refused)
+  bits(64), intent(in) :: entry
+  integer, intent(in) :: level
+  bits(1), intent(in) :: maps
+  bits(1) :: refused, executes
+  executes = entry[2] | (entry[10] & vmx_control(2, 22))
+  refused = (~entry[0] & (entry[1] | (executes & ~MSR.VMX_EPT_VPID_CAP[0])))
+  refused = refused | (((entry & 0xF_FFFF_FFFF_F000) >> uint(CPUID.MAXPHYADDR)) != 0)
+  if (maps) then
+    refused = refused | (entry[5:3] in {2, 3, 7}) | (~entry[0] & entry[58] & vmx_control(3, 2))
+    if (level == 2) refused = refused | (entry[20:12] != 0) | ~MSR.VMX_EPT_VPID_CAP[16]
+    if (level == 3) refused = refused | (entry[29:12] != 0) | ~MSR.VMX_EPT_VPID_CAP[17]
+  else
+    refused = refused | (entry[7:3] != 0)
+  end if
+end function
+
+subroutine ept_translated(address, place, reason, qualification, convertible)
+  bits(64), intent(in) :: address
+  bits(64), intent(out) :: place, qualification
+  bits(32), intent(out) :: reason
+  bits(1), intent(out) :: convertible
+  bits(64) :: table, spot, entry
+  bits(4) :: rights
+  bits(1) :: walking, maps, present
+  integer :: step, level
+  table = VMCS.EPT_POINTER & 0xF_FFFF_FFFF_F000
+  walking = 1
+  rights = 0xF
+  place = 0
+  reason = 0
+  qualification = 1
+  convertible = 0
+  if ((VMCS.EPT_POINTER[5:3] == 3) & (address[51:48] != 0)) then
+    reason = 48
+    walking = 0
+  end if
+  do step = 0, 4
+    level = 5 - step
+    if (walking & ((level != 5) | (VMCS.EPT_POINTER[5:3] == 4))) then
+      spot = table + ((address >> (9 * level)) & 0xFF8)
+      entry = physical(spot, 8)
+      present = (entry[2:0] != 0) | (entry[10] & vmx_control(2, 22))
+      maps = (level == 1) | (entry[7] & (level <= 3))
+      if (~present) then
+        reason = 48
+        convertible = ~entry[63]
+        walking = 0
+      else if (ept_misconfigured(entry, level, maps)) then
+        reason = 49
+        qualification = 0
+        walking = 0
+      else
+        rights = rights & cat(entry[10], entry[2:0])
+        if (VMCS.EPT_POINTER[6]) physical(spot, 8) = entry | 0x100
+        table = entry & 0xF_FFFF_FFFF_F000
+        if (maps) then
+          walking = 0
+          place = table | (address & ((bits(0x1000, 64) << (9 * (level - 1))) - 1))
+          if (~rights[0]) then
+            reason = 48
+            convertible = ~entry[63]
+            qualification[5:3] = rights[2:0]
+            qualification[6] = rights[3] & vmx_control(2, 22)
+            qualification[14] = entry[60] & VMCS.EPT_POINTER[7]
+          end if
+        end if
+      end if
+    end if
+  end do
+end subroutine
+
+subroutine virtualization_exception(address, qualification)
+  bits(64), intent(in) :: address, qualification
+  bits(64) :: area
+  area = vmcs(0x202A)
+  if (physical(area + 4, 4) == 0) then
+    physical(area, 4) = 48
+    physical(area + 4, 4) = 0xFFFF_FFFF
+    physical(area + 8, 8) = qualification
+    physical(area + 24, 8) = address
+    physical(area + 32, 2) = VMCS.EPTP_INDEX
+    commit
+    fault (virtualization)
+  end if
+end subroutine
+
+subroutine load_guest_pdptes(table)
+  bits(64), intent(in) :: table
+  bits(64) :: address, place, qualification
+  bits(32) :: reason
+  bits(1) :: convertible
+  if (VMX.NONROOT & vmx_control(2, 1)) then
+    address = table & 0xFFFF_FFE0
+    call ept_translated(address, place, reason, qualification, convertible)
+    if (reason != 0) then
+      if (convertible & cr0.PE & vmx_control(2, 18)) call virtualization_exception(address, qualification)
+      vmcs(0x2400) = address
+      commit
+      call vm_exit(reason, qualification)
+    end if
+    commit
+    if (vmx_control(2, 0) & (place[51:12] == vmcs(0x2014)[51:12])) call vm_exit(44, 0xF000)
+    call load_pdptes(place)
+  else
+    call load_pdptes(table & 0xFFFF_FFE0)
+  end if
+end subroutine

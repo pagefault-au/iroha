@@ -107,13 +107,13 @@ instruction TH.VFREDSUM.VS, TH.VFREDOSUM.VS, TH.VFWREDSUM.VS, TH.VFWREDOSUM.VS
   flags = 0
   do i = 0, lanes(src(0)) - 1
     if (thv_active(i, operand.implicit) == 1) then
-      call thv_expand(src(0)(i), addend, conversion)
-      call element_add(acc, addend, mode, sum, raised)
+      call element_input(src(0)(i), addend, conversion)
+      call element_binary(float_add, acc, addend, mode, sum, raised)
       acc = sum
       flags = flags | raised | conversion
     end if
   end do
-  call flags_arithmetic(flags)
+  call report(flags, 0, arithmetic_flags)
   call thv_scalar(acc)
 end instruction
 
@@ -132,7 +132,7 @@ subroutine thv_reduce_extreme(a, seed, maximum, m)
       flags = flags | raised
     end if
   end do
-  call flags_invalid(flags)
+  call report(flags, 0, invalid_flags)
   call thv_scalar(acc)
 end subroutine
 

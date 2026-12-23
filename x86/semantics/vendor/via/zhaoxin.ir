@@ -212,8 +212,8 @@ instruction SM2
   bits(64) :: size, count, mlen
   bits(8) :: code, tag
   bits(1) :: enc, dec, sign, ver, kx1, kx2, kx3, kx, pre1, pre2, hashed, valid, good, zero, ok_r, ok_s, add, failed
-  bits(width(reg0)) :: address, target, source, z_at
-  integer :: plen, slen, zlen, j, length, rsize, ssize, ids, kbytes
+  bits(width(reg0)) :: address, target, source, z_at, shared
+  integer :: plen, slen, zlen, j, length, rsize, ssize, ids
   mem2 = split(sm2_scratch(flat(mem2)), 8)
   code = zext(reg3[5:0], 8)
   enc = code == 0x01
@@ -409,12 +409,12 @@ instruction SM2
     end if
     h1 = sm2_hash(prefix, plen, mem0%segment, address, mlen, suffix, slen)
   end if
-  kbytes = (uint(reg2) + 7) / 8
+  shared = reg5 + trunc((zext(reg2, 72) + 7) >> 3, width(reg5))
   if (valid & kx & hashed) then
     do j = 0, 2 * uint(zext(hashed, 2)) - 1
       tag = merge(bits(0x02, 8), bits(0x03, 8), ~(kx3 ^ (j == 0)))
-      mem(mem0%segment, reg5 + bits(kbytes + 65 * uint(zext(kx2, 2)) + 32 * j, width(reg5)), 32) = sm2_confirm(tag, vy,
-        h1, mem0%segment, reg5)
+      mem(mem0%segment, shared + bits(65 * uint(zext(kx2, 2)) + 32 * j, width(reg5)), 32) = sm2_confirm(tag, vy, h1,
+        mem0%segment, reg5)
     end do
   end if
   failed = ~valid
@@ -453,7 +453,7 @@ instruction SM2
     mem(mem0%segment, reg5, 32) = sm2_octets(k)
     call sm2_put_point(mem0%segment, reg5 + 32, s1x, s1y)
   end if
-  if (valid & kx2) call sm2_put_point(mem0%segment, reg5 + bits(kbytes, width(reg5)), s1x, s1y)
+  if (valid & kx2) call sm2_put_point(mem0%segment, shared, s1x, s1y)
   if (valid & pre1) then
     mem(mem0%segment, reg5, 32) = za
     reg5 = reg5 + 32

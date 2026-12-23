@@ -1,4 +1,5 @@
-instruction TH.VFCVT.XU.F.V, TH.VFWCVT.XU.F.V, TH.VFNCVT.XU.F.V
+subroutine thv_to_integer(signed)
+  integer, intent(in) :: signed
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(5) :: raised, flags
   integer :: i, mode
@@ -6,84 +7,52 @@ instruction TH.VFCVT.XU.F.V, TH.VFWCVT.XU.F.V, TH.VFNCVT.XU.F.V
   flags = 0
   do i = 0, lanes(dst(0)) - 1
     if (thv_active(i, operand.implicit) == 1) then
-      call element_to_integer(src(0)(i), 0, mode, r(i), raised)
+      call element_to_integer(src(0)(i), signed, mode, r(i), raised)
       flags = flags | raised
     end if
   end do
-  call flags_to_integer(flags)
+  call report(flags, 0, to_integer_flags)
   call thv_store(dst(0), r, operand.implicit)
+end subroutine
+
+subroutine thv_from_integer(signed, mode, class)
+  integer, intent(in) :: signed, mode, class
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised, flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    if (thv_active(i, operand.implicit) == 1) then
+      call element_from_integer(src(0)(i), signed, mode, r(i), raised)
+      flags = flags | raised
+    end if
+  end do
+  call report(flags, 0, class)
+  call thv_store(dst(0), r, operand.implicit)
+end subroutine
+
+instruction TH.VFCVT.XU.F.V, TH.VFWCVT.XU.F.V, TH.VFNCVT.XU.F.V
+  call thv_to_integer(0)
 end instruction
 
 instruction TH.VFCVT.X.F.V, TH.VFWCVT.X.F.V, TH.VFNCVT.X.F.V
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    if (thv_active(i, operand.implicit) == 1) then
-      call element_to_integer(src(0)(i), 1, mode, r(i), raised)
-      flags = flags | raised
-    end if
-  end do
-  call flags_to_integer(flags)
-  call thv_store(dst(0), r, operand.implicit)
+  call thv_to_integer(1)
 end instruction
 
 instruction TH.VFCVT.F.XU.V, TH.VFNCVT.F.XU.V
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    if (thv_active(i, operand.implicit) == 1) then
-      call element_from_integer(src(0)(i), 0, mode, r(i), raised)
-      flags = flags | raised
-    end if
-  end do
-  call flags_overflow(flags)
-  call thv_store(dst(0), r, operand.implicit)
+  call thv_from_integer(0, vector_rounding(), overflow_flags)
 end instruction
 
 instruction TH.VFCVT.F.X.V, TH.VFNCVT.F.X.V
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    if (thv_active(i, operand.implicit) == 1) then
-      call element_from_integer(src(0)(i), 1, mode, r(i), raised)
-      flags = flags | raised
-    end if
-  end do
-  call flags_overflow(flags)
-  call thv_store(dst(0), r, operand.implicit)
+  call thv_from_integer(1, vector_rounding(), overflow_flags)
 end instruction
 
 instruction TH.VFWCVT.F.XU.V
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised
-  integer :: i
-  do i = 0, lanes(dst(0)) - 1
-    if (thv_active(i, operand.implicit) == 1) then
-      call element_from_integer(src(0)(i), 0, ieee_nearest, r(i), raised)
-    end if
-  end do
-  call thv_store(dst(0), r, operand.implicit)
+  call thv_from_integer(0, ieee_nearest, 0)
 end instruction
 
 instruction TH.VFWCVT.F.X.V
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised
-  integer :: i
-  do i = 0, lanes(dst(0)) - 1
-    if (thv_active(i, operand.implicit) == 1) then
-      call element_from_integer(src(0)(i), 1, ieee_nearest, r(i), raised)
-    end if
-  end do
-  call thv_store(dst(0), r, operand.implicit)
+  call thv_from_integer(1, ieee_nearest, 0)
 end instruction
 
 instruction TH.VFWCVT.F.F.V
@@ -97,7 +66,7 @@ instruction TH.VFWCVT.F.F.V
       flags = flags | raised
     end if
   end do
-  call flags_invalid(flags)
+  call report(flags, 0, invalid_flags)
   call thv_store(dst(0), r, operand.implicit)
 end instruction
 
@@ -113,6 +82,6 @@ instruction TH.VFNCVT.F.F.V
       flags = flags | raised
     end if
   end do
-  call flags_arithmetic(flags)
+  call report(flags, 0, arithmetic_flags)
   call thv_store(dst(0), r, operand.implicit)
 end instruction

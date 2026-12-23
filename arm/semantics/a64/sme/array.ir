@@ -12,524 +12,332 @@ function sme_za_fp_add(f, x, y, subtract) result(v)
   v = sme_dot_result(f, r, exc)
 end function
 
-subroutine sme_za_products(index, offset, n, m, groups, paired, size, part, rows, kind, subtract)
-  bits(32), intent(in) :: index
-  bits(*), intent(in) :: offset
-  integer, intent(in) :: n, m, groups, size, part, rows, kind
-  bits(1), intent(in) :: paired, subtract
-  integer :: vl, stride, base, span, i, j, e, pos, k, rn, rm
-  vl = sme_za_svl()
-  stride = vl / (8 * groups)
-  base = sme_za_base(index, offset, stride, rows)
-  span = size / rows
-  do i = 0, groups - 1
-    rn = (n + i) % 32
-    rm = merge(m + i, m, paired)
-    do j = 0, rows - 1
-      pos = (base + i * stride + j) * vl
-      do e = 0, vl / size - 1
-        k = e * size + j * span
-        za[pos + size - 1:pos] = sme_dot_accumulate(za[pos + size - 1:pos], split(z(rn)[k + span - 1:k], part),
-          split(z(rm)[k + span - 1:k], part), kind, subtract)
-        pos = pos + size
-      end do
+subroutine sme_za_products(size, rv, offset, a, b, groups, count, kind, subtract)
+  integer, intent(in) :: size, groups, count, kind
+  bits(*), intent(in) :: rv, offset, a, b
+  bits(1), intent(in) :: subtract
+  integer, parameter :: rows = size / width(a) / count
+  integer, parameter :: elements = lanes(a) / groups / rows / count
+  integer, parameter :: vl = elements * size
+  bits(size) :: row(elements)
+  bits(width(a)) :: x(count), y(count)
+  integer :: base, r, e, k, pos
+  base = sme_za_base(rv, offset, vl / 8 / groups, rows)
+  do r = 0, groups * rows - 1
+    pos = (base + r / rows * (vl / 8 / groups) + r % rows) * vl
+    row = split(za[pos + vl - 1:pos], size)
+    do e = 0, elements - 1
+      k = ((r / rows * elements + e) * rows + r % rows) * count
+      x = sme_dot_lanes(a, k, count)
+      y = sme_dot_lanes(b, k, count)
+      row(e) = sme_dot_accumulate(row(e), x, y, kind, subtract)
     end do
+    za[pos + vl - 1:pos] = flat(row)
   end do
 end subroutine
 
-subroutine sme_za_sums(index, offset, n, m, groups, paired, size, fmt, subtract)
-  bits(32), intent(in) :: index
-  bits(*), intent(in) :: offset
-  integer, intent(in) :: n, m, groups, size, fmt
-  bits(1), intent(in) :: paired, subtract
-  integer :: vl, stride, base, i, e, pos, k, rm
-  bits(size) :: x, y, result
-  vl = sme_za_svl()
-  stride = vl / (8 * groups)
-  base = sme_za_base(index, offset, stride, 1)
-  do i = 0, groups - 1
-    pos = (base + i * stride) * vl
-    rm = merge(m + i, m, paired)
-    do e = 0, vl / size - 1
-      k = size * e
-      if (n < 0) then
-        x = za[pos + size - 1:pos]
-      else
-        x = z((n + i) % 32)[k + size - 1:k]
-      end if
-      y = z(rm)[k + size - 1:k]
+subroutine sme_za_sums(rv, offset, a, b, groups, accumulate, fmt, subtract)
+  bits(*), intent(in) :: rv, offset, a, b
+  integer, intent(in) :: groups, fmt
+  bits(1), intent(in) :: accumulate, subtract
+  integer, parameter :: elements = lanes(a) / groups
+  integer, parameter :: vl = elements * width(a)
+  bits(width(a)) :: row(elements), y
+  integer :: base, r, e, k, pos
+  base = sme_za_base(rv, offset, vl / 8 / groups, 1)
+  do r = 0, groups - 1
+    pos = (base + r * (vl / 8 / groups)) * vl
+    if (accumulate) row = split(za[pos + vl - 1:pos], width(a))
+    do e = 0, elements - 1
+      k = r * elements + e
+      if (~accumulate) row(e) = a(k)
+      y = b(k % lanes(b))
       if (fmt < 0) then
-        result = merge(x - y, x + y, subtract)
+        row(e) = merge(row(e) - y, row(e) + y, subtract)
       else
-        result = sme_za_fp_add(fmt, x, y, subtract)
+        row(e) = sme_za_fp_add(fmt, row(e), y, subtract)
       end if
-      za[pos + size - 1:pos] = result
-      pos = pos + size
     end do
+    za[pos + vl - 1:pos] = flat(row)
   end do
 end subroutine
 
-instruction BFMLAL_ZA_ZZV forms *_1
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 1, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_bf, 0)
-end instruction
-
-instruction BFMLAL_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_bf, 0)
-end instruction
-
-instruction BFMLAL_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_bf, 0)
+instruction BFMLAL_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), lanes(src(4)) / lanes(src(5)), 1, sme_dot_bf, 0)
 end instruction
 
 instruction BFMLAL_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_bf, 0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 2, 1, sme_dot_bf, 0)
 end instruction
 
 instruction BFMLAL_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_bf, 0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 4, 1, sme_dot_bf, 0)
 end instruction
 
-instruction BFMLSL_ZA_ZZV forms *_1
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 1, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_bf, 1)
-end instruction
-
-instruction BFMLSL_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_bf, 1)
-end instruction
-
-instruction BFMLSL_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_bf, 1)
+instruction BFMLSL_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), lanes(src(4)) / lanes(src(5)), 1, sme_dot_bf, 1)
 end instruction
 
 instruction BFMLSL_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_bf, 1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 2, 1, sme_dot_bf, 1)
 end instruction
 
 instruction BFMLSL_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_bf, 1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 4, 1, sme_dot_bf, 1)
 end instruction
 
-instruction FMLALL_ZA32_Z8Z8V, FMLAL_ZA_Z8Z8V, FMLAL_ZA_ZZV forms *_1
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 1, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_fp, 0)
-end instruction
-
-instruction FMLALL_ZA32_Z8Z8V, FMLAL_ZA_Z8Z8V, FMLAL_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_fp, 0)
-end instruction
-
-instruction FMLALL_ZA32_Z8Z8V, FMLAL_ZA_Z8Z8V, FMLAL_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_fp, 0)
+instruction FMLALL_ZA32_Z8Z8V, FMLAL_ZA_Z8Z8V, FMLAL_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), lanes(src(4)) / lanes(src(5)), 1, sme_dot_fp, 0)
 end instruction
 
 instruction FMLALL_ZA32_Z8Z8W, FMLAL_ZA_Z8Z8W, FMLAL_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_fp, 0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 2, 1, sme_dot_fp, 0)
 end instruction
 
 instruction FMLALL_ZA32_Z8Z8W, FMLAL_ZA_Z8Z8W, FMLAL_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_fp, 0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 4, 1, sme_dot_fp, 0)
 end instruction
 
-instruction FMLSL_ZA_ZZV forms *_1
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 1, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_fp, 1)
-end instruction
-
-instruction FMLSL_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_fp, 1)
-end instruction
-
-instruction FMLSL_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_fp, 1)
+instruction FMLSL_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), lanes(src(4)) / lanes(src(5)), 1, sme_dot_fp, 1)
 end instruction
 
 instruction FMLSL_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_fp, 1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 2, 1, sme_dot_fp, 1)
 end instruction
 
 instruction FMLSL_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_fp, 1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 4, 1, sme_dot_fp, 1)
 end instruction
 
-instruction SMLALL_ZA_ZZV, SMLAL_ZA_ZZV forms *_1
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 1, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_ss, 0)
-end instruction
-
-instruction SMLALL_ZA_ZZV, SMLAL_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_ss, 0)
-end instruction
-
-instruction SMLALL_ZA_ZZV, SMLAL_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_ss, 0)
+instruction SMLALL_ZA_ZZV, SMLAL_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), lanes(src(4)) / lanes(src(5)), 1, sme_dot_ss, 0)
 end instruction
 
 instruction SMLALL_ZA_ZZW, SMLAL_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_ss, 0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 2, 1, sme_dot_ss, 0)
 end instruction
 
 instruction SMLALL_ZA_ZZW, SMLAL_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_ss, 0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 4, 1, sme_dot_ss, 0)
 end instruction
 
-instruction SMLSLL_ZA_ZZV, SMLSL_ZA_ZZV forms *_1
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 1, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_ss, 1)
-end instruction
-
-instruction SMLSLL_ZA_ZZV, SMLSL_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_ss, 1)
-end instruction
-
-instruction SMLSLL_ZA_ZZV, SMLSL_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_ss, 1)
+instruction SMLSLL_ZA_ZZV, SMLSL_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), lanes(src(4)) / lanes(src(5)), 1, sme_dot_ss, 1)
 end instruction
 
 instruction SMLSLL_ZA_ZZW, SMLSL_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_ss, 1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 2, 1, sme_dot_ss, 1)
 end instruction
 
 instruction SMLSLL_ZA_ZZW, SMLSL_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_ss, 1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 4, 1, sme_dot_ss, 1)
 end instruction
 
-instruction SUMLALL_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_su, 0)
+instruction SUMLALL_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), lanes(src(4)) / lanes(src(5)), 1, sme_dot_su, 0)
 end instruction
 
-instruction SUMLALL_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_su, 0)
-end instruction
-
-instruction USMLALL_ZA_ZZV forms *_s
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 1, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_us, 0)
-end instruction
-
-instruction USMLALL_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_us, 0)
-end instruction
-
-instruction USMLALL_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_us, 0)
+instruction USMLALL_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), lanes(src(4)) / lanes(src(5)), 1, sme_dot_us, 0)
 end instruction
 
 instruction USMLALL_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_us, 0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 2, 1, sme_dot_us, 0)
 end instruction
 
 instruction USMLALL_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_us, 0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 4, 1, sme_dot_us, 0)
 end instruction
 
-instruction UMLALL_ZA_ZZV, UMLAL_ZA_ZZV forms *_1
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 1, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_uu, 0)
-end instruction
-
-instruction UMLALL_ZA_ZZV, UMLAL_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_uu, 0)
-end instruction
-
-instruction UMLALL_ZA_ZZV, UMLAL_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_uu, 0)
+instruction UMLALL_ZA_ZZV, UMLAL_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), lanes(src(4)) / lanes(src(5)), 1, sme_dot_uu, 0)
 end instruction
 
 instruction UMLALL_ZA_ZZW, UMLAL_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_uu, 0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 2, 1, sme_dot_uu, 0)
 end instruction
 
 instruction UMLALL_ZA_ZZW, UMLAL_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_uu, 0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 4, 1, sme_dot_uu, 0)
 end instruction
 
-instruction UMLSLL_ZA_ZZV, UMLSL_ZA_ZZV forms *_1
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 1, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_uu, 1)
-end instruction
-
-instruction UMLSLL_ZA_ZZV, UMLSL_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_uu, 1)
-end instruction
-
-instruction UMLSLL_ZA_ZZV, UMLSL_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 0, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_uu, 1)
+instruction UMLSLL_ZA_ZZV, UMLSL_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), lanes(src(4)) / lanes(src(5)), 1, sme_dot_uu, 1)
 end instruction
 
 instruction UMLSLL_ZA_ZZW, UMLSL_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 2, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_uu, 1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 2, 1, sme_dot_uu, 1)
 end instruction
 
 instruction UMLSLL_ZA_ZZW, UMLSL_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(4)%number, src(5)%number, 4, 1, width(dst(0)), width(src(4)),
-    uint(src(3)) - uint(src(2)) + 1, sme_dot_uu, 1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(4), src(5), 4, 1, sme_dot_uu, 1)
 end instruction
 
-instruction ADD_ZA_ZZV forms *2x1*
-  call sme_za_sums(src(0), src(1), src(2)%number, src(3)%number, 2, 0, width(src(3)), -1, 0)
-end instruction
-
-instruction ADD_ZA_ZZV forms *4x1*
-  call sme_za_sums(src(0), src(1), src(2)%number, src(3)%number, 4, 0, width(src(3)), -1, 0)
+instruction ADD_ZA_ZZV
+  call sme_za_sums(src(0), src(1), src(2), src(3), lanes(src(2)) / lanes(src(3)), 0, -1, 0)
 end instruction
 
 instruction ADD_ZA_ZZW forms *2x2*
-  call sme_za_sums(src(0), src(1), src(2)%number, src(3)%number, 2, 1, width(src(3)), -1, 0)
+  call sme_za_sums(src(0), src(1), src(2), src(3), 2, 0, -1, 0)
 end instruction
 
 instruction ADD_ZA_ZZW forms *4x4*
-  call sme_za_sums(src(0), src(1), src(2)%number, src(3)%number, 4, 1, width(src(3)), -1, 0)
+  call sme_za_sums(src(0), src(1), src(2), src(3), 4, 0, -1, 0)
 end instruction
 
-instruction SUB_ZA_ZZV forms *2x1*
-  call sme_za_sums(src(0), src(1), src(2)%number, src(3)%number, 2, 0, width(src(3)), -1, 1)
-end instruction
-
-instruction SUB_ZA_ZZV forms *4x1*
-  call sme_za_sums(src(0), src(1), src(2)%number, src(3)%number, 4, 0, width(src(3)), -1, 1)
+instruction SUB_ZA_ZZV
+  call sme_za_sums(src(0), src(1), src(2), src(3), lanes(src(2)) / lanes(src(3)), 0, -1, 1)
 end instruction
 
 instruction SUB_ZA_ZZW forms *2x2*
-  call sme_za_sums(src(0), src(1), src(2)%number, src(3)%number, 2, 1, width(src(3)), -1, 1)
+  call sme_za_sums(src(0), src(1), src(2), src(3), 2, 0, -1, 1)
 end instruction
 
 instruction SUB_ZA_ZZW forms *4x4*
-  call sme_za_sums(src(0), src(1), src(2)%number, src(3)%number, 4, 1, width(src(3)), -1, 1)
+  call sme_za_sums(src(0), src(1), src(2), src(3), 4, 0, -1, 1)
 end instruction
 
-instruction BFDOT_ZA_ZZV, BFMLA_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 0, width(dst(0)), width(src(3)), 1, sme_dot_bf,
-    0)
-end instruction
-
-instruction BFDOT_ZA_ZZV, BFMLA_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 0, width(dst(0)), width(src(3)), 1, sme_dot_bf,
-    0)
+instruction BFDOT_ZA_ZZV, BFMLA_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), lanes(src(3)) / lanes(src(4)),
+    width(dst(0)) / width(src(3)), sme_dot_bf, 0)
 end instruction
 
 instruction BFDOT_ZA_ZZW, BFMLA_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 1, width(dst(0)), width(src(3)), 1, sme_dot_bf,
-    0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 2, width(dst(0)) / width(src(3)), sme_dot_bf, 0)
 end instruction
 
 instruction BFDOT_ZA_ZZW, BFMLA_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 1, width(dst(0)), width(src(3)), 1, sme_dot_bf,
-    0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 4, width(dst(0)) / width(src(3)), sme_dot_bf, 0)
 end instruction
 
-instruction BFMLS_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 0, width(dst(0)), width(src(3)), 1, sme_dot_bf,
-    1)
-end instruction
-
-instruction BFMLS_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 0, width(dst(0)), width(src(3)), 1, sme_dot_bf,
-    1)
+instruction BFMLS_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), lanes(src(3)) / lanes(src(4)),
+    width(dst(0)) / width(src(3)), sme_dot_bf, 1)
 end instruction
 
 instruction BFMLS_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 1, width(dst(0)), width(src(3)), 1, sme_dot_bf,
-    1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 2, width(dst(0)) / width(src(3)), sme_dot_bf, 1)
 end instruction
 
 instruction BFMLS_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 1, width(dst(0)), width(src(3)), 1, sme_dot_bf,
-    1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 4, width(dst(0)) / width(src(3)), sme_dot_bf, 1)
 end instruction
 
-instruction FDOT_ZA_ZZV, FMLA_ZA_ZZV, FDOT_ZA_Z8Z8V, FDOT_ZA32_Z8Z8V forms *2x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 0, width(dst(0)), width(src(3)), 1, sme_dot_fp,
-    0)
-end instruction
-
-instruction FDOT_ZA_ZZV, FMLA_ZA_ZZV, FDOT_ZA_Z8Z8V, FDOT_ZA32_Z8Z8V forms *4x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 0, width(dst(0)), width(src(3)), 1, sme_dot_fp,
-    0)
+instruction FDOT_ZA_ZZV, FMLA_ZA_ZZV, FDOT_ZA_Z8Z8V, FDOT_ZA32_Z8Z8V
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), lanes(src(3)) / lanes(src(4)),
+    width(dst(0)) / width(src(3)), sme_dot_fp, 0)
 end instruction
 
 instruction FDOT_ZA_ZZW, FMLA_ZA_ZZW, FDOT_ZA_Z8Z8W, FDOT_ZA32_Z8Z8W forms *2x2*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 1, width(dst(0)), width(src(3)), 1, sme_dot_fp,
-    0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 2, width(dst(0)) / width(src(3)), sme_dot_fp, 0)
 end instruction
 
 instruction FDOT_ZA_ZZW, FMLA_ZA_ZZW, FDOT_ZA_Z8Z8W, FDOT_ZA32_Z8Z8W forms *4x4*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 1, width(dst(0)), width(src(3)), 1, sme_dot_fp,
-    0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 4, width(dst(0)) / width(src(3)), sme_dot_fp, 0)
 end instruction
 
-instruction FMLS_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 0, width(dst(0)), width(src(3)), 1, sme_dot_fp,
-    1)
-end instruction
-
-instruction FMLS_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 0, width(dst(0)), width(src(3)), 1, sme_dot_fp,
-    1)
+instruction FMLS_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), lanes(src(3)) / lanes(src(4)),
+    width(dst(0)) / width(src(3)), sme_dot_fp, 1)
 end instruction
 
 instruction FMLS_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 1, width(dst(0)), width(src(3)), 1, sme_dot_fp,
-    1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 2, width(dst(0)) / width(src(3)), sme_dot_fp, 1)
 end instruction
 
 instruction FMLS_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 1, width(dst(0)), width(src(3)), 1, sme_dot_fp,
-    1)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 4, width(dst(0)) / width(src(3)), sme_dot_fp, 1)
 end instruction
 
-instruction SDOT_ZA_ZZV, SDOT_ZA32_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 0, width(dst(0)), width(src(3)), 1, sme_dot_ss,
-    0)
-end instruction
-
-instruction SDOT_ZA_ZZV, SDOT_ZA32_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 0, width(dst(0)), width(src(3)), 1, sme_dot_ss,
-    0)
+instruction SDOT_ZA_ZZV, SDOT_ZA32_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), lanes(src(3)) / lanes(src(4)),
+    width(dst(0)) / width(src(3)), sme_dot_ss, 0)
 end instruction
 
 instruction SDOT_ZA_ZZW, SDOT_ZA32_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 1, width(dst(0)), width(src(3)), 1, sme_dot_ss,
-    0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 2, width(dst(0)) / width(src(3)), sme_dot_ss, 0)
 end instruction
 
 instruction SDOT_ZA_ZZW, SDOT_ZA32_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 1, width(dst(0)), width(src(3)), 1, sme_dot_ss,
-    0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 4, width(dst(0)) / width(src(3)), sme_dot_ss, 0)
 end instruction
 
-instruction SUDOT_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 0, width(dst(0)), width(src(3)), 1, sme_dot_su,
-    0)
+instruction SUDOT_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), lanes(src(3)) / lanes(src(4)),
+    width(dst(0)) / width(src(3)), sme_dot_su, 0)
 end instruction
 
-instruction SUDOT_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 0, width(dst(0)), width(src(3)), 1, sme_dot_su,
-    0)
-end instruction
-
-instruction USDOT_ZA_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 0, width(dst(0)), width(src(3)), 1, sme_dot_us,
-    0)
-end instruction
-
-instruction USDOT_ZA_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 0, width(dst(0)), width(src(3)), 1, sme_dot_us,
-    0)
+instruction USDOT_ZA_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), lanes(src(3)) / lanes(src(4)),
+    width(dst(0)) / width(src(3)), sme_dot_us, 0)
 end instruction
 
 instruction USDOT_ZA_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 1, width(dst(0)), width(src(3)), 1, sme_dot_us,
-    0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 2, width(dst(0)) / width(src(3)), sme_dot_us, 0)
 end instruction
 
 instruction USDOT_ZA_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 1, width(dst(0)), width(src(3)), 1, sme_dot_us,
-    0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 4, width(dst(0)) / width(src(3)), sme_dot_us, 0)
 end instruction
 
-instruction UDOT_ZA_ZZV, UDOT_ZA32_ZZV forms *2x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 0, width(dst(0)), width(src(3)), 1, sme_dot_uu,
-    0)
-end instruction
-
-instruction UDOT_ZA_ZZV, UDOT_ZA32_ZZV forms *4x1*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 0, width(dst(0)), width(src(3)), 1, sme_dot_uu,
-    0)
+instruction UDOT_ZA_ZZV, UDOT_ZA32_ZZV
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), lanes(src(3)) / lanes(src(4)),
+    width(dst(0)) / width(src(3)), sme_dot_uu, 0)
 end instruction
 
 instruction UDOT_ZA_ZZW, UDOT_ZA32_ZZW forms *2x2*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 2, 1, width(dst(0)), width(src(3)), 1, sme_dot_uu,
-    0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 2, width(dst(0)) / width(src(3)), sme_dot_uu, 0)
 end instruction
 
 instruction UDOT_ZA_ZZW, UDOT_ZA32_ZZW forms *4x4*
-  call sme_za_products(src(1), src(2), src(3)%number, src(4)%number, 4, 1, width(dst(0)), width(src(3)), 1, sme_dot_uu,
-    0)
+  call sme_za_products(width(dst(0)), src(1), src(2), src(3), src(4), 4, width(dst(0)) / width(src(3)), sme_dot_uu, 0)
 end instruction
 
 instruction BFADD_ZA_ZW forms *2x2*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 2, 1, width(src(3)), bfloat16, 0)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 2, 1, bfloat16, 0)
 end instruction
 
 instruction BFADD_ZA_ZW forms *4x4*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 4, 1, width(src(3)), bfloat16, 0)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 4, 1, bfloat16, 0)
 end instruction
 
 instruction BFSUB_ZA_ZW forms *2x2*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 2, 1, width(src(3)), bfloat16, 1)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 2, 1, bfloat16, 1)
 end instruction
 
 instruction BFSUB_ZA_ZW forms *4x4*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 4, 1, width(src(3)), bfloat16, 1)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 4, 1, bfloat16, 1)
 end instruction
 
 instruction FADD_ZA_ZW forms *2x2*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 2, 1, width(src(3)), arm_fmt(width(src(3))), 0)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 2, 1, arm_fmt(width(src(3))), 0)
 end instruction
 
 instruction FADD_ZA_ZW forms *4x4*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 4, 1, width(src(3)), arm_fmt(width(src(3))), 0)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 4, 1, arm_fmt(width(src(3))), 0)
 end instruction
 
 instruction FSUB_ZA_ZW forms *2x2*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 2, 1, width(src(3)), arm_fmt(width(src(3))), 1)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 2, 1, arm_fmt(width(src(3))), 1)
 end instruction
 
 instruction FSUB_ZA_ZW forms *4x4*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 4, 1, width(src(3)), arm_fmt(width(src(3))), 1)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 4, 1, arm_fmt(width(src(3))), 1)
 end instruction
 
 instruction ADD_ZA_ZW forms *2x2*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 2, 1, width(src(3)), -1, 0)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 2, 1, -1, 0)
 end instruction
 
 instruction ADD_ZA_ZW forms *4x4*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 4, 1, width(src(3)), -1, 0)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 4, 1, -1, 0)
 end instruction
 
 instruction SUB_ZA_ZW forms *2x2*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 2, 1, width(src(3)), -1, 1)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 2, 1, -1, 1)
 end instruction
 
 instruction SUB_ZA_ZW forms *4x4*
-  call sme_za_sums(src(1), src(2), -1, src(3)%number, 4, 1, width(src(3)), -1, 1)
+  call sme_za_sums(src(1), src(2), src(3), src(3), 4, 1, -1, 1)
 end instruction

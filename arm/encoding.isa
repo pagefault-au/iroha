@@ -243,6 +243,11 @@ relation length
 relation it.mask
   default  => itstate[3:0]
 
+relation it.pattern
+  inverted  => 16 - mask
+    when firstcond[0] == 1 & mask != 0
+  default   => mask
+
 relation transfer.condition
   arm     => a32.cond
     when space == a32
@@ -790,8 +795,8 @@ relation operand.fbits  kinds=imm
            => lut{immh, immb}
 
 relation operand.fbits.imm6  kinds=imm
-  default  values=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2
-                  ,1
+  default  values=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,32,31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10
+                  ,9,8,7,6,5,4,3,2,1
            => lut{imm6}
 
 relation operand.fbits.sx  kinds=imm
@@ -836,7 +841,7 @@ relation operand.i4.hl  kinds=imm
   default  => {i4h, i4l}
 
 relation operand.iflags  kinds=imm
-  default  => {A, I, F}
+  default  names=1=f,2=i,3=if,4=a,5=af,6=ai,7=aif  => {A, I, F}
 
 relation operand.imm10.x8  kinds=mem
   default  signed=yes  => {S, imm9, 0b000}
@@ -914,7 +919,7 @@ relation operand.imm4.x2  kinds=mem
   default  signed=yes  => {imm4, 0b0}
 
 relation operand.imm4.x3  kinds=mem
-  default  values=0,3,6,9,12,15,18,21,0,0,0,0,0,0,0,0  => lut{imm4}
+  default  signed=yes  => imm4 * 3 - imm4[3] * 48
 
 relation operand.imm4.x32  kinds=mem
   default  signed=yes  => {imm4, 0b00000}
@@ -928,7 +933,32 @@ relation operand.imm4.index  kinds=imm
 relation operand.imm5.index  kinds=imm
   default  values=0,0,0,1,0,2,1,3,0,4,2,5,1,6,3,7,0,8,4,9,2,10,5,11,1,12,6,13,3,14,7,15  => lut{imm5}
 
+relation operand.imm5.amount  kinds=imm
+  full     => 32
+    when stype in {1,2} & imm5 == 0
+  default  => imm5
+
+relation operand.imm5.op.amount  kinds=imm
+  full     => 32
+    when op in {1,2} & imm5 == 0
+  default  => imm5
+
+relation operand.imm5.right  kinds=imm
+  full     => 32
+    when imm5 == 0
+  default  => imm5
+
 relation operand.imm5.t32  kinds=imm
+  default  => {imm3, imm2}
+
+relation operand.imm5.t32.amount  kinds=imm
+  full     => 32
+    when stype in {1,2} & imm3 == 0 & imm2 == 0
+  default  => {imm3, imm2}
+
+relation operand.imm5.t32.right  kinds=imm
+  full     => 32
+    when imm3 == 0 & imm2 == 0
   default  => {imm3, imm2}
 
 relation operand.imm5.top  kinds=imm
@@ -972,6 +1002,9 @@ relation operand.imm7.x4.unsigned  kinds=imm
 
 relation operand.imm7.x8  kinds=imm,mem
   default  signed=yes  => {imm7, 0b000}
+
+relation operand.imm8.negative  kinds=mem
+  default  signed=yes  => 0 - imm8
 
 relation operand.imm8.hl  kinds=imm,mem
   default  => {imm8h, imm8l}
@@ -1065,6 +1098,9 @@ relation operand.index2  kinds=imm
 relation operand.itype.inc  kinds=imm
   default  values=0=1,1=2,4=1,5=2,8=1,9=2  => lut{itype}
 
+relation operand.len.count  kinds=imm
+  default  => len + 1
+
 relation operand.len.op  kinds=imm
   default  => {len, op}
 
@@ -1102,6 +1138,15 @@ relation operand.lshift.tsz  kinds=imm
                   ,24,25,26,27,28,29,30,31,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38
                   ,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63
            => lut{tszh, tszl, imm3}
+
+relation operand.msb.width  kinds=imm
+  default  => msb + 1 - lsb
+
+relation operand.msb.width.t32  kinds=imm
+  default  => msb + 1 - operand.imm5.t32
+
+relation operand.mask.fields  kinds=imm
+  default  names=1=c,2=x,3=xc,4=s,5=sc,6=sx,7=sxc,8=f,9=fc,10=fx,11=fxc,12=fs,13=fsc,14=fsx,15=fsxc  => mask
 
 relation operand.minus  kinds=imm
   default  names=0=minus  => 0
@@ -1164,13 +1209,11 @@ relation operand.option.barrier  kinds=imm
   default  names=1=oshld,2=oshst,3=osh,5=nshld,6=nshst,7=nsh,9=ishld,10=ishst,11=ish,13=ld,14=st,15=sy  => option
 
 relation operand.pattern  kinds=imm
-  default  names=0=pow2,1=vl1,2=vl2,3=vl3,4=vl4,5=vl5,6=vl6,7=vl7,8=vl8,9=vl16,10=vl32,11=vl64,12=vl128,13=vl256,14=uimm5,15=uimm5,16=uimm5,17=uimm5
-                 ,18=uimm5,19=uimm5,20=uimm5,21=uimm5,22=uimm5,23=uimm5,24=uimm5,25=uimm5,26=uimm5,27=uimm5,28=uimm5,29=mul4,30=mul3,31=all
-           => pattern
+  default  names=0=pow2,1=vl1,2=vl2,3=vl3,4=vl4,5=vl5,6=vl6,7=vl7,8=vl8,9=vl16,10=vl32,11=vl64,12=vl128,13=vl256,29=mul4,30=mul3,31=all  => pattern
 
 relation operand.prfop  kinds=imm
-  default  names=0=pldl1keep,1=pldl1strm,2=pldl2keep,3=pldl2strm,4=pldl3keep,5=pldl3strm,6=uimm4,7=uimm4,8=pstl1keep,9=pstl1strm,10=pstl2keep
-                 ,11=pstl2strm,12=pstl3keep,13=pstl3strm,14=uimm4,15=uimm4
+  default  names=0=pldl1keep,1=pldl1strm,2=pldl2keep,3=pldl2strm,4=pldl3keep,5=pldl3strm,8=pstl1keep,9=pstl1strm,10=pstl2keep,11=pstl2strm
+                 ,12=pstl3keep,13=pstl3strm
            => prfop
 
 relation operand.pstatefield  kinds=imm
@@ -1400,6 +1443,8 @@ reject fewer_than_two_or_lr_and_pc  attached  error=unpredictable         when M
                                                                                M == 1 & P == 0 & register_list == 0 | P == 1 & M == 1
 reject empty_mask                   attached  error=unpredictable         when mask == 0
 reject mode_without_change          attached  error=unpredictable         when mode != 0
+reject reserved_banked              attached  error=unpredictable         when R == 0 & M == 0 & M1[2:0] == 7 | M == 1 & M1[3:2] == 2 |
+                                                                               R == 1 & M == 0 & M1 != 14 | R == 1 & M == 1 & M1[0] == 1
 reject mopsoverlap                  attached  error=unpredictable  differ=Rs,Rn,Rd
 reject mops_r31                     attached  error=unpredictable         when Rd == 31 | Rs == 31 | Rn == 31
 reject mops_r31_set                 attached  error=unpredictable         when Rd == 31 | Rn == 31
@@ -1436,16 +1481,31 @@ condition fgt2_clear     field  => {field} == 0 | SCR_EL3.FGTEn2 == 0
 condition fgt2_not_full  field  => {field} != 3 | SCR_EL3.FGTEn2 == 0
 condition fgt2_low       field  => {field} <= 1 | SCR_EL3.FGTEn2 == 0
 
-condition in_host          => HCR_EL2.E2H == 1 & HCR_EL2.TGE == 1
-condition tda_el2          => MDCR_EL2.TDE == 1 | MDCR_EL2.TDA == 1
-condition tda_hyp          => aarch32.HDCR.TDE == 1 | aarch32.HDCR.TDA == 1
-condition spm_el1_none     => (SPMACCESSR_EL1 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 == 0
-condition spm_el2_none     => (SPMACCESSR_EL2 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 == 0
-condition spm_el3_none     => (SPMACCESSR_EL3 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 == 0
-condition spm_el1_partial  => (SPMACCESSR_EL1 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 != 3
-condition spm_el2_partial  => (SPMACCESSR_EL2 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 != 3
-condition spm_el3_partial  => (SPMACCESSR_EL3 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 != 3
-condition pmu_el0_denied   => PMUSERENR_EL0.EN == 0 & PMUSERENR_EL0.UEN == 0
+condition in_host                     => HCR_EL2.E2H == 1 & HCR_EL2.TGE == 1 & el2_enabled
+condition nonsecure32                 => EL3.aarch32 == 1 & aarch32.SCR.NS == 1 | EL3.aarch32 == 0 & SCR_EL3.NS == 1
+condition secure32                    => EL3.aarch32 == 1 & (PSTATE.EL == 3 | aarch32.SCR.NS == 0)
+condition sctlr32_clear        field  => secure32 & aarch32.SCTLR_secure.{field} == 0 | !secure32 & aarch32.SCTLR.{field} == 0
+condition sctlr32_set          field  => secure32 & aarch32.SCTLR_secure.{field} == 1 | !secure32 & aarch32.SCTLR.{field} == 1
+condition nsacr_applies               => EL3.aarch32 == 1 & aarch32.SCR.NS == 1
+condition el2_enabled                 => SCR_EL3.NS == 1 | SCR_EL3.EEL2 == 1
+condition nested                      => HCR_EL2.NV == 1 & el2_enabled
+condition guest_tge                   => nested & HCR_EL2.NV2 == 1 & HCR_EL2.NV1 == 0 & hcrx_set(HCRX_EL2.NVTGE) & SCR2_EL3.NV3En == 1
+condition gic_v3_guest                => HCR_EL2.IMO == 1 & ICH_VCTLR_EL2.V3 == 1 & el2_enabled
+condition unprivileged_as_el1         => PSTATE.UAO == 1 | nested & HCR_EL2.NV1 == 1
+condition hcrx_clear           field  => SCR_EL3.HXEn == 0 | {field} == 0
+condition hcrx_set             field  => SCR_EL3.HXEn == 1 & {field} == 1
+condition full_a64_off                => PSTATE.SM == 1 &
+                                         (PSTATE.EL <= 1 & !in_host & SMCR_EL1.FA64 == 0 | PSTATE.EL <= 2 & el2_enabled & SMCR_EL2.FA64 == 0 |
+                                          SMCR_EL3.FA64 == 0)
+condition tda_el2                     => EL2.aarch32 == 0 & (MDCR_EL2.TDE == 1 | MDCR_EL2.TDA == 1)
+condition tda_hyp                     => EL2.aarch32 == 1 & (aarch32.HDCR.TDE == 1 | aarch32.HDCR.TDA == 1)
+condition spm_el1_none                => (SPMACCESSR_EL1 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 == 0
+condition spm_el2_none                => (SPMACCESSR_EL2 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 == 0
+condition spm_el3_none                => (SPMACCESSR_EL3 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 == 0
+condition spm_el1_partial             => (SPMACCESSR_EL1 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 != 3
+condition spm_el2_partial             => (SPMACCESSR_EL2 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 != 3
+condition spm_el3_partial             => (SPMACCESSR_EL3 >> SPMSELR_EL0.SYSPMUSEL * 2) % 4 != 3
+condition pmu_el0_denied              => PMUSERENR_EL0.EN == 0 & PMUSERENR_EL0.UEN == 0
 
 condition el3_sdd_undef        => Halted == 1 & EDSCR.SDD == 1
 condition amu_offset_el3_trap  => SCR_EL3.AMVOFFEN == 0 | CPTR_EL3.TAM == 1

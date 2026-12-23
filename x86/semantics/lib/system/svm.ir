@@ -1,0 +1,351 @@
+subroutine svm_host_saved()
+  SVM.HOST.ES.SEL = es
+  SVM.HOST.ES.BASE = ES.BASE
+  SVM.HOST.ES.LIMIT = ES.LIMIT
+  SVM.HOST.ES.ATTR = ES.ATTR
+  SVM.HOST.CS.SEL = cs
+  SVM.HOST.CS.BASE = CS.BASE
+  SVM.HOST.CS.LIMIT = CS.LIMIT
+  SVM.HOST.CS.ATTR = CS.ATTR
+  SVM.HOST.SS.SEL = ss
+  SVM.HOST.SS.BASE = SS.BASE
+  SVM.HOST.SS.LIMIT = SS.LIMIT
+  SVM.HOST.SS.ATTR = SS.ATTR
+  SVM.HOST.DS.SEL = ds
+  SVM.HOST.DS.BASE = DS.BASE
+  SVM.HOST.DS.LIMIT = DS.LIMIT
+  SVM.HOST.DS.ATTR = DS.ATTR
+  SVM.HOST.GDTR = gdtr
+  SVM.HOST.IDTR = idtr
+  SVM.HOST.EFER = EFER
+  SVM.HOST.CR0 = cr0
+  SVM.HOST.CR3 = cr3
+  SVM.HOST.CR4 = cr4
+  SVM.HOST.RFLAGS = flags
+  SVM.HOST.RIP = ip
+  SVM.HOST.RSP = rsp
+  SVM.HOST.RAX = rax
+  SVM.HOST.PAT = msr(0x277)
+  if (feature(cet_ss)) then
+    SVM.HOST.S_CET = msr(0x6A2)
+    SVM.HOST.SSP = ssp
+    SVM.HOST.ISST_ADDR = msr(0x6A8)
+  end if
+  if (feature(v_spec_ctrl)) SVM.HOST.SPEC_CTRL = msr(0x48)
+  if (VMCB.LBR_VIRTUALIZATION_ENABLE) then
+    SVM.HOST.DBGCTL = msr(0x1D9)
+    SVM.HOST.BR_FROM = msr(0x1DB)
+    SVM.HOST.BR_TO = msr(0x1DC)
+    SVM.HOST.LASTEXCPFROM = msr(0x1DD)
+    SVM.HOST.LASTEXCPTO = msr(0x1DE)
+  end if
+end subroutine
+
+function svm_event_refused() result(refused)
+  bits(1) :: refused
+  bits(64) :: event
+  bits(1) :: wide
+  event = VMCB.EVENTINJ
+  wide = VMCB.EFER[8] & VMCB.CR0[31] & VMCB.CS.ATTR[9]
+  select case (uint(event[10:8]))
+  case (0, 2, 4)
+    refused = 0
+  case (3)
+    refused = ~(event[7:0] in {0, 1, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 21, 28, 29, 30})
+    refused = refused | (wide & (event[7:0] in {4, 5}))
+  case default
+    refused = 1
+  end select
+  refused = refused & event[31]
+end function
+
+function svm_efer_refused(value) result(refused)
+  bits(64), intent(in) :: value
+  bits(1) :: refused
+  bits(64) :: known
+  known = 0x1501
+  if (feature(nx)) known[11] = 1
+  if (~feature(no_efer_lmsle)) known[13] = 1
+  if (feature(fxsr_opt)) known[14] = 1
+  if (feature(tce)) known[15] = 1
+  if (feature(mcommit)) known[17] = 1
+  if (feature(wbinvd_int)) known[18] = 1
+  if (feature(upper_addr_ignore)) known[20] = 1
+  if (feature(auto_ibrs)) known[21] = 1
+  refused = (value & ~known) != 0
+end function
+
+function svm_shadow_refused() result(refused)
+  bits(1) :: refused
+  refused = 0
+  if (feature(cet_ss)) then
+    refused = ((VMCB.S_CET[63:2] != 0) | (VMCB.CR4[23] & ~VMCB.CR0[16])
+      | (VMCB.CR4[23] & VMCB.RFLAGS[17] & msr(0x6A0)[0]))
+  end if
+end function
+
+function svm_nesting_refused() result(refused)
+  bits(1) :: refused, nested, host
+  bits(64) :: control
+  control = VMCB.NESTED_CONTROL
+  nested = VMCB.NP_ENABLE
+  host = code64()
+  refused = nested & (~cr0.PG | ((VMCB.N_CR3 >> uint(CPUID.MAXPHYADDR)) != 0) | vm_pat_refused(VMCB.G_PAT))
+  if (feature(sss_check)) refused = refused | (control[4] & ~nested)
+  if (feature(paging_write)) refused = refused | (control[9] & ~(nested & host))
+  if (feature(verify_paging_write)) refused = refused | (control[10] & ~(nested & host))
+  if (feature(sev)) then
+    refused = refused | (control[1] & msr(0xC001_0010)[23] & (~nested | ~msr(0xC001_0015)[0]
+      | (VMCB.GUEST_ASID ugt CPUID.8000001F.0.ECX) | (CPUID.8000001F.0.EAX[11] & ~host)))
+  end if
+end function
+
+function svm_page_refused(address) result(refused)
+  bits(64), intent(in) :: address
+  bits(1) :: refused
+  refused = ((address & 0xFFFF_FFFF_FFFF_F000) >> uint(CPUID.MAXPHYADDR)) != 0
+end function
+
+function svm_avic_refused() result(refused)
+  bits(1) :: refused, wide
+  bits(64) :: control, table
+  control = VMCB.VIRTUAL_INTERRUPT_CONTROL
+  table = VMCB.AVIC_PHYSICAL_TABLE
+  refused = 0
+  if (feature(avic)) then
+    wide = feature(x2avic) & control[30]
+    refused = (~VMCB.NP_ENABLE | svm_page_refused(VMCB.AVIC_APIC_BAR) | svm_page_refused(VMCB.AVIC_BACKING_PAGE)
+      | svm_page_refused(VMCB.AVIC_LOGICAL_TABLE) | svm_page_refused(table) | (~wide & (table[11:8] != 0))
+      | (wide & ~feature(x2avic_ext) & (table[11:9] != 0)))
+    refused = merge(refused, wide, control[31])
+  end if
+end function
+
+function svm_save_refused() result(refused)
+  bits(1) :: refused
+  refused = 0
+  if (feature(v_vmsave_vmload)) then
+    refused = (VMCB.VIRTUAL_EXTENSIONS[1] & (~VMCB.NP_ENABLE | VMCB.NESTED_CONTROL[1] | ~SVM.HOST.EFER[10]
+      | ~SVM.HOST.CS.ATTR[13]))
+  end if
+end function
+
+function svm_canonicalized(address) result(value)
+  bits(64), intent(in) :: address
+  bits(64) :: value
+  value = sign_extended(address, feature(la57))
+end function
+
+subroutine svm_guest_loaded()
+  bits(64) :: extended
+  es = VMCB.ES.SEL
+  ES.BASE = zext(VMCB.ES.BASE[31:0], 64)
+  ES.LIMIT = VMCB.ES.LIMIT
+  ES.ATTR = vmcb_attributes(VMCB.ES.ATTR)
+  cs = VMCB.CS.SEL
+  CS.BASE = zext(VMCB.CS.BASE[31:0], 64)
+  CS.LIMIT = VMCB.CS.LIMIT
+  CS.ATTR = vmcb_attributes(VMCB.CS.ATTR)
+  ss = VMCB.SS.SEL
+  SS.BASE = zext(VMCB.SS.BASE[31:0], 64)
+  SS.LIMIT = VMCB.SS.LIMIT
+  SS.ATTR = vmcb_attributes(VMCB.SS.ATTR)
+  ds = VMCB.DS.SEL
+  DS.BASE = zext(VMCB.DS.BASE[31:0], 64)
+  DS.LIMIT = VMCB.DS.LIMIT
+  DS.ATTR = vmcb_attributes(VMCB.DS.ATTR)
+  gdtr = cat(VMCB.GDTR.BASE, VMCB.GDTR.LIMIT[15:0])
+  idtr = cat(VMCB.IDTR.BASE, VMCB.IDTR.LIMIT[15:0])
+  extended = VMCB.EFER
+  extended[10] = extended[8] & VMCB.CR0[31]
+  EFER = extended
+  cr0 = VMCB.CR0
+  cr4 = VMCB.CR4
+  cr3 = VMCB.CR3
+  cr2 = VMCB.CR2
+  flags = VMCB.RFLAGS
+  ip = VMCB.RIP
+  rsp = VMCB.RSP
+  rax = VMCB.RAX
+  dr7 = VMCB.DR7
+  dr6 = VMCB.DR6
+  if (~VMCB.CR0[0]) then
+    CPL = 0
+  else if (VMCB.RFLAGS[17]) then
+    CPL = 3
+  else
+    CPL = VMCB.CPL[1:0]
+  end if
+  SHADOW.STI = VMCB.INTERRUPT_SHADOW[0]
+  SHADOW.MOV_SS = 0
+  SVM.PAUSE_COUNT = VMCB.PAUSE_FILTER_COUNT
+  if (VMCB.NP_ENABLE) msr(0x277) = VMCB.G_PAT
+  if (feature(cet_ss)) then
+    msr(0x6A2) = VMCB.S_CET
+    ssp = svm_canonicalized(VMCB.SSP)
+    msr(0x6A8) = svm_canonicalized(VMCB.ISST_ADDR)
+  end if
+  if (feature(v_spec_ctrl)) msr(0x48) = VMCB.SPEC_CTRL
+  if (VMCB.LBR_VIRTUALIZATION_ENABLE) then
+    msr(0x1D9) = VMCB.DBGCTL
+    msr(0x1DB) = VMCB.BR_FROM
+    msr(0x1DC) = VMCB.BR_TO
+    msr(0x1DD) = VMCB.LASTEXCPFROM
+    msr(0x1DE) = VMCB.LASTEXCPTO
+  end if
+  select case (uint(VMCB.TLB_CONTROL))
+  case (1, 3)
+    call flush_translations(1)
+  case (7)
+    call flush_translations(0)
+  end select
+end subroutine
+
+subroutine svm_guest_saved()
+  VMCB.ES.SEL = es
+  VMCB.ES.BASE = zext(ES.BASE[31:0], 64)
+  VMCB.ES.LIMIT = ES.LIMIT
+  VMCB.ES.ATTR = vmcb_packed(ES.ATTR)
+  VMCB.CS.SEL = cs
+  VMCB.CS.BASE = zext(CS.BASE[31:0], 64)
+  VMCB.CS.LIMIT = CS.LIMIT
+  VMCB.CS.ATTR = vmcb_packed(CS.ATTR)
+  VMCB.SS.SEL = ss
+  VMCB.SS.BASE = zext(SS.BASE[31:0], 64)
+  VMCB.SS.LIMIT = SS.LIMIT
+  VMCB.SS.ATTR = vmcb_packed(SS.ATTR)
+  VMCB.DS.SEL = ds
+  VMCB.DS.BASE = zext(DS.BASE[31:0], 64)
+  VMCB.DS.LIMIT = DS.LIMIT
+  VMCB.DS.ATTR = vmcb_packed(DS.ATTR)
+  VMCB.GDTR.BASE = gdtr[79:16]
+  VMCB.GDTR.LIMIT = zext(gdtr[15:0], 32)
+  VMCB.IDTR.BASE = idtr[79:16]
+  VMCB.IDTR.LIMIT = zext(idtr[15:0], 32)
+  VMCB.EFER = EFER
+  VMCB.CR0 = cr0
+  VMCB.CR2 = cr2
+  VMCB.CR3 = cr3
+  VMCB.CR4 = cr4
+  VMCB.RFLAGS = flags
+  VMCB.RIP = ip
+  VMCB.RSP = rsp
+  VMCB.RAX = rax
+  VMCB.DR6 = dr6
+  VMCB.DR7 = dr7
+  VMCB.CPL = zext(CPL, 8)
+  VMCB.INTERRUPT_SHADOW = zext(SHADOW.STI | SHADOW.MOV_SS, 64)
+  if (VMCB.NP_ENABLE) VMCB.G_PAT = msr(0x277)
+  if (feature(cet_ss)) then
+    VMCB.S_CET = msr(0x6A2)
+    VMCB.SSP = ssp
+    VMCB.ISST_ADDR = msr(0x6A8)
+  end if
+  if (feature(v_spec_ctrl)) VMCB.SPEC_CTRL = msr(0x48)
+  if (VMCB.LBR_VIRTUALIZATION_ENABLE) then
+    VMCB.DBGCTL = msr(0x1D9)
+    VMCB.BR_FROM = msr(0x1DB)
+    VMCB.BR_TO = msr(0x1DC)
+    VMCB.LASTEXCPFROM = msr(0x1DD)
+    VMCB.LASTEXCPTO = msr(0x1DE)
+  end if
+end subroutine
+
+subroutine svm_host_loaded(refused)
+  bits(1), intent(out) :: refused
+  bits(64) :: first, second, third, fourth, status
+  refused = 0
+  if (SVM.HOST.CR0[31] & SVM.HOST.CR4[5] & ~SVM.HOST.EFER[10]) then
+    call read_pdptes(SVM.HOST.CR3 & 0xFFFF_FFE0, first, second, third, fourth, refused)
+    if (~refused) then
+      PDPTE0 = first
+      PDPTE1 = second
+      PDPTE2 = third
+      PDPTE3 = fourth
+    end if
+  end if
+  es = SVM.HOST.ES.SEL
+  ES.BASE = SVM.HOST.ES.BASE
+  ES.LIMIT = SVM.HOST.ES.LIMIT
+  ES.ATTR = SVM.HOST.ES.ATTR
+  cs = SVM.HOST.CS.SEL
+  CS.BASE = SVM.HOST.CS.BASE
+  CS.LIMIT = SVM.HOST.CS.LIMIT
+  CS.ATTR = SVM.HOST.CS.ATTR
+  ss = SVM.HOST.SS.SEL
+  SS.BASE = SVM.HOST.SS.BASE
+  SS.LIMIT = SVM.HOST.SS.LIMIT
+  SS.ATTR = SVM.HOST.SS.ATTR
+  ds = SVM.HOST.DS.SEL
+  DS.BASE = SVM.HOST.DS.BASE
+  DS.LIMIT = SVM.HOST.DS.LIMIT
+  DS.ATTR = SVM.HOST.DS.ATTR
+  gdtr = SVM.HOST.GDTR
+  idtr = SVM.HOST.IDTR
+  EFER = SVM.HOST.EFER
+  cr0 = SVM.HOST.CR0 | 1
+  cr3 = SVM.HOST.CR3
+  cr4 = SVM.HOST.CR4
+  status = SVM.HOST.RFLAGS
+  status[17:16] = 0
+  flags = status
+  ip = SVM.HOST.RIP
+  rsp = SVM.HOST.RSP
+  rax = SVM.HOST.RAX
+  dr7 = 0x400
+  CPL = 0
+  PENDING_DB.SINGLE_STEP = status[8]
+  if (VMCB.NP_ENABLE) msr(0x277) = SVM.HOST.PAT
+  if (feature(cet_ss)) then
+    msr(0x6A2) = SVM.HOST.S_CET
+    ssp = SVM.HOST.SSP
+    msr(0x6A8) = SVM.HOST.ISST_ADDR
+  end if
+  if (feature(v_spec_ctrl)) msr(0x48) = SVM.HOST.SPEC_CTRL
+  if (VMCB.LBR_VIRTUALIZATION_ENABLE) then
+    msr(0x1D9) = SVM.HOST.DBGCTL
+    msr(0x1DB) = SVM.HOST.BR_FROM
+    msr(0x1DC) = SVM.HOST.BR_TO
+    msr(0x1DD) = SVM.HOST.LASTEXCPFROM
+    msr(0x1DE) = SVM.HOST.LASTEXCPTO
+  end if
+end subroutine
+
+procedure svm_exited(code, info1, info2, interrupted, next)
+  bits(64), intent(in) :: code, info1, info2, interrupted, next
+  bits(1) :: refused
+  VMCB.EXITCODE = code
+  VMCB.EXITINFO1 = info1
+  VMCB.EXITINFO2 = info2
+  VMCB.EXITINTINFO = interrupted
+  if (feature(nrip_save)) VMCB.NRIP = next
+  if (SVM.GUEST_MODE) then
+    call svm_guest_saved()
+    VMCB.EVENTINJ[31] = 0
+  end if
+  call svm_host_loaded(refused)
+  if (refused) CPU.SHUTDOWN = 1
+  SVM.GUEST_MODE = 0
+  SVM.GIF = 0
+  CPU.HALTED = 0
+  SHADOW.STI = 0
+  SHADOW.MOV_SS = 0
+end procedure
+
+procedure svm_injected(event)
+  bits(64), intent(in) :: event
+  bits(8) :: vector
+  bits(32) :: image
+  integer :: kind
+  vector = event[7:0]
+  kind = uint(event[10:8])
+  if (kind == 2) then
+    vector = 2
+    if (VMCB.V_NMI_ENABLE) VMCB.V_NMI_MASK = 1
+  end if
+  if ((kind == 3) & (vector in {3, 4})) kind = 6
+  if (feature(nrip_save) & ((kind == 4) | (kind == 6))) ip = VMCB.NRIP
+  image = event[31:0]
+  image[10:8] = bits(kind, 3)
+  call event_delivered(vector, kind, event[11], event[63:32], vm_event_resumes(image), 0, 0)
+end procedure

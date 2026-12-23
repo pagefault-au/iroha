@@ -5,12 +5,12 @@ integer, parameter :: knc_swizzle_lane(32) = [
 integer, parameter :: knc_exponent_adjust(8) = [0, 4, 5, 8, 16, 24, 31, 32]
 
 function knc_swizzle(x) result(r)
-  use decode, only: mvex_sss, mvex_eh
+  use decode, only: mvex_sss, mvex_eh, mod
   bits(*), intent(in) :: x
   bits(width(x)) :: r(lanes(x))
   integer :: i, s
   r = x
-  if ((lanes(x) > 1) & (mvex_eh == 0)) then
+  if ((lanes(x) > 1) & (mvex_eh == 0) & (mod == 3)) then
     do s = 1, 7
       if (mvex_sss == s) then
         do i = 0, lanes(x) - 1
@@ -139,7 +139,7 @@ end function
 function knc_quiet() result(q)
   use decode, only: mvex_eh, mvex_sss, mod
   bits(1) :: q
-  q = (mvex_eh == 1) & (mod == 3) & (mvex_sss >= 4)
+  q = (mvex_eh == 1) & (mod == 3) & (mvex_sss uge 4)
 end function
 
 function knc_ftz() result(z)
@@ -302,7 +302,7 @@ function knc_approximated(x, kind) result(v)
   bits(32) :: v(lanes(x)), a(lanes(x)), estimate(lanes(x)), exact(lanes(x)), biased(lanes(x))
   bits(1) :: zero(lanes(x)), negative(lanes(x)), even(lanes(x))
   bits(8) :: unused(lanes(x))
-  a = merge(ieee_signed_zero(x), x, ieee_is_subnormal(binary32, x))
+  a = single_flushed(x)
   zero = ieee_is_zero(binary32, a)
   negative = ieee_sign(a) & ~zero & ~ieee_is_nan(binary32, a)
   biased = (a >> 23) & 0xFF
@@ -329,7 +329,7 @@ function knc_approximated(x, kind) result(v)
     v = merge(sse_default_nan(binary32, 32), v, negative)
     v = merge(ieee_infinity(binary32, 32) | ieee_sign_mask(32), v, zero)
   end if
-  v = merge(ieee_signed_zero(v), v, ieee_is_subnormal(binary32, v))
+  v = single_flushed(v)
   v = merge(ieee_quieted(binary32, x), v, ieee_is_nan(binary32, x))
 end function
 
@@ -339,7 +339,7 @@ function knc_approximated_flags(x, kind) result(raised)
   bits(8) :: raised(lanes(x))
   bits(32) :: a(lanes(x))
   bits(1) :: zero(lanes(x)), negative(lanes(x))
-  a = merge(ieee_signed_zero(x), x, ieee_is_subnormal(binary32, x))
+  a = single_flushed(x)
   zero = ieee_is_zero(binary32, a)
   negative = ieee_sign(a) & ~zero & ~ieee_is_nan(binary32, a)
   raised = zext(ieee_is_signalling(binary32, x), 8) | (zext(zero, 8) << 2)
@@ -372,7 +372,7 @@ function knc_integer_of(x, n, signed, mode) result(v)
   bits(*), intent(in) :: x
   bits(n) :: v(lanes(x)), r(lanes(x))
   bits(8) :: e(lanes(x))
-  call fp_to_int(binary32, sse_input(binary32, x), n, bits(signed, 1), mode, r, e)
+  call saturated_integer(binary32, sse_input(binary32, x), n, signed, mode, r, e)
   v = merge(knc_narrow_overflow(r), r, ((e >> fp_invalid) & 1) != 0)
 end function
 
@@ -427,24 +427,20 @@ subroutine knc_store_i32(x, to)
   end if
 end subroutine
 
-function knc_mask_result(hit) result(k)
-  use decode, only: aaa
-  bits(*), intent(in) :: hit
-  bits(16) :: k
-  integer :: i
-  k = 0
-  do i = 0, lanes(hit) - 1
-    k[i:i] = hit(i)
-  end do
-  if (aaa != 0) k = k & operand.aaa
-end function
-
 function knc_write_mask() result(k)
   use decode, only: aaa
   bits(16) :: k
   k = 0xFFFF
   if (aaa != 0) k = operand.aaa
 end function
+
+subroutine knc_merge_mask(value, to)
+  bits(*), intent(in) :: value
+  bits(*), intent(inout) :: to
+  bits(16) :: k
+  k = knc_write_mask()
+  to = (to & ~k) | (value & k)
+end subroutine
 
 function knc_lowest(m) result(r)
   bits(*), intent(in) :: m

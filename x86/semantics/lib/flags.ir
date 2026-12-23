@@ -43,30 +43,55 @@ subroutine flags_decrement(a, r)
   call flags_result(r)
 end subroutine
 
-subroutine flags_logic(a, b, r)
-  bits(*), intent(in) :: a, b, r
+subroutine flags_logic(r)
+  bits(*), intent(in) :: r
   CF = 0
   OF = 0
-  AF = logic_af(a, b, r)
+  AF = 0
   call flags_result(r)
 end subroutine
 
-subroutine flags_shift_left(a, n, r, carry)
-  bits(*), intent(in) :: a, r
-  bits(8), intent(in) :: n
-  bits(1), intent(in) :: carry
+subroutine flags_shift(r, carry, left)
+  bits(*), intent(in) :: r
+  bits(1), intent(in) :: carry, left
   CF = carry
-  AF = shift_left_af(AF, a, n, r)
+  call shift_af(r, left)
   call flags_result(r)
 end subroutine
 
-subroutine flags_shift_right(a, n, r, carry)
-  bits(*), intent(in) :: a, r
-  bits(8), intent(in) :: n
-  bits(1), intent(in) :: carry
-  CF = carry
-  AF = shift_right_af(AF, a, n, r)
-  call flags_result(r)
+subroutine flags_index(index)
+  bits(*), intent(in) :: index
+  CF = 0
+  PF = ~poppar(index[7:0])
+  AF = 0
+  SF = 0
+  OF = 0
+end subroutine
+
+subroutine flags_early_out_multiply(multiplicand, multiplier)
+  bits(*), intent(in) :: multiplicand, multiplier
+  bits(width(multiplicand)) :: magnitude, addend, partial, sum, steps, least
+  bits(1) :: negative
+  negative = multiplier[width(multiplier) - 1]
+  magnitude = merge(-multiplier, multiplier, negative)
+  addend = merge(-multiplicand, multiplicand, negative)
+  steps = width(multiplier) - leadz(magnitude)
+  least = merge(trailz(magnitude) + 4, bits(3, width(multiplier)), negative)
+  if (steps ult least) steps = least
+  if (steps ugt width(multiplier) >> 1) steps = width(multiplier) >> 1
+  partial = sar(addend * (magnitude & ((bits(1, width(multiplier)) << (steps - 1)) - 1)), steps - 1)
+  sum = partial + addend
+  call flags_result(sum[(width(multiplier) >> 1) - 1:0])
+  AF = partial[4] ^ multiplicand[4] ^ sum[4]
+end subroutine
+
+subroutine flags_signed_divide_step(left, dividend, divisor)
+  bits(*), intent(in) :: left, dividend, divisor
+  if (dividend[width(dividend) - 1] == divisor[width(divisor) - 1]) then
+    call flags_subtract(left, divisor, 0)
+  else
+    call flags_add(left, divisor, 0)
+  end if
 end subroutine
 
 subroutine flags_default(dfv)
@@ -86,8 +111,57 @@ function count_mask(size) result(mask)
   if (size == 64) mask = 63
 end function
 
-function signed_multiply_fit(product) result(t)
-  bits(*), intent(in) :: product
-  bits(width(product) >> 1) :: t
-  t = product[width(product) - 1:width(product) >> 1] + zext(product[(width(product) >> 1) - 1], width(product) >> 1)
+function divide_step(dividend, divisor) result(left)
+  bits(*), intent(in) :: dividend, divisor
+  bits(width(divisor)) :: left
+  bits(width(divisor) + 1) :: partial, step
+  bits(1) :: fits
+  integer :: i
+  partial = zext(dividend[width(dividend) - 1:width(divisor)], width(divisor) + 1)
+  step = zext(divisor, width(divisor) + 1)
+  fits = partial ult step
+  do i = 1, width(divisor)
+    if (i < width(divisor) | fits) then
+      if (partial uge step) partial = partial - step
+      partial = (partial << 1) | zext(dividend[width(divisor) - i], width(divisor) + 1)
+    end if
+  end do
+  left = partial[width(divisor) - 1:0]
+end function
+
+function divide_step_8086(dividend, divisor) result(left)
+  bits(*), intent(in) :: dividend, divisor
+  bits(width(divisor)) :: left, partial
+  bits(1) :: carry
+  integer :: i
+  left = dividend[width(dividend) - 1:width(divisor)]
+  if (left ult divisor) then
+    partial = left
+    do i = 1, width(divisor)
+      carry = partial[width(divisor) - 1]
+      partial = (partial << 1) | zext(dividend[width(divisor) - i], width(divisor))
+      if (carry == 0) left = partial
+      if (carry | partial uge divisor) partial = partial - divisor
+    end do
+  end if
+end function
+
+function signed_divide_step(dividend, divisor) result(left)
+  bits(*), intent(in) :: dividend, divisor
+  bits(width(divisor)) :: left, trial
+  bits(1) :: negative, borrow
+  integer :: i
+  negative = dividend[width(dividend) - 1]
+  left = dividend[width(dividend) - 1:width(divisor)]
+  do i = 1, width(divisor)
+    left = (left << 1) | zext(dividend[width(divisor) - i], width(divisor))
+    if (negative == divisor[width(divisor) - 1]) then
+      trial = left - divisor
+      borrow = left ult divisor
+    else
+      trial = left + divisor
+      borrow = trial uge left
+    end if
+    if (borrow == negative) left = trial
+  end do
 end function

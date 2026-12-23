@@ -1,12 +1,18 @@
-subroutine flags_trailing_bit(a, r, carry)
-  bits(*), intent(in) :: a, r
+integer, parameter :: segment_prefix_cs = 1
+integer, parameter :: segment_prefix_es = 3
+integer, parameter :: segment_prefix_fs = 4
+integer, parameter :: segment_prefix_gs = 5
+integer, parameter :: segment_prefix_ss = 6
+
+subroutine flags_trailing_bit(r, carry)
+  bits(*), intent(in) :: r
   bits(1), intent(in) :: carry
   CF = carry
   ZF = r == 0
   SF = r[width(r) - 1]
   OF = 0
-  PF = trailing_bit_open(a, r)
-  AF = trailing_bit_open(a, r)
+  PF = bit_field_flag(~poppar(r[7:0]), 0)
+  AF = 0
 end subroutine
 
 function field_length(code) result(n)
@@ -26,13 +32,7 @@ function extract_field(value, length, index) result(r)
   bits(64), intent(in) :: value
   bits(6), intent(in) :: length, index
   bits(64) :: r
-  bits(7) :: n
-  n = field_length(length)
-  if (zext(index, 8) + zext(n, 8) ugt 64) then
-    r = field_out_of_range((value >> index) & field_mask(n))
-  else
-    r = (value >> index) & field_mask(n)
-  end if
+  r = (value >> index) & field_mask(field_length(length))
 end function
 
 function insert_field(old, value, length, index) result(r)
@@ -40,14 +40,8 @@ function insert_field(old, value, length, index) result(r)
   bits(6), intent(in) :: length, index
   bits(64) :: r
   bits(64) :: mask
-  bits(7) :: n
-  n = field_length(length)
-  mask = field_mask(n) << index
-  if (zext(index, 8) + zext(n, 8) ugt 64) then
-    r = field_out_of_range((old & ~mask) | ((value << index) & mask))
-  else
-    r = (old & ~mask) | ((value << index) & mask)
-  end if
+  mask = field_mask(field_length(length)) << index
+  r = (old & ~mask) | ((value << index) & mask)
 end function
 
 subroutine serialize()
@@ -112,6 +106,10 @@ procedure armed_mwait_intercepts()
   if (SVM.GUEST_MODE) then
     if (VMCB.INTERCEPT_VECTOR_4[12] & MONITOR.ARMED) call svm_exit(0x8C, 0, 0)
   end if
+end procedure
+
+procedure tlb_broadcast_enabled()
+  if (feature(tlbsync_int) & SVM.GUEST_MODE & ~MSR.SEV_STATUS[1] & ~VMCB.INVLPGB_ENABLE) fault (invalid_opcode)
 end procedure
 
 procedure svm_intercepts()
@@ -213,11 +211,11 @@ function svm_segment_number() result(number)
   use decode, only: segment
   integer :: number
   number = 3
-  if (segment == es) number = 0
-  if (segment == cs) number = 1
-  if (segment == ss) number = 2
-  if (segment == fs) number = 4
-  if (segment == gs) number = 5
+  if (segment == segment_prefix_es) number = 0
+  if (segment == segment_prefix_cs) number = 1
+  if (segment == segment_prefix_ss) number = 2
+  if (segment == segment_prefix_fs) number = 4
+  if (segment == segment_prefix_gs) number = 5
 end function
 
 function vmx_control(word, bit) result(set)
@@ -226,9 +224,11 @@ function vmx_control(word, bit) result(set)
   if (word == 1) then
     set = VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[bit]
   else if (word == 2) then
-    set = VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31] & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[bit]
+    set = (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[31]
+      & VMCS.SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[bit])
   else if (word == 3) then
-    set = VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[17] & VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[bit]
+    set = (VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[17]
+      & VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS[bit])
   end if
 end function
 
@@ -438,12 +438,6 @@ subroutine pasid_translation(guest, reason, host)
   host = entry[19:0]
 end subroutine
 
-function line_address(address) result(base)
-  bits(*), intent(in) :: address
-  bits(width(address)) :: base
-  base = address & ~bits(63, width(address))
-end function
-
 function lane_half(x, upper) result(r)
   bits(*), intent(in) :: x
   integer, intent(in) :: upper
@@ -469,58 +463,6 @@ function narrow_pairs_signed(x) result(r)
   bits(*), intent(in) :: x
   bits(2 * width(x)) :: r(lanes(x) >> 1)
   r = sext(lane_half(x, 0), 2 * width(x)) - sext(lane_half(x, 1), 2 * width(x))
-end function
-
-function compare_mask_signed(a, b, code) result(m)
-  bits(*), intent(in) :: a, b
-  bits(3), intent(in) :: code
-  bits(width(a)) :: m(lanes(a))
-  bits(1) :: holds(lanes(a))
-  select case (uint(code))
-  case (0)
-    holds = a slt b
-  case (1)
-    holds = a sle b
-  case (2)
-    holds = a sgt b
-  case (3)
-    holds = a sge b
-  case (4)
-    holds = a == b
-  case (5)
-    holds = a != b
-  case (6)
-    holds = a != a
-  case default
-    holds = a == a
-  end select
-  m = sext(holds, width(a))
-end function
-
-function compare_mask_unsigned(a, b, code) result(m)
-  bits(*), intent(in) :: a, b
-  bits(3), intent(in) :: code
-  bits(width(a)) :: m(lanes(a))
-  bits(1) :: holds(lanes(a))
-  select case (uint(code))
-  case (0)
-    holds = a ult b
-  case (1)
-    holds = a ule b
-  case (2)
-    holds = a ugt b
-  case (3)
-    holds = a uge b
-  case (4)
-    holds = a == b
-  case (5)
-    holds = a != b
-  case (6)
-    holds = a != a
-  case default
-    holds = a == a
-  end select
-  m = sext(holds, width(a))
 end function
 
 function reverse_byte(x) result(y)

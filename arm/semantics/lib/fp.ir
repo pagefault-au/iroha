@@ -10,17 +10,36 @@ function arm_fp_width(f) result(n)
   n = 1 + ieee_exponent_bits(f) + ieee_stored_bits(f)
 end function
 
+function arm_advsimd32() result(r)
+  use form, only: encodings
+  bits(32) :: code
+  bits(1) :: r
+  code = bits(encodings(0)%match, 32)
+  r = (code[31:25] in {0x79, 0x7e}) | (code[31:24] in {0xef, 0xff}) | ((code[31:24] == 0xfe) & (code[11:8] in {8, 13}))
+end function
+
+function arm_streaming_only() result(r)
+  bits(1) :: r
+  r = 0
+  if (feature(sme) & PSTATE.SM) then
+    r = ~feature(sme_fa64)
+    if ((PSTATE.EL ult 2) & ~in_host()) r = r | ~SMCR_EL1.FA64
+    if ((PSTATE.EL ult 3) & el2_enabled()) r = r | ~SMCR_EL2.FA64
+    if (feature(el3)) r = r | ~SMCR_EL3.FA64
+  end if
+end function
+
 function arm_fp_control() result(control)
   use decode, only: space
-  use form, only: group
   bits(32) :: control
   if (space == a64) then
     control = trunc(FPCR, 32)
     if (~feature(afp)) control[2:0] = 0
-  else if (group in {simd32, simd32.exceptions}) then
-    control = (aarch32.FPSCR & 0x04080000) | 0x03000000
+    if (arm_streaming_only()) control = control & 0xffff60fb
+  else if (arm_advsimd32()) then
+    control = (trunc(FPCR, 32) & 0x04080000) | 0x03000000
   else
-    control = aarch32.FPSCR & 0x07ffff00
+    control = trunc(FPCR, 32) & 0x07ff9f00
   end if
 end function
 
@@ -38,6 +57,11 @@ function arm_round() result(mode)
   end select
 end function
 
+subroutine arm_fp_record(flags)
+  bits(8), intent(in) :: flags
+  FPSR[7:0] = FPSR[7:0] | flags
+end subroutine
+
 subroutine arm_fp_signal(flags)
   use decode, only: space
   bits(8), intent(in) :: flags
@@ -50,11 +74,118 @@ subroutine arm_fp_signal(flags)
       fault (fp_exception32, code = 0x800000 | zext(trapped, 32))
     end if
   end if
-  if (space == a64) then
-    FPSR[7:0] = FPSR[7:0] | flags
-  else
-    aarch32.FPSCR[7:0] = aarch32.FPSCR[7:0] | flags
+  call arm_fp_record(flags)
+end subroutine
+
+function arm_default_nan(f) result(v)
+  integer, intent(in) :: f
+  bits(arm_fp_width(f)) :: v
+  v = ieee_quiet_nan(f, arm_fp_width(f))
+  if (arm_fp_control()[1]) v = ieee_negated(v)
+end function
+
+function arm_fp_negated(f, x) result(r)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x))
+  r = merge(x, ieee_negated(x), arm_fp_control()[1] & ieee_is_nan(f, x))
+end function
+
+function arm_fneg(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x))
+  r = arm_fp_negated(arm_fmt(width(x)), x)
+end function
+
+function arm_fabs(x) result(r)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r(lanes(x))
+  r = merge(x, ieee_magnitude(x), arm_fp_control()[1] & ieee_is_nan(arm_fmt(width(x)), x))
+end function
+
+function arm_fp_immediate(byte, n) result(value)
+  bits(8), intent(in) :: byte
+  integer, intent(in) :: n
+  bits(n) :: value
+  integer :: e
+  e = ieee_exponent_bits(arm_fmt(n))
+  value = cat(byte[7], ~byte[6], sext(byte[6], e - 3), byte[5:0], bits(0, n - e - 5))
+end function
+
+subroutine arm_convert(f, g, x, mode, r, exc)
+  integer, intent(in) :: f, g, mode
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: r
+  bits(8), intent(out) :: exc
+  bits(64) :: payload
+  call fp_convert(f, g, x, mode, r, exc)
+  if (ieee_is_nan(f, x)) then
+    payload = (zext(x, 64) << (64 - ieee_stored_bits(f))) >> (64 - ieee_stored_bits(g))
+    r = ieee_quiet_nan(g, width(r)) | trunc(payload, width(r))
+    if (ieee_sign(x)) r = ieee_negated(r)
   end if
+end subroutine
+
+subroutine arm_fp_to_int(f, x, signed, mode, r, exc)
+  integer, intent(in) :: f, mode
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: signed
+  bits(*), intent(out) :: r
+  bits(8), intent(out) :: exc
+  call fp_to_int(f, x, width(r), signed, mode, r, exc)
+  if (exc[fp_invalid]) then
+    r = merge(ieee_sign_mask(width(r)), bits(0, width(r)), signed)
+    if (~ieee_sign(x)) r = ~r
+    if (ieee_is_nan(f, x)) r = 0
+    exc[fp_inexact] = 0
+  end if
+end subroutine
+
+function arm_to_integer(x, n, signed, mode, fraction) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: n, mode, fraction
+  bits(1), intent(in) :: signed
+  bits(n) :: r
+  bits(width(x)) :: a
+  bits(64) :: wide, scaled
+  bits(8) :: exc, unused
+  integer :: f
+  f = arm_fmt(width(x))
+  a = arm_fp_operand(f, x)
+  if (fraction == 0) then
+    call arm_fp_to_int(f, a, signed, mode, r, exc)
+  else
+    if (f == binary64) then
+      wide = a
+    else
+      call fp_convert(f, binary64, a, ieee_nearest, wide, unused)
+    end if
+    call fp_scale(binary64, wide, fraction, ieee_nearest, scaled, unused)
+    call arm_fp_to_int(binary64, scaled, signed, mode, r, exc)
+  end if
+  call arm_fp_flags(exc)
+end function
+
+subroutine arm_to_integer_wrapping(x, r, exact)
+  bits(64), intent(in) :: x
+  bits(32), intent(out) :: r
+  bits(1), intent(out) :: exact
+  bits(64) :: a, significand
+  bits(8) :: exc
+  integer :: shift
+  a = arm_fp_operand(binary64, x)
+  call fp_to_int(binary64, a, 32, 1, ieee_to_zero, r, exc)
+  if (exc[fp_invalid]) then
+    shift = uint(a[62:52]) - 1075
+    significand = cat(bits(1, 12), a[51:0])
+    r = 0
+    if (shift < 0) r = trunc(significand >> (0 - shift), 32)
+    if ((shift >= 0) & (shift < 32)) r = trunc(significand << shift, 32)
+    if (a[63]) r = -r
+    exc[fp_inexact] = 0
+  end if
+  call arm_fp_flags(exc)
+  exact = ~(exc[fp_invalid] | exc[fp_inexact] | (ieee_is_zero(binary64, a) & (x != 0)))
 end subroutine
 
 subroutine arm_fp_flags(exc)
@@ -67,7 +198,7 @@ subroutine arm_fp_flags(exc)
     exc[fp_invalid]))
 end subroutine
 
-function arm_fp_input(f, x) result(v)
+function arm_fp_operand(f, x) result(v)
   integer, intent(in) :: f
   bits(*), intent(in) :: x
   bits(width(x)) :: v
@@ -80,10 +211,36 @@ function arm_fp_input(f, x) result(v)
     else if ((control[24] & ~control[1]) | control[0]) then
       v = ieee_signed_zero(x)
       if (control[24] & ~control[1]) call arm_fp_signal(0x80)
-    else if (control[1]) then
-      call arm_fp_signal(0x80)
     end if
   end if
+end function
+
+subroutine arm_fp_denormal(f, x)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  if (arm_fp_control()[1] & (f != binary16) & ieee_is_subnormal(f, x)) call arm_fp_signal(0x80)
+end subroutine
+
+subroutine arm_fp_denormal_pair(f, x, y)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x, y
+  call arm_fp_denormal(f, merge(x, y, ieee_is_subnormal(f, x)))
+end subroutine
+
+function arm_fp_input(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v
+  v = arm_fp_operand(f, x)
+  call arm_fp_denormal(f, v)
+end function
+
+function arm_half_operand(x) result(v)
+  bits(16), intent(in) :: x
+  bits(32) :: v
+  bits(8) :: exc
+  call fp_convert(binary16, binary32, arm_fp_operand(binary16, x), ieee_nearest, v, exc)
+  if (ieee_is_nan(binary16, x)) v = cat(x[15], bits(255, 8), x[9:0], bits(0, 13))
 end function
 
 function arm_fp_result(f, x, exc) result(v)
@@ -99,14 +256,158 @@ function arm_fp_result(f, x, exc) result(v)
   v = x
   if (flush & tiny) then
     v = ieee_signed_zero(x)
-    call arm_fp_signal(merge(0x18, 0x08, control[1]))
+    if (control[1]) call arm_fp_signal(0x10)
+    call arm_fp_record(0x08)
   else
-    if (control[25] & ieee_is_nan(f, x)) then
-      v = ieee_quiet_nan(f, width(x))
-      if (control[1]) v = ieee_negated(v)
-    end if
+    if (control[25] & ieee_is_nan(f, x)) v = arm_default_nan(f)
     call arm_fp_flags(exc)
   end if
+end function
+
+function arm_estimate_input(f, x) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: x
+  bits(width(x)) :: v
+  if (arm_fp_control()[1]) then
+    v = x
+    if ((f != binary16) | FPCR.FZ16) v = sve_fp_flush(f, x)
+  else
+    v = arm_fp_input(f, x)
+  end if
+end function
+
+function arm_estimate_table(fraction, exp, root, high) result(v)
+  bits(*), intent(in) :: fraction
+  integer, intent(in) :: exp
+  bits(1), intent(in) :: root, high
+  bits(width(fraction)) :: v
+  integer :: input_bits, output_bits, frac_bits, a, b, limit, step, trial, i
+  input_bits = merge(11, 8, high)
+  output_bits = merge(12, 8, high)
+  frac_bits = ieee_stored(arm_fmt(width(fraction)))
+  a = (1 << input_bits) + uint(fraction >> (frac_bits - input_bits))
+  if (root) then
+    if ((exp & 1) == 1) then
+      a = (a / 2) * 2 + 1
+    else
+      a = ((a / 2) * 2 + 1) * 2
+    end if
+    limit = 1 << merge(39, 28, high)
+    b = 1 << (output_bits + 1)
+    do i = 0, output_bits
+      step = 1 << (output_bits - i)
+      trial = b + step
+      if (a * trial * trial < limit) b = trial
+    end do
+  else
+    b = (1 << merge(26, 19, high)) / (2 * a + 1)
+  end if
+  v = bits((b + 1) / 2, width(fraction)) << (frac_bits - output_bits)
+end function
+
+function arm_integer_estimate(scaled, root) result(estimate)
+  integer, intent(in) :: scaled
+  bits(1), intent(in) :: root
+  integer :: estimate, a, b, trial, i
+  if (root) then
+    if (scaled < 256) then
+      a = scaled * 2 + 1
+    else
+      a = ((scaled >> 1) * 2 + 1) * 2
+    end if
+    b = 512
+    do i = 0, 8
+      trial = b + (256 >> i)
+      if (a * trial * trial < (1 << 28)) b = trial
+    end do
+  else
+    b = (1 << 19) / (scaled * 2 + 1)
+  end if
+  estimate = (b + 1) / 2
+end function
+
+function arm_unsigned_estimate(x, root) result(r)
+  bits(32), intent(in) :: x
+  bits(1), intent(in) :: root
+  bits(32) :: r
+  integer :: scaled
+  scaled = uint(x[31:23])
+  r = 0xffffffff
+  if (scaled >= merge(128, 256, root)) r = bits(arm_integer_estimate(scaled, root), 32) << 23
+end function
+
+function arm_estimate(a, root, exponent_only) result(v)
+  bits(*), intent(in) :: a
+  bits(1), intent(in) :: root, exponent_only
+  bits(width(a)) :: v, x, exponent, fraction, estimate, sign
+  bits(1) :: alt, flush, to_inf
+  bits(8) :: e
+  integer :: f, bias, n, exp, output_exp, mode
+  n = width(a)
+  f = arm_fmt(n)
+  bias = ieee_bias(f)
+  alt = arm_fp_control()[1]
+  flush = merge(FPCR.FZ16, FPCR.FZ | alt, n == 16)
+  x = arm_estimate_input(f, a)
+  sign = ieee_signed_zero(x)
+  e = 0
+  if (ieee_is_nan(f, x)) then
+    v = merge(arm_default_nan(f), ieee_quieted(f, x), FPCR.DN)
+    e[fp_invalid] = ieee_is_signalling(f, x)
+  else if (exponent_only) then
+    exp = uint(ieee_magnitude(x) >> ieee_stored(f))
+    output_exp = 2 * bias + 1 - merge(1, exp, exp == 0)
+    v = sign | (bits(output_exp, n) << ieee_stored(f))
+  else if (ieee_is_zero(f, x)) then
+    v = sign | ieee_infinity(f, n)
+    e[fp_divide_by_zero] = 1
+  else if (root & ieee_sign(x)) then
+    v = arm_default_nan(f)
+    e[fp_invalid] = 1
+  else if (ieee_is_infinite(f, x)) then
+    v = sign
+  else
+    call ieee_normalized(f, x, exponent, fraction)
+    exp = sint(exponent)
+    output_exp = 2 * bias - 1 - exp
+    if (root) output_exp = (3 * bias - 1 - exp) / 2
+    if (output_exp > 2 * bias) then
+      mode = merge(ieee_nearest, arm_round(), alt)
+      to_inf = (mode == ieee_nearest) | ((mode == ieee_up) & ~ieee_sign(x)) | ((mode == ieee_down) & ieee_sign(x))
+      v = sign | merge(ieee_infinity(f, n), ieee_greatest(f, n), to_inf)
+      e[fp_overflow] = 1
+      e[fp_inexact] = 1
+    else if (flush & (output_exp <= 0)) then
+      v = sign
+      if (~alt) FPSR.UFC = 1
+    else
+      estimate = arm_estimate_table(fraction, exp, root, (n == 32) & alt & feature(rpres))
+      if (output_exp <= 0) then
+        v = sign | (estimate >> (1 - output_exp))
+      else
+        v = sign | ((bits(output_exp - 1, n) << ieee_stored(f)) + estimate)
+      end if
+    end if
+  end if
+  if (~alt) call arm_fp_flags(e)
+end function
+
+subroutine insert_vector(number, low, part)
+  integer, intent(in) :: number, low
+  bits(*), intent(in) :: part
+  bits(128) :: whole
+  whole = v(number)
+  whole[low + width(part) - 1:low] = part
+  v(number) = whole
+end subroutine
+
+function arm_scalar_merged(x, base) result(r)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: base
+  bits(128) :: r
+  r = 0
+  if (arm_fp_control()[2]) r = v(base)
+  r[width(x) - 1:0] = x
 end function
 
 function arm_nan_pair(f, a, b, value) result(v)
@@ -114,40 +415,75 @@ function arm_nan_pair(f, a, b, value) result(v)
   bits(*), intent(in) :: a, b, value
   bits(width(value)) :: v
   v = value
+  if (ieee_is_nan(f, value)) v = arm_default_nan(f)
   if (ieee_is_nan(f, b)) v = ieee_quieted(f, b)
   if (ieee_is_nan(f, a)) v = ieee_quieted(f, a)
   if (~arm_fp_control()[1] & ieee_is_signalling(f, b)) v = ieee_quieted(f, b)
   if (ieee_is_signalling(f, a)) v = ieee_quieted(f, a)
 end function
 
+function arm_nan_three(f, a, b, c, value) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b, c, value
+  bits(width(a)) :: v
+  v = arm_nan_pair(f, a, b, value)
+  if (ieee_is_nan(f, c)) then
+    if (arm_fp_control()[1]) then
+      if (~ieee_is_nan(f, a) & ~ieee_is_nan(f, b)) v = ieee_quieted(f, c)
+    else if (ieee_is_signalling(f, c) | ~(ieee_is_signalling(f, a) | ieee_is_signalling(f, b))) then
+      v = ieee_quieted(f, c)
+    end if
+  end if
+end function
+
+function arm_fp_pair_result(f, a, b, value, exc) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b, value
+  bits(8), intent(in) :: exc
+  bits(width(a)) :: v
+  v = arm_fp_result(f, arm_nan_pair(f, a, b, value), exc)
+  if (~ieee_is_nan(f, value) & ~exc[fp_divide_by_zero]) call arm_fp_denormal_pair(f, a, b)
+end function
+
 function arm_fadd(a, b) result(v)
   bits(*), intent(in) :: a, b
-  bits(width(a)) :: v, r
+  bits(width(a)) :: v, x, y, r
   bits(8) :: e
   integer :: f
   f = arm_fmt(width(a))
-  call fp_add(f, arm_fp_input(f, a), arm_fp_input(f, b), arm_round(), r, e)
-  v = arm_fp_result(f, arm_nan_pair(f, a, b, r), e)
+  x = arm_fp_operand(f, a)
+  y = arm_fp_operand(f, b)
+  call fp_add(f, x, y, arm_round(), r, e)
+  v = arm_fp_pair_result(f, x, y, r, e)
 end function
 
 function arm_fsub(a, b) result(v)
   bits(*), intent(in) :: a, b
-  bits(width(a)) :: v, r
+  bits(width(a)) :: v, x, y, r
   bits(8) :: e
   integer :: f
   f = arm_fmt(width(a))
-  call fp_sub(f, arm_fp_input(f, a), arm_fp_input(f, b), arm_round(), r, e)
-  v = arm_fp_result(f, arm_nan_pair(f, a, b, r), e)
+  x = arm_fp_operand(f, a)
+  y = arm_fp_operand(f, b)
+  call fp_sub(f, x, y, arm_round(), r, e)
+  v = arm_fp_pair_result(f, x, y, r, e)
+end function
+
+function arm_product(f, a, b) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b
+  bits(width(a)) :: v, x, y, r
+  bits(8) :: e
+  x = arm_fp_operand(f, a)
+  y = arm_fp_operand(f, b)
+  call fp_mul(f, x, y, arm_round(), r, e)
+  v = arm_fp_pair_result(f, x, y, r, e)
 end function
 
 function arm_fmul(a, b) result(v)
   bits(*), intent(in) :: a, b
-  bits(width(a)) :: v, r
-  bits(8) :: e
-  integer :: f
-  f = arm_fmt(width(a))
-  call fp_mul(f, arm_fp_input(f, a), arm_fp_input(f, b), arm_round(), r, e)
-  v = arm_fp_result(f, arm_nan_pair(f, a, b, r), e)
+  bits(width(a)) :: v
+  v = arm_product(arm_fmt(width(a)), a, b)
 end function
 
 function arm_fmulx(a, b) result(v)
@@ -155,56 +491,73 @@ function arm_fmulx(a, b) result(v)
   bits(width(a)) :: v, x, y
   integer :: f
   f = arm_fmt(width(a))
-  x = arm_fp_input(f, a)
-  y = arm_fp_input(f, b)
+  x = arm_fp_operand(f, a)
+  y = arm_fp_operand(f, b)
   if ((ieee_is_zero(f, x) & ieee_is_infinite(f, y)) | (ieee_is_infinite(f, x) & ieee_is_zero(f, y))) then
     v = ieee_signed_zero(x ^ y) | ieee_power_of_two(f, 1, width(x))
   else
-    v = arm_fmul(x, y)
+    v = arm_product(f, x, y)
   end if
 end function
 
 function arm_fdiv(a, b) result(v)
   bits(*), intent(in) :: a, b
-  bits(width(a)) :: v, r
+  bits(width(a)) :: v, x, y, r
   bits(8) :: e
   integer :: f
   f = arm_fmt(width(a))
-  call fp_div(f, arm_fp_input(f, a), arm_fp_input(f, b), arm_round(), r, e)
-  v = arm_fp_result(f, arm_nan_pair(f, a, b, r), e)
+  x = arm_fp_operand(f, a)
+  y = arm_fp_operand(f, b)
+  call fp_div(f, x, y, arm_round(), r, e)
+  v = arm_fp_pair_result(f, x, y, r, e)
+end function
+
+function arm_fused(f, a, b, c) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b, c
+  bits(width(a)) :: x, y, z, v, r, value
+  bits(8) :: e
+  x = arm_fp_operand(f, a)
+  y = arm_fp_operand(f, b)
+  z = arm_fp_operand(f, c)
+  call fp_fma(f, x, y, z, arm_round(), value, e)
+  r = arm_nan_three(f, x, y, z, value)
+  if (ieee_is_quiet(f, z)) then
+    if ((ieee_is_zero(f, x) & ieee_is_infinite(f, y)) | (ieee_is_infinite(f, x) & ieee_is_zero(f, y))) then
+      e[fp_invalid] = ~arm_fp_control()[1]
+      if (~arm_fp_control()[1]) r = arm_default_nan(f)
+    end if
+  end if
+  v = arm_fp_result(f, r, e)
+  if (~ieee_is_nan(f, value)) then
+    call arm_fp_denormal_pair(f, x, y)
+    call arm_fp_denormal(f, z)
+  end if
 end function
 
 function arm_fma(a, b, c) result(v)
   bits(*), intent(in) :: a, b, c
-  bits(width(a)) :: x, y, z, v, r
-  bits(8) :: e
-  bits(1) :: invalid_product
-  integer :: f
-  f = arm_fmt(width(a))
-  x = arm_fp_input(f, a)
-  y = arm_fp_input(f, b)
-  z = arm_fp_input(f, c)
-  call fp_fma(f, x, y, z, arm_round(), r, e)
-  invalid_product = (ieee_is_zero(f, x) & ieee_is_infinite(f, y)) | (ieee_is_infinite(f, x) & ieee_is_zero(f, y))
-  r = arm_nan_pair(f, x, y, r)
-  if (ieee_is_nan(f, z) & ~(ieee_is_signalling(f, x) | ieee_is_signalling(f, y))) r = ieee_quieted(f, z)
-  if (ieee_is_signalling(f, z)) r = ieee_quieted(f, z)
-  if (invalid_product & ieee_is_quiet(f, z) & ~arm_fp_control()[1]) then
-    r = ieee_quiet_nan(f, width(a))
-    e[fp_invalid] = 1
-  end if
-  v = arm_fp_result(f, r, e)
+  bits(width(a)) :: v
+  v = arm_fused(arm_fmt(width(a)), a, b, c)
 end function
 
 function arm_fsqrt(a) result(v)
   bits(*), intent(in) :: a
-  bits(width(a)) :: v, r
+  bits(width(a)) :: v, x, r
   bits(8) :: e
   integer :: f
   f = arm_fmt(width(a))
-  call fp_sqrt(f, arm_fp_input(f, a), arm_round(), r, e)
-  if (ieee_is_nan(f, a)) r = ieee_quieted(f, a)
+  x = arm_fp_operand(f, a)
+  call fp_sqrt(f, x, arm_round(), r, e)
+  if (ieee_is_nan(f, a)) then
+    r = ieee_quieted(f, a)
+  else if (ieee_is_nan(f, r)) then
+    r = arm_default_nan(f)
+    e = 0
+    e[fp_invalid] = 1
+  end if
   v = arm_fp_result(f, r, e)
+  if (~e[fp_invalid]) call arm_fp_denormal(f, x)
 end function
 
 function arm_fminmax(a, b, maximum, numeric) result(v)
@@ -215,38 +568,53 @@ function arm_fminmax(a, b, maximum, numeric) result(v)
   bits(1) :: less, equal, greater, unordered
   integer :: f
   f = arm_fmt(width(a))
-  x = arm_fp_input(f, a)
-  y = arm_fp_input(f, b)
+  x = arm_fp_operand(f, a)
+  y = arm_fp_operand(f, b)
   call fp_compare(f, x, y, less, equal, greater, unordered, e)
   r = merge(x, y, merge(greater, less, maximum))
-  if (equal) r = merge(x & y, x | y, maximum)
-  if (unordered) then
-    r = arm_nan_pair(f, x, y, r)
-    if (numeric & ieee_is_quiet(f, x) & ~ieee_is_nan(f, y)) r = y
-    if (numeric & ieee_is_quiet(f, y) & ~ieee_is_nan(f, x)) r = x
-  end if
   if (arm_fp_control()[1] & ~numeric) then
-    if (unordered | equal) r = y
-    if (unordered) e[fp_invalid] = 1
+    v = r
+    if (unordered) then
+      e[fp_invalid] = 1
+    else
+      e[fp_tiny_after] = ieee_is_subnormal(f, r)
+    end if
+    call arm_fp_flags(e)
+  else
+    if (equal) r = merge(x & y, x | y, maximum)
+    if (unordered) then
+      r = arm_nan_pair(f, x, y, r)
+      if (numeric & ieee_is_quiet(f, x) & ~ieee_is_nan(f, y)) r = y
+      if (numeric & ieee_is_quiet(f, y) & ~ieee_is_nan(f, x)) r = x
+    end if
+    e[fp_tiny_before] = ieee_is_subnormal(f, r)
+    e[fp_tiny_after] = e[fp_tiny_before]
+    v = arm_fp_result(f, r, e)
   end if
-  v = arm_fp_result(f, r, e)
+  if (~unordered | (numeric & ~ieee_is_nan(f, r))) call arm_fp_denormal_pair(f, x, y)
 end function
 
 function arm_fcvt(x, srcfmt, dstfmt, mode) result(v)
   bits(*), intent(in) :: x
   integer, intent(in) :: srcfmt, dstfmt, mode
+  bits(arm_fp_width(dstfmt)) :: v
+  v = arm_fp_change(x, srcfmt, dstfmt, mode, arm_fp_control()[26])
+end function
+
+function arm_fp_change(x, srcfmt, dstfmt, mode, alternative) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: srcfmt, dstfmt, mode
+  bits(1), intent(in) :: alternative
   bits(arm_fp_width(dstfmt)) :: v, r
   bits(8) :: e
   bits(width(x)) :: a
-  bits(32) :: control
-  control = arm_fp_control()
   a = x
-  if (srcfmt != binary16) a = arm_fp_input(srcfmt, x)
-  if (control[26] & (srcfmt == binary16) & (x[14:10] == 31)) then
+  if (srcfmt != binary16) a = arm_fp_operand(srcfmt, x)
+  if (alternative & (srcfmt == binary16) & (x[14:10] == 31)) then
     a[14:10] = 30
     call fp_convert(srcfmt, dstfmt, a, mode, r, e)
     r = r + (bits(1, width(r)) << ieee_stored_bits(dstfmt))
-  else if (control[26] & (dstfmt == binary16) & (ieee_magnitude(a) uge ieee_power_of_two(srcfmt, 15, width(a)))) then
+  else if (alternative & (dstfmt == binary16) & (ieee_magnitude(a) uge ieee_power_of_two(srcfmt, 15, width(a)))) then
     if (ieee_is_nan(srcfmt, a)) then
       r = cat(ieee_sign(a), bits(0, 15))
       e = bits(1, 8) << fp_invalid
@@ -261,17 +629,144 @@ function arm_fcvt(x, srcfmt, dstfmt, mode) result(v)
       end if
     end if
   else
-    call fp_convert(srcfmt, dstfmt, a, mode, r, e)
+    call arm_convert(srcfmt, dstfmt, a, mode, r, e)
   end if
   if (dstfmt == binary16) then
     v = r
-    if (control[25] & ~control[26] & ieee_is_nan(dstfmt, r)) then
-      v = ieee_quiet_nan(dstfmt, 16)
-      if (control[1]) v = ieee_negated(v)
-    end if
+    if (arm_fp_control()[25] & ~alternative & ieee_is_nan(dstfmt, r)) v = arm_default_nan(dstfmt)
     call arm_fp_flags(e)
   else
     v = arm_fp_result(dstfmt, r, e)
+  end if
+  call arm_fp_denormal(srcfmt, a)
+end function
+
+function arm_to_bfloat(x) result(v)
+  bits(32), intent(in) :: x
+  bits(16) :: v
+  bits(8) :: e
+  if (arm_fp_control()[1]) then
+    call arm_convert(binary32, bfloat16, sve_fp_flush(binary32, x), ieee_nearest, v, e)
+    if (arm_fp_control()[25] & ieee_is_nan(binary32, x)) v = arm_default_nan(bfloat16)
+  else
+    v = arm_fcvt(x, binary32, bfloat16, arm_round())
+  end if
+end function
+
+function arm_fscale(f, a, b) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b
+  bits(width(a)) :: v, x, r
+  bits(8) :: e
+  integer :: low, high, scale
+  x = arm_fp_operand(f, a)
+  low = -ieee_digits(f) - uint(ieee_magnitude(x) >> ieee_stored(f))
+  high = low + 2 * ieee_digits(f) + (1 << ieee_exponent_bits(f)) - 1
+  scale = sint(b)
+  if (scale < low) scale = low
+  if (scale > high) scale = high
+  call fp_scale(f, x, scale, arm_round(), r, e)
+  if (ieee_is_nan(f, x)) r = ieee_quieted(f, x)
+  v = arm_fp_result(f, r, e)
+  call arm_fp_denormal(f, x)
+end function
+
+function arm_half_dot(a, b, ia, ib) result(r)
+  bits(16), intent(in) :: a, b
+  integer, intent(in) :: ia, ib
+  bits(32) :: r, x(4)
+  integer :: i, selected
+  x(0) = arm_half_operand(a(ia))
+  x(1) = arm_half_operand(a(ia + 1))
+  x(2) = arm_half_operand(b(ib))
+  x(3) = arm_half_operand(b(ib + 1))
+  selected = -1
+  do i = 0, 3
+    if (ieee_is_nan(binary32, x(3 - i))) selected = 3 - i
+  end do
+  do i = 0, 3
+    if (ieee_is_signalling(binary32, x(3 - i))) selected = 3 - i
+  end do
+  if (selected >= 0) then
+    if (ieee_is_signalling(binary32, x(selected))) call arm_fp_signal(1)
+    r = ieee_quieted(binary32, x(selected))
+    if (FPCR.DN) r = arm_default_nan(binary32)
+  else
+    r = arm_fadd(arm_fmul(x(0), x(2)), arm_fmul(x(1), x(3)))
+  end if
+end function
+
+function arm_bf_input(a, flush) result(r)
+  bits(32), intent(in) :: a
+  bits(1), intent(in) :: flush
+  bits(32) :: r
+  r = merge(ieee_signed_zero(a), a, flush & ieee_is_subnormal(binary32, a))
+end function
+
+function arm_bf_result(a, exc, extended) result(r)
+  bits(32), intent(in) :: a
+  bits(8), intent(in) :: exc
+  bits(1), intent(in) :: extended
+  bits(32) :: r
+  bits(1) :: tiny
+  r = a
+  tiny = merge(exc[fp_tiny_after], exc[fp_tiny_before], extended & arm_fp_control()[1])
+  if (tiny & (~extended | FPCR.FZ)) r = ieee_signed_zero(a)
+  if (~extended & exc[fp_overflow]) r = ieee_signed_zero(a) | ieee_infinity(binary32, 32)
+  if (ieee_is_nan(binary32, a)) r = arm_default_nan(binary32)
+end function
+
+function arm_bf_dot(acc, a, b, ia, ib) result(r)
+  bits(32), intent(in) :: acc
+  bits(16), intent(in) :: a, b
+  integer, intent(in) :: ia, ib
+  bits(32) :: r, x, y, prod, p(2)
+  bits(64) :: dx, dy, dp(2), total
+  bits(8) :: exc
+  bits(1) :: extended, flush
+  integer :: i, mode
+  extended = feature(ebf16) & FPCR.EBF
+  flush = ~extended | (FPCR.FZ & ~arm_fp_control()[1]) | arm_fp_control()[0]
+  mode = merge(arm_round(), ieee_to_odd, extended)
+  do i = 0, 1
+    x = arm_bf_input(cat(a(ia + i), bits(0, 16)), flush)
+    y = arm_bf_input(cat(b(ib + i), bits(0, 16)), flush)
+    if (extended) then
+      call fp_convert(binary32, binary64, x, ieee_nearest, dx, exc)
+      call fp_convert(binary32, binary64, y, ieee_nearest, dy, exc)
+      call fp_mul(binary64, dx, dy, ieee_nearest, dp(i), exc)
+    else
+      call fp_mul(binary32, x, y, mode, prod, exc)
+      p(i) = arm_bf_result(prod, exc, 0)
+    end if
+  end do
+  if (extended) then
+    call fp_add(binary64, dp(0), dp(1), merge(ieee_down, ieee_to_odd, mode == ieee_down), total, exc)
+    call fp_convert(binary64, binary32, total, mode, prod, exc)
+  else
+    call fp_add(binary32, p(0), p(1), mode, prod, exc)
+  end if
+  prod = arm_bf_result(prod, exc, extended)
+  call fp_add(binary32, arm_bf_input(acc, flush), arm_bf_input(prod, flush), mode, r, exc)
+  r = arm_bf_result(r, exc, extended)
+end function
+
+function arm_bf_fma(a, b, c) result(r)
+  bits(16), intent(in) :: a, b
+  bits(32), intent(in) :: c
+  bits(32) :: r, x, y, z, rounded
+  bits(8) :: exc
+  x = cat(a, bits(0, 16))
+  y = cat(b, bits(0, 16))
+  if (arm_fp_control()[1]) then
+    x = arm_bf_input(x, 1)
+    y = arm_bf_input(y, 1)
+    z = arm_bf_input(c, 1)
+    call fp_fma(binary32, x, y, z, ieee_nearest, rounded, exc)
+    r = arm_bf_input(arm_nan_three(binary32, x, y, z, rounded), 1)
+    if (FPCR.DN & ieee_is_nan(binary32, r)) r = arm_default_nan(binary32)
+  else
+    r = arm_fma(x, y, c)
   end if
 end function
 
@@ -305,4 +800,99 @@ function arm_f8_widen(x, encoding, n) result(v)
   else
     call fp_convert(binary16, arm_fmt(n), half, ieee_nearest, v, exc)
   end if
+end function
+
+function fp_extremum(a, b, maximum, numeric) result(r)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: maximum, numeric
+  bits(width(a)) :: r(lanes(a))
+  integer :: i
+  do i = 0, lanes(a) - 1
+    r(i) = arm_fminmax(a(i), b(i), maximum, numeric)
+  end do
+end function
+
+function fp_order(x) result(key)
+  bits(*), intent(in) :: x
+  bits(width(x)) :: key
+  key = merge(~x, ieee_negated(x), ieee_sign(x))
+end function
+
+function arm_fp_extreme(f, a, b, maximum, magnitude, numeric) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: maximum, magnitude, numeric
+  bits(width(a)) :: x, y, r, v
+  bits(1) :: nan_a, nan_b, signalling, less
+  bits(8) :: exc
+  nan_a = ieee_is_nan(f, a)
+  nan_b = ieee_is_nan(f, b)
+  signalling = ieee_is_signalling(f, a) | ieee_is_signalling(f, b)
+  exc = 0
+  if ((nan_a | nan_b) & (~numeric | (nan_a & nan_b))) then
+    if (~arm_fp_control()[1]) then
+      x = arm_fp_input(f, a)
+      y = arm_fp_input(f, b)
+    end if
+    r = arm_nan_pair(f, a, b, a)
+    exc[fp_invalid] = signalling
+  else
+    x = arm_fp_input(f, a)
+    y = arm_fp_input(f, b)
+    if (nan_a | nan_b) then
+      if (signalling) call arm_fp_signal(1)
+      r = merge(y, x, nan_a)
+    else
+      if (magnitude & (ieee_magnitude(x) != ieee_magnitude(y))) then
+        less = ieee_magnitude(x) ult ieee_magnitude(y)
+      else
+        less = fp_order(x) ult fp_order(y)
+      end if
+      r = merge(x, y, less ^ maximum)
+    end if
+    exc[fp_tiny_before] = ieee_is_subnormal(f, r)
+    exc[fp_tiny_after] = exc[fp_tiny_before]
+  end if
+  v = arm_fp_result(f, r, exc)
+end function
+
+function arm_fp_absolute_extreme(f, a, b, maximum) result(v)
+  integer, intent(in) :: f
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: maximum
+  bits(width(a)) :: x, y, v
+  bits(1) :: signalling_a, signalling_b
+  if (ieee_is_nan(f, a) | ieee_is_nan(f, b)) then
+    signalling_a = ieee_is_signalling(f, a)
+    signalling_b = ieee_is_signalling(f, b)
+    if (signalling_a | signalling_b) call arm_fp_signal(1)
+    v = ieee_quieted(f, merge(a, b, signalling_a | (~signalling_b & ieee_is_nan(f, a))))
+    if (FPCR.DN) v = ieee_quiet_nan(f, width(a))
+  else
+    x = ieee_magnitude(a)
+    y = ieee_magnitude(b)
+    v = merge(x, y, merge(x ugt y, x ult y, maximum))
+  end if
+end function
+
+function arm_fp_integral(x, mode, exact, limit) result(v)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: mode, limit
+  bits(1), intent(in) :: exact
+  bits(width(x)) :: v, rounded, bound
+  bits(8) :: e
+  integer :: f
+  f = arm_fmt(width(x))
+  call fp_rint(f, arm_fp_operand(f, x), mode, rounded, e)
+  if (~exact) e[fp_inexact] = 0
+  if (limit != 0) then
+    bound = ieee_power_of_two(f, limit - 1, width(x))
+    if ((ieee_magnitude(rounded) uge bound) & (rounded != ieee_negated(bound))) then
+      rounded = ieee_negated(bound)
+      e = bits(1, 8) << fp_invalid
+    end if
+  else if (ieee_is_nan(f, x)) then
+    rounded = ieee_quieted(f, x)
+  end if
+  v = arm_fp_result(f, rounded, e)
 end function

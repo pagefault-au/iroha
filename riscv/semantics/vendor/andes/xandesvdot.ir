@@ -1,0 +1,36 @@
+function nds_quarter(x, j, signed) result(value)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: j
+  bits(1), intent(in) :: signed
+  integer, parameter :: size = width(x) / 4
+  bits(width(x)) :: value
+  bits(size) :: part
+  part = x[size * j + size - 1:size * j]
+  value = merge(sext(part, width(x)), zext(part, width(x)), signed)
+end function
+
+subroutine nds_dot(sa, sb)
+  bits(1), intent(in) :: sa, sb
+  bits(width(dst(0))) :: sum, r(lanes(dst(0)))
+  integer :: i, j
+  do i = 0, lanes(dst(0)) - 1
+    sum = src(0)(i)
+    do j = 0, 3
+      sum = sum + nds_quarter(src(1)(i), j, sa) * nds_quarter(src(2)(i), j, sb)
+    end do
+    r(i) = sum
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end subroutine
+
+instruction NDS.VD4DOTS.VV
+  call nds_dot(1, 1)
+end instruction
+
+instruction NDS.VD4DOTSU.VV
+  call nds_dot(1, 0)
+end instruction
+
+instruction NDS.VD4DOTU.VV
+  call nds_dot(0, 0)
+end instruction

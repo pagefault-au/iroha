@@ -1,81 +1,86 @@
-instruction VFMIN.VV
+integer, parameter :: compare_equal         = 0
+integer, parameter :: compare_not_equal     = 1
+integer, parameter :: compare_less          = 2
+integer, parameter :: compare_less_or_equal = 3
+
+subroutine vector_float_extreme(a, b, maximum)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: maximum
   bits(width(dst(0))) :: r(lanes(dst(0)))
   bits(5) :: raised, flags
   integer :: i
   flags = 0
   do i = 0, lanes(dst(0)) - 1
-    call element_extreme(src(0)(i), src(1)(i), 0, r(i), raised)
+    call element_extreme(element_at(a, i), element_at(b, i), maximum, r(i), raised)
     flags = flags | when_active(raised, i, operand.implicit)
   end do
-  call flags_invalid(flags)
+  call report(flags, 0, invalid_flags)
   call store_elements(dst(0), r, operand.implicit)
+end subroutine
+
+subroutine vector_float_sign(sign)
+  bits(*), intent(in) :: sign
+  bits(width(dst(0))) :: mask
+  mask = ieee_sign_mask(width(dst(0)))
+  call store_elements(dst(0), (src(0) & ~mask) | (sign & mask), operand.implicit)
+end subroutine
+
+subroutine vector_float_compare(a, b, relation, loud)
+  bits(*), intent(in) :: a, b
+  integer, intent(in) :: relation, loud
+  bits(width(dst(0))) :: r
+  bits(1) :: less, equal
+  bits(5) :: raised, flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(src(0)) - 1
+    call element_compare(element_at(a, i), element_at(b, i), loud, less, equal, raised)
+    select case (relation)
+    case (compare_equal)
+      r[i] = equal
+    case (compare_not_equal)
+      r[i] = ~equal
+    case (compare_less)
+      r[i] = less
+    case (compare_less_or_equal)
+      r[i] = less | equal
+    end select
+    flags = flags | when_active(raised, i, operand.implicit)
+  end do
+  call report(flags, 0, invalid_flags)
+  call store_mask(dst(0), r, operand.implicit)
+end subroutine
+
+instruction VFMIN.VV
+  call vector_float_extreme(src(0), src(1), 0)
 end instruction
 
 instruction VFMIN.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_extreme(src(0)(i), b, 0, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_extreme(src(0), scalar_element(src(1), src(1)%register), 0)
 end instruction
 
 instruction VFMAX.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_extreme(src(0)(i), src(1)(i), 1, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_extreme(src(0), src(1), 1)
 end instruction
 
 instruction VFMAX.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_extreme(src(0)(i), b, 1, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_extreme(src(0), scalar_element(src(1), src(1)%register), 1)
 end instruction
 
 instruction VFSGNJ.VV
-  call store_elements(dst(0), (src(0) & ~ieee_sign_mask(width(dst(0)))) | (src(1) & ieee_sign_mask(width(dst(0)))),
-    operand.implicit)
+  call vector_float_sign(src(1))
 end instruction
 
 instruction VFSGNJ.VF
-  bits(width(dst(0))) :: b
-  b = scalar_element(src(1), src(1)%register)
-  call store_elements(dst(0), (src(0) & ~ieee_sign_mask(width(dst(0)))) | (b & ieee_sign_mask(width(dst(0)))),
-    operand.implicit)
+  call vector_float_sign(scalar_element(src(1), src(1)%register))
 end instruction
 
 instruction VFSGNJN.VV
-  call store_elements(dst(0), (src(0) & ~ieee_sign_mask(width(dst(0)))) | (~src(1) & ieee_sign_mask(width(dst(0)))),
-    operand.implicit)
+  call vector_float_sign(~src(1))
 end instruction
 
 instruction VFSGNJN.VF
-  bits(width(dst(0))) :: b
-  b = scalar_element(src(1), src(1)%register)
-  call store_elements(dst(0), (src(0) & ~ieee_sign_mask(width(dst(0)))) | (~b & ieee_sign_mask(width(dst(0)))),
-    operand.implicit)
+  call vector_float_sign(~scalar_element(src(1), src(1)%register))
 end instruction
 
 instruction VFSGNJX.VV
@@ -89,165 +94,43 @@ instruction VFSGNJX.VF
 end instruction
 
 instruction VMFEQ.VV
-  bits(width(dst(0))) :: r
-  bits(1) :: less, equal
-  bits(5) :: raised, flags
-  integer :: i
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    call element_compare(src(0)(i), src(1)(i), 0, less, equal, raised)
-    r[i] = equal
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_mask(dst(0), r, operand.implicit)
+  call vector_float_compare(src(0), src(1), compare_equal, 0)
 end instruction
 
 instruction VMFEQ.VF
-  bits(width(dst(0))) :: r
-  bits(width(src(0))) :: b
-  bits(1) :: less, equal
-  bits(5) :: raised, flags
-  integer :: i
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    call element_compare(src(0)(i), b, 0, less, equal, raised)
-    r[i] = equal
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_mask(dst(0), r, operand.implicit)
+  call vector_float_compare(src(0), scalar_element(src(1), src(1)%register), compare_equal, 0)
 end instruction
 
 instruction VMFNE.VV
-  bits(width(dst(0))) :: r
-  bits(1) :: less, equal
-  bits(5) :: raised, flags
-  integer :: i
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    call element_compare(src(0)(i), src(1)(i), 0, less, equal, raised)
-    r[i] = ~equal
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_mask(dst(0), r, operand.implicit)
+  call vector_float_compare(src(0), src(1), compare_not_equal, 0)
 end instruction
 
 instruction VMFNE.VF
-  bits(width(dst(0))) :: r
-  bits(width(src(0))) :: b
-  bits(1) :: less, equal
-  bits(5) :: raised, flags
-  integer :: i
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    call element_compare(src(0)(i), b, 0, less, equal, raised)
-    r[i] = ~equal
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_mask(dst(0), r, operand.implicit)
+  call vector_float_compare(src(0), scalar_element(src(1), src(1)%register), compare_not_equal, 0)
 end instruction
 
 instruction VMFLT.VV
-  bits(width(dst(0))) :: r
-  bits(1) :: less, equal
-  bits(5) :: raised, flags
-  integer :: i
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    call element_compare(src(0)(i), src(1)(i), 1, less, equal, raised)
-    r[i] = less
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_mask(dst(0), r, operand.implicit)
+  call vector_float_compare(src(0), src(1), compare_less, 1)
 end instruction
 
 instruction VMFLT.VF
-  bits(width(dst(0))) :: r
-  bits(width(src(0))) :: b
-  bits(1) :: less, equal
-  bits(5) :: raised, flags
-  integer :: i
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    call element_compare(src(0)(i), b, 1, less, equal, raised)
-    r[i] = less
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_mask(dst(0), r, operand.implicit)
+  call vector_float_compare(src(0), scalar_element(src(1), src(1)%register), compare_less, 1)
 end instruction
 
 instruction VMFLE.VV
-  bits(width(dst(0))) :: r
-  bits(1) :: less, equal
-  bits(5) :: raised, flags
-  integer :: i
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    call element_compare(src(0)(i), src(1)(i), 1, less, equal, raised)
-    r[i] = less | equal
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_mask(dst(0), r, operand.implicit)
+  call vector_float_compare(src(0), src(1), compare_less_or_equal, 1)
 end instruction
 
 instruction VMFLE.VF
-  bits(width(dst(0))) :: r
-  bits(width(src(0))) :: b
-  bits(1) :: less, equal
-  bits(5) :: raised, flags
-  integer :: i
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    call element_compare(src(0)(i), b, 1, less, equal, raised)
-    r[i] = less | equal
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_mask(dst(0), r, operand.implicit)
+  call vector_float_compare(src(0), scalar_element(src(1), src(1)%register), compare_less_or_equal, 1)
 end instruction
 
 instruction VMFGT.VF
-  bits(width(dst(0))) :: r
-  bits(width(src(0))) :: b
-  bits(1) :: less, equal
-  bits(5) :: raised, flags
-  integer :: i
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    call element_compare(b, src(0)(i), 1, less, equal, raised)
-    r[i] = less
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_mask(dst(0), r, operand.implicit)
+  call vector_float_compare(scalar_element(src(1), src(1)%register), src(0), compare_less, 1)
 end instruction
 
 instruction VMFGE.VF
-  bits(width(dst(0))) :: r
-  bits(width(src(0))) :: b
-  bits(1) :: less, equal
-  bits(5) :: raised, flags
-  integer :: i
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(src(0)) - 1
-    call element_compare(b, src(0)(i), 1, less, equal, raised)
-    r[i] = less | equal
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_invalid(flags)
-  call store_mask(dst(0), r, operand.implicit)
+  call vector_float_compare(scalar_element(src(1), src(1)%register), src(0), compare_less_or_equal, 1)
 end instruction
 
 instruction VFCLASS.V

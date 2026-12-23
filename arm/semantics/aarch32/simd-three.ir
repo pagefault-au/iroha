@@ -1,24 +1,17 @@
-function neon3_scalar_fma(acc, x, y) result(r)
-  bits(*), intent(in) :: acc, x, y
-  bits(width(x)) :: r
-  if ((aarch32.FPSCR.Len != 0) | (aarch32.FPSCR.Stride != 0)) fault (unknown_reason)
-  r = arm_fma(x, y, acc)
-end function
-
 instruction VFMA forms *_A2_H
-  dst(0) = zext(neon3_scalar_fma(src(0)[15:0], src(1)[15:0], src(2)[15:0]), 32)
+  dst(0) = zext(arm_fma(src(1)[15:0], src(2)[15:0], src(0)[15:0]), 32)
 end instruction
 
 instruction VFMS forms *_A2_H
-  dst(0) = zext(neon3_scalar_fma(src(0)[15:0], ieee_negated(src(1)[15:0]), src(2)[15:0]), 32)
+  dst(0) = zext(arm_fma(ieee_negated(src(1)[15:0]), src(2)[15:0], src(0)[15:0]), 32)
 end instruction
 
 instruction VFMA forms *_A2_[SD]
-  dst(0) = neon3_scalar_fma(src(0), src(1), src(2))
+  dst(0) = arm_fma(src(1), src(2), src(0))
 end instruction
 
 instruction VFMS forms *_A2_[SD]
-  dst(0) = neon3_scalar_fma(src(0), ieee_negated(src(1)), src(2))
+  dst(0) = arm_fma(ieee_negated(src(1)), src(2), src(0))
 end instruction
 
 function neon3_fma(acc, x, y) result(r)
@@ -250,35 +243,18 @@ instruction VRHADD
   dst(0) = neon3_halve(src(0), src(1), 0, 1)
 end instruction
 
-function neon3_saturate(x, n, unsigned) result(r)
-  bits(*), intent(in) :: x
-  integer, intent(in) :: n
-  bits(1), intent(in) :: unsigned
-  bits(n) :: r(lanes(x))
-  bits(1) :: clipped
-  integer :: i
-  do i = 0, lanes(x) - 1
-    if (unsigned) then
-      call saturate_unsigned(x(i), n, r(i), clipped)
-    else
-      call saturate_signed(x(i), n, r(i), clipped)
-    end if
-    if (clipped) aarch32.FPSCR.QC = 1
-  end do
-end function
-
 instruction VQADD
   use decode, only: U
   integer :: n
   n = width(dst(0))
-  dst(0) = neon3_saturate(neon3_extend(src(0), n + 2) + neon3_extend(src(1), n + 2), n, U == 1)
+  dst(0) = neon_saturate(neon3_extend(src(0), n + 2) + neon3_extend(src(1), n + 2), n, U == 1)
 end instruction
 
 instruction VQSUB
   use decode, only: U
   integer :: n
   n = width(dst(0))
-  dst(0) = neon3_saturate(neon3_extend(src(0), n + 1) - neon3_extend(src(1), n + 1), n, U == 1)
+  dst(0) = neon_saturate(neon3_extend(src(0), n + 1) - neon3_extend(src(1), n + 1), n, U == 1)
 end instruction
 
 function neon3_shift(x, counts, rounded, saturating) result(r)
@@ -301,7 +277,7 @@ function neon3_shift(x, counts, rounded, saturating) result(r)
     else if (saturating) then
       if (shift > n) shift = n
       left = neon3_extend(x(i), 2 * n + 1) << shift
-      r(i) = neon3_saturate(left, n, U == 1)
+      r(i) = neon_saturate(left, n, U == 1)
     else
       r(i) = x(i) << shift
     end if
@@ -361,7 +337,7 @@ function neon3_mul_high(x, y, acc, subtract, rounded) result(r)
   product = sext(x, 2 * n) * sext(y, 2 * n)
   if (subtract) product = -product
   if (rounded) product = product + (bits(1, 2 * n) << (n - 2))
-  r = neon3_saturate(sext(acc, 2 * n) + sar(product, n - 1), n, 0)
+  r = neon_saturate(sext(acc, 2 * n) + sar(product, n - 1), n, 0)
 end function
 
 instruction VQDMULH forms *_[AT]1_*

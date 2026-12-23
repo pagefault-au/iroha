@@ -1,56 +1,53 @@
 instruction CMPSB, CMPSW, CMPSD, CMPSQ
-  call flags_subtract(mem0, mem1, 0)
+  bits(width(mem0)) :: minuend, subtrahend
+  if (compare_source_first(0)) then
+    minuend = mem0
+    subtrahend = mem1
+  else
+    call string_fault_state(0, 1)
+    subtrahend = mem1
+    call string_fault_state(1, 0)
+    minuend = mem0
+  end if
+  call flags_subtract(minuend, subtrahend, 0)
   reg0 = string_next(reg0, width(mem0))
   reg1 = string_next(reg1, width(mem0))
 end instruction
 
-instruction REPE_CMPSB, REPE_CMPSW, REPE_CMPSD, REPE_CMPSQ
-  bits(width(reg2)) :: left
+instruction REPE_CMPSB, REPE_CMPSW, REPE_CMPSD, REPE_CMPSQ,
+  REPNE_CMPSB, REPNE_CMPSW, REPNE_CMPSD, REPNE_CMPSQ
+  bits(width(mem0)) :: minuend, subtrahend
+  call repeat_start(0, 0, 0)
   if (reg2 != 0) then
-    left = reg2 - 1
-    call flags_subtract(mem0, mem1, 0)
+    if (compare_source_first(1)) then
+      minuend = mem0
+      subtrahend = mem1
+    else
+      call string_fault_state(0, 1)
+      subtrahend = mem1
+      call repeat_fault_state(1, 0, 1)
+      minuend = mem0
+    end if
     reg0 = string_next(reg0, width(mem0))
     reg1 = string_next(reg1, width(mem0))
-    reg2 = left
-    if (left != 0 & mem0 == mem1) repeat
-  end if
-end instruction
-
-instruction REPNE_CMPSB, REPNE_CMPSW, REPNE_CMPSD, REPNE_CMPSQ
-  bits(width(reg2)) :: left
-  if (reg2 != 0) then
-    left = reg2 - 1
-    call flags_subtract(mem0, mem1, 0)
-    reg0 = string_next(reg0, width(mem0))
-    reg1 = string_next(reg1, width(mem0))
-    reg2 = left
-    if (left != 0 & mem0 != mem1) repeat
+    call repeat_compare(minuend, subtrahend)
   end if
 end instruction
 
 instruction SCASB, SCASW, SCASD, SCASQ
+  call string_fault_state(0, 1)
   call flags_subtract(reg0, mem0, 0)
   reg1 = string_next(reg1, width(mem0))
 end instruction
 
-instruction REPE_SCASB, REPE_SCASW, REPE_SCASD, REPE_SCASQ
-  bits(width(reg2)) :: left
+instruction REPE_SCASB, REPE_SCASW, REPE_SCASD, REPE_SCASQ,
+  REPNE_SCASB, REPNE_SCASW, REPNE_SCASD, REPNE_SCASQ
+  bits(width(mem0)) :: subtrahend
+  call repeat_start(0, 0, 0)
   if (reg2 != 0) then
-    left = reg2 - 1
-    call flags_subtract(reg0, mem0, 0)
+    call repeat_fault_state(0, 1, 1)
+    subtrahend = mem0
     reg1 = string_next(reg1, width(mem0))
-    reg2 = left
-    if (left != 0 & reg0 == mem0) repeat
-  end if
-end instruction
-
-instruction REPNE_SCASB, REPNE_SCASW, REPNE_SCASD, REPNE_SCASQ
-  bits(width(reg2)) :: left
-  if (reg2 != 0) then
-    left = reg2 - 1
-    call flags_subtract(reg0, mem0, 0)
-    reg1 = string_next(reg1, width(mem0))
-    reg2 = left
-    if (left != 0 & reg0 != mem0) repeat
+    call repeat_compare(reg0, subtrahend)
   end if
 end instruction

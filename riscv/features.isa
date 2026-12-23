@@ -140,7 +140,7 @@ feature zve64f                requires=zve32f,zve64x
 feature zve64x                requires=zve32x,zvl64b
 feature zvfbfmin              requires=zve32f
 feature zvfbfwma              requires=zvfbfmin,zfbfmin
-feature zvfbfa                origin=draft  requires=zve32f
+feature zvfbfa                requires=zve32f
 feature zvfh                  requires=zve32f,zfhmin
 feature zvfhmin               requires=zve32f
 feature zvkb                  requires=zve32x
@@ -163,17 +163,17 @@ feature zvl128b               requires=zvl64b
 feature zvl256b               requires=zvl128b
 feature zvl512b               requires=zvl256b
 feature zvl1024b              requires=zvl512b
-feature h0p6                  origin=draft  requires=s
-feature n                     origin=draft  requires=u
-feature pdraft                origin=draft
-feature zba0p94               origin=draft
-feature zbb0p94               origin=draft
-feature zbc0p94               origin=draft
-feature zbs0p94               origin=draft
-feature zbe0p94               origin=draft
-feature zbf0p94               origin=draft
-feature zbp0p94               origin=draft
-feature zbr0p94               origin=draft
+feature h0p6                  requires=s
+feature n                     requires=u
+feature pdraft
+feature zba0p94
+feature zbb0p94
+feature zbc0p94
+feature zbs0p94
+feature zbe0p94
+feature zbf0p94
+feature zbp0p94
+feature zbr0p94
 feature xtheadba              origin=thead
 feature xtheadbb              origin=thead
 feature xtheadbs              origin=thead
@@ -192,6 +192,12 @@ feature xtheadzvamo           origin=thead  requires=xtheadvector,zaamo
 feature xxtvarith             origin=thead
 feature xandesperf            origin=andes
 feature xandespmu             origin=andes
+feature xandesbfhcvt          origin=andes  requires=f
+feature xandesvbfhcvt         origin=andes  requires=zve32f
+feature xandesvdot            origin=andes  requires=zve32x
+feature xandesvpackfph        origin=andes  requires=zve32f
+feature xandesvsinth          origin=andes  requires=zve32x
+feature xandesvsintload       origin=andes  requires=zve32x
 feature xsfcease              origin=sifive
 feature xsifivecdiscarddlone  origin=sifive
 feature xsifivecflushdlone    origin=sifive
@@ -200,6 +206,7 @@ feature xsfvfexp16e           origin=sifive
 feature xsfvfexp32e           origin=sifive
 feature xsfvfexpa             origin=sifive
 feature xsfvfexpa64e          origin=sifive  requires=xsfvfexpa,zve64d
+feature xsfvfnrclipxfqf       origin=sifive  requires=zve32f
 feature xventanacondops       origin=ventana
 feature xmipscbop             origin=mips
 feature xmipscmov             origin=mips
@@ -262,8 +269,10 @@ requirement zcb                   group=load
 requirement zcb_zbb               extension=zcb                               => zcb & zbb
 requirement zcb_zba               extension=zcb                               => zcb & zba
 requirement zcb_zmmul             extension=zcb                               => zcb & zmmul
-requirement zcmp                  group=load
-requirement zcmt                  group=table_jump
+requirement zcmp                  group=load                                                            when feature.zcmp == 1 | feature.zcmt == 1 |
+                                                                                                             feature.zcd == 0
+requirement zcmt                  group=table_jump                                                      when feature.zcmp == 1 | feature.zcmt == 1 |
+                                                                                                             feature.zcd == 0
 requirement zcmop                                                                                       when feature.zcmop == 1
 requirement zilsd                                                                                       when rv32
 requirement zclsd                 group=load                                                            when rv32 & feature.zclsd == 1
@@ -349,6 +358,13 @@ requirement xsifivecflushdlone                                                  
 requirement xsifivecdiscarddlone                                                                        when custom == sifive
 requirement crc                   extension=xlrbr                             => xlrbr | zbr0p94
 requirement xandesperf                                                                                  when custom == andes
+requirement xandesbfhcvt          group=fp                                                              when custom == andes
+requirement xandesvbfhcvt         group=vector,fp                                                       when custom == andes
+requirement xandesvdot            group=vector                                                          when custom == andes
+requirement xandesvpackfph        group=vector,fp                                                       when custom == andes
+requirement xandesvsinth          group=vector                                                          when custom == andes
+requirement xandesvsintload       group=vector                                                          when custom == andes
+requirement xandesvsinth_f        extension=xandesvsinth  group=vector,fp     => xandesvsinth & zve32f  when custom == andes
 requirement xcvalu                                                                                      when custom == openhw
 requirement xcvbi                 group=jump                                                            when custom == openhw
 requirement xcvbitmanip                                                                                 when custom == openhw
@@ -372,6 +388,7 @@ requirement zbp0p94
 requirement n
 requirement xsfvfexp              extension=xsfvfexp32e                       => xsfvfexp16e | xsfvfexp32e | xsfvfbfexp16e
 requirement xsfvfexpa
+requirement xsfvfnrclipxfqf       group=vector,fp                                                       when custom == sifive
 
 policy custom  bitness=32,64
   esperanto  bitness=64

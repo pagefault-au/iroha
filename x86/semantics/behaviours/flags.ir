@@ -1,770 +1,261 @@
-behaviour logic_af(a, b, r) result(af)
-  bits(*), intent(in) :: a, b, r
-  bits(1) :: af
-  select chip
-  case (nehalem)
-    af = 0
-  case (amd_zenplus)
-    af = 0
-  case default
-    af = undefined
-  end select
-end behaviour
-
 behaviour shift_count(count, mask) result(n)
   bits(8), intent(in) :: count, mask
   bits(8) :: n
   select chip
-  case (!i186)
-    n = count
-  case (nec)
+  case (!i186 | nec)
     n = count
   case default
     n = count & mask
   end select
 end behaviour
 
-behaviour shift_left_af(old, a, n, r) result(af)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: a, r
-  bits(8), intent(in) :: n
-  bits(1) :: af
+behaviour test_af() result(kept)
+  bits(1) :: kept
   select chip
-  case (haswell)
-    af = 0
-  case (nehalem & !westmere)
-    af = old
-  case (amd_zenplus)
-    af = 1
-  case (!i186)
-    af = r[4]
-  case (nec)
-    af = 0
-  case (i286real & !i386)
-    af = r[4]
-  case (i386ex)
-    af = 1
+  case (pentiumpro & !pentium2)
+    kept = AF
   case default
-    af = undefined
+    kept = 0
   end select
 end behaviour
 
-behaviour shift_right_af(old, a, n, r) result(af)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: a, r
-  bits(8), intent(in) :: n
-  bits(1) :: af
+behaviour shift_af(r, left)
+  bits(*), intent(in) :: r
+  bits(1), intent(in) :: left
   select chip
-  case (haswell)
-    af = 0
-  case (nehalem & !westmere)
-    af = old
-  case (amd_zenplus)
-    af = 1
+  case (nehalem & !sandybridge | pentiumpro & !pentium4 | merom & !nehalem & !bonnell)
+  case (nec | sandybridge | bonnell | pentium4 & !merom)
+    AF = 0
   case (!i186)
-    af = 0
-  case (nec)
-    af = 0
-  case (i286real & !i386)
-    af = 1
-  case (i386ex)
-    af = 1
+    AF = left & r[4]
+  case (i286real & !i386 | i80186 | chips_f8680)
+    AF = ~left | r[4]
   case default
-    af = undefined
+    AF = 1
   end select
 end behaviour
 
-behaviour shift_left_carry_wide(old, a, n) result(cf)
-  bits(1), intent(in) :: old
+behaviour shift_left_carry_wide(a, n) result(cf)
   bits(*), intent(in) :: a
   bits(8), intent(in) :: n
   bits(1) :: cf
   select chip
-  case (!i186)
-    cf = merge(a[0], bits(0, 1), n == width(a))
-  case (nec)
-    cf = merge(a[0], bits(0, 1), n == width(a))
-  case (i286real & !i386)
-    cf = merge(a[0], bits(0, 1), n == width(a))
-  case (i386ex)
+  case (i80386dx | rapidcad | quark_d1000 | i486sx & !pentiumpro | amd_am386 | amd_am486 | ibm)
     cf = merge(a[0], bits(0, 1), (n & (width(a) - 1)) == 0)
   case default
-    cf = undefined
+    cf = merge(a[0], bits(0, 1), n == width(a))
   end select
 end behaviour
 
-behaviour shift_right_carry_wide(old, a, n) result(cf)
-  bits(1), intent(in) :: old
+behaviour shift_right_carry_wide(a, n) result(cf)
   bits(*), intent(in) :: a
   bits(8), intent(in) :: n
   bits(1) :: cf
   select chip
-  case (!i186)
-    cf = merge(a[width(a) - 1], bits(0, 1), n == width(a))
-  case (nec)
-    cf = merge(a[width(a) - 1], bits(0, 1), n == width(a))
-  case (i286real & !i386)
-    cf = merge(a[width(a) - 1], bits(0, 1), n == width(a))
-  case (i386ex)
+  case (i80386dx | rapidcad | quark_d1000 | i486sx & !pentium4 | merom & !sandybridge & !bonnell |
+    amd_am386 | amd_am486 | ibm)
     cf = merge(a[width(a) - 1], bits(0, 1), (n & (width(a) - 1)) == 0)
   case default
-    cf = undefined
+    cf = merge(a[width(a) - 1], bits(0, 1), n == width(a))
   end select
 end behaviour
 
-behaviour shift_left_of(old, a, n, r, carry, first) result(of)
-  bits(1), intent(in) :: old, carry, first
-  bits(*), intent(in) :: a, r
-  bits(8), intent(in) :: n
-  bits(1) :: of
+behaviour shift_of(last, first)
+  use decode, only: efficiency_core
+  bits(1), intent(in) :: last, first
   select chip
-  case (haswell & !alder_lake)
-    of = first
-  case (nehalem & !westmere)
-    of = old
-  case (amd_zenplus)
-    of = r[width(r) - 1] ^ carry
-  case (!i186)
-    of = r[width(r) - 1] ^ carry
-  case (nec)
-    of = r[width(r) - 1] ^ carry
-  case (i286real & !i386)
-    of = r[width(r) - 1] ^ carry
-  case (i386ex)
-    of = r[width(r) - 1] ^ carry
+  case (sandybridge & !alder_lake | bartlett_lake | (alder_lake & !alder_lake_n | lakefield) & !efficiency_core)
+    OF = first
+  case (nehalem & !sandybridge | pentiumpro & !pentium4 | merom & !nehalem & !bonnell)
   case default
-    of = undefined
+    OF = last
   end select
 end behaviour
 
-behaviour shift_right_of(old, a, n, r, first) result(of)
-  bits(1), intent(in) :: old, first
-  bits(*), intent(in) :: a, r
-  bits(8), intent(in) :: n
-  bits(1) :: of
-  select chip
-  case (haswell & !alder_lake)
-    of = first
-  case (nehalem & !westmere)
-    of = old
-  case (amd_zenplus)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (!i186)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (nec)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (i286real & !i386)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (i386ex)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case default
-    of = undefined
-  end select
-end behaviour
-
-behaviour rotate_left_of(old, a, n, r, carry) result(of)
-  bits(1), intent(in) :: old, carry
-  bits(*), intent(in) :: a, r
-  bits(8), intent(in) :: n
-  bits(1) :: of
-  select chip
-  case (nehalem & !westmere)
-    of = old
-  case (amd_zenplus)
-    of = r[width(r) - 1] ^ carry
-  case (!i186)
-    of = r[width(r) - 1] ^ carry
-  case (nec)
-    of = r[width(r) - 1] ^ carry
-  case (i286real & !i386)
-    of = r[width(r) - 1] ^ carry
-  case (i386ex)
-    of = r[width(r) - 1] ^ carry
-  case default
-    of = undefined
-  end select
-end behaviour
-
-behaviour rotate_right_of(old, a, n, r) result(of)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: a, r
-  bits(8), intent(in) :: n
-  bits(1) :: of
-  select chip
-  case (nehalem & !westmere)
-    of = old
-  case (amd_zenplus)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (!i186)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (nec)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (i286real & !i386)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (i386ex)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case default
-    of = undefined
-  end select
-end behaviour
-
-behaviour rotate_carry_left_of(old, a, turns, r, carry, first) result(of)
-  bits(1), intent(in) :: old, carry, first
-  bits(*), intent(in) :: a, r
+behaviour rotate_carry_of(last, first, turns, left)
+  use decode, only: efficiency_core
+  bits(1), intent(in) :: last, first, left
   bits(8), intent(in) :: turns
-  bits(1) :: of
   select chip
-  case (haswell & !alder_lake)
-    of = merge(old, first, turns == 0)
-  case (nehalem & !westmere)
-    of = merge(r[width(r) - 1] ^ carry, old, turns == 1)
-  case (amd_zenplus)
-    of = r[width(r) - 1] ^ carry
+  case (sandybridge & !alder_lake | bartlett_lake | (alder_lake & !alder_lake_n | lakefield) & !efficiency_core)
+    if (turns != 0) OF = first
+  case (nehalem & !sandybridge)
+    if (left & turns == 1) OF = last
+  case (pentiumpro & !pentium4 | merom & !nehalem & !bonnell)
+    if (turns ult 2) OF = last
+  case (pentium4 & !merom)
+    if (turns != 0) OF = last
+  case default
+    OF = last
+  end select
+end behaviour
+
+behaviour double_shift_wide(circulated, doubled) result(r)
+  bits(*), intent(in) :: circulated, doubled
+  bits(width(circulated)) :: r
+  select chip
+  case (i80386dx | rapidcad | quark_d1000 | i486sx & !pentiumpro | amd_am386 | amd_am486 | ibm)
+    r = doubled
+  case default
+    r = circulated
+  end select
+end behaviour
+
+behaviour multiply_flags(product, multiplicand, multiplier)
+  use decode, only: efficiency_core
+  bits(*), intent(in) :: product, multiplicand, multiplier
+  bits(width(product) >> 1) :: low, high
+  low = product[(width(product) >> 1) - 1:0]
+  high = product[width(product) - 1:width(product) >> 1]
+  select chip
+  case (nehalem & !sandybridge | pentium & !pentium4 | merom & !nehalem & !bonnell | nec
+    | amd & !amd_am386 & !amd_am486)
+  case (sandybridge & !alder_lake | bartlett_lake | (alder_lake & !alder_lake_n | lakefield) & !efficiency_core)
+    call flags_result(low)
+    ZF = 0
+    AF = 0
   case (!i186)
-    of = r[width(r) - 1] ^ carry
-  case (nec)
-    of = r[width(r) - 1] ^ carry
-  case (i286real & !i386)
-    of = r[width(r) - 1] ^ carry
-  case (i386ex)
-    of = r[width(r) - 1] ^ carry
+    call flags_result(high)
+    AF = 0
+  case (i286real & !i386 | i80186 | chips_f8680)
+    call flags_result(high)
+    AF = 1
+  case (i80386dx | rapidcad | quark_d1000 | i486sx & !pentium | amd_am386 | amd_am486 | ibm)
+    call flags_early_out_multiply(multiplicand, multiplier)
   case default
-    of = undefined
+    call flags_result(low)
+    AF = 0
   end select
 end behaviour
 
-behaviour rotate_carry_right_of(old, a, turns, r, first) result(of)
-  bits(1), intent(in) :: old, first
-  bits(*), intent(in) :: a, r
-  bits(8), intent(in) :: turns
-  bits(1) :: of
-  select chip
-  case (haswell & !alder_lake)
-    of = merge(old, first, turns == 0)
-  case (nehalem & !westmere)
-    of = old
-  case (amd_zenplus)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (!i186)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (nec)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (i286real & !i386)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case (i386ex)
-    of = r[width(r) - 1] ^ r[width(r) - 2]
-  case default
-    of = undefined
-  end select
-end behaviour
-
-behaviour shift_arithmetic_of(old, a, n, r) result(of)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: a, r
-  bits(8), intent(in) :: n
-  bits(1) :: of
-  select chip
-  case (haswell)
-    of = 0
-  case (nehalem & !westmere)
-    of = old
-  case (amd_zenplus)
-    of = 0
-  case (!i186)
-    of = 0
-  case (nec)
-    of = 0
-  case (i286real & !i386)
-    of = 0
-  case (i386ex)
-    of = 0
-  case default
-    of = undefined
-  end select
-end behaviour
-
-behaviour double_shift_wide(a, b, n) result(r)
-  bits(*), intent(in) :: a, b
-  bits(8), intent(in) :: n
-  bits(width(a)) :: r
-  select chip
-  case default
-    r = undefined
-  end select
-end behaviour
-
-behaviour double_shift_wide_flag(old, a, b, n) result(flag)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: a, b
-  bits(8), intent(in) :: n
-  bits(1) :: flag
-  select chip
-  case default
-    flag = undefined
-  end select
-end behaviour
-
-behaviour multiply_sf(old, product) result(sf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: product
-  bits(1) :: sf
-  select chip
-  case (haswell)
-    sf = product[(width(product) >> 1) - 1]
-  case (nehalem & !westmere)
-    sf = old
-  case (amd_zenplus)
-    sf = old
-  case (!i186)
-    sf = product[width(product) - 1]
-  case (nec)
-    sf = old
-  case (i286real & !i386)
-    sf = product[width(product) - 1]
-  case default
-    sf = undefined
-  end select
-end behaviour
-
-behaviour multiply_zf(old, product) result(zf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: product
-  bits(1) :: zf
-  select chip
-  case (haswell & !alder_lake)
-    zf = 0
-  case (nehalem & !westmere)
-    zf = old
-  case (amd_zenplus)
-    zf = old
-  case (!i186)
-    zf = product[width(product) - 1:width(product) >> 1] == 0
-  case (nec)
-    zf = old
-  case (i286real & !i386)
-    zf = product[width(product) - 1:width(product) >> 1] == 0
-  case default
-    zf = undefined
-  end select
-end behaviour
-
-behaviour multiply_pf(old, product) result(pf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: product
-  bits(1) :: pf
-  select chip
-  case (haswell)
-    pf = ~poppar(product[7:0])
-  case (nehalem & !westmere)
-    pf = old
-  case (amd_zenplus)
-    pf = old
-  case (!i186)
-    pf = ~poppar(product[(width(product) >> 1) + 7:width(product) >> 1])
-  case (nec)
-    pf = old
-  case (i286real & !i386)
-    pf = ~poppar(product[(width(product) >> 1) + 7:width(product) >> 1])
-  case default
-    pf = undefined
-  end select
-end behaviour
-
-behaviour multiply_af(old, product) result(af)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: product
-  bits(1) :: af
-  select chip
-  case (haswell)
-    af = 0
-  case (nehalem & !westmere)
-    af = old
-  case (amd_zenplus)
-    af = old
-  case (!i186)
-    af = 0
-  case (nec)
-    af = old
-  case (i286real & !i386)
-    af = 1
-  case default
-    af = undefined
-  end select
-end behaviour
-
-behaviour signed_multiply_sf(old, product) result(sf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: product
-  bits(1) :: sf
-  select chip
-  case (haswell)
-    sf = product[(width(product) >> 1) - 1]
-  case (nehalem & !westmere)
-    sf = old
-  case (amd_zenplus)
-    sf = old
-  case (!i186)
-    sf = signed_multiply_fit(product)[(width(product) >> 1) - 1]
-  case (nec)
-    sf = product[(width(product) >> 1) - 2]
-  case (i286real & !i386)
-    sf = product[width(product) - 1]
-  case default
-    sf = undefined
-  end select
-end behaviour
-
-behaviour signed_multiply_zf(old, product) result(zf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: product
-  bits(1) :: zf
-  select chip
-  case (haswell & !alder_lake)
-    zf = 0
-  case (nehalem & !westmere)
-    zf = old
-  case (amd_zenplus)
-    zf = old
-  case (!i186)
-    zf = signed_multiply_fit(product) == 0
-  case (nec)
-    zf = product[(width(product) >> 1) - 2:0] == 0
-  case (i286real & !i386)
-    zf = product[width(product) - 1:width(product) >> 1] == 0
-  case default
-    zf = undefined
-  end select
-end behaviour
-
-behaviour signed_multiply_pf(old, product) result(pf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: product
-  bits(1) :: pf
-  select chip
-  case (haswell)
-    pf = ~poppar(product[7:0])
-  case (nehalem & !westmere)
-    pf = old
-  case (amd_zenplus)
-    pf = old
-  case (!i186)
-    pf = ~poppar(signed_multiply_fit(product)[7:0])
-  case (nec)
-    pf = ~poppar(product[6:0])
-  case (i286real & !i386)
-    pf = ~poppar(product[(width(product) >> 1) + 7:width(product) >> 1])
-  case default
-    pf = undefined
-  end select
-end behaviour
-
-behaviour signed_multiply_af(old, product) result(af)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: product
-  bits(1) :: af
-  select chip
-  case (haswell)
-    af = 0
-  case (nehalem & !westmere)
-    af = old
-  case (amd_zenplus)
-    af = old
-  case (!i186)
-    af = (product[(width(product) >> 1) + 3:(width(product) >> 1)] == 0xF) & product[(width(product) >> 1) - 1]
-  case (nec)
-    af = product[3]
-  case (i286real & !i386)
-    af = 1
-  case default
-    af = undefined
-  end select
-end behaviour
-
-behaviour divide_cf(old, quotient, remainder) result(cf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: quotient, remainder
-  bits(1) :: cf
-  select chip
-  case (nec)
-    cf = 1
-  case default
-    cf = undefined
-  end select
-end behaviour
-
-behaviour divide_of(old, quotient, remainder) result(of)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: quotient, remainder
-  bits(1) :: of
-  select chip
-  case default
-    of = undefined
-  end select
-end behaviour
-
-behaviour divide_af(old, quotient, remainder) result(af)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: quotient, remainder
-  bits(1) :: af
-  select chip
-  case (i286real & !i386)
-    af = 1
-  case default
-    af = undefined
-  end select
-end behaviour
-
-behaviour divide_pf(old, quotient, remainder) result(pf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: quotient, remainder
-  bits(1) :: pf
-  select chip
-  case (i286real & !i386)
-    pf = ~poppar(remainder[7:0])
-  case default
-    pf = undefined
-  end select
-end behaviour
-
-behaviour divide_zf(old, quotient, remainder) result(zf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: quotient, remainder
-  bits(1) :: zf
-  select chip
-  case (i286real & !i386)
-    zf = remainder == 0
-  case default
-    zf = undefined
-  end select
-end behaviour
-
-behaviour divide_sf(old, quotient, remainder) result(sf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: quotient, remainder
-  bits(1) :: sf
-  select chip
-  case (i286real & !i386)
-    sf = remainder[width(remainder) - 1]
-  case default
-    sf = undefined
-  end select
-end behaviour
-
-behaviour signed_divide_cf(old, quotient, remainder) result(cf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: quotient, remainder
-  bits(1) :: cf
+behaviour signed_multiply_flags(product, multiplicand, multiplier)
+  bits(*), intent(in) :: product, multiplicand, multiplier
+  bits(width(product) >> 1) :: low, high
+  low = product[(width(product) >> 1) - 1:0]
+  high = product[width(product) - 1:width(product) >> 1]
   select chip
   case (!i186)
-    cf = 0
+    call flags_result(high + zext(low[width(low) - 1], width(low)))
+    AF = (high[3:0] == 0xF) & low[width(low) - 1]
   case (nec)
-    cf = 0
+    call flags_result(low << 1)
+    AF = low[3]
   case default
-    cf = undefined
+    call multiply_flags(product, multiplicand, multiplier)
   end select
 end behaviour
 
-behaviour signed_divide_of(old, quotient, remainder) result(of)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: quotient, remainder
-  bits(1) :: of
+behaviour divide_flags(dividend, divisor)
+  bits(*), intent(in) :: dividend, divisor
+  bits(width(divisor)) :: high
+  high = dividend[width(dividend) - 1:width(divisor)]
   select chip
   case (!i186)
-    of = 0
+    call flags_subtract(divide_step_8086(dividend, divisor), divisor, 0)
+    CF = dividend ult (zext(divisor, width(dividend)) << (width(divisor) - 1))
   case (nec)
-    of = 0
-  case (i386ex)
-    of = 0
-  case default
-    of = undefined
+    call flags_subtract(high, divisor, 0)
+    if (feature(nec_v25) & ~feature(nec_v55)) OF = 0
+  case (i286real & !i386 | i80186 | chips_f8680)
+    call flags_subtract(divide_step(dividend, divisor), divisor, 0)
+    if (high ult divisor) then
+      call flags_result(urem(dividend, zext(divisor, width(dividend)))[width(divisor) - 1:0])
+      AF = 1
+      OF = CF
+    end if
+    commit
+  case (i80386dx | rapidcad | quark_d1000 | i486sx & !pentiumpro | amd_am386 | amd_am486 | ibm)
+    call flags_subtract(divide_step(dividend, divisor), divisor, 0)
+    commit
+  case (amd)
+    PF = 0
+    AF = 1
+    ZF = 0
+    SF = 0
   end select
 end behaviour
 
-behaviour signed_divide_af(old, quotient, remainder) result(af)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: quotient, remainder
-  bits(1) :: af
+behaviour signed_divide_flags(dividend, divisor, refused)
+  bits(*), intent(in) :: dividend, divisor
+  bits(1), intent(in) :: refused
+  bits(width(dividend)) :: n
+  bits(width(divisor)) :: d, high, left
+  n = merge(-dividend, dividend, dividend[width(dividend) - 1])
+  d = merge(-divisor, divisor, divisor[width(divisor) - 1])
+  high = n[width(n) - 1:width(d)]
   select chip
+  case (!i186)
+    call flags_subtract(divide_step_8086(n, d), d, 0)
+    CF = 0
+    OF = OF & refused
   case (nec)
-    af = 0
-  case (i286real & !i386)
-    af = 1
+    if (high uge d) then
+      call flags_subtract(high, d, 0)
+    else
+      call flags_result(udiv(n, zext(d, width(n)))[width(d) - 1:0])
+      AF = 0
+    end if
+    CF = 0
+    OF = 0
+  case (i286real & !i386 | i80186 | chips_f8680)
+    left = signed_divide_step(dividend, divisor)
+    call flags_signed_divide_step(left, dividend, divisor)
+    if (ZF) left = 0
+    call flags_result(left)
+    AF = 1
+    OF = CF
+    commit
+  case (i80386dx | rapidcad | quark_d1000 | i486sx & !pentiumpro | amd_am386 | amd_am486 | ibm)
+    call flags_signed_divide_step(signed_divide_step(dividend, divisor), dividend, divisor)
+    commit
   case default
-    af = undefined
+    call divide_flags(dividend, divisor)
   end select
 end behaviour
 
-behaviour signed_divide_zf(old, quotient, remainder) result(zf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: quotient, remainder
-  bits(1) :: zf
-  select chip
-  case (nec)
-    zf = quotient == 0
-  case (i286real & !i386)
-    zf = remainder == 0
-  case default
-    zf = undefined
-  end select
-end behaviour
-
-behaviour signed_divide_sf(old, quotient, remainder) result(sf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: quotient, remainder
-  bits(1) :: sf
-  select chip
-  case (nec)
-    sf = 0
-  case (i286real & !i386)
-    sf = remainder[width(remainder) - 1]
-  case default
-    sf = undefined
-  end select
-end behaviour
-
-behaviour scan_flag(old, source, index) result(flag)
-  bits(1), intent(in) :: old
+behaviour scan_flags(source, index, reverse)
   bits(*), intent(in) :: source, index
+  bits(1), intent(in) :: reverse
+  bits(width(source)) :: rest
+  select chip
+  case (nehalem & !westmere | pentiumpro & !pentium4 | merom & !nehalem & !bonnell | bit_scan_keeps_flags |
+    amd & !amd_am386 & !amd_am486 & !amd_zen4)
+  case (pentium & !pentiumpro & !knc)
+    call flags_index(index)
+    if (reverse & source == 0) then
+      CF = 1
+      PF = 0
+      AF = 1
+    end if
+  case (i80386dx | rapidcad | quark_d1000 | i486sx & !pentium | amd_am386 | amd_am486 | ibm)
+    if (reverse | source[0]) then
+      call flags_subtract(bits(0, width(source)), source, 0)
+      rest = source << (width(source) - index)
+      CF = merge(rest[width(source) - 1], source[1], reverse)
+      OF = merge(CF ^ rest[width(source) - 2] | (index == 0 & source[0]), source[width(source) - 1], reverse)
+    else
+      call flags_index(index)
+    end if
+  case default
+    call flags_index(index)
+  end select
+end behaviour
+
+behaviour bit_test_of(turned)
+  bits(*), intent(in) :: turned
+  select chip
+  case (i80386dx | rapidcad | quark_d1000 | i486sx & !pentiumpro | amd_am386 | amd_am486 | ibm)
+    OF = turned[width(turned) - 1] ^ turned[width(turned) - 2]
+  end select
+end behaviour
+
+behaviour bit_field_flag(amd_value, other) result(flag)
+  bits(1), intent(in) :: amd_value, other
   bits(1) :: flag
   select chip
-  case (bit_scan_flags & (!nehalem | westmere))
-    flag = 0
-  case (nehalem & !westmere)
-    flag = old
-  case (bit_scan_keeps_flags)
-    flag = old
-  case (amd_zen4)
-    flag = 0
-  case (amd_zenplus & !amd_zen4)
-    flag = old
+  case (amd)
+    flag = amd_value
   case default
-    flag = undefined
-  end select
-end behaviour
-
-behaviour scan_pf(old, source, index) result(pf)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: source, index
-  bits(1) :: pf
-  select chip
-  case (bit_scan_flags & (!nehalem | westmere))
-    pf = ~poppar(index[7:0])
-  case (nehalem & !westmere)
-    pf = old
-  case (bit_scan_keeps_flags)
-    pf = old
-  case (amd_zen4)
-    pf = ~poppar(index[7:0])
-  case (amd_zenplus & !amd_zen4)
-    pf = old
-  case default
-    pf = undefined
-  end select
-end behaviour
-
-behaviour bit_test_flag(old, value, selected) result(flag)
-  bits(1), intent(in) :: old, selected
-  bits(*), intent(in) :: value
-  bits(1) :: flag
-  select chip
-  case (bit_test_keeps_flags)
-    flag = old
-  case (nehalem)
-    flag = old
-  case (amd_zenplus)
-    flag = old
-  case default
-    flag = undefined
-  end select
-end behaviour
-
-behaviour bit_test_zf(old, value, selected) result(zf)
-  bits(1), intent(in) :: old, selected
-  bits(*), intent(in) :: value
-  bits(1) :: zf
-  select chip
-  case (bit_test_keeps_zf | bit_test_keeps_flags)
-    zf = old
-  case default
-    zf = undefined
-  end select
-end behaviour
-
-behaviour low_bit_pf(a, r) result(pf)
-  bits(*), intent(in) :: a, r
-  bits(1) :: pf
-  select chip
-  case (haswell)
-    pf = 0
-  case (amd_zenplus)
-    pf = ~poppar(r[7:0])
-  case default
-    pf = undefined
-  end select
-end behaviour
-
-behaviour low_bit_af(a, r) result(af)
-  bits(*), intent(in) :: a, r
-  bits(1) :: af
-  select chip
-  case (haswell)
-    af = 0
-  case (amd_zenplus)
-    af = 0
-  case default
-    af = undefined
-  end select
-end behaviour
-
-behaviour extract_af(a, r) result(af)
-  bits(*), intent(in) :: a, r
-  bits(1) :: af
-  select chip
-  case (haswell)
-    af = 0
-  case (amd_zenplus)
-    af = 1
-  case default
-    af = undefined
-  end select
-end behaviour
-
-behaviour extract_sf(a, r) result(sf)
-  bits(*), intent(in) :: a, r
-  bits(1) :: sf
-  select chip
-  case (haswell)
-    sf = 0
-  case (amd_zenplus)
-    sf = 0
-  case default
-    sf = undefined
-  end select
-end behaviour
-
-behaviour count_flag(a, r) result(flag)
-  bits(*), intent(in) :: a, r
-  bits(1) :: flag
-  select chip
-  case (haswell)
-    flag = 0
-  case (amd_zenplus)
-    flag = 0
-  case default
-    flag = undefined
-  end select
-end behaviour
-
-behaviour count_of(old, a, r) result(of)
-  bits(1), intent(in) :: old
-  bits(*), intent(in) :: a, r
-  bits(1) :: of
-  select chip
-  case (haswell)
-    of = 0
-  case (amd_zenplus)
-    of = old
-  case default
-    of = undefined
+    flag = other
   end select
 end behaviour

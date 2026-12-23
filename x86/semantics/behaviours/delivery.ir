@@ -1,11 +1,53 @@
-behaviour syscall_resume_flag(resume) result(kept)
-  bits(1), intent(in) :: resume
-  bits(1) :: kept
+behaviour error_code_push_narrow() result(narrow)
+  bits(1) :: narrow
   select chip
-  case (amd)
-    kept = 0
+  case (i386 & !pentium)
+    narrow = 1
   case default
-    kept = resume
+    narrow = 0
+  end select
+end behaviour
+
+behaviour vector_read_after_push() result(late)
+  bits(1) :: late
+  select chip
+  case (i286real & !i386)
+    late = 1
+  case default
+    late = 0
+  end select
+end behaviour
+
+behaviour interrupt_target_judged_late() result(late)
+  bits(1) :: late
+  select chip
+  case (amd_k8 | goldmont)
+    late = 1
+  case default
+    late = 0
+  end select
+end behaviour
+
+behaviour return_word(step) result(word)
+  bits(2), intent(in) :: step
+  bits(2) :: word
+  select chip
+  case (!i286real | i80386dx | amd_am386)
+    word = step
+  case (i286real & !i386)
+    word = step - 1
+  case default
+    word = 2 - step
+  end select
+end behaviour
+
+behaviour return_selector_whole() result(whole)
+  bits(1) :: whole
+  select chip
+  case (i80386dx | amd_am386)
+    whole = 1
+  case default
+    whole = 0
   end select
 end behaviour
 

@@ -1,16 +1,9 @@
 behaviour secure_only() result(yes)
   bits(1) :: yes
   select chip
+  case (secure & !el3)
+    yes = 1
   case default
-    yes = undefined
-  end select
-end behaviour
-
-behaviour random_tag(exclude) result(tag)
-  bits(16), intent(in) :: exclude
-  bits(4) :: tag
-  select chip
-  case default
-    tag = undefined
+    yes = 0
   end select
 end behaviour

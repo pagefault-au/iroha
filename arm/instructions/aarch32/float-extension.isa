@@ -17,7 +17,7 @@ instruction VCADD  category=fp_arithmetic  requires=fcma  extension=fpsimd
     encoding  t32 1111110 rot:1 1 D 0 S Vn Vd 1 0 0 0 N 1 M 0 Vm  name=VCADD_T1_Q  rules=in_it_block
 
 
-instruction VMMLA  category=fp_arithmetic  requires=aa32bf16
+instruction VMMLA  category=fp_arithmetic  requires=aa32bf16  group=simd32
 
   form
     operand   rw  qreg  Qd
@@ -28,7 +28,6 @@ instruction VMMLA  category=fp_arithmetic  requires=aa32bf16
 
 
 instruction VDOT  category=fp_arithmetic  requires=aa32bf16  group=simd32
-  state     r  aarch32.FPSCR
 
   form
     operand   rw  dreg  Dd
@@ -289,8 +288,7 @@ instruction VSEL  category=conditional  requires=aa32  extension=fpsimd  group=f
     encoding  t32 111111100 D 01 Vn Vd 10 11 N 0 M 0 Vm  name=VSELVS_T1_D  rules=in_it_block
 
 
-instruction VMOVX  category=fp_move  requires=fp16  group=fp32
-  state     r  aarch32.FPSCR
+instruction VMOVX  category=fp_move  requires=fp16  group=fp32.scalar
 
   form
     operand   w  sreg  Sd
@@ -299,8 +297,7 @@ instruction VMOVX  category=fp_move  requires=fp16  group=fp32
     encoding  t32 111 1 11 101 D 110000 Vd 1 0 10 0 1 M 0 Vm  name=VMOVX_T1  rules=in_it_block
 
 
-instruction VINS  category=fp_move  requires=fp16  group=fp32
-  state     r  aarch32.FPSCR
+instruction VINS  category=fp_move  requires=fp16  group=fp32.scalar
 
   form
     operand   rw  sreg  Sd
@@ -489,6 +486,7 @@ instruction VCMLA_S  category=fp_arithmetic  requires=fcma_fp16  extension=fpsim
   syntax arm=vcmla
 
   form
+    syntax assembly=indexed_rotated
     operand   rw  dreg    Dd
     operand   r   dreg    Dn
     operand   r   dreg    Vm
@@ -498,6 +496,7 @@ instruction VCMLA_S  category=fp_arithmetic  requires=fcma_fp16  extension=fpsim
     encoding  t32 11111110 0 D rot Vn Vd 1000 N 0 M 0 Vm  name=VCMLA_s_T1_DH  rules=in_it_block
 
   form  requires=fcma
+    syntax assembly=first_rotated
     operand   rw  dreg    Dd
     operand   r   dreg    Dn
     operand   r   dreg    Dm
@@ -506,6 +505,7 @@ instruction VCMLA_S  category=fp_arithmetic  requires=fcma_fp16  extension=fpsim
     encoding  t32 11111110 1 D rot Vn Vd 1000 N 0 M 0 Vm  name=VCMLA_s_T1_DS  rules=in_it_block
 
   form
+    syntax assembly=indexed_rotated
     operand   rw  qreg    Qd
     operand   r   qreg    Qn
     operand   r   dreg    Vm
@@ -515,6 +515,7 @@ instruction VCMLA_S  category=fp_arithmetic  requires=fcma_fp16  extension=fpsim
     encoding  t32 11111110 0 D rot Vn Vd 1000 N 1 M 0 Vm  name=VCMLA_s_T1_QH  rules=in_it_block
 
   form  requires=fcma
+    syntax assembly=first_rotated
     operand   rw  qreg    Qd
     operand   r   qreg    Qn
     operand   r   dreg    Dm
@@ -527,6 +528,7 @@ instruction VFMAL_S  category=fp_arithmetic  requires=fhm  extension=fpsimd  gro
   syntax arm=vfmal
 
   form
+    syntax assembly=indexed3
     operand   rw  dreg    Dd
     operand   r   sreg    Sn
     operand   r   sreg    Sm.low
@@ -535,6 +537,7 @@ instruction VFMAL_S  category=fp_arithmetic  requires=fhm  extension=fpsimd  gro
     encoding  t32 11111110 0 D 0 0 Vn Vd 1000 N 0 M 1 Vm  name=VFMAL_s_T1_D  rules=in_it_block
 
   form
+    syntax assembly=indexed3
     operand   rw  qreg    Qd
     operand   r   dreg    Dn
     operand   r   dreg    Dm.low
@@ -547,6 +550,7 @@ instruction VFMSL_S  category=fp_arithmetic  requires=fhm  extension=fpsimd  gro
   syntax arm=vfmsl
 
   form
+    syntax assembly=indexed3
     operand   rw  dreg    Dd
     operand   r   sreg    Sn
     operand   r   sreg    Sm.low
@@ -555,6 +559,7 @@ instruction VFMSL_S  category=fp_arithmetic  requires=fhm  extension=fpsimd  gro
     encoding  t32 11111110 0 D 0 1 Vn Vd 1000 N 0 M 1 Vm  name=VFMSL_s_T1_D  rules=in_it_block
 
   form
+    syntax assembly=indexed3
     operand   rw  qreg    Qd
     operand   r   dreg    Dn
     operand   r   dreg    Dm.low
@@ -569,6 +574,7 @@ instruction VFMA_BFS  category=fp_arithmetic  requires=aa32bf16
   syntax arm=vfma
 
   form
+    syntax assembly=indexed3
     operand   rw  qreg    Qd
     operand   r   qreg    Qn
     operand   r   dreg    Dm.low
@@ -579,9 +585,9 @@ instruction VFMA_BFS  category=fp_arithmetic  requires=aa32bf16
 
 instruction VDOT_S  category=fp_arithmetic  requires=aa32bf16  group=simd32
   syntax arm=vdot
-  state     r  aarch32.FPSCR
 
   form
+    syntax assembly=indexed3
     operand   rw  dreg    Dd
     operand   r   dreg    Dn
     operand   r   dreg    Vm
@@ -590,6 +596,7 @@ instruction VDOT_S  category=fp_arithmetic  requires=aa32bf16  group=simd32
     encoding  t32 11111110 0 D 00 Vn Vd 110 1 N 0 M 0 Vm  name=VDOT_s_T1_D  rules=in_it_block
 
   form
+    syntax assembly=indexed3
     operand   rw  qreg    Qd
     operand   r   qreg    Qn
     operand   r   dreg    Vm
@@ -602,6 +609,7 @@ instruction VSDOT_S  category=multiply  requires=dotprod  extension=fpsimd
   syntax arm=vsdot
 
   form
+    syntax assembly=indexed3
     operand   rw  dreg    Dd
     operand   r   dreg    Dn
     operand   r   dreg    Vm
@@ -610,6 +618,7 @@ instruction VSDOT_S  category=multiply  requires=dotprod  extension=fpsimd
     encoding  t32 11111110 0 D 10 Vn Vd 110 1 N 0 M 0 Vm  name=VSDOT_s_T1_D  rules=in_it_block
 
   form
+    syntax assembly=indexed3
     operand   rw  qreg    Qd
     operand   r   qreg    Qn
     operand   r   dreg    Vm
@@ -622,6 +631,7 @@ instruction VUDOT_S  category=multiply  requires=dotprod  extension=fpsimd
   syntax arm=vudot
 
   form
+    syntax assembly=indexed3
     operand   rw  dreg    Dd
     operand   r   dreg    Dn
     operand   r   dreg    Vm
@@ -630,6 +640,7 @@ instruction VUDOT_S  category=multiply  requires=dotprod  extension=fpsimd
     encoding  t32 11111110 0 D 10 Vn Vd 110 1 N 0 M 1 Vm  name=VUDOT_s_T1_D  rules=in_it_block
 
   form
+    syntax assembly=indexed3
     operand   rw  qreg    Qd
     operand   r   qreg    Qn
     operand   r   dreg    Vm
@@ -642,6 +653,7 @@ instruction VUSDOT_S  category=multiply  requires=aa32i8mm
   syntax arm=vusdot
 
   form
+    syntax assembly=indexed3
     operand   rw  dreg    Dd
     operand   r   dreg    Dn
     operand   r   dreg    Vm
@@ -650,6 +662,7 @@ instruction VUSDOT_S  category=multiply  requires=aa32i8mm
     encoding  t32 11111110 1 D 00 Vn Vd 110 1 N 0 M 0 Vm  name=VUSDOT_s_T1_D  rules=in_it_block
 
   form
+    syntax assembly=indexed3
     operand   rw  qreg    Qd
     operand   r   qreg    Qn
     operand   r   dreg    Vm
@@ -662,6 +675,7 @@ instruction VSUDOT_S  category=multiply  requires=aa32i8mm
   syntax arm=vsudot
 
   form
+    syntax assembly=indexed3
     operand   rw  dreg    Dd
     operand   r   dreg    Dn
     operand   r   dreg    Vm
@@ -670,6 +684,7 @@ instruction VSUDOT_S  category=multiply  requires=aa32i8mm
     encoding  t32 11111110 1 D 00 Vn Vd 110 1 N 0 M 1 Vm  name=VSUDOT_s_T1_D  rules=in_it_block
 
   form
+    syntax assembly=indexed3
     operand   rw  qreg    Qd
     operand   r   qreg    Qn
     operand   r   dreg    Vm

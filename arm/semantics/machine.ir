@@ -1,4 +1,9 @@
 space mem(address, nbytes)
 space tag(address) bits(4)
 
-stage before aarch32_stage when space in {a32, t32, t16}
+stage before aarch32_stage when space in {a32, t32, t16} & ~(form.group in {bkpt, halt})
+stage before landing_stage when space in {a64} & ~(form.group in {landing, brk, halt}) & feature(bti)
+stage before unsigned_landing_stage when form.group in {landing.sp} & feature(pauth_enhctl)
+stage before signed_landing_stage when form.group in {landing.signed} & feature(bti)
+stage length vector_length when form.bank in {z, p, pn} & ~(form.group in {za})
+stage length streaming_vector_length when form.group in {za}

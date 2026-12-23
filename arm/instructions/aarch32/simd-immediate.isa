@@ -1,24 +1,21 @@
 instruction VMOV_I  category=move  requires=aa32  extension=fpsimd  group=fp32  flags=test_nzcv
   syntax arm=vmov
 
-  form  requires=fp16  flags=-
+  form  requires=fp16  flags=-  group=fp32.scalar
     operand   w  sreg        Sd
     operand   r  imm:fpimm8  imm4.hl
-    state     r  aarch32.FPSCR
     encoding  a32 cond 11101 D 11 imm4H Vd 10 01 (0) 0 (0) 0 imm4L  name=VMOV_i_A2_H  rules=conditional
     encoding  t32 111011101 D 11 imm4H Vd 10 01 (0) 0 (0) 0 imm4L   name=VMOV_i_T2_H  rules=in_it_block
 
-  form
+  form  group=fp32.scalar
     operand   w  sreg        Sd
     operand   r  imm:fpimm8  imm4.hl
-    state     r  aarch32.FPSCR
     encoding  a32 cond 11101 D 11 imm4H Vd 10 10 (0) 0 (0) 0 imm4L  name=VMOV_i_A2_S
     encoding  t32 111011101 D 11 imm4H Vd 10 10 (0) 0 (0) 0 imm4L   name=VMOV_i_T2_S
 
-  form
+  form  group=fp32.scalar
     operand   w  dreg        Dd
     operand   r  imm:fpimm8  imm4.hl
-    state     r  aarch32.FPSCR
     encoding  a32 cond 11101 D 11 imm4H Vd 10 11 (0) 0 (0) 0 imm4L  name=VMOV_i_A2_D
     encoding  t32 111011101 D 11 imm4H Vd 10 11 (0) 0 (0) 0 imm4L   name=VMOV_i_T2_D
 
@@ -174,49 +171,41 @@ instruction VORR_I  category=logic  requires=aa32  extension=fpsimd  group=simd3
     operand   rw  dreg         Dd
     operand   r   imm:simdimm  simd.imm32.logical
     encoding  a32 1111001 i 1 D 000 imm3 Vd cmode 0 0 0 1 imm4  name=VORR_i_A1_D  when cmode[0] == 1 & cmode[3] == 0
-    accept vorn
 
   form
     operand   rw  qreg         Qd
     operand   r   imm:simdimm  simd.imm32.logical
     encoding  a32 1111001 i 1 D 000 imm3 Vd cmode 0 1 0 1 imm4  name=VORR_i_A1_Q  when cmode[0] == 1 & cmode[3] == 0
-    accept vorn
 
   form
     operand   rw  dreg         Dd
     operand   r   imm:simdimm  simd.imm16.logical
     encoding  a32 1111001 i 1 D 000 imm3 Vd cmode 0 0 0 1 imm4  name=VORR_i_A2_D  when cmode in {9,11}
-    accept vorn
 
   form
     operand   rw  qreg         Qd
     operand   r   imm:simdimm  simd.imm16.logical
     encoding  a32 1111001 i 1 D 000 imm3 Vd cmode 0 1 0 1 imm4  name=VORR_i_A2_Q  when cmode in {9,11}
-    accept vorn
 
   form  flags=test_nzcv
     operand   rw  dreg         Dd
     operand   r   imm:simdimm  simd.imm32.logical
     encoding  t32 111 i 11111 D 000 imm3 Vd cmode 0 0 0 1 imm4  name=VORR_i_T1_D  when cmode[0] == 1 & cmode[3] == 0
-    accept vorn
 
   form  flags=test_nzcv
     operand   rw  qreg         Qd
     operand   r   imm:simdimm  simd.imm32.logical
     encoding  t32 111 i 11111 D 000 imm3 Vd cmode 0 1 0 1 imm4  name=VORR_i_T1_Q  when cmode[0] == 1 & cmode[3] == 0
-    accept vorn
 
   form  flags=test_nzcv
     operand   rw  dreg         Dd
     operand   r   imm:simdimm  simd.imm16.logical
     encoding  t32 111 i 11111 D 000 imm3 Vd cmode 0 0 0 1 imm4  name=VORR_i_T2_D  when cmode in {9,11}
-    accept vorn
 
   form  flags=test_nzcv
     operand   rw  qreg         Qd
     operand   r   imm:simdimm  simd.imm16.logical
     encoding  t32 111 i 11111 D 000 imm3 Vd cmode 0 1 0 1 imm4  name=VORR_i_T2_Q  when cmode in {9,11}
-    accept vorn
 
 
 instruction VBIC_I  category=logic  requires=aa32  extension=fpsimd  group=simd32
@@ -226,46 +215,38 @@ instruction VBIC_I  category=logic  requires=aa32  extension=fpsimd  group=simd3
     operand   rw  dreg         Dd
     operand   r   imm:simdimm  simd.imm32.logical
     encoding  a32 1111001 i 1 D 000 imm3 Vd cmode 0 0 1 1 imm4  name=VBIC_i_A1_D  when cmode[0] == 1 & cmode[3] == 0
-    accept vand
 
   form
     operand   rw  qreg         Qd
     operand   r   imm:simdimm  simd.imm32.logical
     encoding  a32 1111001 i 1 D 000 imm3 Vd cmode 0 1 1 1 imm4  name=VBIC_i_A1_Q  when cmode[0] == 1 & cmode[3] == 0
-    accept vand
 
   form
     operand   rw  dreg         Dd
     operand   r   imm:simdimm  simd.imm16.logical
     encoding  a32 1111001 i 1 D 000 imm3 Vd cmode 0 0 1 1 imm4  name=VBIC_i_A2_D  when cmode in {9,11}
-    accept vand
 
   form
     operand   rw  qreg         Qd
     operand   r   imm:simdimm  simd.imm16.logical
     encoding  a32 1111001 i 1 D 000 imm3 Vd cmode 0 1 1 1 imm4  name=VBIC_i_A2_Q  when cmode in {9,11}
-    accept vand
 
   form  flags=test_nzcv
     operand   rw  dreg         Dd
     operand   r   imm:simdimm  simd.imm32.logical
     encoding  t32 111 i 11111 D 000 imm3 Vd cmode 0 0 1 1 imm4  name=VBIC_i_T1_D  when cmode[0] == 1 & cmode[3] == 0
-    accept vand
 
   form  flags=test_nzcv
     operand   rw  qreg         Qd
     operand   r   imm:simdimm  simd.imm32.logical
     encoding  t32 111 i 11111 D 000 imm3 Vd cmode 0 1 1 1 imm4  name=VBIC_i_T1_Q  when cmode[0] == 1 & cmode[3] == 0
-    accept vand
 
   form  flags=test_nzcv
     operand   rw  dreg         Dd
     operand   r   imm:simdimm  simd.imm16.logical
     encoding  t32 111 i 11111 D 000 imm3 Vd cmode 0 0 1 1 imm4  name=VBIC_i_T2_D  when cmode in {9,11}
-    accept vand
 
   form  flags=test_nzcv
     operand   rw  qreg         Qd
     operand   r   imm:simdimm  simd.imm16.logical
     encoding  t32 111 i 11111 D 000 imm3 Vd cmode 0 1 1 1 imm4  name=VBIC_i_T2_Q  when cmode in {9,11}
-    accept vand

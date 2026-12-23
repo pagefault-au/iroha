@@ -12,24 +12,12 @@ subroutine struct_ld_check64(nbytes, ordered)
   use form, only: category
   integer, intent(in) :: nbytes
   bits(1), intent(in) :: ordered
-  bits(1) :: stack, aligned, relaxed
+  bits(1) :: aligned
   bits(64) :: base
   base = operand.Rn
-  if (PSTATE.EL == 3) then
-    stack = SCTLR_EL3.SA
-    aligned = SCTLR_EL3.A
-    relaxed = SCTLR_EL3.nAA
-  else if ((PSTATE.EL == 2) | in_host()) then
-    stack = merge(SCTLR_EL2.SA0, SCTLR_EL2.SA, PSTATE.EL == 0)
-    aligned = SCTLR_EL2.A
-    relaxed = SCTLR_EL2.nAA
-  else
-    stack = merge(SCTLR_EL1.SA0, SCTLR_EL1.SA, PSTATE.EL == 0)
-    aligned = SCTLR_EL1.A
-    relaxed = SCTLR_EL1.nAA
-  end if
-  if ((operand.Rn%number == 31) & stack & (base[3:0] != 0)) fault (sp_alignment)
-  if (ordered & ~(feature(lse2) & relaxed & (base[3:0] ule 8))) aligned = 1
+  if (operand.Rn%number == 31) call check_stack(base)
+  aligned = alignment_control()
+  if (ordered) aligned = aligned | ~feature(lse2) | (~ordered_unaligned() & (uint(base[3:0]) + nbytes > 16))
   if (aligned & ((base & bits(nbytes - 1, 64)) != 0)) call alignment_fault(category == store)
 end subroutine
 
@@ -48,10 +36,10 @@ subroutine struct_ld_multi64(groups, fields)
       do j = 0, fields - 1
         t = (operand.Rt%number + g * fields + j) % 32
         if (category == store) then
-          mem(address, nbytes) = v(t)[low + 8 * nbytes - 1:low]
+          mem(address, nbytes) = ld64_endian(v(t)[low + 8 * nbytes - 1:low])
         else
-          v(t)[low + 8 * nbytes - 1:low] = mem(address, nbytes)
-          if ((Q == 0) & (i == 0)) v(t)[127:64] = 0
+          call insert_vector(t, low, ld64_endian(mem(address, nbytes)))
+          if ((Q == 0) & (i == 0)) call insert_vector(t, 64, bits(0, 64))
         end if
         address = address + bits(nbytes, 64)
       end do
@@ -73,9 +61,9 @@ subroutine struct_ld_lane64(fields, ordered)
   do j = 0, fields - 1
     t = (operand.Rt%number + j) % 32
     if (category == store) then
-      mem(address, nbytes) = v(t)[low + 8 * nbytes - 1:low]
+      mem(address, nbytes) = ld64_endian(v(t)[low + 8 * nbytes - 1:low])
     else
-      v(t)[low + 8 * nbytes - 1:low] = mem(address, nbytes)
+      call insert_vector(t, low, ld64_endian(mem(address, nbytes)))
     end if
     address = address + bits(nbytes, 64)
   end do
@@ -92,7 +80,7 @@ subroutine struct_ld_replicate64(fields)
   address = operand.Rn
   do j = 0, fields - 1
     t = (operand.Rt%number + j) % 32
-    v(t) = zext(struct_ld_repeat(mem(address, nbytes), 64 << Q), 128)
+    v(t) = zext(struct_ld_repeat(ld64_endian(mem(address, nbytes)), 64 << Q), 128)
     address = address + bits(nbytes, 64)
   end do
 end subroutine

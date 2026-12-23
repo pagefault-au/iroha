@@ -1,197 +1,50 @@
-behaviour x87_code(old) result(c)
-  bits(1), intent(in) :: old
-  bits(1) :: c
-  select chip
-  case (nehalem)
-    c = old
-  case (amd_zenplus)
-    c = old
-  case default
-    c = undefined
-  end select
-end behaviour
-
-behaviour x87_special_code(old) result(c)
-  bits(1), intent(in) :: old
-  bits(1) :: c
-  select chip
-  case (nehalem | goldmont | amd_zenplus)
-    c = old
-  case default
-    c = undefined
-  end select
-end behaviour
-
-behaviour x87_control_code(old) result(c)
-  bits(1), intent(in) :: old
-  bits(1) :: c
-  select chip
-  case (goldmont | skylake)
-    c = old
-  case default
-    c = undefined
-  end select
-end behaviour
-
-behaviour x87_environment_padding() result(pad)
-  bits(16) :: pad
-  select chip
-  case (goldmont | skylake)
-    pad = 0xFFFF
-  case default
-    pad = 0
-  end select
-end behaviour
-
-behaviour x87_wrapped(r) result(v)
-  bits(80), intent(in) :: r
-  bits(80) :: v
-  select chip
-  case default
-    v = undefined
-  end select
-end behaviour
-
-behaviour x87_packed_invalid(x, weighted) result(v)
-  bits(80), intent(in) :: x, weighted
-  bits(80) :: v
-  select chip
-  case (goldmont | skylake)
-    v = weighted
-  case default
-    v = undefined
-  end select
-end behaviour
-
-behaviour x87_partial_code(old) result(c)
-  bits(1), intent(in) :: old
-  bits(1) :: c
-  select chip
-  case (nehalem | goldmont | amd)
-    c = 0
-  case default
-    c = undefined
-  end select
-end behaviour
-
 behaviour x87_flag_compare_c1(old) result(c)
   bits(1), intent(in) :: old
   bits(1) :: c
   select chip
-  case (nehalem)
-    c = old
-  case (amd)
+  case (nehalem | amd)
     c = old
   case default
     c = 0
   end select
 end behaviour
 
-behaviour x87_goldmont() result(enabled)
-  bits(1) :: enabled
-  select chip
-  case (goldmont | skylake)
-    enabled = 1
-  case default
-    enabled = 0
-  end select
-end behaviour
-
-behaviour x87_sine(x) result(v)
-  bits(80), intent(in) :: x
-  bits(80) :: v
-  select chip
-  case default
-    v = undefined
-  end select
-end behaviour
-
-behaviour x87_cosine(x) result(v)
-  bits(80), intent(in) :: x
-  bits(80) :: v
-  select chip
-  case default
-    v = undefined
-  end select
-end behaviour
-
-behaviour x87_tangent(x) result(v)
-  bits(80), intent(in) :: x
-  bits(80) :: v
-  select chip
-  case default
-    v = undefined
-  end select
-end behaviour
-
-behaviour x87_arctangent(y, x) result(v)
-  bits(80), intent(in) :: y, x
-  bits(80) :: v
-  select chip
-  case default
-    v = undefined
-  end select
-end behaviour
-
-behaviour x87_log2_times(y, x) result(v)
-  bits(80), intent(in) :: y, x
-  bits(80) :: v
-  select chip
-  case default
-    v = undefined
-  end select
-end behaviour
-
-behaviour x87_log2_plus_one_times(y, x) result(v)
-  bits(80), intent(in) :: y, x
-  bits(80) :: v
-  select chip
-  case default
-    v = undefined
-  end select
-end behaviour
-
-behaviour x87_exp2_minus_one(x) result(v)
-  bits(80), intent(in) :: x
-  bits(80) :: v
-  select chip
-  case default
-    v = undefined
-  end select
-end behaviour
-
-behaviour x87_transcendental_c1(old) result(c)
-  bits(1), intent(in) :: old
+behaviour x87_empty_source_full_stack_c1() result(c)
   bits(1) :: c
   select chip
+  case (pentiumpro)
+    c = 0
   case default
-    c = undefined
+    c = 1
   end select
 end behaviour
 
-behaviour x87_transcendental_inexact() result(p)
-  bits(1) :: p
+behaviour x87_unmasked_compare_sets_codes() result(set)
+  bits(1) :: set
   select chip
+  case (pentiumpro)
+    set = 1
   case default
-    p = undefined
+    set = 0
   end select
 end behaviour
 
-behaviour x87_reserved_precision() result(wide)
-  bits(1) :: wide
+behaviour x87_unmasked_denormal_load_completes() result(completes)
+  bits(1) :: completes
   select chip
+  case (pentiumpro)
+    completes = 1
   case default
-    wide = undefined
+    completes = 0
   end select
 end behaviour
 
-behaviour x87_partial_step(d) result(n)
-  bits(16), intent(in) :: d
-  bits(6) :: n
+behaviour x87_tiny_angle_rounds() result(rounds)
+  bits(1) :: rounds
   select chip
-  case (nehalem | goldmont | amd)
-    n = cat(bits(1, 1), d[4:0])
+  case (amd)
+    rounds = 1
   case default
-    n = undefined
+    rounds = 0
   end select
 end behaviour

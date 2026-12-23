@@ -9,13 +9,149 @@ behaviour pushed_stack_pointer(before, after) result(value)
   end select
 end behaviour
 
-behaviour segment_push_narrow() result(narrow)
+behaviour segment_stack_narrow() result(narrow)
   bits(1) :: narrow
   select chip
-  case (i386ex)
-    narrow = 1
+  case (pentium & !pentiumpro & !quark_x1000)
+    narrow = 0
   case default
-    narrow = undefined
+    narrow = 1
+  end select
+end behaviour
+
+behaviour stack_block_ascends() result(holds)
+  bits(1) :: holds
+  select chip
+  case (i286real & !i386 | i80386dx | amd_am386)
+    holds = 1
+  case default
+    holds = 0
+  end select
+end behaviour
+
+behaviour popped_block_high_first() result(holds)
+  bits(1) :: holds
+  select chip
+  case (i286real & !i386)
+    holds = 1
+  case default
+    holds = 0
+  end select
+end behaviour
+
+behaviour popped_block_skips_pointer() result(holds)
+  bits(1) :: holds
+  select chip
+  case (nec)
+    holds = 1
+  case default
+    holds = 0
+  end select
+end behaviour
+
+behaviour pop_fault_advances() result(holds)
+  bits(1) :: holds
+  select chip
+  case (i286real & !i386)
+    holds = 1
+  case default
+    holds = 0
+  end select
+end behaviour
+
+behaviour compare_source_first(repeated) result(holds)
+  bits(1), intent(in) :: repeated
+  bits(1) :: holds
+  select chip
+  case (!i186)
+    holds = 1
+  case (nec)
+    holds = ~repeated
+  case default
+    holds = 0
+  end select
+end behaviour
+
+behaviour string_fault_advances() result(holds)
+  bits(1) :: holds
+  select chip
+  case (i286real & !i386)
+    holds = 1
+  case default
+    holds = 0
+  end select
+end behaviour
+
+behaviour repeat_updates_flags() result(holds)
+  bits(1) :: holds
+  select chip
+  case (i286real & !i386 | i80386dx | amd_am386)
+    holds = 1
+  case default
+    holds = 0
+  end select
+end behaviour
+
+behaviour input_checks_destination() result(holds)
+  bits(1) :: holds
+  select chip
+  case (i80386dx | amd_am386)
+    holds = 1
+  case default
+    holds = 0
+  end select
+end behaviour
+
+behaviour bound_reads_both() result(holds)
+  bits(1) :: holds
+  select chip
+  case (!i386 | i80386dx | amd_am386)
+    holds = 1
+  case default
+    holds = 0
+  end select
+end behaviour
+
+behaviour bound_resumes_after() result(holds)
+  bits(1) :: holds
+  select chip
+  case (nec)
+    holds = 1
+  case default
+    holds = 0
+  end select
+end behaviour
+
+behaviour shift_by_zero_writes() result(holds)
+  bits(1) :: holds
+  select chip
+  case (i286real & !i386 | nec)
+    holds = 0
+  case default
+    holds = 1
+  end select
+end behaviour
+
+behaviour repeat_clears_count(load) result(clears)
+  bits(1), intent(in) :: load
+  bits(1) :: clears
+  select chip
+  case (bonnell | (p4prescott & !merom))
+    clears = ~load
+  case (p4prescott)
+    clears = 1
+  case default
+    clears = 0
+  end select
+end behaviour
+
+behaviour repeat_clears_pointers() result(clears)
+  bits(1) :: clears
+  select chip
+  case (nehalem | goldmont)
+    clears = 1
+  case default
+    clears = 0
   end select
 end behaviour
 
@@ -73,14 +209,14 @@ behaviour ascii_adjust_base(stated) result(base)
   end select
 end behaviour
 
-behaviour decimal_open_flag(computed) result(flag)
-  bits(1), intent(in) :: computed
+behaviour decimal_open_flag(computed, settled) result(flag)
+  bits(1), intent(in) :: computed, settled
   bits(1) :: flag
   select chip
-  case (i8086 | nec_v20 | i80286 | i386ex)
-    flag = computed
+  case (pentiumpro | amd_k7)
+    flag = settled
   case default
-    flag = undefined
+    flag = computed
   end select
 end behaviour
 
@@ -90,10 +226,8 @@ behaviour ascii_adjust_overflow(overflow, carry) result(flag)
   select chip
   case (i80286)
     flag = carry
-  case (i8086 | nec_v20 | i386ex)
-    flag = overflow
   case default
-    flag = undefined
+    flag = overflow
   end select
 end behaviour
 
@@ -123,10 +257,8 @@ behaviour ascii_adjust_fault_value(low) result(value)
   select chip
   case (i8086)
     value = 0
-  case (i80286 | i386ex)
-    value = low >> 1
   case default
-    value = undefined
+    value = low >> 1
   end select
 end behaviour
 
@@ -134,6 +266,8 @@ behaviour system_flags_kept(protected) result(kept)
   bits(1), intent(in) :: protected
   bits(1) :: kept
   select chip
+  case (!i286real)
+    kept = 1
   case (i286 & !i386)
     kept = ~protected
   case default

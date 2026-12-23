@@ -10,23 +10,15 @@ instruction MLS_ADVSIMD_ELT
   dst(0) = src(0) - src(1) * src(2)(uint(src(3)))
 end instruction
 
-function elem64_extend(x, n, signed) result(y)
-  bits(*), intent(in) :: x
-  integer, intent(in) :: n
-  bits(1), intent(in) :: signed
-  bits(n) :: y
-  y = merge(sext(x, n), zext(x, n), signed)
-end function
-
 function elem64_long(a, b, signed) result(products)
   bits(*), intent(in) :: a, b
   bits(1), intent(in) :: signed
   bits(2 * width(a)) :: products(64 / width(a)), multiplier
   integer :: i, base
   base = lanes(a) - lanes(products)
-  multiplier = elem64_extend(b, width(products), signed)
+  multiplier = extend_lanes(b, width(products), signed)
   do i = 0, lanes(products) - 1
-    products(i) = elem64_extend(a(base + i), width(products), signed) * multiplier
+    products(i) = extend_lanes(a(base + i), width(products), signed) * multiplier
   end do
 end function
 
@@ -88,12 +80,12 @@ function elem64_dot(acc, a, rm, index, signed_a, signed_b) result(out)
   integer :: i, j
   b = split(v(rm), 8)
   do j = 0, 3
-    factor(j) = elem64_extend(b(4 * index + j), 32, signed_b)
+    factor(j) = extend_lanes(b(4 * index + j), 32, signed_b)
   end do
   out = acc
   do i = 0, lanes(acc) - 1
     do j = 0, 3
-      out(i) = out(i) + elem64_extend(a(4 * i + j), 32, signed_a) * factor(j)
+      out(i) = out(i) + extend_lanes(a(4 * i + j), 32, signed_a) * factor(j)
     end do
   end do
 end function
@@ -114,44 +106,20 @@ instruction USDOT_ADVSIMD_ELT
   dst(0) = elem64_dot(src(0), src(1), src(2)%number, uint(src(3)), 0, 1)
 end instruction
 
-function elem64_neg(x) result(y)
-  bits(*), intent(in) :: x
-  bits(width(x)) :: y
-  y = ieee_negated(x)
-  if (arm_fp_control()[1] & ieee_is_nan(arm_fmt(width(x)), x)) y = x
-end function
-
-function elem64_scalar(x, prior) result(out)
-  bits(*), intent(in) :: x
-  integer, intent(in) :: prior
-  bits(128) :: out
-  bits(1) :: merging
-  merging = arm_fp_control()[2]
-  if (feature(sme) & PSTATE.SM) then
-    merging = merging & feature(sme_fa64)
-    if ((PSTATE.EL ult 2) & ~in_host()) merging = merging & SMCR_EL1.FA64
-    if ((PSTATE.EL ult 3) & el2_enabled()) merging = merging & SMCR_EL2.FA64
-    if (feature(el3)) merging = merging & SMCR_EL3.FA64
-  end if
-  out = 0
-  if (merging) out = v(prior)
-  out[width(x) - 1:0] = x
-end function
-
 instruction FMUL_ADVSIMD_ELT forms *_asisdelem_*
-  v(dst(0)%number) = elem64_scalar(arm_fmul(src(0), src(1)(uint(src(2)))), src(0)%number)
+  v(dst(0)%number) = arm_scalar_merged(arm_fmul(src(0), src(1)(uint(src(2)))), src(0)%number)
 end instruction
 
 instruction FMULX_ADVSIMD_ELT forms *_asisdelem_*
-  v(dst(0)%number) = elem64_scalar(arm_fmulx(src(0), src(1)(uint(src(2)))), src(0)%number)
+  v(dst(0)%number) = arm_scalar_merged(arm_fmulx(src(0), src(1)(uint(src(2)))), src(0)%number)
 end instruction
 
 instruction FMLA_ADVSIMD_ELT forms *_asisdelem_*
-  v(dst(0)%number) = elem64_scalar(arm_fma(src(1), src(2)(uint(src(3))), src(0)), src(0)%number)
+  v(dst(0)%number) = arm_scalar_merged(arm_fma(src(1), src(2)(uint(src(3))), src(0)), src(0)%number)
 end instruction
 
 instruction FMLS_ADVSIMD_ELT forms *_asisdelem_*
-  v(dst(0)%number) = elem64_scalar(arm_fma(elem64_neg(src(1)), src(2)(uint(src(3))), src(0)), src(0)%number)
+  v(dst(0)%number) = arm_scalar_merged(arm_fma(arm_fneg(src(1)), src(2)(uint(src(3))), src(0)), src(0)%number)
 end instruction
 
 instruction FMUL_ADVSIMD_ELT forms *_asimdelem_*
@@ -179,7 +147,7 @@ function elem64_fmla(acc, a, b, subtract) result(out)
   integer :: i
   do i = 0, lanes(a) - 1
     x = a(i)
-    if (subtract) x = elem64_neg(x)
+    if (subtract) x = arm_fneg(x)
     out(i) = arm_fma(x, b, acc(i))
   end do
 end function
@@ -196,12 +164,12 @@ instruction FCMLA_ADVSIMD_ELT
   use decode, only: rot
   integer :: i, base, part
   bits(width(src(0))) :: re, im, x, out(lanes(src(0)))
-  part = rot % 2
+  part = uint(rot) % 2
   base = 2 * uint(src(3))
   re = src(2)(base + part)
   im = src(2)(base + 1 - part)
-  if ((rot == 1) | (rot == 2)) re = elem64_neg(re)
-  if (rot >= 2) im = elem64_neg(im)
+  if ((rot == 1) | (rot == 2)) re = arm_fneg(re)
+  if (uint(rot) >= 2) im = arm_fneg(im)
   do i = 0, lanes(out) / 2 - 1
     x = src(1)(2 * i + part)
     out(2 * i) = arm_fma(x, re, src(0)(2 * i))
@@ -209,16 +177,6 @@ instruction FCMLA_ADVSIMD_ELT
   end do
   dst(0) = out
 end instruction
-
-function elem64_half(x) result(y)
-  bits(16), intent(in) :: x
-  bits(32) :: y
-  if (ieee_is_nan(binary16, x)) then
-    y = cat(x[15], bits(255, 8), x[9:0], bits(0, 13))
-  else
-    y = arm_fcvt(x, binary16, binary32, ieee_nearest)
-  end if
-end function
 
 function elem64_fmlal(acc, rn, b, part, subtract) result(out)
   bits(32), intent(in) :: acc
@@ -229,11 +187,11 @@ function elem64_fmlal(acc, rn, b, part, subtract) result(out)
   bits(32) :: out(lanes(acc)), y
   integer :: i
   a = split(v(rn), 16)
-  y = elem64_half(b)
+  y = arm_half_operand(b)
   do i = 0, lanes(acc) - 1
     x = a(part * lanes(acc) + i)
-    if (subtract) x = elem64_neg(x)
-    out(i) = arm_fma(elem64_half(x), y, acc(i))
+    if (subtract) x = arm_fneg(x)
+    out(i) = arm_fma(arm_half_operand(x), y, acc(i))
   end do
 end function
 
@@ -253,159 +211,30 @@ instruction FMLSL_ADVSIMD_ELT forms FMLSL2_*
   dst(0) = elem64_fmlal(src(0), src(1)%number, src(2)(uint(src(3))), 1, 1)
 end instruction
 
-function elem64_default_nan(n) result(y)
-  integer, intent(in) :: n
-  bits(n) :: y
-  y = ieee_quiet_nan(arm_fmt(n), n)
-  if (arm_fp_control()[1]) y = ieee_negated(y)
-end function
-
-function elem64_flush(x, flush) result(y)
-  bits(32), intent(in) :: x
-  bits(1), intent(in) :: flush
-  bits(32) :: y
-  y = x
-  if (flush & ieee_is_subnormal(binary32, x)) y = ieee_signed_zero(x)
-end function
-
-function elem64_bfma(a, b, c) result(y)
-  bits(16), intent(in) :: a, b
-  bits(32), intent(in) :: c
-  bits(32) :: x1, x2, addend, y
-  bits(8) :: exc
-  x1 = cat(a, bits(0, 16))
-  x2 = cat(b, bits(0, 16))
-  if (arm_fp_control()[1]) then
-    x1 = elem64_flush(x1, 1)
-    x2 = elem64_flush(x2, 1)
-    addend = elem64_flush(c, 1)
-    call fp_fma(binary32, x1, x2, addend, ieee_nearest, y, exc)
-    y = elem64_flush(y, 1)
-    if (ieee_is_nan(binary32, y)) then
-      y = elem64_default_nan(32)
-      if (~FPCR.DN) then
-        if (ieee_is_nan(binary32, c)) y = ieee_quieted(binary32, c)
-        y = arm_nan_pair(binary32, x1, x2, y)
-      end if
-    end if
-  else
-    y = arm_fma(x1, x2, c)
-  end if
-end function
-
 instruction BFMLAL_ADVSIMD_ELT
   use decode, only: Q
   bits(32) :: out(4)
   integer :: i
   do i = 0, 3
-    out(i) = elem64_bfma(src(1)(2 * i + Q), src(2)(uint(src(3))), src(0)(i))
+    out(i) = arm_bf_fma(src(1)(2 * i + Q), src(2)(uint(src(3))), src(0)(i))
   end do
   dst(0) = out
 end instruction
-
-function elem64_bf_result(x, exc, extended) result(y)
-  bits(32), intent(in) :: x
-  bits(8), intent(in) :: exc
-  bits(1), intent(in) :: extended
-  bits(32) :: y
-  y = x
-  if (ieee_is_nan(binary32, x)) then
-    y = elem64_default_nan(32)
-  else if (extended) then
-    if (FPCR.FZ & merge(exc[fp_tiny_after], exc[fp_tiny_before], arm_fp_control()[1])) y = ieee_signed_zero(x)
-  else if (exc[fp_overflow]) then
-    y = ieee_signed_zero(x) | ieee_infinity(binary32, 32)
-  else
-    y = elem64_flush(x, 1)
-  end if
-end function
-
-function elem64_bfdot(a, b, c) result(y)
-  bits(16), intent(in) :: a(2), b(2)
-  bits(32), intent(in) :: c
-  bits(32) :: x1, x2, p(2), sum, y, r, control
-  bits(64) :: u, w, prod(2), wide
-  bits(8) :: exc
-  bits(1) :: extended, flush
-  integer :: i, mode
-  control = arm_fp_control()
-  extended = feature(ebf16) & control[13]
-  flush = ~extended | control[0] | (control[24] & ~control[1])
-  mode = merge(arm_round(), ieee_to_odd, extended)
-  do i = 0, 1
-    x1 = elem64_flush(cat(a(i), bits(0, 16)), flush)
-    x2 = elem64_flush(cat(b(i), bits(0, 16)), flush)
-    if (extended) then
-      call fp_convert(binary32, binary64, x1, ieee_nearest, u, exc)
-      call fp_convert(binary32, binary64, x2, ieee_nearest, w, exc)
-      call fp_mul(binary64, u, w, ieee_nearest, prod(i), exc)
-    else
-      call fp_mul(binary32, x1, x2, mode, r, exc)
-      p(i) = elem64_bf_result(r, exc, 0)
-    end if
-  end do
-  if (extended) then
-    call fp_add(binary64, prod(0), prod(1), merge(ieee_down, ieee_to_odd, mode == ieee_down), wide, exc)
-    call fp_convert(binary64, binary32, wide, mode, r, exc)
-  else
-    call fp_add(binary32, p(0), p(1), mode, r, exc)
-  end if
-  sum = elem64_bf_result(r, exc, extended)
-  call fp_add(binary32, elem64_flush(c, flush), elem64_flush(sum, flush), mode, r, exc)
-  y = elem64_bf_result(r, exc, extended)
-end function
-
-function elem64_hdot(a, b) result(y)
-  bits(16), intent(in) :: a(2), b(2)
-  bits(16) :: inputs(4)
-  bits(64) :: wide(4), product(2), sum
-  bits(8) :: exc, raised
-  bits(32) :: y, r
-  integer :: i, mode
-  inputs = split(cat(flat(b), flat(a)), 16)
-  do i = 0, 3
-    if (ieee_is_signalling(binary16, inputs(i))) then
-      y = arm_fcvt(inputs(i), binary16, binary32, ieee_nearest)
-      return
-    end if
-  end do
-  do i = 0, 3
-    if (ieee_is_nan(binary16, inputs(i))) then
-      y = arm_fcvt(inputs(i), binary16, binary32, ieee_nearest)
-      return
-    end if
-    call fp_convert(binary16, binary64, arm_fp_input(binary16, inputs(i)), ieee_nearest, wide(i), exc)
-  end do
-  raised = 0
-  do i = 0, 1
-    call fp_mul(binary64, wide(i), wide(i + 2), ieee_nearest, product(i), exc)
-    raised = raised | exc
-  end do
-  mode = arm_round()
-  call fp_add(binary64, product(0), product(1), merge(ieee_down, ieee_to_odd, mode == ieee_down), sum, exc)
-  raised = raised | exc
-  call fp_convert(binary64, binary32, sum, mode, r, exc)
-  if (ieee_is_nan(binary32, r)) r = elem64_default_nan(32)
-  y = arm_fp_result(binary32, r, raised | exc)
-end function
 
 function elem64_pairs(acc, a, rm, index, bf) result(out)
   bits(32), intent(in) :: acc
   bits(16), intent(in) :: a
   integer, intent(in) :: rm, index
   bits(1), intent(in) :: bf
-  bits(32) :: out(lanes(acc)), pairs(4)
-  bits(16) :: pair(2), factor(2)
+  bits(32) :: out(lanes(acc))
+  bits(16) :: b(8)
   integer :: i
-  pairs = split(v(rm), 32)
-  factor = split(pairs(index), 16)
+  b = split(v(rm), 16)
   do i = 0, lanes(acc) - 1
-    pair(0) = a(2 * i)
-    pair(1) = a(2 * i + 1)
     if (bf) then
-      out(i) = elem64_bfdot(pair, factor, acc(i))
+      out(i) = arm_bf_dot(acc(i), a, b, 2 * i, 2 * index)
     else
-      out(i) = arm_fadd(acc(i), elem64_hdot(pair, factor))
+      out(i) = arm_fadd(acc(i), arm_half_dot(a, b, 2 * i, 2 * index))
     end if
   end do
 end function
@@ -450,7 +279,7 @@ function elem64_f8(acc, a, rm, index, count, part) result(out)
     call fp_convert(fmt, binary128, acc(i), ieee_nearest, addend, exc)
     call fp_add(binary128, addend, scaled, ieee_to_odd, wide, exc)
     call fp_convert(binary128, fmt, wide, ieee_nearest, r, exc)
-    if (ieee_is_nan(fmt, r)) r = elem64_default_nan(width(acc))
+    if (ieee_is_nan(fmt, r)) r = arm_default_nan(fmt)
     if (FPMR.OSM & exc[fp_overflow]) r = ieee_signed_zero(r) | ieee_greatest(fmt, width(acc))
     out(i) = r
   end do
@@ -464,19 +293,11 @@ instruction FDOT_ADVSIMD_4WAYELEM
   dst(0) = elem64_f8(src(0), src(1), src(2)%number, uint(src(3)), 4, 0)
 end instruction
 
-instruction FMLALB_ADVSIMD_ELEM forms FMLALB_*
+instruction FMLALB_ADVSIMD_ELEM, FMLALLBB_ADVSIMD_ELEM forms FMLALB_*, FMLALLBB_*
   dst(0) = elem64_f8(src(0), src(1), src(2)%number, uint(src(3)), 1, 0)
 end instruction
 
-instruction FMLALB_ADVSIMD_ELEM forms FMLALT_*
-  dst(0) = elem64_f8(src(0), src(1), src(2)%number, uint(src(3)), 1, 1)
-end instruction
-
-instruction FMLALLBB_ADVSIMD_ELEM forms FMLALLBB_*
-  dst(0) = elem64_f8(src(0), src(1), src(2)%number, uint(src(3)), 1, 0)
-end instruction
-
-instruction FMLALLBB_ADVSIMD_ELEM forms FMLALLBT_*
+instruction FMLALB_ADVSIMD_ELEM, FMLALLBB_ADVSIMD_ELEM forms FMLALT_*, FMLALLBT_*
   dst(0) = elem64_f8(src(0), src(1), src(2)%number, uint(src(3)), 1, 1)
 end instruction
 

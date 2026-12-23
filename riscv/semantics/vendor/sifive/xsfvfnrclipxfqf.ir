@@ -1,0 +1,25 @@
+subroutine sf_ranged_clip(signed)
+  bits(1), intent(in) :: signed
+  bits(32) :: t, low, high
+  bits(width(dst(0))) :: r(lanes(dst(0)))
+  bits(5) :: raised
+  integer :: i, mode
+  mode = vector_rounding()
+  high = merge(sext(src(1)(0), 32), zext(src(1)(0), 32), signed)
+  low = merge(sext(src(1)(1), 32), zext(src(1)(1), 32), signed)
+  do i = 0, lanes(dst(0)) - 1
+    call element_to_integer(src(0)(i), 1, mode, t, raised)
+    t = merge(t, high, t slt high)
+    t = merge(t, low, t sgt low)
+    r(i) = trunc(t, width(dst(0)))
+  end do
+  call store_elements(dst(0), r, operand.implicit)
+end subroutine
+
+instruction SF.VFNRCLIP.XU.F.QF
+  call sf_ranged_clip(0)
+end instruction
+
+instruction SF.VFNRCLIP.X.F.QF
+  call sf_ranged_clip(1)
+end instruction

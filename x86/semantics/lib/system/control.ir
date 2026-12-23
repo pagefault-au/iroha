@@ -14,10 +14,19 @@ function cr4_refused(value) result(refused)
     | (value[23] & ~cr0.WP))
 end function
 
+function cr3_beyond(value) result(beyond)
+  bits(64), intent(in) :: value
+  bits(1) :: beyond
+  bits(64) :: checked
+  checked = value
+  if (feature(lam)) checked[62:61] = 0
+  beyond = (checked >> uint(CPUID.MAXPHYADDR)) != 0
+end function
+
 function cr3_refused(value) result(refused)
   bits(64), intent(in) :: value
   bits(1) :: refused
-  refused = EFER.LMA & (((value & 0x7FFF_FFFF_FFFF_FFFF) >> CPUID.MAXPHYADDR) != 0 | (value[63] & ~cr4.PCIDE))
+  refused = EFER.LMA & (cr3_beyond(value & 0x7FFF_FFFF_FFFF_FFFF) | (value[63] & ~cr4.PCIDE))
 end function
 
 function pdpte_refused(entry) result(refused)
@@ -26,21 +35,29 @@ function pdpte_refused(entry) result(refused)
   refused = entry[0] & ((entry & 0x1E6) != 0 | (entry >> CPUID.MAXPHYADDR) != 0)
 end function
 
+subroutine read_pdptes(table, first, second, third, fourth, refused)
+  bits(64), intent(in) :: table
+  bits(64), intent(out) :: first, second, third, fourth
+  bits(1), intent(out) :: refused
+  first = physical(table, 8)
+  second = physical(table + 8, 8)
+  third = physical(table + 16, 8)
+  fourth = physical(table + 24, 8)
+  refused = pdpte_refused(first) | pdpte_refused(second) | pdpte_refused(third) | pdpte_refused(fourth)
+end subroutine
+
 subroutine load_pdptes(table)
   bits(64), intent(in) :: table
-  bits(64) :: base, first, second, third, fourth
-  base = table & 0xFFFF_FFE0
-  first = physical(base, 8)
-  second = physical(base + 8, 8)
-  third = physical(base + 16, 8)
-  fourth = physical(base + 24, 8)
-  if (pdpte_refused(first) | pdpte_refused(second) | pdpte_refused(third) | pdpte_refused(fourth)) then
-    fault (general_protection, code = 0)
+  bits(64) :: first, second, third, fourth
+  bits(1) :: refused
+  if (~(SVM.GUEST_MODE & VMCB.NP_ENABLE)) then
+    call read_pdptes(table, first, second, third, fourth, refused)
+    if (refused) fault (general_protection, code = 0)
+    PDPTE0 = first
+    PDPTE1 = second
+    PDPTE2 = third
+    PDPTE3 = fourth
   end if
-  PDPTE0 = first
-  PDPTE1 = second
-  PDPTE2 = third
-  PDPTE3 = fourth
 end subroutine
 
 subroutine flush_translations(global)
@@ -72,22 +89,20 @@ function user_msr_allowed(address, writing) result(allowed)
   allowed = (byte >> zext(address[2:0], 8))[0]
 end function
 
-subroutine flags_control_move()
-  CF = control_move_flag(CF)
-  PF = control_move_flag(PF)
-  AF = control_move_flag(AF)
-  ZF = control_move_flag(ZF)
-  SF = control_move_flag(SF)
-  OF = control_move_flag(OF)
-end subroutine
+function cr0_fixed_refused(value, unrestricted) result(refused)
+  bits(64), intent(in) :: value
+  bits(1), intent(in) :: unrestricted
+  bits(1) :: refused
+  bits(64) :: checked
+  checked = 0xFFFF_FFFF_FFFF_FFFF
+  if (unrestricted) checked = 0xFFFF_FFFF_7FFF_FFFE
+  refused = (((~value & MSR.VMX_CR0_FIXED0) | (value & ~MSR.VMX_CR0_FIXED1)) & checked) != 0
+end function
 
 function cr0_vmx_refused(value) result(refused)
   bits(64), intent(in) :: value
   bits(1) :: refused
-  bits(64) :: checked
-  checked = 0xFFFF_FFFF_FFFF_FFFF
-  if (VMX.NONROOT & vmx_control(2, 7)) checked = 0xFFFF_FFFF_7FFF_FFFE
-  refused = VMX.OPERATION & ((((~value & MSR.VMX_CR0_FIXED0) | (value & ~MSR.VMX_CR0_FIXED1)) & checked) != 0)
+  refused = VMX.OPERATION & cr0_fixed_refused(value, VMX.NONROOT & vmx_control(2, 7))
 end function
 
 function cr4_vmx_refused(value) result(refused)
@@ -137,21 +152,24 @@ subroutine svm_cr_intercept(number, register, writing, changed)
   end if
 end subroutine
 
+subroutine virtual_priority(vtpr)
+  bits(8), intent(in) :: vtpr
+  bits(4) :: serviced
+  serviced = VMCS.GUEST_INTERRUPT_STATUS[15:12]
+  if (vtpr[7:4] uge serviced) then
+    physical(VMCS.VIRTUAL_APIC_ADDRESS + 0xA0, 4) = zext(vtpr, 32)
+  else
+    physical(VMCS.VIRTUAL_APIC_ADDRESS + 0xA0, 4) = zext(serviced, 32) << 4
+  end if
+end subroutine
+
 subroutine tpr_shadow_write(value)
   bits(4), intent(in) :: value
-  bits(64) :: page
-  bits(32) :: vtpr
-  bits(16) :: status
-  page = VMCS.VIRTUAL_APIC_ADDRESS
-  vtpr = zext(value, 32) << 4
-  physical(page + 0x80, 4) = vtpr
+  bits(8) :: vtpr
+  vtpr = zext(value, 8) << 4
+  physical(VMCS.VIRTUAL_APIC_ADDRESS + 0x80, 4) = zext(vtpr, 32)
   if (vmx_control(2, 9)) then
-    status = VMCS.GUEST_INTERRUPT_STATUS
-    if (vtpr[7:4] uge status[15:12]) then
-      physical(page + 0xA0, 4) = vtpr
-    else
-      physical(page + 0xA0, 4) = zext(status[15:12], 32) << 4
-    end if
+    call virtual_priority(vtpr)
   else if (vtpr[7:4] ult VMCS.TPR_THRESHOLD[3:0]) then
     commit
     call vm_exit(43, 0)

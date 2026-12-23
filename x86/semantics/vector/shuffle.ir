@@ -1,17 +1,24 @@
+function part_lanes() result(n)
+  integer :: n
+  n = lanes(dst(0)) >> ((width(dst(0)) * lanes(dst(0))) >> 8)
+end function
+
+subroutine unpack_lanes(high)
+  integer, intent(in) :: high
+  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0)))
+  call place_half(src(0), high, a)
+  call place_half(src(1), high, b)
+  call interleave_lanes(a, b, high, part_lanes(), dst(0))
+end subroutine
+
 instruction PUNPCKLBW, PUNPCKLWD, PUNPCKLDQ, PUNPCKLQDQ, UNPCKLPS, UNPCKLPD, VPUNPCKLBW, VPUNPCKLWD, VPUNPCKLDQ,
   VPUNPCKLQDQ, VUNPCKLPS, VUNPCKLPD
-  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0)))
-  call place_half(src(0), 0, a)
-  call place_half(src(1), 0, b)
-  call interleave_lanes(a, b, 0, lanes(dst(0)) >> ((width(dst(0)) * lanes(dst(0))) >> 8), dst(0))
+  call unpack_lanes(0)
 end instruction
 
 instruction PUNPCKHBW, PUNPCKHWD, PUNPCKHDQ, PUNPCKHQDQ, UNPCKHPS, UNPCKHPD, VPUNPCKHBW, VPUNPCKHWD, VPUNPCKHDQ,
   VPUNPCKHQDQ, VUNPCKHPS, VUNPCKHPD
-  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0)))
-  call place_half(src(0), 1, a)
-  call place_half(src(1), 1, b)
-  call interleave_lanes(a, b, 1, lanes(dst(0)) >> ((width(dst(0)) * lanes(dst(0))) >> 8), dst(0))
+  call unpack_lanes(1)
 end instruction
 
 instruction VPINTERLEAVELB, VPINTERLEAVELW
@@ -51,22 +58,13 @@ instruction PSHUFB, VPSHUFB
   do i = 0, lanes(dst(0)) - 1
     t(i) = 0
     if (index(i)[7] == 0) then
-      t(i) = src(0)(i - i % (lanes(dst(0)) >> ((width(dst(0)) * lanes(dst(0))) >> 8))
-        + uint(index(i)) % (lanes(dst(0)) >> ((width(dst(0)) * lanes(dst(0))) >> 8)))
+      t(i) = src(0)(i - i % part_lanes() + uint(index(i)) % part_lanes())
     end if
   end do
   dst(0) = t
 end instruction
 
-instruction PSHUFD, PSHUFW
-  call shuffle_fours(src(0), src(1), dst(0))
-end instruction
-
-instruction VPSHUFD forms *_IMMb, *_AVX512
-  call shuffle_fours(src(0), src(1), dst(0))
-end instruction
-
-instruction VPERMILPS, VPERMQ, VPERMPD forms *_IMM*
+instruction PSHUFD, PSHUFW, VPSHUFD, VPERMILPS, VPERMQ, VPERMPD forms *_IMMb, *_IMM8_AVX512
   call shuffle_fours(src(0), src(1), dst(0))
 end instruction
 
@@ -82,52 +80,44 @@ instruction SHUFPS, VSHUFPS
   call shuffle_pairs(src(0), src(1), src(2), dst(0))
 end instruction
 
-instruction SHUFPD, VSHUFPD
-  bits(64) :: second(lanes(dst(0))), t(lanes(dst(0)))
+subroutine shuffle_twos(a, b, control, y)
+  bits(*), intent(in) :: a, b
+  bits(8), intent(in) :: control
+  bits(*), intent(out) :: y
+  bits(64) :: t(lanes(y))
   integer :: i
-  second = src(1)
-  do i = 0, lanes(dst(0)) - 1
+  do i = 0, lanes(y) - 1
     if (i % 2 == 0) then
-      t(i) = src(0)(i + uint(src(2)[i]))
+      t(i) = a(i + uint(control[i]))
     else
-      t(i) = second(i - 1 + uint(src(2)[i]))
+      t(i) = b(i - 1 + uint(control[i]))
     end if
   end do
-  dst(0) = t
+  y = t
+end subroutine
+
+instruction SHUFPD, VSHUFPD
+  call shuffle_twos(src(0), src(1), src(2), dst(0))
 end instruction
 
 instruction VPERMILPD forms *_IMM*
-  bits(64) :: data(lanes(dst(0))), t(lanes(dst(0)))
-  integer :: i
+  bits(64) :: data(lanes(dst(0)))
   data = src(0)
-  do i = 0, lanes(dst(0)) - 1
-    t(i) = data(i - i % 2 + uint(src(1)[i]))
-  end do
-  dst(0) = t
+  call shuffle_twos(data, data, src(1), dst(0))
 end instruction
 
-instruction VPERMILPD forms *dq, *qq, *MEM???_AVX512, *?MM???_AVX512
-  bits(64) :: index(lanes(dst(0))), t(lanes(dst(0)))
+instruction VPERMILPS, VPERMILPD forms *dq, *qq, *MEM???_AVX512, *?MM???_AVX512
+  bits(width(dst(0))) :: index(lanes(dst(0))), t(lanes(dst(0)))
   integer :: i
   index = src(1)
   do i = 0, lanes(dst(0)) - 1
-    t(i) = src(0)(i - i % 2 + uint(index(i)[1]))
-  end do
-  dst(0) = t
-end instruction
-
-instruction VPERMILPS forms *dq, *qq, *MEM???_AVX512, *?MM???_AVX512
-  bits(32) :: index(lanes(dst(0))), t(lanes(dst(0)))
-  integer :: i
-  index = src(1)
-  do i = 0, lanes(dst(0)) - 1
-    t(i) = src(0)(i - i % 4 + uint(index(i)[1:0]))
+    t(i) = src(0)(i - i % (128 / width(dst(0))) + (uint(index(i)[1:0]) >> (width(dst(0)) >> 6)))
   end do
   dst(0) = t
 end instruction
 
 instruction PALIGNR, VPALIGNR
-  call align_bytes(src(0), src(1), src(2), lanes(dst(0)) >> ((width(dst(0)) * lanes(dst(0))) >> 8), dst(0))
+  call align_bytes(src(0), src(1), src(2), part_lanes(), dst(0))
 end instruction
 
 instruction VALIGND, VALIGNQ forms *_AVX512
@@ -155,51 +145,19 @@ instruction BLENDPS, BLENDPD, PBLENDW, VBLENDPS, VBLENDPD, VPBLENDW, VPBLENDD
   call blend_lanes(src(0), src(1), choice, dst(0))
 end instruction
 
-instruction BLENDVPS, BLENDVPD, PBLENDVB forms *_XMMdq_XMMdq
-  bits(width(dst(0))) :: t(lanes(dst(0)))
-  bits(64) :: choice
-  integer :: i
-  choice = sign_bits(src(2))
-  t = src(0)
-  do i = 0, lanes(dst(0)) - 1
-    if (choice[i]) t(i) = src(1)(i)
-  end do
-  dst(0) = t
-end instruction
-
-instruction BLENDVPS, BLENDVPD, PBLENDVB, VBLENDVPS, VBLENDVPD, VPBLENDVB forms *_MEM*
+instruction BLENDVPS, BLENDVPD, PBLENDVB, VBLENDVPS, VBLENDVPD, VPBLENDVB
   call blend_lanes(src(0), src(1), sign_bits(src(2)), dst(0))
-end instruction
-
-instruction VBLENDVPS, VBLENDVPD, VPBLENDVB forms *_[XY]MM*_[XY]MM*_[XY]MM*_[XY]MM*
-  bits(width(dst(0))) :: t(lanes(dst(0)))
-  bits(64) :: choice
-  integer :: i
-  choice = sign_bits(src(2))
-  do i = 0, lanes(dst(0)) - 1
-    if (choice[i]) then
-      t(i) = src(1)(i)
-    else
-      t(i) = src(0)(i)
-    end if
-  end do
-  dst(0) = t
 end instruction
 
 instruction VPBLENDMB, VPBLENDMW, VPBLENDMD, VPBLENDMQ, VBLENDMPS, VBLENDMPD forms *_AVX512
   use decode, only: aaa, z
-  bits(width(dst(0))) :: t(lanes(dst(0)))
-  integer :: i
-  t = operand.rm
-  if (aaa != 0) then
-    do i = 0, lanes(dst(0)) - 1
-      if (operand.aaa[i] == 0) then
-        t(i) = 0
-        if (z == 0) t(i) = operand.vvvv(i)
-      end if
-    end do
+  if (aaa == 0) then
+    dst(0) = operand.rm
+  else if (z == 1) then
+    call blend_lanes(operand.vvvv & 0, operand.rm, operand.aaa, dst(0))
+  else
+    call blend_lanes(operand.vvvv, operand.rm, operand.aaa, dst(0))
   end if
-  dst(0) = t
 end instruction
 
 instruction VPERM2F128, VPERM2I128
@@ -216,93 +174,48 @@ instruction VPERM2F128, VPERM2I128
   dst(0) = t
 end instruction
 
-instruction VPERMB, VPERMW, VPERMPS
+instruction VPERMB, VPERMW, VPERMD, VPERMQ, VPERMPS, VPERMPD forms *qq, *[iu]8_AVX512, *MEM???_AVX512, *?MM???_AVX512
   call permute_lanes(src(1), src(0), dst(0))
 end instruction
 
-instruction VPERMD forms *_AVX512, *qq
-  call permute_lanes(src(1), src(0), dst(0))
-end instruction
-
-instruction VPERMQ, VPERMPD forms *MEM???_AVX512, *?MM???_AVX512
-  call permute_lanes(src(1), src(0), dst(0))
-end instruction
-
-instruction VPERMI2B, VPERMI2W, VPERMI2D, VPERMI2Q, VPERMI2PS, VPERMI2PD forms *_[XYZ]MM*_[XYZ]MM*_[XYZ]MM*
-  bits(width(dst(0))) :: index(lanes(dst(0))), t(lanes(dst(0)))
+subroutine permute_two(index, first, second, y)
+  bits(*), intent(in) :: index, first, second
+  bits(*), intent(out) :: y
+  bits(width(y)) :: t(lanes(y))
   integer :: i
-  index = src(0)
-  do i = 0, lanes(dst(0)) - 1
-    if (uint(index(i)) % (2 * lanes(dst(0))) < lanes(dst(0))) then
-      t(i) = src(1)(uint(index(i)) % lanes(dst(0)))
+  do i = 0, lanes(y) - 1
+    if (uint(index(i)) % (2 * lanes(y)) < lanes(y)) then
+      t(i) = first(uint(index(i)) % lanes(y))
     else
-      t(i) = src(2)(uint(index(i)) % lanes(dst(0)))
+      t(i) = second(uint(index(i)) % lanes(y))
     end if
   end do
-  dst(0) = t
+  y = t
+end subroutine
+
+instruction VPERMI2B, VPERMI2W, VPERMI2D, VPERMI2Q, VPERMI2PS, VPERMI2PD
+  call permute_two(src(0), src(1), src(2), dst(0))
 end instruction
 
-instruction VPERMI2B, VPERMI2W, VPERMI2D, VPERMI2Q, VPERMI2PS, VPERMI2PD forms *_MEM*
-  bits(width(dst(0))) :: index(lanes(dst(0))), second(lanes(dst(0))), t(lanes(dst(0)))
-  integer :: i
-  index = src(0)
-  second = src(2)
-  do i = 0, lanes(dst(0)) - 1
-    if (uint(index(i)) % (2 * lanes(dst(0))) < lanes(dst(0))) then
-      t(i) = src(1)(uint(index(i)) % lanes(dst(0)))
-    else
-      t(i) = second(uint(index(i)) % lanes(dst(0)))
-    end if
-  end do
-  dst(0) = t
-end instruction
-
-instruction VPERMT2B, VPERMT2W, VPERMT2D, VPERMT2Q, VPERMT2PS, VPERMT2PD forms *_[XYZ]MM*_[XYZ]MM*_[XYZ]MM*
-  bits(width(dst(0))) :: index(lanes(dst(0))), t(lanes(dst(0)))
-  integer :: i
-  index = src(1)
-  do i = 0, lanes(dst(0)) - 1
-    if (uint(index(i)) % (2 * lanes(dst(0))) < lanes(dst(0))) then
-      t(i) = src(0)(uint(index(i)) % lanes(dst(0)))
-    else
-      t(i) = src(2)(uint(index(i)) % lanes(dst(0)))
-    end if
-  end do
-  dst(0) = t
-end instruction
-
-instruction VPERMT2B, VPERMT2W, VPERMT2D, VPERMT2Q, VPERMT2PS, VPERMT2PD forms *_MEM*
-  bits(width(dst(0))) :: index(lanes(dst(0))), second(lanes(dst(0))), t(lanes(dst(0)))
-  integer :: i
-  index = src(1)
-  second = src(2)
-  do i = 0, lanes(dst(0)) - 1
-    if (uint(index(i)) % (2 * lanes(dst(0))) < lanes(dst(0))) then
-      t(i) = src(0)(uint(index(i)) % lanes(dst(0)))
-    else
-      t(i) = second(uint(index(i)) % lanes(dst(0)))
-    end if
-  end do
-  dst(0) = t
+instruction VPERMT2B, VPERMT2W, VPERMT2D, VPERMT2Q, VPERMT2PS, VPERMT2PD
+  call permute_two(src(1), src(0), src(2), dst(0))
 end instruction
 
 instruction VSHUFF32X4, VSHUFF64X2, VSHUFI32X4, VSHUFI64X2
   bits(width(dst(0))) :: second(lanes(dst(0))), t(lanes(dst(0)))
-  integer :: j
+  integer :: part, parts, from, j
   second = src(1)
-  if (width(dst(0)) * lanes(dst(0)) == 256) then
-    do j = 0, (lanes(dst(0)) >> 1) - 1
-      t(j) = src(0)(uint(src(2)[0]) * (lanes(dst(0)) >> 1) + j)
-      t((lanes(dst(0)) >> 1) + j) = second(uint(src(2)[1]) * (lanes(dst(0)) >> 1) + j)
+  parts = (width(dst(0)) * lanes(dst(0))) >> 7
+  do part = 0, parts - 1
+    from = (uint(src(2)) >> (part * (parts >> 1))) % parts
+    do j = 0, part_lanes() - 1
+      if (part < parts >> 1) then
+        t(part * part_lanes() + j) = src(0)(from * part_lanes() + j)
+      else
+        t(part * part_lanes() + j) = second(from * part_lanes() + j)
+      end if
     end do
-  else
-    do j = 0, (lanes(dst(0)) >> 2) - 1
-      t(j) = src(0)(uint(src(2)[1:0]) * (lanes(dst(0)) >> 2) + j)
-      t((lanes(dst(0)) >> 2) + j) = src(0)(uint(src(2)[3:2]) * (lanes(dst(0)) >> 2) + j)
-      t(2 * (lanes(dst(0)) >> 2) + j) = second(uint(src(2)[5:4]) * (lanes(dst(0)) >> 2) + j)
-      t(3 * (lanes(dst(0)) >> 2) + j) = second(uint(src(2)[7:6]) * (lanes(dst(0)) >> 2) + j)
-    end do
-  end if
+  end do
   dst(0) = t
 end instruction
 
@@ -322,11 +235,13 @@ end instruction
 instruction VPSHUFBITQMB
   use decode, only: aaa
   bits(64) :: m
+  bits(8) :: selector(8 * lanes(src(0)))
   integer :: q, j
+  selector = split(flat(src(1)), 8)
   m = 0
   do q = 0, lanes(src(0)) - 1
     do j = 0, 7
-      m[8 * q + j] = src(0)(q)[uint(src(1)(8 * q + j)[5:0])]
+      m[8 * q + j] = src(0)(q)[uint(selector(8 * q + j)[5:0])]
     end do
   end do
   if (aaa != 0) m = m & operand.aaa

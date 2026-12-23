@@ -14,6 +14,7 @@ type f128  bits=128  kind=float     encoding=ieee754_binary128
 type bf16  bits=16   kind=float     encoding=bfloat16
 type b1    bits=1    kind=bits
 
+type i4   bits=4   kind=signed    encoding=twos_complement
 type i5   bits=5   kind=signed    encoding=twos_complement
 type i6   bits=6   kind=signed    encoding=twos_complement
 type i9   bits=9   kind=signed    encoding=twos_complement
@@ -151,13 +152,18 @@ effect fp_invalid  modified=NV  tested=NV
 effect fp_to_integer  modified=NV,NX  tested=NV,NX
   on xaifet  modified=NV,NX,InputDenorm  tested=NV,NX,InputDenorm
 
-effect fp_inexact        modified=NX                    tested=NX
-effect fp_overflow       modified=OF,NX                 tested=OF,NX
-effect fp_estimate       modified=NV,DZ,OF,NX           tested=NV,DZ,OF,NX
-effect fp_root_estimate  modified=NV,DZ                 tested=NV,DZ
-effect fp_approximate    modified=NV,UF,NX,InputDenorm  tested=NV,UF,NX,InputDenorm
-effect saturation        modified=vxsat                 tested=vxsat
-effect th.saturation     modified=th.vxsat
+effect fp_inexact   modified=NX           tested=NX
+effect fp_overflow  modified=OF,NX        tested=OF,NX
+effect fp_estimate  modified=NV,DZ,OF,NX  tested=NV,DZ,OF,NX
+
+effect fp_root_estimate  modified=NV,DZ  tested=NV,DZ
+  on xaifet  modified=NV,DZ,InputDenorm  tested=NV,DZ,InputDenorm
+
+effect fp_approximate  modified=NV,UF,NX,InputDenorm  tested=NV,UF,NX,InputDenorm
+effect fp_underflow    modified=UF,NX,InputDenorm     tested=UF,NX,InputDenorm
+effect fp_denormal     modified=InputDenorm           tested=InputDenorm
+effect saturation      modified=vxsat                 tested=vxsat
+effect th.saturation   modified=th.vxsat
 
 bitness 32  requires=rv32
 bitness 64  requires=rv64
@@ -195,8 +201,18 @@ cause store_guest_page_fault          number=23
 group jump  causes=instruction_address_misaligned
   context r misa.C
 
-group indirect_jump  causes=instruction_address_misaligned,software_check
+group landing_pads
+  context r? misa.S menvcfg.LPE senvcfg.LPE henvcfg.LPE mseccfg.MLPE
+
+group resume  includes=landing_pads
+  state w   ELP
+  state w?  mstatus.MPRV mstatus.SDT mstatus.MDT vsstatus.SDT
+
+group privilege_return  includes=resume
   context r misa.C
+
+group indirect_jump  causes=instruction_address_misaligned,software_check  includes=landing_pads
+  context r misa.C privilege V
   state w? ELP
 
 group translation
@@ -227,7 +243,7 @@ group vector_whole  includes=vector_enabled
 
 group vector_vtype  includes=vector_whole
   state r vtype
-  raise illegal_instruction  when vtype.vill == 1
+  raise illegal_instruction  when vtype.vill == 1 | vtype[31] == 1
 
 group vector  includes=vector_vtype
   state r vl
@@ -265,7 +281,7 @@ group csr
   raise illegal_instruction  mode=S,U,VS,VU  when csr.page in {0x60,0x64} & mcounteren.counter == 0
   raise illegal_instruction  mode=S,VS,VU    when csr in {0x14d,0x15d,0x24d,0x25d} & (menvcfg.STCE == 0 | mcounteren.TM == 0)
   raise illegal_instruction  mode=S,U,VS,VU  when csr == 0x011 & menvcfg.SSE == 0
-  raise illegal_instruction  mode=S,VS,VU    when csr == 0x120 & menvcfg.CDE == 0
+  raise illegal_instruction                  when csr == 0x120 & menvcfg.CDE == 0
   raise illegal_instruction  mode=S,U,VS,VU  when csr in {0x001,0x002,0x003} & feature.zfinx == 1 & mstateen0.FCSR == 0
   raise illegal_instruction  mode=S,U,VS,VU  when csr == 0x017 & mstateen0.JVT == 0
   raise illegal_instruction  mode=S,VS,VU    when csr in {0x10c,0x60c,0x61c} & mstateen0.SE0 == 0
@@ -323,7 +339,9 @@ group ecall
   raise ecall_from_m   mode=M
 
 group ebreak  causes=breakpoint
-  context r dcsr.EBREAKM dcsr.EBREAKS dcsr.EBREAKU dcsr.EBREAKVS dcsr.EBREAKVU
+  state r?  pc
+  state w?  dcsr.CAUSE dcsr.PRV dcsr.V dcsr.PELP dpc debug ELP
+  context r privilege V debug ELP dcsr.EBREAKM dcsr.EBREAKS dcsr.EBREAKU dcsr.EBREAKVS dcsr.EBREAKVU
 
 group sret
   context r privilege V
@@ -351,6 +369,10 @@ group hfence_g
   context r privilege V
   raise illegal_instruction  mode=S  when mstatus.TVM == 1
 
+group andes_data_endian
+  context r   privilege
+  context r?  V mstatus.MBE mstatus.SBE mstatus.UBE hstatus.VSBE vsstatus.UBE
+
 group hlv  causes=load_address_misaligned,load_access_fault,load_page_fault,load_guest_page_fault
   context r privilege V hstatus.SPVP vsstatus.SUM vsstatus.MXR mstatus.MXR vsatp hgatp
   raise illegal_instruction  mode=U  when hstatus.HU == 0
@@ -377,11 +399,11 @@ group cbo_zero  causes=store_access_fault,store_page_fault,store_guest_page_faul
   raise virtual_instruction  mode=VS,VU      when henvcfg.CBZE == 0
   raise virtual_instruction  mode=VU         when senvcfg.CBZE == 0
 
-group lpad  causes=software_check
-  context r ELP menvcfg.LPE senvcfg.LPE henvcfg.LPE mseccfg.MLPE
+group lpad  causes=software_check  includes=landing_pads
+  context r ELP privilege V
 
 group shadow_stack
-  context r privilege V menvcfg.SSE senvcfg.SSE henvcfg.SSE
+  context r privilege V menvcfg.SSE senvcfg.SSE henvcfg.SSE misa.S
 
 group shadow_push  causes=store_access_fault,store_page_fault,store_guest_page_fault  includes=shadow_stack
   context r satp vsatp hgatp
@@ -413,9 +435,14 @@ group th_cache_user
   raise illegal_instruction  mode=U  when th.mxstatus.UCME == 0
 
 group esp_pie
+  state w?  esp.mext_ill_reg.ILL_PIE
+  state w   esp.mext_pie_status.STATE
   raise illegal_instruction  when esp.mext_pie_status.STATE == 0
 
 group esp_hwloop
+  context r privilege
+  state w?  esp.mext_ill_reg.ILL_HWL
+  state w   esp.mhwloop_state_reg.STATE
   raise illegal_instruction          when esp.mhwloop_state_reg.STATE == 0
   raise illegal_instruction  mode=U  when esp.mhwloop_state_reg.URW == 0
 
@@ -431,12 +458,13 @@ group smt.npack  includes=vector_vtype
   raise illegal_instruction  when vlenb * lmul < 32 << uimm
 
 group th.vector_enabled
+  state w th.mstatus.VS
   raise illegal_instruction  when th.mstatus.VS == 0
 
 group th.vector_vtype  includes=th.vector_enabled
   state rw  th.vstart
   state r   th.vtype
-  raise illegal_instruction  when th.vtype.vill == 1
+  raise illegal_instruction  when th.vtype.vill == 1 | th.vtype[31] == 1
 
 group th.vector  includes=th.vector_vtype
   state r th.vl
@@ -453,6 +481,16 @@ group aif_load  causes=load_access_fault,load_page_fault  includes=translation
 
 group aif_store  causes=store_access_fault,store_page_fault  includes=translation
 
+group esp_load  includes=load,esp_pie
+  context r? esp.cfg.mis_ld
+
+group esp_store  includes=store,esp_pie
+  context r? esp.cfg.mis_st
+
+group esp_saturation
+  state w?  esp.cfg.vxsat
+  state r?  esp.cfg.vxsat_en
+
 group esp_fixed_point
   state w?  esp.cfg.vxsat esp.cfg.rm_exc
-  state r?  esp.cfg.vxrm
+  state r?  esp.cfg.vxrm esp.cfg.vxsat_en

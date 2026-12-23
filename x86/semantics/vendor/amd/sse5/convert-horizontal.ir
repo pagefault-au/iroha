@@ -1,7 +1,7 @@
 instruction CVTPH2PS
   bits(32) :: r(4)
   bits(8) :: unused(4)
-  call fp_convert(binary16, binary32, merge(ieee_signed_zero(src(0)), src(0), ieee_is_subnormal(binary16, src(0))),
+  call fp_convert(binary16, binary32, subnormals_flushed(binary16, src(0)),
     ieee_nearest, r, unused)
   dst(0) = merge(convert_nan(binary16, binary32, src(0), 32), r, ieee_is_nan(binary16, src(0)))
 end instruction
@@ -10,7 +10,7 @@ instruction CVTPS2PH
   bits(16) :: r(4)
   bits(8) :: unused(4)
   call fp_convert(binary32, binary16, src(0), ieee_to_zero, r, unused)
-  r = merge(ieee_signed_zero(r), r, ieee_is_subnormal(binary16, r))
+  r = subnormals_flushed(binary16, r)
   dst(0) = merge(convert_nan(binary32, binary16, src(0), 16), r, ieee_is_nan(binary32, src(0)))
 end instruction
 

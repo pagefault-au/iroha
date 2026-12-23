@@ -1,35 +1,26 @@
-instruction AESENC, VAESENC
-  bits(width(dst(0)) * lanes(dst(0))) :: r
-  integer :: k
-  do k = 0, (width(dst(0)) * lanes(dst(0)) >> 7) - 1
-    r[128 * k + 127:128 * k] = aes_encrypt_round(block_of(src(0), k), block_of(src(1), k))
-  end do
-  call put_flat(r, dst(0))
-end instruction
+function aes_step(state, key) result(r)
+  use decode, only: opcode
+  bits(128), intent(in) :: state, key
+  bits(128) :: r
+  select case (opcode)
+  case (0xDC)
+    r = aes_encrypt_round(state, key)
+  case (0xDD)
+    r = aes_encrypt_last_round(state, key)
+  case (0xDE)
+    r = aes_decrypt_round(state, key)
+  case default
+    r = aes_decrypt_last_round(state, key)
+  end select
+end function
 
-instruction AESENCLAST, VAESENCLAST
-  bits(width(dst(0)) * lanes(dst(0))) :: r
+instruction AESENC, VAESENC, AESENCLAST, VAESENCLAST, AESDEC, VAESDEC, AESDECLAST, VAESDECLAST
+  bits(width(dst(0)) * lanes(dst(0))) :: state, key, r
   integer :: k
+  state = flat(src(0))
+  key = flat(src(1))
   do k = 0, (width(dst(0)) * lanes(dst(0)) >> 7) - 1
-    r[128 * k + 127:128 * k] = aes_encrypt_last_round(block_of(src(0), k), block_of(src(1), k))
-  end do
-  call put_flat(r, dst(0))
-end instruction
-
-instruction AESDEC, VAESDEC
-  bits(width(dst(0)) * lanes(dst(0))) :: r
-  integer :: k
-  do k = 0, (width(dst(0)) * lanes(dst(0)) >> 7) - 1
-    r[128 * k + 127:128 * k] = aes_decrypt_round(block_of(src(0), k), block_of(src(1), k))
-  end do
-  call put_flat(r, dst(0))
-end instruction
-
-instruction AESDECLAST, VAESDECLAST
-  bits(width(dst(0)) * lanes(dst(0))) :: r
-  integer :: k
-  do k = 0, (width(dst(0)) * lanes(dst(0)) >> 7) - 1
-    r[128 * k + 127:128 * k] = aes_decrypt_last_round(block_of(src(0), k), block_of(src(1), k))
+    r[128 * k + 127:128 * k] = aes_step(state[128 * k + 127:128 * k], key[128 * k + 127:128 * k])
   end do
   call put_flat(r, dst(0))
 end instruction
@@ -39,10 +30,12 @@ instruction AESIMC, VAESIMC
 end instruction
 
 instruction AESKEYGENASSIST, VAESKEYGENASSIST
+  bits(128) :: key
   bits(32) :: low, high, rcon
   bits(32) :: r(4)
-  low = aes_substitute(block_of(src(0), 0)[63:32])
-  high = aes_substitute(block_of(src(0), 0)[127:96])
+  key = flat(src(0))
+  low = aes_substitute(key[63:32])
+  high = aes_substitute(key[127:96])
   rcon = zext(src(1), 32)
   r(0) = low
   r(1) = aes_rotate_word(low) ^ rcon
@@ -51,117 +44,56 @@ instruction AESKEYGENASSIST, VAESKEYGENASSIST
   call put_flat(flat(r), dst(0))
 end instruction
 
-instruction AESENC128KL
+instruction AESENC128KL, AESDEC128KL, AESENC256KL, AESDEC256KL
   bits(1) :: failed
-  bits(128) :: keys(11)
-  call keylocker_open_128(flat(mem0), flat(mem0)[1], failed, keys)
-  if (~failed) call put_flat(aes_cipher(flat(reg0), keys), reg0)
-  call keylocker_flags(failed)
+  bits(128) :: keys((width(mem0) * lanes(mem0) >> 5) - 1)
+  call keylocker_open(flat(mem0), failed, keys)
+  if (~failed) call put_flat(keylocker_cipher(flat(reg0), keys), reg0)
+  call flags_carry_zero(0, failed)
 end instruction
 
-instruction AESDEC128KL
+instruction AESENCWIDE128KL, AESDECWIDE128KL, AESENCWIDE256KL, AESDECWIDE256KL
   bits(1) :: failed
-  bits(128) :: keys(11)
-  call keylocker_open_128(flat(mem0), flat(mem0)[2], failed, keys)
-  if (~failed) call put_flat(aes_inverse_cipher(flat(reg0), keys), reg0)
-  call keylocker_flags(failed)
-end instruction
-
-instruction AESENC256KL
-  bits(1) :: failed
-  bits(128) :: keys(15)
-  call keylocker_open_256(flat(mem0), flat(mem0)[1], failed, keys)
-  if (~failed) call put_flat(aes_cipher(flat(reg0), keys), reg0)
-  call keylocker_flags(failed)
-end instruction
-
-instruction AESDEC256KL
-  bits(1) :: failed
-  bits(128) :: keys(15)
-  call keylocker_open_256(flat(mem0), flat(mem0)[2], failed, keys)
-  if (~failed) call put_flat(aes_inverse_cipher(flat(reg0), keys), reg0)
-  call keylocker_flags(failed)
-end instruction
-
-instruction AESENCWIDE128KL
-  bits(1) :: failed
-  bits(128) :: keys(11)
+  bits(128) :: keys((width(mem0) * lanes(mem0) >> 5) - 1)
   integer :: k
-  call keylocker_open_128(flat(mem0), flat(mem0)[1], failed, keys)
+  call keylocker_open(flat(mem0), failed, keys)
   if (~failed) then
     do k = 0, 7
-      call put_flat(aes_cipher(flat(dst(k)), keys), dst(k))
+      call put_flat(keylocker_cipher(flat(dst(k)), keys), dst(k))
     end do
   end if
-  call keylocker_flags(failed)
+  call flags_carry_zero(0, failed)
 end instruction
 
-instruction AESDECWIDE128KL
-  bits(1) :: failed
-  bits(128) :: keys(11)
-  integer :: k
-  call keylocker_open_128(flat(mem0), flat(mem0)[2], failed, keys)
-  if (~failed) then
-    do k = 0, 7
-      call put_flat(aes_inverse_cipher(flat(dst(k)), keys), dst(k))
-    end do
-  end if
-  call keylocker_flags(failed)
-end instruction
-
-instruction AESENCWIDE256KL
-  bits(1) :: failed
-  bits(128) :: keys(15)
-  integer :: k
-  call keylocker_open_256(flat(mem0), flat(mem0)[1], failed, keys)
-  if (~failed) then
-    do k = 0, 7
-      call put_flat(aes_cipher(flat(dst(k)), keys), dst(k))
-    end do
-  end if
-  call keylocker_flags(failed)
-end instruction
-
-instruction AESDECWIDE256KL
-  bits(1) :: failed
-  bits(128) :: keys(15)
-  integer :: k
-  call keylocker_open_256(flat(mem0), flat(mem0)[2], failed, keys)
-  if (~failed) then
-    do k = 0, 7
-      call put_flat(aes_inverse_cipher(flat(dst(k)), keys), dst(k))
-    end do
-  end if
-  call keylocker_flags(failed)
-end instruction
-
-instruction ENCODEKEY128
+instruction ENCODEKEY128, ENCODEKEY256
+  use decode, only: opcode
   bits(32) :: restrictions
+  bits(128) :: metadata, tag, secret(15)
+  bits(128 << (opcode % 2)) :: key, sealed
   restrictions = flat(reg1)
   if (restrictions[31:3] != 0 | (restrictions[2:0] & ~CPUID.19.0.EAX[2:0]) != 0) fault (general_protection, code = 0)
+  metadata = zext(restrictions[2:0], 128) | (bits(opcode % 2, 128) << 24)
+  if (opcode == 0xFB) then
+    key = cat(flat(reg3), flat(reg2))
+  else
+    key = flat(reg2)
+  end if
+  call aes_expand_256(IWKEY[255:0], secret)
+  tag = keylocker_tag(metadata, key, secret)
+  sealed = keylocker_stream(key, tag, secret)
   call put_flat(zext(IWKEY.FLAGS[4:0], 32), reg0)
-  call put_flat(zext(restrictions[2:0], 128), reg2)
-  call put_flat(KL.TAG, reg3)
-  call put_flat(KL.CIPHERTEXT[127:0], reg4)
-  call put_flat(bits(0, 128), reg5)
+  call put_flat(metadata, reg2)
+  call put_flat(tag, reg3)
+  call put_flat(sealed[127:0], reg4)
+  if (opcode == 0xFB) then
+    call put_flat(sealed[255:128], reg5)
+    call put_flat(bits(0, 128), reg8)
+  else
+    call put_flat(bits(0, 128), reg5)
+  end if
   call put_flat(bits(0, 128), reg6)
   call put_flat(bits(0, 128), reg7)
-  call keylocker_flags(0)
-end instruction
-
-instruction ENCODEKEY256
-  bits(32) :: restrictions
-  restrictions = flat(reg1)
-  if (restrictions[31:3] != 0 | (restrictions[2:0] & ~CPUID.19.0.EAX[2:0]) != 0) fault (general_protection, code = 0)
-  call put_flat(zext(IWKEY.FLAGS[4:0], 32), reg0)
-  call put_flat(zext(restrictions[2:0], 128) | (bits(1, 128) << 24), reg2)
-  call put_flat(KL.TAG, reg3)
-  call put_flat(KL.CIPHERTEXT[127:0], reg4)
-  call put_flat(KL.CIPHERTEXT[255:128], reg5)
-  call put_flat(bits(0, 128), reg6)
-  call put_flat(bits(0, 128), reg7)
-  call put_flat(bits(0, 128), reg8)
-  call keylocker_flags(0)
+  call flags_carry_zero(0, 0)
 end instruction
 
 instruction LOADIWKEY
@@ -183,5 +115,5 @@ instruction LOADIWKEY
     IWKEY.FLAGS = zext(control[4:0], 8)
     IWKEY.KEYSOURCE = control[1]
   end if
-  call keylocker_flags(~loads)
+  call flags_carry_zero(0, ~loads)
 end instruction

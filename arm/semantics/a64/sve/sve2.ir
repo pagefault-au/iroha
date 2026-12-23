@@ -1,11 +1,3 @@
-function sve2_extend(x, n, signed) result(y)
-  bits(*), intent(in) :: x
-  integer, intent(in) :: n
-  bits(1), intent(in) :: signed
-  bits(n) :: y
-  y = merge(sext(x, n), zext(x, n), signed)
-end function
-
 function sve2_sat(x, n, signed) result(y)
   bits(*), intent(in) :: x
   integer, intent(in) :: n
@@ -28,8 +20,8 @@ function sve2_mmla(acc, a, b, signed_a, signed_b) result(r)
     column = (i / 4) * 16 + (i % 2) * 8
     sum = acc(i)
     do k = 0, 7
-      x = sve2_extend(a(row + k), 32, signed_a)
-      y = sve2_extend(b(column + k), 32, signed_b)
+      x = extend_lanes(a(row + k), 32, signed_a)
+      y = extend_lanes(b(column + k), 32, signed_b)
       sum = sum + x * y
     end do
     r(i) = sum
@@ -72,7 +64,7 @@ function sve2_shift(old, pg, other, signed, reverse, mode) result(r)
   limit = bits(n + 1, n)
   do i = 0, lanes(old) - 1
     if (pg[i * (n / 8)] == 1) then
-      x = sve2_extend(merge(other(i), old(i), reverse), width(x), signed)
+      x = extend_lanes(merge(other(i), old(i), reverse), width(x), signed)
       count = merge(old(i), other(i), reverse)
       if (count sgt limit) count = limit
       if (count slt -limit) count = -limit
@@ -141,33 +133,6 @@ instruction UQRSHLR_Z_P_ZZ
   dst(0) = sve2_shift(src(0), src(1), src(2), 0, 1, sve2_qrshift)
 end instruction
 
-function sve2_estimate(x, root) result(y)
-  bits(32), intent(in) :: x
-  bits(1), intent(in) :: root
-  bits(32) :: y
-  integer :: a, b, candidate, k
-  a = uint(x[31:23])
-  if ((a < 128) | ((root == 0) & (a < 256))) then
-    y = 0xffffffff
-  else
-    if (root == 1) then
-      if (a < 256) then
-        a = 2 * a + 1
-      else
-        a = 2 * ((a / 2) * 2 + 1)
-      end if
-      b = 512
-      do k = 0, 8
-        candidate = b + (1 << (8 - k))
-        if (a * candidate * candidate < (1 << 28)) b = candidate
-      end do
-    else
-      b = (1 << 19) / (2 * a + 1)
-    end if
-    y = bits((b + 1) / 2, 32) << 23
-  end if
-end function
-
 integer, parameter :: sve2_recip = 0
 integer, parameter :: sve2_rsqrt = 1
 integer, parameter :: sve2_abs   = 2
@@ -183,7 +148,7 @@ function sve2_unary(pg, x, op) result(r)
     if (pg[i * (n / 8)] == 0) then
       r(i) = 0
     else if ((op == sve2_recip) | (op == sve2_rsqrt)) then
-      r(i) = sve2_estimate(x(i), op == sve2_rsqrt)
+      r(i) = arm_unsigned_estimate(x(i), op == sve2_rsqrt)
     else if ((op == sve2_neg) | (x(i) slt 0)) then
       r(i) = sve2_sat(-sext(x(i), n + 1), n, 1)
     else
@@ -192,17 +157,8 @@ function sve2_unary(pg, x, op) result(r)
   end do
 end function
 
-function sve2_merge(old, pg, value) result(r)
-  bits(*), intent(in) :: old, pg, value
-  bits(width(old)) :: r(lanes(old))
-  integer :: i
-  do i = 0, lanes(old) - 1
-    r(i) = merge(value(i), old(i), pg[i * (width(old) / 8)])
-  end do
-end function
-
 instruction URECPE_Z_P_Z forms *_m
-  dst(0) = sve2_merge(src(0), src(1), sve2_unary(src(1), src(2), sve2_recip))
+  dst(0) = sve_int_select(src(1), sve2_unary(src(1), src(2), sve2_recip), src(0))
 end instruction
 
 instruction URECPE_Z_P_Z forms *_z
@@ -210,7 +166,7 @@ instruction URECPE_Z_P_Z forms *_z
 end instruction
 
 instruction URSQRTE_Z_P_Z forms *_m
-  dst(0) = sve2_merge(src(0), src(1), sve2_unary(src(1), src(2), sve2_rsqrt))
+  dst(0) = sve_int_select(src(1), sve2_unary(src(1), src(2), sve2_rsqrt), src(0))
 end instruction
 
 instruction URSQRTE_Z_P_Z forms *_z
@@ -218,7 +174,7 @@ instruction URSQRTE_Z_P_Z forms *_z
 end instruction
 
 instruction SQABS_Z_P_Z forms *_m
-  dst(0) = sve2_merge(src(0), src(1), sve2_unary(src(1), src(2), sve2_abs))
+  dst(0) = sve_int_select(src(1), sve2_unary(src(1), src(2), sve2_abs), src(0))
 end instruction
 
 instruction SQABS_Z_P_Z forms *_z
@@ -226,7 +182,7 @@ instruction SQABS_Z_P_Z forms *_z
 end instruction
 
 instruction SQNEG_Z_P_Z forms *_m
-  dst(0) = sve2_merge(src(0), src(1), sve2_unary(src(1), src(2), sve2_neg))
+  dst(0) = sve_int_select(src(1), sve2_unary(src(1), src(2), sve2_neg), src(0))
 end instruction
 
 instruction SQNEG_Z_P_Z forms *_z
@@ -242,7 +198,7 @@ function sve2_adalp(acc, pg, x, signed) result(r)
   do i = 0, lanes(acc) - 1
     r(i) = acc(i)
     if (pg[i * (n / 8)] == 1) then
-      r(i) = acc(i) + sve2_extend(x(2 * i), n, signed) + sve2_extend(x(2 * i + 1), n, signed)
+      r(i) = acc(i) + extend_lanes(x(2 * i), n, signed) + extend_lanes(x(2 * i + 1), n, signed)
     end if
   end do
 end function
@@ -273,8 +229,8 @@ function sve2_arith(a, pg, b, signed, op, mode) result(r)
   n = width(a)
   do i = 0, lanes(a) - 1
     if (pg[i * (n / 8)] == 1) then
-      x = sve2_extend(a(i), n + 2, signed)
-      y = sve2_extend(b(i), n + 2, signed ^ (mode == sve2_mixed))
+      x = extend_lanes(a(i), n + 2, signed)
+      y = extend_lanes(b(i), n + 2, signed ^ (mode == sve2_mixed))
       if (op == sve2_add) then
         value = x + y
       else if (op == sve2_sub) then
@@ -474,7 +430,7 @@ function sve2_shift_long(x, amount, signed, top) result(r)
   bits(2 * width(x)) :: r(lanes(x) / 2)
   integer :: i
   do i = 0, lanes(r) - 1
-    r(i) = sve2_extend(x(2 * i + top), width(r), signed) << uint(amount)
+    r(i) = extend_lanes(x(2 * i + top), width(r), signed) << uint(amount)
   end do
 end function
 
@@ -549,7 +505,7 @@ function sve2_narrow(x, amount, rounding, mode) result(r)
   bits(width(x) + 1) :: value
   integer :: i
   do i = 0, lanes(x) - 1
-    value = sve2_extend(x(i), width(value), (mode == sve2_s2s) | (mode == sve2_s2u))
+    value = extend_lanes(x(i), width(value), (mode == sve2_s2s) | (mode == sve2_s2u))
     value = sve2_right(value, amount, rounding)
     if (mode == sve2_wrap) then
       r(i) = trunc(value, width(r))
@@ -748,8 +704,8 @@ function sve2_segment_count(x, table, i) result(count)
   size = 128 / width(x)
   base = i - i % size
   count = 0
-  do j = base, base + size - 1
-    if (x == table(j)) count = count + 1
+  do j = 0, size - 1
+    if (x == table(base + j)) count = count + 1
   end do
 end function
 

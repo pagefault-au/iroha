@@ -1,39 +1,21 @@
 subroutine ascalar_merge(x, d, base)
   bits(*), intent(in) :: x
   integer, intent(in) :: d, base
-  bits(1) :: keep
-  bits(128) :: result
-  keep = arm_fp_control()[2] & (lanes(x) == 1)
-  if (keep & feature(sme) & PSTATE.SM) then
-    keep = feature(sme_fa64)
-    if ((PSTATE.EL ule 1) & ~in_host()) keep = keep & SMCR_EL1.FA64
-    if ((PSTATE.EL ule 2) & el2_enabled()) keep = keep & SMCR_EL2.FA64
-    if (feature(el3)) keep = keep & SMCR_EL3.FA64
+  if (lanes(x) == 1) then
+    v(d) = arm_scalar_merged(flat(x), base)
+  else
+    v(d) = zext(flat(x), 128)
   end if
-  result = zext(flat(x), 128)
-  if (keep) result[127:width(x)] = v(base)[127:width(x)]
-  v(d) = result
 end subroutine
 
 function ascalar_to_fixed(x, signed, fbits, mode) result(y)
   bits(*), intent(in) :: x
   bits(1), intent(in) :: signed
   integer, intent(in) :: fbits, mode
-  bits(width(x)) :: y(lanes(x)), a, scaled
-  bits(8) :: exc, unused
-  integer :: f, i
-  f = arm_fmt(width(x))
+  bits(width(x)) :: y(lanes(x))
+  integer :: i
   do i = 0, lanes(x) - 1
-    a = x(i)
-    if (~arm_fp_control()[1] | (f == binary16) | arm_fp_control()[0]) a = arm_fp_input(f, a)
-    scaled = a
-    if (fbits != 0) call fp_scale(f, a, fbits, ieee_nearest, scaled, unused)
-    call fp_to_int(f, scaled, width(x), signed, mode, y(i), exc)
-    if (ieee_is_nan(f, a)) then
-      y(i) = 0
-      exc[fp_invalid] = 1
-    end if
-    call arm_fp_flags(exc)
+    y(i) = arm_to_integer(x(i), width(x), signed, mode, fbits)
   end do
 end function
 
@@ -230,127 +212,41 @@ function ascalar_recip_result(f, x, exc) result(y)
   bits(width(x)) :: y
   if (arm_fp_control()[1]) then
     y = x
-    if (FPCR.DN & ieee_is_nan(f, x)) y = ieee_negated(ieee_quiet_nan(f, width(x)))
+    if (FPCR.DN & ieee_is_nan(f, x)) y = arm_default_nan(f)
     if (((f != binary16) | FPCR.FZ16) & ieee_is_subnormal(f, x)) y = ieee_signed_zero(x)
   else
     y = arm_fp_result(f, x, exc)
   end if
 end function
 
-function ascalar_estimate_fraction(scaled, root, precision) result(estimate)
-  integer, intent(in) :: scaled, precision
-  bits(1), intent(in) :: root
-  integer :: estimate, a, b, i, trial, threshold
-  if (root) then
-    if (scaled < (1 << precision)) then
-      a = 2 * scaled + 1
-    else
-      a = 2 * ((scaled >> 1) * 2 + 1)
-    end if
-    threshold = 1 << merge(39, 28, precision == 11)
-    b = 1 << merge(13, 9, precision == 11)
-    do i = 1, merge(13, 9, precision == 11)
-      trial = b | (1 << (merge(13, 9, precision == 11) - i))
-      if (a * trial * trial < threshold) b = trial
-    end do
-  else
-    b = (1 << merge(26, 19, precision == 11)) / (2 * scaled + 1)
-  end if
-  estimate = (b + 1) / 2
-end function
-
-function ascalar_estimate(x, root, exponent_only) result(y)
-  bits(*), intent(in) :: x
-  bits(1), intent(in) :: root, exponent_only
-  bits(width(x)) :: y, a, sign, r, e, fraction, mantissa
-  bits(8) :: exc
-  bits(1) :: increased, to_inf, flush
-  integer :: n, f, bias, stored, precision, digits, scaled, estimate, exponent, mode
-  n = width(x)
-  f = arm_fmt(n)
-  stored = ieee_stored(f)
-  bias = ieee_bias(f)
-  a = ascalar_recip_input(f, x)
-  sign = ieee_signed_zero(a)
-  exc = 0
-  if (ieee_is_nan(f, a)) then
-    r = ieee_quieted(f, a)
-    exc[fp_invalid] = ieee_is_signalling(f, a)
-  else if (exponent_only) then
-    exponent = uint(ieee_magnitude(a) >> stored)
-    if (exponent == 0) exponent = 1
-    r = sign | (bits(2 * bias + 1 - exponent, n) << stored)
-  else if (ieee_is_zero(f, a)) then
-    r = sign | ieee_infinity(f, n)
-    exc[fp_divide_by_zero] = 1
-  else if (root & ieee_sign(a)) then
-    r = ieee_quiet_nan(f, n)
-    if (arm_fp_control()[1]) r = ieee_negated(r)
-    exc[fp_invalid] = 1
-  else if (ieee_is_infinite(f, a)) then
-    r = sign
-  else if (~root & (ieee_magnitude(a) ult (ieee_least_normal(f, n) >> 2))) then
-    mode = merge(ieee_nearest, arm_round(), arm_fp_control()[1])
-    to_inf = (mode == ieee_nearest) | ((mode == ieee_up) & ~ieee_sign(a)) | ((mode == ieee_down) & ieee_sign(a))
-    r = sign | merge(ieee_infinity(f, n), ieee_greatest(f, n), to_inf)
-    exc[fp_overflow] = 1
-    exc[fp_inexact] = 1
-  else
-    call ieee_normalized(f, a, e, fraction)
-    increased = (n == 32) & feature(rpres) & arm_fp_control()[1]
-    precision = merge(11, 8, increased)
-    digits = merge(12, 8, increased)
-    scaled = (1 << precision) | uint(fraction >> (stored - precision))
-    exponent = 2 * bias - 1 - sint(e)
-    if (root) then
-      if (e[0]) scaled = scaled >> 1
-      exponent = (3 * bias - 1 - sint(e)) / 2
-    end if
-    estimate = ascalar_estimate_fraction(scaled, root, precision)
-    mantissa = bits(estimate, n) << (stored - digits)
-    if (exponent > 0) then
-      r = sign | (bits(exponent, n) << stored) | (mantissa & ieee_fraction_mask(f, n))
-    else
-      flush = merge(FPCR.FZ16, FPCR.FZ | arm_fp_control()[1], n == 16)
-      if (flush) then
-        r = sign
-        if (~arm_fp_control()[1]) FPSR.UFC = 1
-      else
-        r = sign | (mantissa >> (1 - exponent))
-      end if
-    end if
-  end if
-  y = ascalar_recip_result(f, r, exc)
-end function
-
 instruction FRECPE_ADVSIMD forms *_asisdmisc*
-  call ascalar_merge(ascalar_estimate(src(1), 0, 0), operand.Rd%number, operand.Rd%number)
+  call ascalar_merge(arm_estimate(src(1), 0, 0), operand.Rd%number, operand.Rd%number)
 end instruction
 
 instruction FRECPE_ADVSIMD forms *_asimdmisc*
   bits(width(src(0))) :: y(lanes(src(0)))
   integer :: i
   do i = 0, lanes(src(0)) - 1
-    y(i) = ascalar_estimate(src(0)(i), 0, 0)
+    y(i) = arm_estimate(src(0)(i), 0, 0)
   end do
   dst(0) = y
 end instruction
 
 instruction FRSQRTE_ADVSIMD forms *_asisdmisc*
-  call ascalar_merge(ascalar_estimate(src(1), 1, 0), operand.Rd%number, operand.Rd%number)
+  call ascalar_merge(arm_estimate(src(1), 1, 0), operand.Rd%number, operand.Rd%number)
 end instruction
 
 instruction FRSQRTE_ADVSIMD forms *_asimdmisc*
   bits(width(src(0))) :: y(lanes(src(0)))
   integer :: i
   do i = 0, lanes(src(0)) - 1
-    y(i) = ascalar_estimate(src(0)(i), 1, 0)
+    y(i) = arm_estimate(src(0)(i), 1, 0)
   end do
   dst(0) = y
 end instruction
 
 instruction FRECPX_ADVSIMD
-  call ascalar_merge(ascalar_estimate(src(1), 0, 1), operand.Rd%number, operand.Rd%number)
+  call ascalar_merge(arm_estimate(src(1), 0, 1), operand.Rd%number, operand.Rd%number)
 end instruction
 
 instruction SUQADD_ADVSIMD

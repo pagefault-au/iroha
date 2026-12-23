@@ -9,7 +9,7 @@ register PMBIDR_EL1.F            bits=1   at=PMBIDR_EL1@5
 register PMBIDR_EL1.P            bits=1   at=PMBIDR_EL1@4
 register PMBIDR_EL1.Align        bits=4   at=PMBIDR_EL1@0
 
-register PMBLIMITR_EL1  bits=64  file=sysreg  number=0xc4d0  kind=system  access=rw  => spe
+register PMBLIMITR_EL1  bits=64  file=sysreg  number=0xc4d0  kind=system  access=rw  group=fgdt.nested  => spe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMBLIMITR_EL1)
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.E2PB[0] == 0
@@ -49,20 +49,18 @@ register PMBLIMITR_EL1  bits=64  file=sysreg  number=0xc4d0  kind=system  access
                                                                                SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
                                                                                SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
-                                                                               SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
-                                                                               SCR_EL3.NS == 0 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
                                                                                SCR_EL3.NS == 1 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
                                                                                SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
                                                                                SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
                                                                                SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
@@ -103,15 +101,11 @@ register PMBLIMITR_EL1  bits=64  file=sysreg  number=0xc4d0  kind=system  access
                                                                                SCR_EL3.NS == 0 |
                                                                              FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
                                                                                SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 &
-                                                                               SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
-                                                                               SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
-                                                                               SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 &
-                                                                               SCR_EL3.NSE == 0 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 &
                                                                                SCR_EL3.NSE == 1 |
@@ -121,14 +115,14 @@ register PMBLIMITR_EL1  bits=64  file=sysreg  number=0xc4d0  kind=system  access
                                                                                SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 &
                                                                                SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
                                                                                SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
                                                                                SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
                                                                                SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
                                                                                SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
@@ -155,6 +149,9 @@ register PMBLIMITR_EL1  bits=64  file=sysreg  number=0xc4d0  kind=system  access
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL1  mode=EL1      access=w  => s1poe2       when PMBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
+  raise system_trap     to=EL2  mode=EL2      access=w  => s1poe2       when PMBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
+  raise system_trap     to=EL3  mode=EL3      access=w  => s1poe2       when PMBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
 
 register PMBLIMITR_EL1.LIMIT  bits=52  at=PMBLIMITR_EL1@12
 register PMBLIMITR_EL1.nVM    bits=1   at=PMBLIMITR_EL1@7  => spe_nvm
@@ -162,7 +159,7 @@ register PMBLIMITR_EL1.PMFZ   bits=1   at=PMBLIMITR_EL1@5  => spev1p2
 register PMBLIMITR_EL1.FM     bits=2   at=PMBLIMITR_EL1@1
 register PMBLIMITR_EL1.E      bits=1   at=PMBLIMITR_EL1@0
 
-register PMBMAR_EL1  bits=64  file=sysreg  number=0xc4d5  kind=system  access=rw  => spe_nvm | (spe & s1poe2)
+register PMBMAR_EL1  bits=64  file=sysreg  number=0xc4d5  kind=system  access=rw  group=fgdt.table.el2,fgdt.table.el3  => spe_nvm | (spe & s1poe2)
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1  access=r                  when fgt2_clear(HDFGRTR2_EL2.nPMBMAR_EL1)
   raise system_trap     to=EL2  mode=EL1  access=r                  when MDCR_EL2.E2PB[0] == 0
@@ -224,6 +221,7 @@ register PMBMAR_EL1  bits=64  file=sysreg  number=0xc4d5  kind=system  access=rw
                                                                           MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0)
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0  when MDCR_EL3.EnPMS4 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2       when FGDTState.nTT == 0 & MDCR_EL3.EnPMS4 == 0
+  raise system_trap     to=EL1  mode=EL1  access=w  => s1poe2       when FGDTState.nTT == 1
 
 register PMBMAR_EL1.FPOIndex  bits=7  at=PMBMAR_EL1@40  => s1poe2
 register PMBMAR_EL1.TIndex    bits=7  at=PMBMAR_EL1@33  => s1poe2
@@ -231,7 +229,7 @@ register PMBMAR_EL1.TTBA      bits=1  at=PMBMAR_EL1@32  => s1poe2
 register PMBMAR_EL1.SH        bits=2  at=PMBMAR_EL1@8
 register PMBMAR_EL1.Attr      bits=8  at=PMBMAR_EL1@0
 
-register PMBPTR_EL1  bits=64  file=sysreg  number=0xc4d1  kind=system  access=rw  => spe
+register PMBPTR_EL1  bits=64  file=sysreg  number=0xc4d1  kind=system  access=rw  group=fgdt.nested  => spe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMBPTR_EL1)
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.E2PB[0] == 0
@@ -271,20 +269,18 @@ register PMBPTR_EL1  bits=64  file=sysreg  number=0xc4d1  kind=system  access=rw
                                                                                SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
                                                                                SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
-                                                                               SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
-                                                                               SCR_EL3.NS == 0 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
                                                                                SCR_EL3.NS == 1 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
                                                                                SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
                                                                                SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
                                                                                SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
@@ -325,15 +321,11 @@ register PMBPTR_EL1  bits=64  file=sysreg  number=0xc4d1  kind=system  access=rw
                                                                                SCR_EL3.NS == 0 |
                                                                              FGDTState.nH == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
                                                                                SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 &
-                                                                               SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 &
-                                                                               SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 &
-                                                                               SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 &
-                                                                               SCR_EL3.NSE == 0 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 0 &
                                                                                SCR_EL3.NSE == 1 |
@@ -343,14 +335,14 @@ register PMBPTR_EL1  bits=64  file=sysreg  number=0xc4d1  kind=system  access=rw
                                                                                SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & FGDTState.nTT == 0 & MDCR_EL3.NSPBE == 1 &
                                                                                SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
                                                                                SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 0 &
                                                                                SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[1] == 1 &
                                                                                SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
+                                                                             !nested & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 1 &
                                                                                SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & PMBLIMITR_EL1.nVM == 0 & MDCR_EL3.NSPBE == 0 &
@@ -377,10 +369,13 @@ register PMBPTR_EL1  bits=64  file=sysreg  number=0xc4d1  kind=system  access=rw
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL1  mode=EL1      access=w  => s1poe2       when PMBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
+  raise system_trap     to=EL2  mode=EL2      access=w  => s1poe2       when PMBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
+  raise system_trap     to=EL3  mode=EL3      access=w  => s1poe2       when PMBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
 
 register PMBPTR_EL1.PTR  bits=64  at=PMBPTR_EL1@0
 
-register PMBSR_EL1  bits=64  file=sysreg  number=0xc4d3  kind=system  access=rw  => spe
+register PMBSR_EL1  bits=64  file=sysreg  number=0xc4d3  kind=system  access=rw  group=fgdt.nested  => spe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMBSR_EL1)
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.E2PB[0] == 0
@@ -403,9 +398,9 @@ register PMBSR_EL1  bits=64  file=sysreg  number=0xc4d3  kind=system  access=rw 
                                                                         when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
@@ -420,11 +415,11 @@ register PMBSR_EL1  bits=64  file=sysreg  number=0xc4d3  kind=system  access=rw 
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
@@ -477,7 +472,7 @@ register PMBSR_EL3.S     bits=1   at=PMBSR_EL3@17
 register PMBSR_EL3.COLL  bits=1   at=PMBSR_EL3@16
 register PMBSR_EL3.MSS   bits=16  at=PMBSR_EL3@0
 
-register PMSCR_EL1  bits=64  file=sysreg  number=0xc4c8  kind=system  access=rw  => spe
+register PMSCR_EL1  bits=64  file=sysreg  number=0xc4c8  kind=system  access=rw  group=fgdt.nested  => spe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMSCR_EL1)
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
@@ -500,9 +495,9 @@ register PMSCR_EL1  bits=64  file=sysreg  number=0xc4c8  kind=system  access=rw 
                                                                         when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
@@ -517,11 +512,11 @@ register PMSCR_EL1  bits=64  file=sysreg  number=0xc4c8  kind=system  access=rw 
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
@@ -567,7 +562,7 @@ register PMSCR_EL2.CX      bits=1  at=PMSCR_EL2@3
 register PMSCR_EL2.E2SPE   bits=1  at=PMSCR_EL2@1
 register PMSCR_EL2.E0HSPE  bits=1  at=PMSCR_EL2@0
 
-register PMSDSFR_EL1  bits=64  file=sysreg  number=0xc4d4  kind=system  access=rw  => spe_fds
+register PMSDSFR_EL1  bits=64  file=sysreg  number=0xc4d4  kind=system  access=rw  group=fgdt.nested  => spe_fds
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1  access=r                  when fgt2_clear(HDFGRTR2_EL2.nPMSDSFR_EL1)
   raise system_trap     to=EL2  mode=EL1  access=r                  when MDCR_EL2.TPMS == 1
@@ -584,8 +579,7 @@ register PMSDSFR_EL1  bits=64  file=sysreg  number=0xc4d4  kind=system  access=r
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0  when MDCR_EL2.TPMS == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2       when MDCR_EL2.TPMS == 1 & (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
   raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0  when MDCR_EL3.EnPMS3 == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2       when MDCR_EL3.EnPMS3 == 0 &
-                                                                         (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2       when MDCR_EL3.EnPMS3 == 0 & (FGDTState.nH == 0 | !nested | HCR_EL2.NV1 == 0)
   raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & rme == 0
                                                                     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                          MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
@@ -593,9 +587,9 @@ register PMSDSFR_EL1  bits=64  file=sysreg  number=0xc4d4  kind=system  access=r
                                                                     when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                          FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                          FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                         !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                          HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                          HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                          HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
@@ -610,11 +604,11 @@ register PMSDSFR_EL1  bits=64  file=sysreg  number=0xc4d4  kind=system  access=r
                                                                          FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                          FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                          FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
-                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
-                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                         HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                         !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                         !nested & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                         !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                         !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                         !nested & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
                                                                          HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                          HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
                                                                          HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
@@ -693,7 +687,7 @@ register PMSDSFR_EL1.S2   bits=1  at=PMSDSFR_EL1@2
 register PMSDSFR_EL1.S1   bits=1  at=PMSDSFR_EL1@1
 register PMSDSFR_EL1.S0   bits=1  at=PMSDSFR_EL1@0
 
-register PMSEVFR_EL1  bits=64  file=sysreg  number=0xc4cd  kind=system  access=rw  => spe
+register PMSEVFR_EL1  bits=64  file=sysreg  number=0xc4cd  kind=system  access=rw  group=fgdt.nested  => spe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMSEVFR_EL1)
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
@@ -716,9 +710,9 @@ register PMSEVFR_EL1  bits=64  file=sysreg  number=0xc4cd  kind=system  access=r
                                                                         when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
@@ -733,11 +727,11 @@ register PMSEVFR_EL1  bits=64  file=sysreg  number=0xc4cd  kind=system  access=r
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
@@ -829,7 +823,7 @@ register PMSFCR_EL1.FL       bits=1  at=PMSFCR_EL1@2
 register PMSFCR_EL1.FT       bits=1  at=PMSFCR_EL1@1
 register PMSFCR_EL1.FE       bits=1  at=PMSFCR_EL1@0
 
-register PMSICR_EL1  bits=64  file=sysreg  number=0xc4ca  kind=system  access=rw  => spe
+register PMSICR_EL1  bits=64  file=sysreg  number=0xc4ca  kind=system  access=rw  group=fgdt.nested  => spe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMSICR_EL1)
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
@@ -852,9 +846,9 @@ register PMSICR_EL1  bits=64  file=sysreg  number=0xc4ca  kind=system  access=rw
                                                                         when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
@@ -869,11 +863,11 @@ register PMSICR_EL1  bits=64  file=sysreg  number=0xc4ca  kind=system  access=rw
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
@@ -923,7 +917,7 @@ register PMSIDR_EL1.FL         bits=1  at=PMSIDR_EL1@2
 register PMSIDR_EL1.FT         bits=1  at=PMSIDR_EL1@1
 register PMSIDR_EL1.FE         bits=1  at=PMSIDR_EL1@0
 
-register PMSIRR_EL1  bits=64  file=sysreg  number=0xc4cb  kind=system  access=rw  => spe
+register PMSIRR_EL1  bits=64  file=sysreg  number=0xc4cb  kind=system  access=rw  group=fgdt.nested  => spe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMSIRR_EL1)
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
@@ -946,9 +940,9 @@ register PMSIRR_EL1  bits=64  file=sysreg  number=0xc4cb  kind=system  access=rw
                                                                         when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
@@ -963,11 +957,11 @@ register PMSIRR_EL1  bits=64  file=sysreg  number=0xc4cb  kind=system  access=rw
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
@@ -983,7 +977,7 @@ register PMSIRR_EL1  bits=64  file=sysreg  number=0xc4cb  kind=system  access=rw
 register PMSIRR_EL1.INTERVAL  bits=24  at=PMSIRR_EL1@8
 register PMSIRR_EL1.RND       bits=1   at=PMSIRR_EL1@0
 
-register PMSLATFR_EL1  bits=64  file=sysreg  number=0xc4ce  kind=system  access=rw  => spe
+register PMSLATFR_EL1  bits=64  file=sysreg  number=0xc4ce  kind=system  access=rw  group=fgdt.nested  => spe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.PMSLATFR_EL1)
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
@@ -1006,9 +1000,9 @@ register PMSLATFR_EL1  bits=64  file=sysreg  number=0xc4ce  kind=system  access=
                                                                         when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
@@ -1023,11 +1017,11 @@ register PMSLATFR_EL1  bits=64  file=sysreg  number=0xc4ce  kind=system  access=
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
@@ -1042,7 +1036,7 @@ register PMSLATFR_EL1  bits=64  file=sysreg  number=0xc4ce  kind=system  access=
 
 register PMSLATFR_EL1.MINLAT  bits=16  at=PMSLATFR_EL1@0
 
-register PMSNEVFR_EL1  bits=64  file=sysreg  number=0xc4c9  kind=system  access=rw  => spe_fne
+register PMSNEVFR_EL1  bits=64  file=sysreg  number=0xc4c9  kind=system  access=rw  group=fgdt.nested  => spe_fne
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_clear(HDFGRTR_EL2.nPMSNEVFR_EL1)
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TPMS == 1
@@ -1066,9 +1060,9 @@ register PMSNEVFR_EL1  bits=64  file=sysreg  number=0xc4c9  kind=system  access=
                                                                         when FGDTState.nH == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
@@ -1083,19 +1077,18 @@ register PMSNEVFR_EL1  bits=64  file=sysreg  number=0xc4c9  kind=system  access=
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             !nested & MDCR_EL3.NSPB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL3.EnPMSN == 0
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when MDCR_EL3.EnPMSN == 0 &
-                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when MDCR_EL3.EnPMSN == 0 & (FGDTState.nH == 0 | !nested | HCR_EL2.NV1 == 0)
   raise system_trap     to=EL3  mode=EL2      access=w  => rme == 0     when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0
   raise system_trap     to=EL3  mode=EL2      access=w  => rme          when MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPBE == 0 & SCR_EL3.NSE == 1 |
@@ -1151,10 +1144,10 @@ register PMSNEVFR_EL1.E[3]   bits=1  at=PMSNEVFR_EL1@3
 register PMSNEVFR_EL1.E[2]   bits=1  at=PMSNEVFR_EL1@2
 register PMSNEVFR_EL1.E[1]   bits=1  at=PMSNEVFR_EL1@1
 
-register PMBSR_EL12  bits=64  at=PMBSR_EL1@0  file=sysreg  number=0xecd3  kind=system  access=rw  => spe
+register PMBSR_EL12  bits=64  at=PMBSR_EL1@0  file=sysreg  number=0xecd3  kind=system  access=rw  group=fgdt.alias  => spe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=r                  when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=r  => rme == 0     when HCR_EL2.E2H == 1 &
                                                                              (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                               MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0)
@@ -1166,8 +1159,8 @@ register PMBSR_EL12  bits=64  at=PMBSR_EL1@0  file=sysreg  number=0xecd3  kind=s
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 &
                                                                              (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
-  raise unknown_reason          mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2       when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & rme == 0
                                                                         when HCR_EL2.E2H == 1 &
                                                                              (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
@@ -1188,8 +1181,7 @@ register PMBSR_EL12  bits=64  at=PMBSR_EL1@0  file=sysreg  number=0xecd3  kind=s
                                                                               MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                               MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                               MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0)
-  raise system_trap     to=EL3  mode=EL3                => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
-  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0
+  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0 | !el2_enabled
 
 register PMBSR_EL12.MSS2  bits=24  at=PMBSR_EL12@32
 register PMBSR_EL12.EC    bits=6   at=PMBSR_EL12@26
@@ -1199,10 +1191,10 @@ register PMBSR_EL12.S     bits=1   at=PMBSR_EL12@17
 register PMBSR_EL12.COLL  bits=1   at=PMBSR_EL12@16
 register PMBSR_EL12.MSS   bits=16  at=PMBSR_EL12@0
 
-register PMSCR_EL12  bits=64  at=PMSCR_EL1@0  file=sysreg  number=0xecc8  kind=system  access=rw  => spe
+register PMSCR_EL12  bits=64  at=PMSCR_EL1@0  file=sysreg  number=0xecc8  kind=system  access=rw  group=fgdt.alias  => spe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=r                  when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=r  => rme == 0     when HCR_EL2.E2H == 1 &
                                                                              (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                               MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0)
@@ -1214,8 +1206,8 @@ register PMSCR_EL12  bits=64  at=PMSCR_EL1@0  file=sysreg  number=0xecc8  kind=s
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 &
                                                                              (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
-  raise unknown_reason          mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2       when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & rme == 0
                                                                         when HCR_EL2.E2H == 1 &
                                                                              (MDCR_EL3.NSPB[0] == 0 | MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
@@ -1236,8 +1228,7 @@ register PMSCR_EL12  bits=64  at=PMSCR_EL1@0  file=sysreg  number=0xecc8  kind=s
                                                                               MDCR_EL3.NSPB[1] == 0 & SCR_EL3.NS == 1 |
                                                                               MDCR_EL3.NSPB[1] == 1 & SCR_EL3.NS == 0 |
                                                                               MDCR_EL3.NSPBE == 1 & SCR_EL3.NSE == 0)
-  raise system_trap     to=EL3  mode=EL3                => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
-  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0
+  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0 | !el2_enabled
 
 register PMSCR_EL12.ImpDef  bits=1  at=PMSCR_EL12@14
 register PMSCR_EL12.EnVM    bits=1  at=PMSCR_EL12@11  => spe_nvm & nv

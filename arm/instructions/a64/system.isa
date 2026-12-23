@@ -6,7 +6,6 @@ instruction CFLT_IMM  category=system  requires=cflt
     operand   r  gpr:32  Rt
     operand   r  imm:i9  imm9.hl
     encoding  a64 0 1110110 000 imm9h 0000 imm2 0 imm9l Rt  name=CFLTGT_32_imm
-    accept cfltge
 
   form
     syntax arm=cfltlt
@@ -14,7 +13,6 @@ instruction CFLT_IMM  category=system  requires=cflt
     operand   r  gpr:32  Rt
     operand   r  imm:i9  imm9.hl
     encoding  a64 0 1110110 001 imm9h 0000 imm2 0 imm9l Rt  name=CFLTLT_32_imm
-    accept cfltle
 
   form
     syntax arm=cflthi
@@ -22,7 +20,6 @@ instruction CFLT_IMM  category=system  requires=cflt
     operand   r  gpr:32  Rt
     operand   r  imm:u9  imm9.hl.unsigned
     encoding  a64 0 1110110 010 imm9h 0000 imm2 0 imm9l Rt  name=CFLTHI_32_imm
-    accept cflths
 
   form
     syntax arm=cfltlo
@@ -30,7 +27,6 @@ instruction CFLT_IMM  category=system  requires=cflt
     operand   r  gpr:32  Rt
     operand   r  imm:u9  imm9.hl.unsigned
     encoding  a64 0 1110110 011 imm9h 0000 imm2 0 imm9l Rt  name=CFLTLO_32_imm
-    accept cfltls
 
   form
     syntax arm=cflteq
@@ -53,7 +49,6 @@ instruction CFLT_IMM  category=system  requires=cflt
     operand   r  gpr:64  Rt
     operand   r  imm:i9  imm9.hl
     encoding  a64 1 1110110 000 imm9h 0000 imm2 0 imm9l Rt  name=CFLTGT_64_imm
-    accept cfltge
 
   form
     syntax arm=cfltlt
@@ -61,7 +56,6 @@ instruction CFLT_IMM  category=system  requires=cflt
     operand   r  gpr:64  Rt
     operand   r  imm:i9  imm9.hl
     encoding  a64 1 1110110 001 imm9h 0000 imm2 0 imm9l Rt  name=CFLTLT_64_imm
-    accept cfltle
 
   form
     syntax arm=cflthi
@@ -69,7 +63,6 @@ instruction CFLT_IMM  category=system  requires=cflt
     operand   r  gpr:64  Rt
     operand   r  imm:u9  imm9.hl.unsigned
     encoding  a64 1 1110110 010 imm9h 0000 imm2 0 imm9l Rt  name=CFLTHI_64_imm
-    accept cflths
 
   form
     syntax arm=cfltlo
@@ -77,7 +70,6 @@ instruction CFLT_IMM  category=system  requires=cflt
     operand   r  gpr:64  Rt
     operand   r  imm:u9  imm9.hl.unsigned
     encoding  a64 1 1110110 011 imm9h 0000 imm2 0 imm9l Rt  name=CFLTLO_64_imm
-    accept cfltls
 
   form
     syntax arm=cflteq
@@ -212,6 +204,8 @@ instruction SVC  category=system  requires=aa64  group=svc
 
   form
     operand   r  imm:u16  imm16
+    state     r   PSTATE.EL
+    state     r?  EL1.aarch32
     encoding  a64 110 101 00 000 imm16 000 01  name=SVC_EX_exception
 
 
@@ -219,6 +213,7 @@ instruction HVC  category=system  requires=el2  group=hvc  ud=EL0
 
   form
     operand   r  imm:u16  imm16
+    state     r  PSTATE.EL
     encoding  a64 110 101 00 000 imm16 000 10  name=HVC_EX_exception
 
 
@@ -226,6 +221,7 @@ instruction SMC  category=system  requires=aa64  group=smc  ud=EL0
 
   form
     operand   r  imm:u16  imm16
+    state     r  PSTATE.EL
     encoding  a64 110 101 00 000 imm16 000 11  name=SMC_EX_exception
 
 
@@ -233,6 +229,7 @@ instruction BRK  category=system  requires=aa64  group=brk
 
   form
     operand   r  imm:u16  imm16
+    state     r  PSTATE.EL
     encoding  a64 110 101 00 001 imm16 000 00  name=BRK_EX_exception
 
 
@@ -281,7 +278,7 @@ instruction DCPS3  category=system  requires=el3  group=debug
 
 
 instruction WFET  category=wait  requires=wfxt  group=wfe
-  state     w  EventRegister
+  state     rw  EventRegister
 
   form
     operand   r  gpr:64  Rd
@@ -308,7 +305,7 @@ instruction YIELD  category=hint  requires=aa64
 
 
 instruction WFE  category=wait  requires=aa64  group=wfe
-  state     w  EventRegister
+  state     rw  EventRegister
 
   form
     encoding  a64 110 101 01000000110010 0000 010 11111  name=WFE_HI_hints
@@ -355,6 +352,7 @@ instruction PSB  category=system  requires=spe  group=psb  if_missing=NOP_HI_hin
 instruction TSB  category=system  requires=trf  group=tsb  if_missing=NOP_HI_hints
 
   form
+    state     r  PSTATE.EL
     encoding  a64 110 101 01000000110010 0010 010 11111  name=TSB_HC_hints
 
 
@@ -376,22 +374,28 @@ instruction CLRBHB  category=system  requires=clrbhb  if_missing=NOP_HI_hints
     encoding  a64 110 101 01000000110010 0010 110 11111  name=CLRBHB_HI_hints
 
 
-instruction BTI  category=cfi  requires=bti  if_missing=NOP_HI_hints
+instruction BTI  category=cfi  requires=bti  group=landing  if_missing=NOP_HI_hints
 
   form
     operand   r  imm:u3  op2.targets
+    state     r   InGuardedPage
+    state     r?  Halted
+    state     rw  PSTATE.BTYPE
     encoding  a64 110 101 01000000110010 0100 op2[2:1] 0 11111  name=BTI_HB_hints
 
 
 instruction PACM  category=cfi  requires=pauth_lr  if_missing=NOP_HI_hints
 
   form  group=-
+    state     r  PSTATE.EL
+    state     w  PSTATE.PACM
     encoding  a64 110 101 01000000110010 0100 111 11111  name=PACM_HI_hints
 
 
 instruction CHKFEAT  category=system  requires=chk  if_missing=NOP_HI_hints
 
   form
+    operand   rw  x16  hidden
     encoding  a64 110 101 01000000110010 0101 000 11111  name=CHKFEAT_HF_hints
 
 
@@ -504,7 +508,8 @@ instruction MSR_IMM  category=system_register  requires=aa64  group=pstate
   form
     operand   r  imm:u6  pstatefield
     operand   r  imm:u4  CRm.pstate
-    state     w  pstate
+    state     w   pstate
+    state     r?  HCRX_EL2.TALLINT
     encoding  a64 110 101 0100000 op1 0100 CRm op2 11111  name=MSR_SI_pstate  when op1 == 0 & (op2 == 3 & feature.uao == 1 | op2 == 4 & feature.pan == 1 | op2 == 5) | op1 == 1 & op2 == 0 & (CRm < 2 & feature.nmi == 1 | CRm in {2,3} & feature.pstate_pm == 1) | op1 == 3 & (op2 == 1 & feature.ssbs == 1 | op2 == 2 & feature.dit == 1 | op2 == 3 & CRm in {2,3,4,5,6,7} & feature.sme == 1 | op2 == 4 & feature.mte == 1 | op2 >= 6)
     alias smstart  when op1 == 3 & op2 == 3 & CRm in {3,5,7}
     alias smstop  when op1 == 3 & op2 == 3 & CRm in {2,4,6}
@@ -518,6 +523,9 @@ instruction SYS  category=system  requires=aa64  group=system
     operand   r  imm:u4  CRm
     operand   r  imm:u3  op2
     operand   r  gpr:64  Rt
+    state     r   PSTATE.EL
+    state     r?  HCR_EL2.TTLB HCR_EL2.AT HCR_EL2.TDZ SCTLR_EL1.DZE SCTLR_EL2.DZE
+    state     w?  PAR_EL1
     encoding  a64 110 101 0100 0 01 op1 CRn CRm op2 Rt  name=SYS_CR_systeminstrs
     alias apas  when op1 == 6 & CRn == 7 & CRm == 0 & op2 == 0
     alias cfp  when op1 == 3 & CRn == 7 & CRm == 3 & op2 == 4
@@ -548,6 +556,7 @@ instruction SYSL  category=system  requires=aa64  group=system
     operand   r  imm:u4  CRn
     operand   r  imm:u4  CRm
     operand   r  imm:u3  op2
+    state     r  PSTATE.EL
     encoding  a64 110 101 0100 1 01 op1 CRn CRm op2 Rt  name=SYSL_RC_systeminstrs
     alias gcspopm  when op1 == 3 & CRn == 7 & CRm == 7 & op2 == 1
     alias gcsss2  when op1 == 3 & CRn == 7 & CRm == 7 & op2 == 3
@@ -560,6 +569,7 @@ instruction MSR_REG  category=system_register  requires=aa64  group=system
   form
     operand   w  sysreg  sysreg
     operand   r  gpr:64  Rt
+    state     w?  PSTATE.SP PSTATE.PAN PSTATE.UAO PSTATE.ALLINT PSTATE.DIT PSTATE.SSBS PSTATE.TCO
     encoding  a64 110 101 0100 0 1 o0 op1 CRn CRm op2 Rt  name=MSR_SR_systemmove
 
 
@@ -568,6 +578,9 @@ instruction MRS  category=system_register  requires=aa64  group=system
   form
     operand   w  gpr:64  Rt
     operand   r  sysreg  sysreg
+    state     r?  N Z C V
+    state     r?  PSTATE.SP PSTATE.EL PSTATE.PAN PSTATE.UAO PSTATE.ALLINT PSTATE.D PSTATE.A PSTATE.I PSTATE.F
+    state     r?  PSTATE.ZA PSTATE.SM PSTATE.DIT PSTATE.SSBS PSTATE.TCO
     encoding  a64 110 101 0100 1 1 o0 op1 CRn CRm op2 Rt  name=MRS_RS_systemmove
 
 
@@ -584,7 +597,7 @@ instruction SYSP  category=system  requires=sysinstr128  group=system
     alias tlbip  when sys.op in {0x4409,0x440b,0x440d,0x440f,0x4411,0x4413,0x4415,0x4417,0x4419,0x441b,0x441d,0x441f,0x4429,0x442b,0x442d,0x442f,0x4431,0x4433,0x4435,0x4437,0x4439,0x443b,0x443d,0x443f,0x4489,0x448b,0x448d,0x448f,0x4491,0x4493,0x4495,0x4497,0x4499,0x449b,0x449d,0x449f,0x44a9,0x44ab,0x44ad,0x44af,0x44b1,0x44b3,0x44b5,0x44b7,0x44b9,0x44bb,0x44bd,0x44bf,0x6402,0x6406,0x6409,0x640d,0x6411,0x6415,0x6419,0x641d,0x6422,0x6423,0x6426,0x6427,0x6429,0x642d,0x6431,0x6435,0x6439,0x643d,0x6482,0x6486,0x6489,0x648d,0x6491,0x6495,0x6499,0x649d,0x64a2,0x64a3,0x64a6,0x64a7,0x64a9,0x64ad,0x64b1,0x64b5,0x64b9,0x64bd,0x7409,0x740d,0x7411,0x7415,0x7419,0x741d,0x7429,0x742d,0x7431,0x7435,0x7439,0x743d,0x7489,0x748d,0x7491,0x7495,0x7499,0x749d,0x74a9,0x74ad,0x74b1,0x74b5,0x74b9,0x74bd}
 
 
-instruction MSRR  category=system_register  requires=sysreg128
+instruction MSRR  category=system_register  requires=sysreg128  group=system128
 
   form
     operand   w  sysreg  sysreg
@@ -592,7 +605,7 @@ instruction MSRR  category=system_register  requires=sysreg128
     encoding  a64 110 101 0101 0 1 o0 op1 CRn CRm op2 Rt[4:1] 0  name=MSRR_SR_systemmovepr
 
 
-instruction MRRS  category=system_register  requires=sysreg128
+instruction MRRS  category=system_register  requires=sysreg128  group=system128
 
   form
     operand   w  gpr:64  Rt  group=2
@@ -653,6 +666,9 @@ instruction TENTER  category=system  requires=tev  ud=EL0
   form
     operand   r  imm:u7  imm7
     operand   r  imm:u3  op1.nb
+    state     r   PSTATE.EL
+    state     r?  TINDEX_EL1 TINDEX_EL2 TINDEX_EL3 SCTLR2_EL1.TEIS SCTLR2_EL2.TEIS SCTLR2_EL3.TEIS
+    state     w?  STINDEX_EL1 STINDEX_EL2 STINDEX_EL3
     encoding  a64 110 101 00 111 0 op1 (0)(0)(0)(0)(0) imm7 000 00  name=TENTER_te_exception  when op1 < 2
 
 
@@ -661,4 +677,7 @@ instruction TEXIT  category=system  requires=tev  ud=EL0
   form
     operand   w  pc      hidden
     operand   r  imm:u3  op1.nb
+    state     r   PSTATE.EL
+    state     r?  STINDEX_EL1 STINDEX_EL2 STINDEX_EL3 SCTLR2_EL1.TEOS SCTLR2_EL2.TEOS SCTLR2_EL3.TEOS
+    state     w   PSTATE.SS ExclusiveMonitor EventRegister
     encoding  a64 110 101 1 0111 11111 000 op1 11111 00000  name=TEXIT_te_branch_reg  when op1 < 2

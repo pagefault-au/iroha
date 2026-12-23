@@ -1,15 +1,3 @@
-function ascalar_extend(x, n, signed) result(y)
-  bits(*), intent(in) :: x
-  integer, intent(in) :: n
-  bits(1), intent(in) :: signed
-  bits(n) :: y(lanes(x))
-  if (signed) then
-    y = sext(x, n)
-  else
-    y = zext(x, n)
-  end if
-end function
-
 function ascalar_sat(x, n, signed) result(y)
   bits(*), intent(in) :: x
   integer, intent(in) :: n
@@ -32,7 +20,7 @@ function ascalar_right(x, count, signed, rounding) result(y)
   integer, intent(in) :: count
   bits(1), intent(in) :: signed, rounding
   bits(width(x) + 1) :: a(lanes(x)), y(lanes(x))
-  a = ascalar_extend(x, width(x) + 1, signed)
+  a = extend_lanes(x, width(x) + 1, signed)
   y = sar(a, count)
   if (rounding) y = y + ((a >> (count - 1)) & 1)
 end function
@@ -43,7 +31,7 @@ function ascalar_left(x, count, signed, signed_result) result(y)
   bits(1), intent(in) :: signed, signed_result
   bits(width(x)) :: y(lanes(x))
   bits(2 * width(x) + 1) :: a(lanes(x))
-  a = ascalar_extend(x, 2 * width(x) + 1, signed)
+  a = extend_lanes(x, 2 * width(x) + 1, signed)
   y = ascalar_sat(a << count, width(x), signed_result)
 end function
 

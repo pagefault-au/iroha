@@ -1,0 +1,587 @@
+function has_host_name(number) result(yes)
+  integer, intent(in) :: number
+  bits(1) :: yes
+  select case (number)
+  case (0x84EB, 0x8C80, 0xC080, 0xC081, 0xC082, 0xC083, 0xC090, 0xC091, 0xC093, 0xC096, 0xC0A0, 0xC0A1, 0xC0A2,
+    0xC0A3, 0xC0A4, 0xC0A5, 0xC0A6, 0xC0A7, 0xC100, 0xC101, 0xC102, 0xC103, 0xC104, 0xC105, 0xC106, 0xC107, 0xC10F,
+    0xC114, 0xC115, 0xC128, 0xC129, 0xC13A, 0xC13B, 0xC13E, 0xC13F, 0xC200, 0xC201, 0xC202, 0xC203, 0xC288, 0xC289,
+    0xC290, 0xC2B0, 0xC300, 0xC305, 0xC4C8, 0xC4D3, 0xC4DB, 0xC510, 0xC511, 0xC512, 0xC513, 0xC514, 0xC516, 0xC517,
+    0xC518, 0xC519, 0xC528, 0xC52A, 0xC52C, 0xC600, 0xC680, 0xC681, 0xC687, 0xC708)
+    yes = 1
+  case default
+    yes = 0
+  end select
+end function
+
+subroutine transfer_host_base(number, writing, low, high)
+  integer, intent(in) :: number
+  bits(1), intent(in) :: writing
+  bits(64), intent(inout) :: low, high
+  if (number == 0xC100) then
+    if (writing) then
+      TTBR0_EL2 = cat(high, low)
+    else
+      low = TTBR0_EL2[63:0]
+      high = TTBR0_EL2[127:64]
+    end if
+  else if (writing) then
+    TTBR1_EL2 = cat(high, low)
+  else
+    low = TTBR1_EL2[63:0]
+    high = TTBR1_EL2[127:64]
+  end if
+end subroutine
+
+subroutine transfer_host_register(number, writing, value)
+  integer, intent(in) :: number
+  bits(1), intent(in) :: writing
+  bits(64), intent(inout) :: value
+  bits(64) :: low, high
+  select case (number)
+  case (0x84EB)
+    call transfer(SPMACCESSR_EL2, writing, value)
+  case (0x8C80)
+    call transfer(BRBCR_EL2, writing, value)
+  case (0xC080, 0xC0A6)
+    call transfer(SCTLR_EL2, writing, value)
+  case (0xC081, 0xC0A5)
+    call transfer(ACTLR_EL2, writing, value)
+  case (0xC082, 0xC0A4)
+    call transfer(CPTR_EL2, writing, value)
+  case (0xC083, 0xC0A7)
+    call transfer(SCTLR2_EL2, writing, value)
+  case (0xC090)
+    call transfer(ZCR_EL2, writing, value)
+  case (0xC091)
+    call transfer(TRFCR_EL2, writing, value)
+  case (0xC093)
+    call transfer(TRCITECR_EL2, writing, value)
+  case (0xC096)
+    call transfer(SMCR_EL2, writing, value)
+  case (0xC0A0)
+    call transfer(SCTLRMASK_EL2, writing, value)
+  case (0xC0A1)
+    call transfer(ACTLRMASK_EL2, writing, value)
+  case (0xC0A2)
+    call transfer(CPTRMASK_EL2, writing, value)
+  case (0xC0A3)
+    call transfer(SCTLR2MASK_EL2, writing, value)
+  case (0xC100, 0xC101)
+    call transfer_host_base(number, 0, low, high)
+    if (writing) then
+      call transfer_host_base(number, 1, value, high)
+    else
+      value = low
+    end if
+  case (0xC102, 0xC13E)
+    call transfer(TCR_EL2, writing, value)
+  case (0xC103, 0xC13F)
+    call transfer(TCR2_EL2, writing, value)
+  case (0xC104)
+    call transfer(IRTBRU_EL2, writing, value)
+  case (0xC105)
+    call transfer(IRTBRP_EL2, writing, value)
+  case (0xC106)
+    call transfer(DPOTBR0_EL2, writing, value)
+  case (0xC107)
+    call transfer(DPOTBR1_EL2, writing, value)
+  case (0xC10F)
+    call transfer(LDSTT_EL2, writing, value)
+  case (0xC114)
+    call transfer(TPCR0_EL2, writing, value)
+  case (0xC115)
+    call transfer(TPCR1_EL2, writing, value)
+  case (0xC128)
+    call transfer(GCSCR_EL2, writing, value)
+  case (0xC129)
+    call transfer(GCSPR_EL2, writing, value)
+  case (0xC13A)
+    call transfer(TCRMASK_EL2, writing, value)
+  case (0xC13B)
+    call transfer(TCR2MASK_EL2, writing, value)
+  case (0xC200)
+    call transfer(SPSR_EL2, writing, value)
+  case (0xC201)
+    call transfer(ELR_EL2, writing, value)
+  case (0xC202)
+    call transfer(STINDEX_EL2, writing, value)
+  case (0xC203)
+    call transfer(TINDEX_EL2, writing, value)
+  case (0xC288)
+    call transfer(AFSR0_EL2, writing, value)
+  case (0xC289)
+    call transfer(AFSR1_EL2, writing, value)
+  case (0xC290)
+    call transfer(ESR_EL2, writing, value)
+  case (0xC2B0)
+    call transfer(TFSR_EL2, writing, value)
+  case (0xC300)
+    call transfer(FAR_EL2, writing, value)
+  case (0xC305)
+    call transfer(PFAR_EL2, writing, value)
+  case (0xC4C8)
+    call transfer(PMSCR_EL2, writing, value)
+  case (0xC4D3)
+    call transfer(PMBSR_EL2, writing, value)
+  case (0xC4DB)
+    call transfer(TRBSR_EL2, writing, value)
+  case (0xC510)
+    call transfer(MAIR_EL2, writing, value)
+  case (0xC511)
+    call transfer(MAIR2_EL2, writing, value)
+  case (0xC512)
+    call transfer(PIRE0_EL2, writing, value)
+  case (0xC513)
+    call transfer(PIR_EL2, writing, value)
+  case (0xC514)
+    call transfer(POR_EL2, writing, value)
+  case (0xC516)
+    call transfer(TTTBRU_EL2, writing, value)
+  case (0xC517)
+    call transfer(TTTBRP_EL2, writing, value)
+  case (0xC518)
+    call transfer(AMAIR_EL2, writing, value)
+  case (0xC519)
+    call transfer(AMAIR2_EL2, writing, value)
+  case (0xC528)
+    call transfer(MPAM2_EL2, writing, value)
+  case (0xC52A)
+    call transfer(MPAMCTL_EL2, writing, value)
+  case (0xC52C)
+    call transfer(MPAMBW2_EL2, writing, value)
+  case (0xC600)
+    call transfer(VBAR_EL2, writing, value)
+  case (0xC680)
+    call transfer(TPIDR3_EL2, writing, value)
+  case (0xC681)
+    call transfer(CONTEXTIDR_EL2, writing, value)
+  case (0xC687)
+    call transfer(SCXTNUM_EL2, writing, value)
+  case (0xC708)
+    call transfer(CNTHCTL_EL2, writing, value)
+  end select
+end subroutine
+
+subroutine transfer_guest_register(number, writing, value)
+  integer, intent(in) :: number
+  bits(1), intent(in) :: writing
+  bits(64), intent(inout) :: value
+  select case (number)
+  case (0xE088)
+    call transfer(NVHCR_EL2, writing, value)
+  case (0xE092)
+    call transfer(NVHCRX_EL2, writing, value)
+  case (0xE0AE)
+    call transfer(NVHCRMASK_EL2, writing, value)
+  case (0xE0AF)
+    call transfer(NVHCRXMASK_EL2, writing, value)
+  case (0xE200)
+    call transfer(SPSR_EL1, writing, value)
+  case (0xE201)
+    call transfer(ELR_EL1, writing, value)
+  case (0xE290)
+    call transfer(ESR_EL1, writing, value)
+  case (0xE2B0)
+    call transfer(TFSR_EL1, writing, value)
+  case (0xE300)
+    call transfer(FAR_EL1, writing, value)
+  end select
+end subroutine
+
+function profiling_buffer_split() result(yes)
+  bits(1) :: yes
+  yes = feature(spe_exc) & ~(feature(el3) & (MDCR_EL3.PMSEE == 0)) & (PMSCR_EL2.EE != 0)
+end function
+
+function trace_buffer_split() result(yes)
+  bits(1) :: yes, armed
+  armed = ~EDSCR.TFO | merge(MDCR_EL3.STE, secure_only(), feature(el3))
+  yes = feature(trbe_exc) & armed & ~(feature(el3) & (MDCR_EL3.TRBEE == 0)) & (TRFCR_EL2.EE != 0)
+end function
+
+function named_for_host(number) result(yes)
+  integer, intent(in) :: number
+  bits(1) :: yes
+  yes = 0
+  if (feature(vhe) & has_host_name(number)) then
+    yes = (PSTATE.EL == 2) & el2_in_host()
+    if (number == 0xC4D3) yes = yes & profiling_buffer_split()
+    if (number == 0xC4DB) yes = yes & trace_buffer_split()
+    if ((number == 0xC081) | (number == 0xC0A1) | (number == 0xC0A5)) yes = yes & auxiliary_control_follows_host()
+  end if
+end function
+
+function has_guest_name(number) result(yes)
+  integer, intent(in) :: number
+  bits(1) :: yes
+  select case (number)
+  case (0xE088, 0xE092, 0xE0AE, 0xE0AF, 0xE200, 0xE201, 0xE290, 0xE2B0, 0xE300)
+    yes = 1
+  case default
+    yes = 0
+  end select
+end function
+
+function named_for_guest(number) result(yes)
+  integer, intent(in) :: number
+  bits(1) :: yes
+  yes = 0
+  if (feature(nv2) & has_guest_name(number)) then
+    yes = (PSTATE.EL == 1) & ((nested() & 5) == 5)
+    if (number < 0xE200) yes = yes & nested_tge()
+    if ((number == 0xE092) | (number >= 0xE0AE) & (number <= 0xE0AF)) yes = yes & second_masking_enabled()
+  end if
+end function
+
+function nested_name(number) result(other)
+  integer, intent(in) :: number
+  integer :: other
+  other = number
+  if (((number >> 11) & 7) == 5) then
+    other = number - 0x2800
+    if (number < 0xC000) other = number - 0x2000
+    if (number >= 0xEF00) other = number - 0x1000
+    if (number == 0xACEB) other = 0x84EB
+  end if
+end function
+
+function nested_in_storage(number) result(yes)
+  integer, intent(in) :: number
+  bits(1) :: yes
+  bits(3) :: nvx
+  yes = 0
+  if (feature(nv2) & (nested_offset(nested_name(number)) != 0)) then
+    nvx = nested()
+    yes = (PSTATE.EL == 1) & nvx[2] & nvx[0]
+    select case (number)
+    case (0x8012, 0xC4C9, 0xC4CA, 0xC4CB, 0xC4CD, 0xC4CE, 0xC4D0, 0xC4D1, 0xC4D4, 0xC515)
+      yes = yes
+    case (0xC081, 0xC0A1, 0xC0A5)
+      yes = yes & (nvx[1] | ~auxiliary_control_follows_host())
+    case (0xC4D3)
+      yes = yes & (nvx[1] | ~profiling_buffer_split() | (PMSCR_EL1.EE == 0))
+    case (0xC4DB)
+      yes = yes & nvx[1] & trace_buffer_split() & (TRFCR_EL1.EE != 0)
+    case default
+      if ((((number >> 11) & 7) != 4) & (((number >> 11) & 7) != 5)) yes = yes & nvx[1]
+    end select
+  end if
+end function
+
+function nested_address(number) result(address)
+  integer, intent(in) :: number
+  bits(64) :: address, base
+  base = zext(VNCR_EL2.BADDR, 64)
+  if (feature(lva3)) then
+    base = sext(base[44:0], 64)
+  else if (feature(lva)) then
+    base = sext(base[40:0], 64)
+  else
+    base = sext(base[36:0], 64)
+  end if
+  address = (base << 12) + bits(nested_offset(nested_name(number)), 64)
+end function
+
+function in_storage_order(value) result(data)
+  bits(*), intent(in) :: value
+  bits(width(value)) :: data
+  data = value
+  if (SCTLR_EL2.EE == 1) data = bytes_reversed_within(value, width(value))
+end function
+
+function field_covered(mask, first, ones) result(y)
+  bits(64), intent(in) :: mask
+  integer, intent(in) :: first, ones
+  bits(64) :: y
+  y = merge(bits(ones, 64) << first, bits(0, 64), mask[first])
+end function
+
+function control_covered(mask) result(y)
+  bits(64), intent(in) :: mask
+  bits(64) :: y
+  y = mask | field_covered(mask, 38, 3) | field_covered(mask, 40, 3) | field_covered(mask, 46, 15)
+end function
+
+function translation_covered(mask) result(y)
+  bits(64), intent(in) :: mask
+  bits(64) :: y
+  integer :: i
+  y = mask | field_covered(mask, 0, 63) | field_covered(mask, 16, 63) | field_covered(mask, 32, 7)
+  do i = 0, 3
+    y = y | field_covered(mask, 8 + 2 * i, 3) | field_covered(mask, 24 + 2 * i, 3)
+  end do
+end function
+
+function translation2_covered(mask) result(y)
+  bits(64), intent(in) :: mask
+  bits(64) :: y
+  y = mask | field_covered(mask, 22, 7) | field_covered(mask, 25, 31) | field_covered(mask, 30, 31)
+end function
+
+function access_covered(mask) result(y)
+  bits(64), intent(in) :: mask
+  bits(64) :: y
+  y = mask | field_covered(mask, 16, 3) | field_covered(mask, 20, 3) | field_covered(mask, 24, 3)
+end function
+
+function hypervisor_covered(mask) result(y)
+  bits(64), intent(in) :: mask
+  bits(64) :: y
+  y = mask | field_covered(mask, 10, 3) | field_covered(mask, 60, 15)
+end function
+
+function second_masking_enabled() result(yes)
+  bits(1) :: yes
+  yes = feature(srmask2) & ~(feature(el3) & ~SCR2_EL3.SRMASK2En)
+end function
+
+function keep(value, old, mask) result(y)
+  bits(64), intent(in) :: value, old, mask
+  bits(64) :: y
+  y = (value & ~mask) | (old & mask)
+end function
+
+function masked(number, value) result(y)
+  integer, intent(in) :: number
+  bits(64), intent(in) :: value
+  bits(64) :: y
+  bits(1) :: first, second
+  y = value
+  if (~feature(srmask) | (feature(el3) & ~SCR_EL3.SRMASKEn)) return
+  first = (PSTATE.EL == 1) & (number < 0xE000) & (~el2_enabled() | (hcrx_enabled() & HCRX_EL2.SRMASKEn))
+  second = (PSTATE.EL == 2) & ((number >= 0xE000) | named_for_host(number))
+  select case (number)
+  case (0xC080, 0xC0A6, 0xE080)
+    if (first) y = keep(value, SCTLR_EL1, control_covered(SCTLRMASK_EL1))
+    if (second) y = keep(value, SCTLR_EL2, control_covered(SCTLRMASK_EL2))
+  case (0xC081, 0xC0A5, 0xE081)
+    if (first) y = keep(value, ACTLR_EL1, ACTLRMASK_EL1)
+    if (second) y = keep(value, ACTLR_EL2, ACTLRMASK_EL2)
+  case (0xC082, 0xC0A4, 0xE08A)
+    if (first) y = keep(value, CPACR_EL1, access_covered(CPACRMASK_EL1))
+    if (second & e2h()) y = keep(value, CPTR_EL2, access_covered(CPTRMASK_EL2))
+  case (0xC083, 0xC0A7, 0xE083)
+    if (first) y = keep(value, SCTLR2_EL1, SCTLR2MASK_EL1)
+    if (second) y = keep(value, SCTLR2_EL2, SCTLR2MASK_EL2)
+  case (0xC102, 0xC13E, 0xE102)
+    if (first) y = keep(value, TCR_EL1, translation_covered(TCRMASK_EL1))
+    if (second & e2h()) y = keep(value, TCR_EL2, translation_covered(TCRMASK_EL2))
+  case (0xC103, 0xC13F, 0xE103)
+    if (first) y = keep(value, TCR2_EL1, translation2_covered(TCR2MASK_EL1))
+    if (second) y = keep(value, TCR2_EL2, translation2_covered(TCR2MASK_EL2))
+  case (0xE088)
+    if (second & second_masking_enabled()) y = keep(value, HCR_EL2, hypervisor_covered(HCRMASK_EL2))
+  case (0xE092)
+    if (second & second_masking_enabled()) y = keep(value, HCRX_EL2, HCRXMASK_EL2)
+  end select
+end function
+
+subroutine read_guest_identity(number, value)
+  integer, intent(in) :: number
+  bits(64), intent(inout) :: value
+  if ((PSTATE.EL == 1) & el2_enabled()) then
+    if (number == 0xC000) value = VPIDR_EL2
+    if (number == 0xC005) value = VMPIDR_EL2
+  end if
+end subroutine
+
+function breakpoint_bank() result(bank)
+  bits(2) :: bank
+  bits(1) :: closed
+  closed = feature(el3) & ~MDCR_EL3.EBWE
+  closed = closed | ((PSTATE.EL != 3) & el2_enabled() & ~MDCR_EL2.EBWE) | ((PSTATE.EL == 1) & ~MDSCR_EL1.EMBWE)
+  bank = merge(bits(0, 2), MDSELR_EL1.BANK, closed)
+end function
+
+function selected_bank(number) result(bank)
+  integer, intent(in) :: number
+  bits(2) :: bank
+  bank = 0
+  if (feature(debugv8p9) & (number >= 0x8004) & (number <= 0x807F) & ((number & 7) >= 4)) bank = breakpoint_bank()
+  if (feature(spmu) & (number >= 0x9F00) & (number <= 0x9F3F)) bank = SPMSELR_EL0.BANK
+end function
+
+subroutine transfer_banked(number, writing, value, done)
+  integer, intent(in) :: number
+  bits(1), intent(in) :: writing
+  bits(64), intent(inout) :: value
+  bits(1), intent(inout) :: done
+  bits(2) :: bank
+  bank = selected_bank(number)
+  if (bank != 0) then
+    select case (bank)
+    case (1)
+      call transfer(sysreg.bank1(number), writing, value)
+    case (2)
+      call transfer(sysreg.bank2(number), writing, value)
+    case default
+      call transfer(sysreg.bank3(number), writing, value)
+    end select
+    done = 1
+  end if
+  if (feature(s1poe2) & (number >= 0xC190) & (number <= 0xC1CF)) then
+    if ((PSTATE.EL == 2) & el2_in_host()) then
+      call transfer(sysreg.host(number), writing, value)
+      done = 1
+    end if
+  end if
+end subroutine
+
+subroutine transfer_by_name(number, writing, value, done)
+  integer, intent(in) :: number
+  bits(1), intent(in) :: writing
+  bits(64), intent(inout) :: value
+  bits(1), intent(out) :: done
+  done = 0
+  if (named_for_host(number)) then
+    call transfer_host_register(number, writing, value)
+    done = 1
+  else if (named_for_guest(number)) then
+    call transfer_guest_register(number, writing, value)
+    done = 1
+  else if (nested_in_storage(number)) then
+    if (writing) then
+      mem(nested_address(number), 8) = in_storage_order(value)
+    else
+      value = in_storage_order(mem(nested_address(number), 8))
+    end if
+    done = 1
+  end if
+  call transfer_banked(number, writing, value, done)
+  call transfer_debug_register(number, writing, value, done)
+  call transfer_counter(number, writing, value, done)
+  if (number == 0xC609) call transfer_deferred_error(writing, value, done)
+  if (~writing) call read_guest_identity(number, value)
+end subroutine
+
+function encoded_number(o0, op1, CRn, CRm, op2) result(number)
+  integer, intent(in) :: o0, op1, CRn, CRm, op2
+  integer :: number
+  number = uint(cat(bits(1, 1), bits(o0, 1), bits(op1, 3), bits(CRn, 4), bits(CRm, 4), bits(op2, 3)))
+end function
+
+instruction MSR_REG
+  use decode, only: o0, op1, CRn, CRm, op2
+  integer :: number
+  bits(64) :: value
+  bits(1) :: done
+  number = encoded_number(o0, op1, CRn, CRm, op2)
+  select case (number)
+  case (0xC210)
+    PSTATE.SP = src(0)[0]
+  case (0xC213)
+    PSTATE.PAN = src(0)[22]
+  case (0xC214)
+    PSTATE.UAO = src(0)[23]
+  case (0xC218)
+    PSTATE.ALLINT = src(0)[13]
+  case (0xDA10)
+    call flags_set(src(0)[31:28])
+  case (0xDA11)
+    call ctl64_set_daif(src(0)[9:6])
+  case (0xDA12)
+    call ctl64_svcr(3, src(0)[1:0])
+  case (0xDA15)
+    PSTATE.DIT = src(0)[24]
+  case (0xDA16)
+    PSTATE.SSBS = src(0)[12]
+  case (0xDA17)
+    PSTATE.TCO = src(0)[25]
+  case default
+    value = masked(number, src(0))
+    call transfer_by_name(number, 1, value, done)
+    if (~done) then
+      if (width(dst(0)) > 64) then
+        dst(0)[63:0] = value
+      else
+        dst(0) = trunc(value, width(dst(0)))
+      end if
+    end if
+  end select
+end instruction
+
+instruction MRS
+  use decode, only: o0, op1, CRn, CRm, op2
+  bits(3) :: nvx
+  integer :: number
+  bits(64) :: value
+  bits(1) :: done
+  number = encoded_number(o0, op1, CRn, CRm, op2)
+  select case (number)
+  case (0xC210)
+    dst(0) = zext(PSTATE.SP, 64)
+  case (0xC212)
+    nvx = nested()
+    dst(0) = zext(merge(bits(2, 2), PSTATE.EL, (PSTATE.EL == 1) & nvx[0]), 64) << 2
+  case (0xC213)
+    dst(0) = zext(PSTATE.PAN, 64) << 22
+  case (0xC214)
+    dst(0) = zext(PSTATE.UAO, 64) << 23
+  case (0xC218)
+    dst(0) = zext(PSTATE.ALLINT, 64) << 13
+  case (0xDA10)
+    dst(0) = zext(cat(N, Z, C, V), 64) << 28
+  case (0xDA11)
+    dst(0) = zext(cat(PSTATE.D, PSTATE.A, PSTATE.I, PSTATE.F), 64) << 6
+  case (0xDA12)
+    dst(0) = zext(cat(PSTATE.ZA, PSTATE.SM), 64)
+  case (0xDA15)
+    dst(0) = zext(PSTATE.DIT, 64) << 24
+  case (0xDA16)
+    dst(0) = zext(PSTATE.SSBS, 64) << 12
+  case (0xDA17)
+    dst(0) = zext(PSTATE.TCO, 64) << 25
+  case default
+    if (width(src(0)) > 64) then
+      value = src(0)[63:0]
+    else
+      value = zext(src(0), 64)
+    end if
+    call transfer_by_name(number, 0, value, done)
+    dst(0) = value
+  end select
+end instruction
+
+subroutine transfer_wide_by_name(number, writing, low, high, done)
+  integer, intent(in) :: number
+  bits(1), intent(in) :: writing
+  bits(64), intent(inout) :: low, high
+  bits(1), intent(out) :: done
+  bits(128) :: stored
+  done = 0
+  if (named_for_host(number) & ((number == 0xC100) | (number == 0xC101))) then
+    call transfer_host_base(number, writing, low, high)
+    done = 1
+  else if (nested_in_storage(number)) then
+    if (writing) then
+      mem(nested_address(number), 16) = in_storage_order(cat(high, low))
+    else
+      stored = in_storage_order(mem(nested_address(number), 16))
+      low = stored[63:0]
+      high = stored[127:64]
+    end if
+    done = 1
+  end if
+end subroutine
+
+instruction MSRR
+  use decode, only: o0, op1, CRn, CRm, op2
+  bits(64) :: low, high
+  bits(1) :: done
+  low = src(0)
+  high = 0
+  if (operand.Rt%number != 30) high = x(operand.Rt%number + 1)
+  call transfer_wide_by_name(encoded_number(o0, op1, CRn, CRm, op2), 1, low, high, done)
+  if (~done) dst(0) = cat(high, low)
+end instruction
+
+instruction MRRS
+  use decode, only: o0, op1, CRn, CRm, op2
+  bits(64) :: low, high
+  bits(1) :: done
+  low = src(0)[63:0]
+  high = src(0)[127:64]
+  call transfer_wide_by_name(encoded_number(o0, op1, CRn, CRm, op2), 0, low, high, done)
+  dst(0) = low
+  if (operand.Rt%number != 30) x(operand.Rt%number + 1) = high
+end instruction

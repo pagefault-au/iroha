@@ -3,7 +3,7 @@ register MPAM0_EL1  bits=64  file=sysreg  number=0xc529  kind=system  access=rw 
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1,EL2                               when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  => mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1      => mpamv0p1 & mpamv1p0 == 0  when MPAM2_EL2.TRAPMPAM0EL1 == 1
   raise system_trap     to=EL2  mode=EL1      => mpamv0p1 == 0 & mpamv1p0  when MPAM2_EL2.TRAPMPAM0EL1 == 1
   raise system_trap     to=EL2  mode=EL1      => mpamv0p1 & mpamv1p0       when MPAM2_EL2.TRAPMPAM0EL1 == 1
@@ -18,31 +18,31 @@ register MPAM0_EL1.PARTID_D   bits=16  at=MPAM0_EL1@16
 register MPAM0_EL1.PARTID     bits=16  at=MPAM0_EL1@0
 register MPAM0_EL1.PARTID_I   bits=16  at=MPAM0_EL1@0
 
-register MPAM1_EL1  bits=64  file=sysreg  number=0xc528  kind=system  access=rw  => mpam
+register MPAM1_EL1  bits=64  file=sysreg  number=0xc528  kind=system  access=rw  group=fgdt.nested  => mpam
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL3  mode=EL1,EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1,EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1      access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM2_EL2.TRAPMPAM1EL1 == 1
   raise system_trap     to=EL2  mode=EL1      access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM2_EL2.TRAPMPAM1EL1 == 1
   raise system_trap     to=EL2  mode=EL1      access=r  => mpamv0p1 & mpamv1p0                     when MPAM2_EL2.TRAPMPAM1EL1 == 1
   raise system_trap     to=EL2  mode=EL1      access=r  => mpamv2                                  when MPAMHCR_EL2.nTRAPMPAM1EL1 == 0
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when MPAM3_EL3.TRAPLOWER == 1 &
-                                                                                                        (FGDTState.nH == 0 | HCR_EL2.NV == 0 |
+                                                                                                        (FGDTState.nH == 0 | !nested |
                                                                                                          HCR_EL2.NV1 == 0)
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1 &
-                                                                                                        (FGDTState.nH == 0 | HCR_EL2.NV == 0 |
+                                                                                                        (FGDTState.nH == 0 | !nested |
                                                                                                          HCR_EL2.NV1 == 0)
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when MPAM3_EL3.TRAPLOWER == 1 &
-                                                                                                        (FGDTState.nH == 0 | HCR_EL2.NV == 0 |
+                                                                                                        (FGDTState.nH == 0 | !nested |
                                                                                                          HCR_EL2.NV1 == 0)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2                                  when MPAMCTL_EL3.nTRAPLOWER == 0 &
-                                                                                                        (FGDTState.nH == 0 | HCR_EL2.NV == 0 |
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv2                         when MPAMCTL_EL3.nTRAPLOWER == 0 &
+                                                                                                        (FGDTState.nH == 0 | !nested |
                                                                                                          HCR_EL2.NV1 == 0)
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM2_EL2.TRAPMPAM1EL1 == 1
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when MPAM2_EL2.TRAPMPAM1EL1 == 1 &
@@ -63,7 +63,7 @@ register MPAM1_EL1  bits=64  file=sysreg  number=0xc528  kind=system  access=rw 
   raise system_trap     to=EL3  mode=EL2      access=w  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2      access=w                                             when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAM1_EL1.MPAMEN      bits=1   at=MPAM1_EL1@63
 register MPAM1_EL1.FORCED_NS   bits=1   at=MPAM1_EL1@60  => mpamv0p1
@@ -78,16 +78,16 @@ register MPAM1_EL1.PARTID      bits=16  at=MPAM1_EL1@0
 register MPAM1_EL1.PARTID_I    bits=16  at=MPAM1_EL1@0
 
 register MPAM2_EL2  bits=64  file=sysreg  number=0xe528  kind=system  access=rw  => mpam & aa64el2
-  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 & mpamv1p0       when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1                               when HCR_EL2.NV == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 & mpamv1p0 == 0  when nested & MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 == 0 & mpamv1p0  when nested & MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 & mpamv1p0       when nested & MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  => mpamv2                    when nested & MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1                               when HCR_EL2.NV == 1
   raise unknown_reason          mode=EL0,EL1
   raise system_trap     to=EL3  mode=EL2  => mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  => mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  => mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2                               when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  => mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAM2_EL2.MPAMEN        bits=1   at=MPAM2_EL2@63
 register MPAM2_EL2.TIDR          bits=1   at=MPAM2_EL2@58
@@ -132,7 +132,7 @@ register MPAMBW0_EL1  bits=64  file=sysreg  number=0xc52d  kind=system  access=r
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1,EL2                               when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  => mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL1,EL2                               when MPAMBW3_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1                                   when MPAMBW2_EL2.nTRAP_MPAMBW0_EL1 == 0
 
@@ -141,33 +141,33 @@ register MPAMBW0_EL1.ENABLED          bits=1   at=MPAMBW0_EL1@62
 register MPAMBW0_EL1.HARDLIM          bits=1   at=MPAMBW0_EL1@61
 register MPAMBW0_EL1.MAX              bits=32  at=MPAMBW0_EL1@0
 
-register MPAMBW1_EL1  bits=64  file=sysreg  number=0xc52c  kind=system  access=rw  => mpam_pe_bw_ctrl
+register MPAMBW1_EL1  bits=64  file=sysreg  number=0xc52c  kind=system  access=rw  group=fgdt.nested  => mpam_pe_bw_ctrl
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL3  mode=EL1,EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1,EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL1,EL2  access=r                                             when MPAMBW3_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1      access=r                                             when MPAMBW2_EL2.nTRAP_MPAMBW1_EL1 == 0
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when MPAM3_EL3.TRAPLOWER == 1 &
-                                                                                                        (FGDTState.nH == 0 | HCR_EL2.NV == 0 |
+                                                                                                        (FGDTState.nH == 0 | !nested |
                                                                                                          HCR_EL2.NV1 == 0)
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1 &
-                                                                                                        (FGDTState.nH == 0 | HCR_EL2.NV == 0 |
+                                                                                                        (FGDTState.nH == 0 | !nested |
                                                                                                          HCR_EL2.NV1 == 0)
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when MPAM3_EL3.TRAPLOWER == 1 &
-                                                                                                        (FGDTState.nH == 0 | HCR_EL2.NV == 0 |
+                                                                                                        (FGDTState.nH == 0 | !nested |
                                                                                                          HCR_EL2.NV1 == 0)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2                                  when MPAMCTL_EL3.nTRAPLOWER == 0 &
-                                                                                                        (FGDTState.nH == 0 | HCR_EL2.NV == 0 |
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv2                         when MPAMCTL_EL3.nTRAPLOWER == 0 &
+                                                                                                        (FGDTState.nH == 0 | !nested |
                                                                                                          HCR_EL2.NV1 == 0)
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0                             when MPAMBW3_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2                                  when MPAMBW3_EL3.nTRAPLOWER == 0 &
-                                                                                                        (FGDTState.nH == 0 | HCR_EL2.NV == 0 |
+                                                                                                        (FGDTState.nH == 0 | !nested |
                                                                                                          HCR_EL2.NV1 == 0)
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0                             when MPAMBW2_EL2.nTRAP_MPAMBW1_EL1 == 0
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2                                  when MPAMBW2_EL2.nTRAP_MPAMBW1_EL1 == 0 &
@@ -176,7 +176,7 @@ register MPAMBW1_EL1  bits=64  file=sysreg  number=0xc52c  kind=system  access=r
   raise system_trap     to=EL3  mode=EL2      access=w  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2      access=w                                             when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL2      access=w                                             when MPAMBW3_EL3.nTRAPLOWER == 0
 
 register MPAMBW1_EL1.HW_SCALE_ENABLE  bits=1   at=MPAMBW1_EL1@63
@@ -185,17 +185,17 @@ register MPAMBW1_EL1.HARDLIM          bits=1   at=MPAMBW1_EL1@61
 register MPAMBW1_EL1.MAX              bits=32  at=MPAMBW1_EL1@0
 
 register MPAMBW2_EL2  bits=64  file=sysreg  number=0xe52c  kind=system  access=rw  => mpam_pe_bw_ctrl & aa64el2
-  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 & mpamv1p0       when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1                               when HCR_EL2.NV == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1                               when HCR_EL2.NV == 1 & MPAMBW3_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 & mpamv1p0 == 0  when nested & MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 == 0 & mpamv1p0  when nested & MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  => mpamv0p1 & mpamv1p0       when nested & MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  => mpamv2                    when nested & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1                               when nested & MPAMBW3_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1                               when HCR_EL2.NV == 1
   raise unknown_reason          mode=EL0,EL1
   raise system_trap     to=EL3  mode=EL2  => mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  => mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  => mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2                               when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  => mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL2                               when MPAMBW3_EL3.nTRAPLOWER == 0
 
 register MPAMBW2_EL2.HW_SCALE_ENABLE      bits=1   at=MPAMBW2_EL2@63
@@ -216,61 +216,60 @@ register MPAMBW3_EL3.HARDLIM          bits=1   at=MPAMBW3_EL3@61
 register MPAMBW3_EL3.nTRAPLOWER       bits=1   at=MPAMBW3_EL3@49
 register MPAMBW3_EL3.MAX              bits=32  at=MPAMBW3_EL3@0
 
-register MPAMBWCAP_EL2  bits=64  file=sysreg  number=0xe52e  kind=system  access=rw
+register MPAMBWCAP_EL2  bits=64  file=sysreg  number=0xe52e  kind=system  access=rw  group=fgdt.el2
   raise unknown_reason                              => mpam_pe_bw_ctrl == 0
   raise unknown_reason                              => mpam_pe_bw_ctrl                         when MPAMIDR_EL1.HAS_HCR == 0
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv2                                  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMBW3_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
-  raise unknown_reason          mode=EL1  access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=r                                             when !nested | HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMBW3_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & nested &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv2                         when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMBW3_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMBW3_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMBW3_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
                                                                                                     HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
-                                                                                                    FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv2                         when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMBW3_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMBW3_EL3.nTRAPLOWER == 0
 
@@ -283,7 +282,7 @@ register MPAMBWIDR_EL1  bits=64  file=sysreg  number=0xc525  kind=system  access
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1,EL2                               when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  => mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL1,EL2                               when MPAMBW3_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1                                   when MPAMBW2_EL2.nTRAP_MPAMBWIDR_EL1 == 0
 
@@ -296,7 +295,7 @@ register MPAMBWSM_EL1  bits=64  file=sysreg  number=0xc52f  kind=system  access=
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1,EL2                               when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  => mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL1,EL2                               when MPAMBW3_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1                                   when MPAMBW2_EL2.nTRAP_MPAMBWSM_EL1 == 0
 
@@ -305,17 +304,17 @@ register MPAMBWSM_EL1.ENABLED          bits=1   at=MPAMBWSM_EL1@62
 register MPAMBWSM_EL1.HARDLIM          bits=1   at=MPAMBWSM_EL1@61
 register MPAMBWSM_EL1.MAX              bits=32  at=MPAMBWSM_EL1@0
 
-register MPAMCTL_EL1  bits=64  file=sysreg  number=0xc52a  kind=system  access=rw  => mpamv2
+register MPAMCTL_EL1  bits=64  file=sysreg  number=0xc52a  kind=system  access=rw  group=fgdt.nested  => mpamv2
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1,EL2  access=r                           when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  access=r  => mpamv2                when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1      access=r  => mpamv2                when MPAMHCR_EL2.nTRAPMPAM1EL1 == 0
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0           when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2                when MPAMCTL_EL3.nTRAPLOWER == 0 &
-                                                                                      (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv2  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv2       when MPAMCTL_EL3.nTRAPLOWER == 0 &
+                                                                                      (FGDTState.nH == 0 | !nested | HCR_EL2.NV1 == 0)
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0 & mpamv2  when MPAMHCR_EL2.nTRAPMPAM1EL1 == 0
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 & mpamv2       when MPAMHCR_EL2.nTRAPMPAM1EL1 == 0 &
                                                                                       (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
-  raise system_trap     to=EL3  mode=EL2      access=w                           when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => mpamv2                when MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMCTL_EL1.MPAMEN              bits=1  at=MPAMCTL_EL1@63
 register MPAMCTL_EL1.EN_ALT_IPMG         bits=1  at=MPAMCTL_EL1@52
@@ -324,10 +323,10 @@ register MPAMCTL_EL1.EN_ALT_IPMG_EL0     bits=1  at=MPAMCTL_EL1@50
 register MPAMCTL_EL1.EN_ALT_IPARTID_EL0  bits=1  at=MPAMCTL_EL1@49
 
 register MPAMCTL_EL2  bits=64  file=sysreg  number=0xe52a  kind=system  access=rw  => mpamv2 & aa64el2
-  raise system_trap     to=EL3  mode=EL1  when HCR_EL2.NV == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL2  mode=EL1  when HCR_EL2.NV == 1
+  raise system_trap     to=EL3  mode=EL1  => mpamv2  when nested & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL2  mode=EL1             when HCR_EL2.NV == 1
   raise unknown_reason          mode=EL0,EL1
-  raise system_trap     to=EL3  mode=EL2  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  => mpamv2  when MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMCTL_EL2.MPAMEN              bits=1  at=MPAMCTL_EL2@63
 register MPAMCTL_EL2.EN_ALT_IPMG         bits=1  at=MPAMCTL_EL2@52
@@ -343,56 +342,55 @@ register MPAMCTL_EL3.nTRAPLOWER      bits=1  at=MPAMCTL_EL3@62
 register MPAMCTL_EL3.EN_ALT_IPMG     bits=1  at=MPAMCTL_EL3@52
 register MPAMCTL_EL3.EN_ALT_IPARTID  bits=1  at=MPAMCTL_EL3@51
 
-register MPAMHCR_EL2  bits=64  file=sysreg  number=0xe520  kind=system  access=rw
+register MPAMHCR_EL2  bits=64  file=sysreg  number=0xe520  kind=system  access=rw  group=fgdt.el2
   raise unknown_reason                              => mpamv1p0 == 0 & mpamv0p1 == 0 & mpamv2 == 0
   raise unknown_reason                              => mpamv1p0 & mpamv0p1 == 0 & mpamv2 == 0  when MPAMIDR_EL1.HAS_HCR == 0
   raise unknown_reason                              => mpamv1p0 == 0 & mpamv0p1 & mpamv2 == 0  when MPAMIDR_EL1.HAS_HCR == 0
   raise unknown_reason                              => mpamv1p0 & mpamv0p1 & mpamv2 == 0       when MPAMIDR_EL1.HAS_HCR == 0
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv2                                  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
-  raise unknown_reason          mode=EL1  access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=r                                             when !nested | HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & nested &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv2                         when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
                                                                                                     HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
-                                                                                                    FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv2                         when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMHCR_EL2.nTIDR             bits=1  at=MPAMHCR_EL2@58
 register MPAMHCR_EL2.nTRAPMPAMSM       bits=1  at=MPAMHCR_EL2@50  => sme
@@ -408,7 +406,7 @@ register MPAMIDR_EL1  bits=64  file=sysreg  number=0xc524  kind=system  access=r
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1,EL2                               when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  => mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1      => mpamv0p1 & mpamv1p0 == 0  when MPAMIDR_EL1.HAS_HCR == 1 & MPAMHCR_EL2.TRAP_MPAMIDR_EL1 == 1
   raise system_trap     to=EL2  mode=EL1      => mpamv0p1 == 0 & mpamv1p0  when MPAMIDR_EL1.HAS_HCR == 1 & MPAMHCR_EL2.TRAP_MPAMIDR_EL1 == 1
   raise system_trap     to=EL2  mode=EL1      => mpamv0p1 & mpamv1p0       when MPAMIDR_EL1.HAS_HCR == 1 & MPAMHCR_EL2.TRAP_MPAMIDR_EL1 == 1
@@ -436,7 +434,7 @@ register MPAMSM_EL1  bits=64  file=sysreg  number=0xc52b  kind=system  access=rw
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL1,EL2  => mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1,EL2                               when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1,EL2  => mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1      => mpamv0p1 & mpamv1p0 == 0  when MPAM2_EL2.EnMPAMSM == 0
   raise system_trap     to=EL2  mode=EL1      => mpamv0p1 == 0 & mpamv1p0  when MPAM2_EL2.EnMPAMSM == 0
   raise system_trap     to=EL2  mode=EL1      => mpamv0p1 & mpamv1p0       when MPAM2_EL2.EnMPAMSM == 0
@@ -447,63 +445,62 @@ register MPAMSM_EL1.PMG       bits=16  at=MPAMSM_EL1@32
 register MPAMSM_EL1.PARTID    bits=16  at=MPAMSM_EL1@16
 register MPAMSM_EL1.PARTID_D  bits=16  at=MPAMSM_EL1@16
 
-register MPAMVPM0_EL2  bits=64  file=sysreg  number=0xe530  kind=system  access=rw
+register MPAMVPM0_EL2  bits=64  file=sysreg  number=0xe530  kind=system  access=rw  group=fgdt.el2
   raise unknown_reason                              => mpamv0p1 == 0 & mpamv1p0 == 0
   raise unknown_reason                              => mpamv0p1 & mpamv1p0 == 0                when MPAMIDR_EL1.HAS_HCR == 0
   raise unknown_reason                              => mpamv0p1 == 0 & mpamv1p0                when MPAMIDR_EL1.HAS_HCR == 0
   raise unknown_reason                              => mpamv0p1 & mpamv1p0                     when MPAMIDR_EL1.HAS_HCR == 0
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv2                                  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
-  raise unknown_reason          mode=EL1  access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=r                                             when !nested | HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & nested &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv2                         when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
                                                                                                     HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
-                                                                                                    FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv2                         when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMVPM0_EL2.PhyPARTID3  bits=16  at=MPAMVPM0_EL2@48
 register MPAMVPM0_EL2.PhyPARTID2  bits=16  at=MPAMVPM0_EL2@32
 register MPAMVPM0_EL2.PhyPARTID1  bits=16  at=MPAMVPM0_EL2@16
 register MPAMVPM0_EL2.PhyPARTID0  bits=16  at=MPAMVPM0_EL2@0
 
-register MPAMVPM1_EL2  bits=64  file=sysreg  number=0xe531  kind=system  access=rw
+register MPAMVPM1_EL2  bits=64  file=sysreg  number=0xe531  kind=system  access=rw  group=fgdt.el2
   raise unknown_reason                              => mpamv0p1 == 0 & mpamv1p0 == 0
   raise unknown_reason                              => mpamv0p1 & mpamv1p0 == 0                when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX == 0
@@ -512,57 +509,56 @@ register MPAMVPM1_EL2  bits=64  file=sysreg  number=0xe531  kind=system  access=
   raise unknown_reason                              => mpamv0p1 & mpamv1p0                     when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX == 0
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv2                                  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
-  raise unknown_reason          mode=EL1  access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=r                                             when !nested | HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & nested &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv2                         when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
                                                                                                     HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
-                                                                                                    FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv2                         when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMVPM1_EL2.PhyPARTID7  bits=16  at=MPAMVPM1_EL2@48
 register MPAMVPM1_EL2.PhyPARTID6  bits=16  at=MPAMVPM1_EL2@32
 register MPAMVPM1_EL2.PhyPARTID5  bits=16  at=MPAMVPM1_EL2@16
 register MPAMVPM1_EL2.PhyPARTID4  bits=16  at=MPAMVPM1_EL2@0
 
-register MPAMVPM2_EL2  bits=64  file=sysreg  number=0xe532  kind=system  access=rw
+register MPAMVPM2_EL2  bits=64  file=sysreg  number=0xe532  kind=system  access=rw  group=fgdt.el2
   raise unknown_reason                              => mpamv0p1 == 0 & mpamv1p0 == 0
   raise unknown_reason                              => mpamv0p1 & mpamv1p0 == 0                when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX <= 1
@@ -571,57 +567,56 @@ register MPAMVPM2_EL2  bits=64  file=sysreg  number=0xe532  kind=system  access=
   raise unknown_reason                              => mpamv0p1 & mpamv1p0                     when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX <= 1
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv2                                  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
-  raise unknown_reason          mode=EL1  access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=r                                             when !nested | HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & nested &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv2                         when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
                                                                                                     HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
-                                                                                                    FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv2                         when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMVPM2_EL2.PhyPARTID11  bits=16  at=MPAMVPM2_EL2@48
 register MPAMVPM2_EL2.PhyPARTID10  bits=16  at=MPAMVPM2_EL2@32
 register MPAMVPM2_EL2.PhyPARTID9   bits=16  at=MPAMVPM2_EL2@16
 register MPAMVPM2_EL2.PhyPARTID8   bits=16  at=MPAMVPM2_EL2@0
 
-register MPAMVPM3_EL2  bits=64  file=sysreg  number=0xe533  kind=system  access=rw
+register MPAMVPM3_EL2  bits=64  file=sysreg  number=0xe533  kind=system  access=rw  group=fgdt.el2
   raise unknown_reason                              => mpamv0p1 == 0 & mpamv1p0 == 0
   raise unknown_reason                              => mpamv0p1 & mpamv1p0 == 0                when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX <= 2
@@ -630,57 +625,56 @@ register MPAMVPM3_EL2  bits=64  file=sysreg  number=0xe533  kind=system  access=
   raise unknown_reason                              => mpamv0p1 & mpamv1p0                     when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX <= 2
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv2                                  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
-  raise unknown_reason          mode=EL1  access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=r                                             when !nested | HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & nested &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv2                         when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
                                                                                                     HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
-                                                                                                    FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv2                         when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMVPM3_EL2.PhyPARTID15  bits=16  at=MPAMVPM3_EL2@48
 register MPAMVPM3_EL2.PhyPARTID14  bits=16  at=MPAMVPM3_EL2@32
 register MPAMVPM3_EL2.PhyPARTID13  bits=16  at=MPAMVPM3_EL2@16
 register MPAMVPM3_EL2.PhyPARTID12  bits=16  at=MPAMVPM3_EL2@0
 
-register MPAMVPM4_EL2  bits=64  file=sysreg  number=0xe534  kind=system  access=rw
+register MPAMVPM4_EL2  bits=64  file=sysreg  number=0xe534  kind=system  access=rw  group=fgdt.el2
   raise unknown_reason                              => mpamv0p1 == 0 & mpamv1p0 == 0
   raise unknown_reason                              => mpamv0p1 & mpamv1p0 == 0                when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX <= 3
@@ -689,57 +683,56 @@ register MPAMVPM4_EL2  bits=64  file=sysreg  number=0xe534  kind=system  access=
   raise unknown_reason                              => mpamv0p1 & mpamv1p0                     when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX <= 3
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv2                                  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
-  raise unknown_reason          mode=EL1  access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=r                                             when !nested | HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & nested &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv2                         when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
                                                                                                     HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
-                                                                                                    FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv2                         when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMVPM4_EL2.PhyPARTID19  bits=16  at=MPAMVPM4_EL2@48
 register MPAMVPM4_EL2.PhyPARTID18  bits=16  at=MPAMVPM4_EL2@32
 register MPAMVPM4_EL2.PhyPARTID17  bits=16  at=MPAMVPM4_EL2@16
 register MPAMVPM4_EL2.PhyPARTID16  bits=16  at=MPAMVPM4_EL2@0
 
-register MPAMVPM5_EL2  bits=64  file=sysreg  number=0xe535  kind=system  access=rw
+register MPAMVPM5_EL2  bits=64  file=sysreg  number=0xe535  kind=system  access=rw  group=fgdt.el2
   raise unknown_reason                              => mpamv0p1 == 0 & mpamv1p0 == 0
   raise unknown_reason                              => mpamv0p1 & mpamv1p0 == 0                when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX <= 4
@@ -748,57 +741,56 @@ register MPAMVPM5_EL2  bits=64  file=sysreg  number=0xe535  kind=system  access=
   raise unknown_reason                              => mpamv0p1 & mpamv1p0                     when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX <= 4
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv2                                  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
-  raise unknown_reason          mode=EL1  access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=r                                             when !nested | HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & nested &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv2                         when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
                                                                                                     HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
-                                                                                                    FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv2                         when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMVPM5_EL2.PhyPARTID23  bits=16  at=MPAMVPM5_EL2@48
 register MPAMVPM5_EL2.PhyPARTID22  bits=16  at=MPAMVPM5_EL2@32
 register MPAMVPM5_EL2.PhyPARTID21  bits=16  at=MPAMVPM5_EL2@16
 register MPAMVPM5_EL2.PhyPARTID20  bits=16  at=MPAMVPM5_EL2@0
 
-register MPAMVPM6_EL2  bits=64  file=sysreg  number=0xe536  kind=system  access=rw
+register MPAMVPM6_EL2  bits=64  file=sysreg  number=0xe536  kind=system  access=rw  group=fgdt.el2
   raise unknown_reason                              => mpamv0p1 == 0 & mpamv1p0 == 0
   raise unknown_reason                              => mpamv0p1 & mpamv1p0 == 0                when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX <= 5
@@ -807,57 +799,56 @@ register MPAMVPM6_EL2  bits=64  file=sysreg  number=0xe536  kind=system  access=
   raise unknown_reason                              => mpamv0p1 & mpamv1p0                     when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX <= 5
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv2                                  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
-  raise unknown_reason          mode=EL1  access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=r                                             when !nested | HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & nested &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv2                         when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
                                                                                                     HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
-                                                                                                    FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv2                         when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMVPM6_EL2.PhyPARTID27  bits=16  at=MPAMVPM6_EL2@48
 register MPAMVPM6_EL2.PhyPARTID26  bits=16  at=MPAMVPM6_EL2@32
 register MPAMVPM6_EL2.PhyPARTID25  bits=16  at=MPAMVPM6_EL2@16
 register MPAMVPM6_EL2.PhyPARTID24  bits=16  at=MPAMVPM6_EL2@0
 
-register MPAMVPM7_EL2  bits=64  file=sysreg  number=0xe537  kind=system  access=rw
+register MPAMVPM7_EL2  bits=64  file=sysreg  number=0xe537  kind=system  access=rw  group=fgdt.el2
   raise unknown_reason                              => mpamv0p1 == 0 & mpamv1p0 == 0
   raise unknown_reason                              => mpamv0p1 & mpamv1p0 == 0                when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX != 7
@@ -866,106 +857,104 @@ register MPAMVPM7_EL2  bits=64  file=sysreg  number=0xe537  kind=system  access=
   raise unknown_reason                              => mpamv0p1 & mpamv1p0                     when MPAMIDR_EL1.HAS_HCR == 0 |
                                                                                                     MPAMIDR_EL1.VPMR_MAX != 7
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv2                                  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
-  raise unknown_reason          mode=EL1  access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=r                                             when !nested | HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & nested &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv2                         when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
                                                                                                     HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
-                                                                                                    FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv2                         when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMVPM7_EL2.PhyPARTID31  bits=16  at=MPAMVPM7_EL2@48
 register MPAMVPM7_EL2.PhyPARTID30  bits=16  at=MPAMVPM7_EL2@32
 register MPAMVPM7_EL2.PhyPARTID29  bits=16  at=MPAMVPM7_EL2@16
 register MPAMVPM7_EL2.PhyPARTID28  bits=16  at=MPAMVPM7_EL2@0
 
-register MPAMVPMV_EL2  bits=64  file=sysreg  number=0xe521  kind=system  access=rw
+register MPAMVPMV_EL2  bits=64  file=sysreg  number=0xe521  kind=system  access=rw  group=fgdt.el2
   raise unknown_reason                              => mpamv0p1 == 0 & mpamv1p0 == 0
   raise unknown_reason                              => mpamv0p1 & mpamv1p0 == 0                when MPAMIDR_EL1.HAS_HCR == 0
   raise unknown_reason                              => mpamv0p1 == 0 & mpamv1p0                when MPAMIDR_EL1.HAS_HCR == 0
   raise unknown_reason                              => mpamv0p1 & mpamv1p0                     when MPAMIDR_EL1.HAS_HCR == 0
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=r  => mpamv2                                  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=r                                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
-  raise unknown_reason          mode=EL1  access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=r                                             when !nested | HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0 == 0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 == 0 & mpamv1p0                when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=r  => mpamv0p1 & mpamv1p0                     when MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=r                                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL2  access=r  => mpamv2                                  when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1 &
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV2 == 0 & nested &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAM3_EL3.TRAPLOWER == 1
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.NV2 == 0 & nested &
                                                                                                     MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
-                                                                                                    HCR_EL2.NV2 == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1  access=w  => s1poe2 & mpamv2                         when nested & FGDTState.nH == 0 & HCR_EL2.NV2 == 0 &
+                                                                                                    MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV2 == 0 & HCR_EL2.NV == 1
   raise system_trap     to=EL2  mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 1 & FGDTState.nH == 0 &
                                                                                                     HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0
-  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
-                                                                                                    FGDTState.nH == 0 & HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0
+  raise unknown_reason          mode=EL1  access=w  => s1poe2                                  when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when FGDTState.nH == 0 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0                             when MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2                                  when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 == 0 & mpamv2                    when MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2  access=w  => s1poe2 & mpamv2                         when FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
 
 register MPAMVPMV_EL2.VPM_V31  bits=1  at=MPAMVPMV_EL2@31
 register MPAMVPMV_EL2.VPM_V30  bits=1  at=MPAMVPMV_EL2@30
@@ -1000,45 +989,41 @@ register MPAMVPMV_EL2.VPM_V2   bits=1  at=MPAMVPMV_EL2@2
 register MPAMVPMV_EL2.VPM_V1   bits=1  at=MPAMVPMV_EL2@1
 register MPAMVPMV_EL2.VPM_V0   bits=1  at=MPAMVPMV_EL2@0
 
-register MPAM1_EL12  bits=64  at=MPAM1_EL1@0  file=sysreg  number=0xed28  kind=system  access=rw  => mpam
+register MPAM1_EL12  bits=64  at=MPAM1_EL1@0  file=sysreg  number=0xed28  kind=system  access=rw  group=fgdt.alias  => mpam
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 & mpamv1p0 == 0                when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 == 0 & mpamv1p0                when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 & mpamv1p0                     when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=r                                             when HCR_EL2.NV == 1 &
-                                                                                                        MPAMCTL_EL3.nTRAPLOWER == 0 &
+  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv2                                  when nested & MPAMCTL_EL3.nTRAPLOWER == 0 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
   raise system_trap     to=EL2  mode=EL1      access=r                                             when HCR_EL2.NV == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 |
-                                                                                                        HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=r                                             when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.E2H == 1 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2      access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.E2H == 1 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2      access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.E2H == 1 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2      access=r                                             when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL2      access=r  => mpamv2                                  when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                          HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                          HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                          HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0                             when HCR_EL2.NV == 1 &
-                                                                                                        MPAMCTL_EL3.nTRAPLOWER == 0 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv2                    when nested & MPAMCTL_EL3.nTRAPLOWER == 0 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2                                  when HCR_EL2.NV == 1 &
-                                                                                                        MPAMCTL_EL3.nTRAPLOWER == 0 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv2                         when nested & MPAMCTL_EL3.nTRAPLOWER == 0 &
                                                                                                         (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                          HCR_EL2.NV1 == 1)
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0                             when HCR_EL2.NV == 1 &
@@ -1046,9 +1031,8 @@ register MPAM1_EL12  bits=64  at=MPAM1_EL1@0  file=sysreg  number=0xed28  kind=s
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2                                  when HCR_EL2.NV == 1 &
                                                                                                         (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                          HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 |
-                                                                                                        HCR_EL2.NV1 == 1
-  raise unknown_reason          mode=EL1      access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2                                  when !nested |
                                                                                                         FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                         HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.E2H == 1 & MPAM3_EL3.TRAPLOWER == 1
@@ -1060,11 +1044,10 @@ register MPAM1_EL12  bits=64  at=MPAM1_EL1@0  file=sysreg  number=0xed28  kind=s
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.E2H == 1 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
                                                                                                         MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0                             when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2                                  when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & mpamv2                         when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
                                                                                                         MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL3                => s1poe2                                  when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
-  raise unknown_reason          mode=EL2,EL3                                                       when HCR_EL2.E2H == 0
+  raise unknown_reason          mode=EL2,EL3                                                       when HCR_EL2.E2H == 0 | !el2_enabled
 
 register MPAM1_EL12.MPAMEN      bits=1   at=MPAM1_EL12@63
 register MPAM1_EL12.FORCED_NS   bits=1   at=MPAM1_EL12@60  => mpamv0p1
@@ -1078,56 +1061,49 @@ register MPAM1_EL12.PARTID_D    bits=16  at=MPAM1_EL12@16
 register MPAM1_EL12.PARTID      bits=16  at=MPAM1_EL12@0
 register MPAM1_EL12.PARTID_I    bits=16  at=MPAM1_EL12@0
 
-register MPAMBW1_EL12  bits=64  at=MPAMBW1_EL1@0  file=sysreg  number=0xed2c  kind=system  access=rw  => mpam_pe_bw_ctrl
+register MPAMBW1_EL12  bits=64  at=MPAMBW1_EL1@0  file=sysreg  number=0xed2c  kind=system  access=rw  group=fgdt.alias  => mpam_pe_bw_ctrl
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 & mpamv1p0 == 0                when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 == 0 & mpamv1p0                when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv0p1 & mpamv1p0                     when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=r                                             when HCR_EL2.NV == 1 &
-                                                                                                        MPAMCTL_EL3.nTRAPLOWER == 0 &
+  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv2                                  when nested & MPAMCTL_EL3.nTRAPLOWER == 0 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=r                                             when HCR_EL2.NV == 1 &
-                                                                                                        MPAMBW3_EL3.nTRAPLOWER == 0 &
+  raise system_trap     to=EL3  mode=EL1      access=r                                             when nested & MPAMBW3_EL3.nTRAPLOWER == 0 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
   raise system_trap     to=EL2  mode=EL1      access=r                                             when HCR_EL2.NV == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=r                                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 |
-                                                                                                        HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=r                                             when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=r  => mpamv0p1 & mpamv1p0 == 0                when HCR_EL2.E2H == 1 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2      access=r  => mpamv0p1 == 0 & mpamv1p0                when HCR_EL2.E2H == 1 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2      access=r  => mpamv0p1 & mpamv1p0                     when HCR_EL2.E2H == 1 & MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2      access=r                                             when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2      access=r  => mpamv2                                  when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL2      access=r                                             when HCR_EL2.E2H == 1 & MPAMBW3_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0 == 0       when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                          HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 == 0 & mpamv1p0  when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 == 0 & mpamv1p0       when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                          HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.NV == 1 & MPAM3_EL3.TRAPLOWER == 1 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when nested & MPAM3_EL3.TRAPLOWER == 1 &
                                                                                                         (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                          HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0                             when HCR_EL2.NV == 1 &
-                                                                                                        MPAMCTL_EL3.nTRAPLOWER == 0 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv2                    when nested & MPAMCTL_EL3.nTRAPLOWER == 0 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2                                  when HCR_EL2.NV == 1 &
-                                                                                                        MPAMCTL_EL3.nTRAPLOWER == 0 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv2                         when nested & MPAMCTL_EL3.nTRAPLOWER == 0 &
                                                                                                         (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                          HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0                             when HCR_EL2.NV == 1 &
-                                                                                                        MPAMBW3_EL3.nTRAPLOWER == 0 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0                             when nested & MPAMBW3_EL3.nTRAPLOWER == 0 &
                                                                                                         (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2                                  when HCR_EL2.NV == 1 &
-                                                                                                        MPAMBW3_EL3.nTRAPLOWER == 0 &
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2                                  when nested & MPAMBW3_EL3.nTRAPLOWER == 0 &
                                                                                                         (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                          HCR_EL2.NV1 == 1)
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0                             when HCR_EL2.NV == 1 &
@@ -1135,9 +1111,8 @@ register MPAMBW1_EL12  bits=64  at=MPAMBW1_EL1@0  file=sysreg  number=0xed2c  ki
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2                                  when HCR_EL2.NV == 1 &
                                                                                                         (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                          HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0                             when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 |
-                                                                                                        HCR_EL2.NV1 == 1
-  raise unknown_reason          mode=EL1      access=w  => s1poe2                                  when HCR_EL2.NV == 0 |
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0                             when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2                                  when !nested |
                                                                                                         FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
                                                                                                         HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0 == 0  when HCR_EL2.E2H == 1 & MPAM3_EL3.TRAPLOWER == 1
@@ -1149,40 +1124,40 @@ register MPAMBW1_EL12  bits=64  at=MPAMBW1_EL1@0  file=sysreg  number=0xed2c  ki
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & mpamv0p1 & mpamv1p0       when HCR_EL2.E2H == 1 & MPAM3_EL3.TRAPLOWER == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & mpamv0p1 & mpamv1p0            when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
                                                                                                         MPAM3_EL3.TRAPLOWER == 1
-  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0                             when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2                                  when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & mpamv2                    when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & mpamv2                         when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
                                                                                                         MPAMCTL_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0                             when HCR_EL2.E2H == 1 & MPAMBW3_EL3.nTRAPLOWER == 0
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2                                  when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
                                                                                                         MPAMBW3_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL3                => s1poe2                                  when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
-  raise unknown_reason          mode=EL2,EL3                                                       when HCR_EL2.E2H == 0
+  raise unknown_reason          mode=EL2,EL3                                                       when HCR_EL2.E2H == 0 | !el2_enabled
 
 register MPAMBW1_EL12.HW_SCALE_ENABLE  bits=1   at=MPAMBW1_EL12@63
 register MPAMBW1_EL12.ENABLED          bits=1   at=MPAMBW1_EL12@62
 register MPAMBW1_EL12.HARDLIM          bits=1   at=MPAMBW1_EL12@61
 register MPAMBW1_EL12.MAX              bits=32  at=MPAMBW1_EL12@0
 
-register MPAMCTL_EL12  bits=64  at=MPAMCTL_EL1@0  file=sysreg  number=0xed2a  kind=system  access=rw  => mpamv2
+register MPAMCTL_EL12  bits=64  at=MPAMCTL_EL1@0  file=sysreg  number=0xed2a  kind=system  access=rw  group=fgdt.alias  => mpamv2
   raise unknown_reason          mode=EL0
-  raise system_trap     to=EL3  mode=EL1      access=r                  when HCR_EL2.NV == 1 & MPAMCTL_EL3.nTRAPLOWER == 0 &
-                                                                             (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL2  mode=EL1      access=r                  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
-  raise system_trap     to=EL3  mode=EL2      access=r                  when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & MPAMCTL_EL3.nTRAPLOWER == 0 &
-                                                                             (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 & MPAMCTL_EL3.nTRAPLOWER == 0 &
-                                                                             (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 &
-                                                                             (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
-  raise unknown_reason          mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
-  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0  when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.nH == 0 & MPAMCTL_EL3.nTRAPLOWER == 0
-  raise system_trap     to=EL3  mode=EL3                => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
-  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0
+  raise system_trap     to=EL3  mode=EL1      access=r  => mpamv2                when nested & MPAMCTL_EL3.nTRAPLOWER == 0 &
+                                                                                      (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     to=EL2  mode=EL1      access=r                           when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=r                           when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=r  => mpamv2                when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0 & mpamv2  when nested & MPAMCTL_EL3.nTRAPLOWER == 0 &
+                                                                                      (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 & mpamv2       when nested & MPAMCTL_EL3.nTRAPLOWER == 0 &
+                                                                                      (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0           when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2                when HCR_EL2.NV == 1 &
+                                                                                      (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0           when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2                when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 |
+                                                                                      HCR_EL2.NV1 == 1
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & mpamv2  when HCR_EL2.E2H == 1 & MPAMCTL_EL3.nTRAPLOWER == 0
+  raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 & mpamv2       when HCR_EL2.E2H == 1 & FGDTState.nH == 0 &
+                                                                                      MPAMCTL_EL3.nTRAPLOWER == 0
+  raise unknown_reason          mode=EL2,EL3                                     when HCR_EL2.E2H == 0 | !el2_enabled
 
 register MPAMCTL_EL12.MPAMEN              bits=1  at=MPAMCTL_EL12@63
 register MPAMCTL_EL12.EN_ALT_IPMG         bits=1  at=MPAMCTL_EL12@52

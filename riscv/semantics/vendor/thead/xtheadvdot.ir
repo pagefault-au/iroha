@@ -1,6 +1,7 @@
-subroutine thv_dot(d, acc, x, y, sx, sy, m)
+subroutine thv_dot(d, acc, x, y, sx, sy)
+  use decode, only: vm
   bits(*), intent(out) :: d
-  bits(*), intent(in) :: acc, x, y, m
+  bits(*), intent(in) :: acc, x, y
   bits(1), intent(in) :: sx, sy
   bits(32) :: a, b, sum, r(lanes(d))
   bits(8) :: ax, by
@@ -12,25 +13,29 @@ subroutine thv_dot(d, acc, x, y, sx, sy, m)
       by = y(i)[8 * j + 7:8 * j]
       a = merge(sext(ax, 32), zext(ax, 32), sx)
       b = merge(sext(by, 32), zext(by, 32), sy)
-      sum = sum + a * b
+      if (vm == 1) then
+        sum = sum + a * b
+      else if (v(0)[4 * i + j] == 1) then
+        sum = sum + a * b
+      end if
     end do
     r(i) = sum
   end do
-  call store_elements(d, r, m)
+  call store_all_elements(d, r)
 end subroutine
 
 instruction TH.VMAQA.VV, TH.VMAQA.VX
-  call thv_dot(dst(0), src(0), src(1), src(2), 1, 1, operand.implicit)
+  call thv_dot(dst(0), src(0), src(1), src(2), 1, 1)
 end instruction
 
 instruction TH.VMAQAU.VV, TH.VMAQAU.VX
-  call thv_dot(dst(0), src(0), src(1), src(2), 0, 0, operand.implicit)
+  call thv_dot(dst(0), src(0), src(1), src(2), 0, 0)
 end instruction
 
 instruction TH.VMAQASU.VV, TH.VMAQASU.VX
-  call thv_dot(dst(0), src(0), src(1), src(2), 1, 0, operand.implicit)
+  call thv_dot(dst(0), src(0), src(1), src(2), 1, 0)
 end instruction
 
 instruction TH.VMAQAUS.VX
-  call thv_dot(dst(0), src(0), src(1), src(2), 0, 1, operand.implicit)
+  call thv_dot(dst(0), src(0), src(1), src(2), 0, 1)
 end instruction

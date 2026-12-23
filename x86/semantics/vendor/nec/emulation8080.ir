@@ -1,3 +1,19 @@
+function emulation_condition() result(met)
+  use decode, only: opcode
+  bits(1) :: met
+  select case (bits(opcode, 8)[5:4])
+  case (0)
+    met = ZF
+  case (1)
+    met = CF
+  case (2)
+    met = PF
+  case (3)
+    met = SF
+  end select
+  met = met == bits(opcode, 8)[3]
+end function
+
 instruction I8080_MOV, I8080_MVI, I8080_LXI, I8080_LDA, I8080_STA, I8080_LHLD, I8080_SHLD, I8080_LDAX, I8080_STAX
   dst(0) = src(0)
 end instruction
@@ -156,36 +172,8 @@ instruction I8080_JMP
   dst(0) = zext(abs0, 64)
 end instruction
 
-instruction I8080_JNZ
-  if (ZF == 0) dst(0) = zext(abs0, 64)
-end instruction
-
-instruction I8080_JZ
-  if (ZF == 1) dst(0) = zext(abs0, 64)
-end instruction
-
-instruction I8080_JNC
-  if (CF == 0) dst(0) = zext(abs0, 64)
-end instruction
-
-instruction I8080_JC
-  if (CF == 1) dst(0) = zext(abs0, 64)
-end instruction
-
-instruction I8080_JPO
-  if (PF == 0) dst(0) = zext(abs0, 64)
-end instruction
-
-instruction I8080_JPE
-  if (PF == 1) dst(0) = zext(abs0, 64)
-end instruction
-
-instruction I8080_JP
-  if (SF == 0) dst(0) = zext(abs0, 64)
-end instruction
-
-instruction I8080_JM
-  if (SF == 1) dst(0) = zext(abs0, 64)
+instruction I8080_JNZ, I8080_JZ, I8080_JNC, I8080_JC, I8080_JPO, I8080_JPE, I8080_JP, I8080_JM
+  if (emulation_condition()) dst(0) = zext(abs0, 64)
 end instruction
 
 instruction I8080_PCHL
@@ -198,64 +186,8 @@ instruction I8080_CALL
   reg0 = zext(abs0, 64)
 end instruction
 
-instruction I8080_CNZ
-  if (ZF == 0) then
-    call emulation_push(mem0%segment, reg1, reg0[15:0])
-    reg1 = reg1 - 2
-    reg0 = zext(abs0, 64)
-  end if
-end instruction
-
-instruction I8080_CZ
-  if (ZF == 1) then
-    call emulation_push(mem0%segment, reg1, reg0[15:0])
-    reg1 = reg1 - 2
-    reg0 = zext(abs0, 64)
-  end if
-end instruction
-
-instruction I8080_CNC
-  if (CF == 0) then
-    call emulation_push(mem0%segment, reg1, reg0[15:0])
-    reg1 = reg1 - 2
-    reg0 = zext(abs0, 64)
-  end if
-end instruction
-
-instruction I8080_CC
-  if (CF == 1) then
-    call emulation_push(mem0%segment, reg1, reg0[15:0])
-    reg1 = reg1 - 2
-    reg0 = zext(abs0, 64)
-  end if
-end instruction
-
-instruction I8080_CPO
-  if (PF == 0) then
-    call emulation_push(mem0%segment, reg1, reg0[15:0])
-    reg1 = reg1 - 2
-    reg0 = zext(abs0, 64)
-  end if
-end instruction
-
-instruction I8080_CPE
-  if (PF == 1) then
-    call emulation_push(mem0%segment, reg1, reg0[15:0])
-    reg1 = reg1 - 2
-    reg0 = zext(abs0, 64)
-  end if
-end instruction
-
-instruction I8080_CP
-  if (SF == 0) then
-    call emulation_push(mem0%segment, reg1, reg0[15:0])
-    reg1 = reg1 - 2
-    reg0 = zext(abs0, 64)
-  end if
-end instruction
-
-instruction I8080_CM
-  if (SF == 1) then
+instruction I8080_CNZ, I8080_CZ, I8080_CNC, I8080_CC, I8080_CPO, I8080_CPE, I8080_CP, I8080_CM
+  if (emulation_condition()) then
     call emulation_push(mem0%segment, reg1, reg0[15:0])
     reg1 = reg1 - 2
     reg0 = zext(abs0, 64)
@@ -267,57 +199,8 @@ instruction I8080_RET
   reg1 = reg1 + 2
 end instruction
 
-instruction I8080_RNZ
-  if (ZF == 0) then
-    reg0 = zext(mem0, 64)
-    reg1 = reg1 + 2
-  end if
-end instruction
-
-instruction I8080_RZ
-  if (ZF == 1) then
-    reg0 = zext(mem0, 64)
-    reg1 = reg1 + 2
-  end if
-end instruction
-
-instruction I8080_RNC
-  if (CF == 0) then
-    reg0 = zext(mem0, 64)
-    reg1 = reg1 + 2
-  end if
-end instruction
-
-instruction I8080_RC
-  if (CF == 1) then
-    reg0 = zext(mem0, 64)
-    reg1 = reg1 + 2
-  end if
-end instruction
-
-instruction I8080_RPO
-  if (PF == 0) then
-    reg0 = zext(mem0, 64)
-    reg1 = reg1 + 2
-  end if
-end instruction
-
-instruction I8080_RPE
-  if (PF == 1) then
-    reg0 = zext(mem0, 64)
-    reg1 = reg1 + 2
-  end if
-end instruction
-
-instruction I8080_RP
-  if (SF == 0) then
-    reg0 = zext(mem0, 64)
-    reg1 = reg1 + 2
-  end if
-end instruction
-
-instruction I8080_RM
-  if (SF == 1) then
+instruction I8080_RNZ, I8080_RZ, I8080_RNC, I8080_RC, I8080_RPO, I8080_RPE, I8080_RP, I8080_RM
+  if (emulation_condition()) then
     reg0 = zext(mem0, 64)
     reg1 = reg1 + 2
   end if

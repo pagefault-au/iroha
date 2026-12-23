@@ -264,7 +264,7 @@ instruction SQINCB_R_RS  category=fixed_point  requires=sve_or_sme
 
   form
     operand   rw  gpr:64  Rdn
-    operand   rw  gpr:32  Rdn
+    operand   r   gpr:32  Rdn
     operand   r   imm:u5  pattern
     operand   r   imm:u5  imm4.plus1
     encoding  a64 000 0010 0 00 1 0 imm4 11 11 0 0 pattern Rdn  name=sqincb_r_rs_sx
@@ -297,7 +297,7 @@ instruction SQDECB_R_RS  category=fixed_point  requires=sve_or_sme
 
   form
     operand   rw  gpr:64  Rdn
-    operand   rw  gpr:32  Rdn
+    operand   r   gpr:32  Rdn
     operand   r   imm:u5  pattern
     operand   r   imm:u5  imm4.plus1
     encoding  a64 000 0010 0 00 1 0 imm4 11 11 1 0 pattern Rdn  name=sqdecb_r_rs_sx
@@ -330,7 +330,7 @@ instruction SQINCH_R_RS  category=fixed_point  requires=sve_or_sme
 
   form
     operand   rw  gpr:64  Rdn
-    operand   rw  gpr:32  Rdn
+    operand   r   gpr:32  Rdn
     operand   r   imm:u5  pattern
     operand   r   imm:u5  imm4.plus1
     encoding  a64 000 0010 0 01 1 0 imm4 11 11 0 0 pattern Rdn  name=sqinch_r_rs_sx
@@ -363,7 +363,7 @@ instruction SQDECH_R_RS  category=fixed_point  requires=sve_or_sme
 
   form
     operand   rw  gpr:64  Rdn
-    operand   rw  gpr:32  Rdn
+    operand   r   gpr:32  Rdn
     operand   r   imm:u5  pattern
     operand   r   imm:u5  imm4.plus1
     encoding  a64 000 0010 0 01 1 0 imm4 11 11 1 0 pattern Rdn  name=sqdech_r_rs_sx
@@ -396,7 +396,7 @@ instruction SQINCW_R_RS  category=fixed_point  requires=sve_or_sme
 
   form
     operand   rw  gpr:64  Rdn
-    operand   rw  gpr:32  Rdn
+    operand   r   gpr:32  Rdn
     operand   r   imm:u5  pattern
     operand   r   imm:u5  imm4.plus1
     encoding  a64 000 0010 0 10 1 0 imm4 11 11 0 0 pattern Rdn  name=sqincw_r_rs_sx
@@ -429,7 +429,7 @@ instruction SQDECW_R_RS  category=fixed_point  requires=sve_or_sme
 
   form
     operand   rw  gpr:64  Rdn
-    operand   rw  gpr:32  Rdn
+    operand   r   gpr:32  Rdn
     operand   r   imm:u5  pattern
     operand   r   imm:u5  imm4.plus1
     encoding  a64 000 0010 0 10 1 0 imm4 11 11 1 0 pattern Rdn  name=sqdecw_r_rs_sx
@@ -462,7 +462,7 @@ instruction SQINCD_R_RS  category=fixed_point  requires=sve_or_sme
 
   form
     operand   rw  gpr:64  Rdn
-    operand   rw  gpr:32  Rdn
+    operand   r   gpr:32  Rdn
     operand   r   imm:u5  pattern
     operand   r   imm:u5  imm4.plus1
     encoding  a64 000 0010 0 11 1 0 imm4 11 11 0 0 pattern Rdn  name=sqincd_r_rs_sx
@@ -495,7 +495,7 @@ instruction SQDECD_R_RS  category=fixed_point  requires=sve_or_sme
 
   form
     operand   rw  gpr:64  Rdn
-    operand   rw  gpr:32  Rdn
+    operand   r   gpr:32  Rdn
     operand   r   imm:u5  pattern
     operand   r   imm:u5  imm4.plus1
     encoding  a64 000 0010 0 11 1 0 imm4 11 11 1 0 pattern Rdn  name=sqdecd_r_rs_sx
@@ -964,6 +964,8 @@ instruction BRKA_P_P_P  category=mask  requires=sve_or_sme
   syntax arm=brka
 
   form
+    syntax assembly=zeroed  when M == 0
+    syntax assembly=merged
     operand   rw    p:[vl]pred1  Pd
     operand   mask  p            Pg
     operand   r     imm:u1       ZM
@@ -985,6 +987,8 @@ instruction BRKB_P_P_P  category=mask  requires=sve_or_sme
   syntax arm=brkb
 
   form
+    syntax assembly=zeroed  when M == 0
+    syntax assembly=merged
     operand   rw    p:[vl]pred1  Pd
     operand   mask  p            Pg
     operand   r     imm:u1       ZM
@@ -1229,7 +1233,7 @@ instruction SQINCP_R_P_R  category=fixed_point  requires=sve_or_sme
   form
     operand   rw  gpr:64      Rdn
     operand   r   p:[vl]pred  Pm
-    operand   rw  gpr:32      Rdn
+    operand   r   gpr:32      Rdn
     encoding  a64 001 0010 1 size 101 0 0 0 1000 1 0 0 Pm Rdn  name=sqincp_r_p_r_sx
 
   form
@@ -1258,7 +1262,7 @@ instruction SQDECP_R_P_R  category=fixed_point  requires=sve_or_sme
   form
     operand   rw  gpr:64      Rdn
     operand   r   p:[vl]pred  Pm
-    operand   rw  gpr:32      Rdn
+    operand   r   gpr:32      Rdn
     encoding  a64 001 0010 1 size 101 0 1 0 1000 1 0 0 Pm Rdn  name=sqdecp_r_p_r_sx
 
   form
@@ -1328,7 +1332,7 @@ instruction PSEL_P_PPI  category=mask  requires=sme_or_sve2p1
     encoding  a64 001 0010 1 i1 tszh 1 tszl:3 Rv 01 Pn 0 Pm 0 Pd  name=psel_p_ppi_  when tszh == 1 | tszl != 0
 
 
-instruction WHILEGE_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming  flags=write_nzcv
+instruction WHILEGE_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1  flags=write_nzcv
   syntax arm=whilege
 
   form
@@ -1339,7 +1343,7 @@ instruction WHILEGE_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,
     encoding  a64 001 0010 1 size 1 Rm 01 vl 0 0 0 Rn 1 0 PNd  name=whilege_pn_rr_
 
 
-instruction WHILEHS_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming  flags=write_nzcv
+instruction WHILEHS_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1  flags=write_nzcv
   syntax arm=whilehs
 
   form
@@ -1350,7 +1354,7 @@ instruction WHILEHS_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,
     encoding  a64 001 0010 1 size 1 Rm 01 vl 0 1 0 Rn 1 0 PNd  name=whilehs_pn_rr_
 
 
-instruction WHILEGT_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming  flags=write_nzcv
+instruction WHILEGT_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1  flags=write_nzcv
   syntax arm=whilegt
 
   form
@@ -1361,7 +1365,7 @@ instruction WHILEGT_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,
     encoding  a64 001 0010 1 size 1 Rm 01 vl 0 0 0 Rn 1 1 PNd  name=whilegt_pn_rr_
 
 
-instruction WHILEHI_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming  flags=write_nzcv
+instruction WHILEHI_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1  flags=write_nzcv
   syntax arm=whilehi
 
   form
@@ -1372,7 +1376,7 @@ instruction WHILEHI_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,
     encoding  a64 001 0010 1 size 1 Rm 01 vl 0 1 0 Rn 1 1 PNd  name=whilehi_pn_rr_
 
 
-instruction WHILELT_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming  flags=write_nzcv
+instruction WHILELT_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1  flags=write_nzcv
   syntax arm=whilelt
 
   form
@@ -1383,7 +1387,7 @@ instruction WHILELT_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,
     encoding  a64 001 0010 1 size 1 Rm 01 vl 0 0 1 Rn 1 0 PNd  name=whilelt_pn_rr_
 
 
-instruction WHILELO_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming  flags=write_nzcv
+instruction WHILELO_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1  flags=write_nzcv
   syntax arm=whilelo
 
   form
@@ -1394,7 +1398,7 @@ instruction WHILELO_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,
     encoding  a64 001 0010 1 size 1 Rm 01 vl 0 1 1 Rn 1 0 PNd  name=whilelo_pn_rr_
 
 
-instruction WHILELE_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming  flags=write_nzcv
+instruction WHILELE_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1  flags=write_nzcv
   syntax arm=whilele
 
   form
@@ -1405,7 +1409,7 @@ instruction WHILELE_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,
     encoding  a64 001 0010 1 size 1 Rm 01 vl 0 0 1 Rn 1 1 PNd  name=whilele_pn_rr_
 
 
-instruction WHILELS_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming  flags=write_nzcv
+instruction WHILELS_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1  flags=write_nzcv
   syntax arm=whilels
 
   form
@@ -1496,7 +1500,7 @@ instruction WHILELS_PP_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve 
     encoding  a64 001 0010 1 size 1 Rm 01 01 1 1 Rn 1 Pd:3 1  name=whilels_pp_rr_
 
 
-instruction PEXT_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming
+instruction PEXT_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1
   syntax arm=pext
 
   form
@@ -1506,7 +1510,7 @@ instruction PEXT_PN_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme
     encoding  a64 001 0010 1 size 1 00000 01 110 0 imm2 PNn 1 Pd  name=pext_pn_rr_
 
 
-instruction PEXT_PP_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming
+instruction PEXT_PP_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1
   syntax arm=pext
 
   form
@@ -1516,7 +1520,7 @@ instruction PEXT_PP_RR  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme
     encoding  a64 001 0010 1 size 1 00000 01 110 10 i1 PNn 1 Pd  name=pext_pp_rr_
 
 
-instruction PTRUE_PN_I  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming
+instruction PTRUE_PN_I  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1
   syntax arm=ptrue
 
   form
@@ -1604,7 +1608,7 @@ instruction LASTP_R_P_P  category=mask  requires=sve2p2_or_sme2p2  extension=sve
     encoding  a64 001 0010 1 size 100 010 10 Pg:4 0 Pn Rd  name=lastp_r_p_p_
 
 
-instruction CNTP_R_PN  category=mask  requires=sme2_or_sve2p1  group=fp,sve,sme,streaming
+instruction CNTP_R_PN  category=mask  requires=sme2_or_sve2p1  group=fp,sve,streaming.sve2p1
   syntax arm=cntp
 
   form

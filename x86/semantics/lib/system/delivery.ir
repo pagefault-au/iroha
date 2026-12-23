@@ -1,15 +1,32 @@
+subroutine push_words(top, image)
+  bits(16), intent(in) :: top, image
+  mem(ss, zext(top + 4, 64), 2) = image
+  commit
+  mem(ss, zext(top + 2, 64), 2) = cs
+  commit
+  mem(ss, zext(top, 64), 2) = ip[15:0]
+  commit
+end subroutine
+
+function vector_pointer(base, vector) result(pointer)
+  bits(64), intent(in) :: base
+  bits(8), intent(in) :: vector
+  bits(32) :: pointer
+  pointer = linear(base + (zext(vector, 64) << 2), 4)
+end function
+
 subroutine deliver_real(vector)
   bits(8), intent(in) :: vector
-  bits(64) :: entry
   bits(32) :: pointer
   bits(16) :: top
-  entry = zext(vector, 64) << 2
-  if ((entry + 3) ugt zext(idtr[15:0], 64)) fault (general_protection, code = 0)
-  pointer = linear(idtr[79:16] + entry, 4)
+  bits(1) :: late
+  if (((zext(vector, 64) << 2) + 3) ugt zext(idtr[15:0], 64)) fault (general_protection, code = 0)
+  late = vector_read_after_push()
+  pointer = 0
+  if (~late) pointer = vector_pointer(idtr[79:16], vector)
   top = sp - 6
-  call real_push(top + 4, flags[15:0])
-  call real_push(top + 2, cs)
-  call real_push(top, ip[15:0])
+  call push_words(top, saved_flags(flags[15:0]))
+  if (late) pointer = vector_pointer(idtr[79:16], vector)
   sp = top
   IF = 0
   TF = 0
@@ -23,16 +40,14 @@ subroutine deliver_redirected(vector)
   bits(8), intent(in) :: vector
   bits(32) :: pointer
   bits(16) :: top, image
-  pointer = linear(zext(vector, 64) << 2, 4)
+  pointer = vector_pointer(0, vector)
   image = flags[15:0]
   if (IOPL != 3) then
     image[9] = VIF
     image[13:12] = 3
   end if
   top = sp - 6
-  mem(ss, zext(top + 4, 64), 2) = image
-  mem(ss, zext(top + 2, 64), 2) = cs
-  mem(ss, zext(top, 64), 2) = ip[15:0]
+  call push_words(top, image)
   sp = top
   if (IOPL == 3) then
     IF = 0
@@ -45,15 +60,17 @@ subroutine deliver_redirected(vector)
   ip = zext(pointer[15:0], 64)
 end subroutine
 
-function redirected(vector) result(holds)
+subroutine redirection(vector, holds)
   bits(8), intent(in) :: vector
-  bits(1) :: holds
-  bits(64) :: map
+  bits(1), intent(out) :: holds
+  bits(32) :: place
   bits(8) :: byte
-  map = TR.BASE + zext(linear(TR.BASE + 0x66, 2), 64) - 32
-  byte = linear(map + zext(vector[7:3], 64), 1)
+  if (TR.LIMIT ult 0x67) fault (general_protection, code = 0)
+  place = zext(linear(TR.BASE + 0x66, 2), 32) - 32 + zext(vector[7:3], 32)
+  if (place ugt TR.LIMIT) fault (general_protection, code = 0)
+  byte = linear(TR.BASE + zext(place, 64), 1)
   holds = ((byte >> zext(vector[2:0], 8)) & 1) == 0
-end function
+end subroutine
 
 function gate_error_code(vector, ext) result(code)
   bits(8), intent(in) :: vector
@@ -71,6 +88,7 @@ subroutine inner_store(stack, place, large, value)
   else
     linear(inner_stack_address(stack, place), 2) = value[15:0]
   end if
+  commit
 end subroutine
 
 subroutine current_store(place, large, value)
@@ -82,6 +100,7 @@ subroutine current_store(place, large, value)
   else
     mem(ss, place, 2) = value[15:0]
   end if
+  commit
 end subroutine
 
 subroutine entered_flags(interrupt)
@@ -151,7 +170,7 @@ subroutine deliver_protected(vector, software, coded, code, resume)
   bits(8), intent(in) :: vector
   bits(1), intent(in) :: software, coded, resume
   bits(32), intent(in) :: code
-  bits(64) :: entry, g, address, d, offset, landing, loaded, place, stack, top, step, at, mask
+  bits(64) :: entry, g, address, d, offset, loaded, place, stack, top, step, at, mask
   bits(32) :: image, room
   bits(16) :: target, inner
   bits(2) :: level
@@ -164,7 +183,7 @@ subroutine deliver_protected(vector, software, coded, code, resume)
   if (software & (g[46:45] ult CPL)) fault (general_protection, code = gate_error_code(vector, 0))
   if (g[47] == 0) fault (segment_not_present, code = gate_error_code(vector, ext))
   image = eflags
-  if (resume) image[16] = 1
+  image[16] = resume
   if (g[44:40] == 5) then
     call interrupt_task(g, ext, coded, code, image)
   else
@@ -173,67 +192,66 @@ subroutine deliver_protected(vector, software, coded, code, resume)
     step = bits(2, 64) << zext(large, 64)
     call gate_code_segment_values(target, ext, 0, address, d)
     offset = gate_offset(g, 0)
+    if (VM & (descriptor_conforming(d) | (d[46:45] != 0))) then
+      call descriptor_accessed(address, d)
+      commit
+      fault (general_protection, code = error_code(target, ext))
+    end if
     level = CPL
     if (~descriptor_conforming(d) & (d[46:45] ult CPL)) then
       level = d[46:45]
-      if (VM & (level != 0)) fault (general_protection, code = error_code(target, ext))
       call stack_switch(level, ext, inner, loaded)
       call inner_stack_values(inner, level, ext, place, stack, null)
       room = trunc(step, 32) * (5 + zext(coded, 32) + (zext(VM, 32) << 2))
-      if (~stack_room(stack, loaded, room)) fault (stack_fault, code = error_code(inner, ext))
-      call code_entry(d, offset, ext, landing)
+      if (~stack_room(stack, loaded, room, trunc(step, 32))) fault (stack_fault, code = error_code(inner, ext))
+      call interrupt_target(0, d, offset, ext)
       top = loaded - zext(room, 64)
       at = top
-      if (coded) then
-        call inner_store(stack, top, large, code)
-        at = top + step
+      if (coded) at = top + step
+      if (VM) then
+        call inner_store(stack, at + step * 8, large, zext(gs, 32))
+        call inner_store(stack, at + step * 7, large, zext(fs, 32))
+        call inner_store(stack, at + step * 6, large, zext(ds, 32))
+        call inner_store(stack, at + step * 5, large, zext(es, 32))
       end if
-      call inner_store(stack, at, large, ip[31:0])
-      call inner_store(stack, at + step, large, zext(cs, 32))
-      call inner_store(stack, at + step * 2, large, image)
-      call inner_store(stack, at + step * 3, large, esp)
       call inner_store(stack, at + step * 4, large, zext(ss, 32))
+      call inner_store(stack, at + step * 3, large, esp)
+      call inner_store(stack, at + step * 2, large, image)
+      call inner_store(stack, at + step, large, zext(cs, 32))
+      call inner_store(stack, at, large, ip[31:0])
+      if (coded) call inner_store(stack, top, large & ~error_code_push_narrow(), code)
       call fast_entry_shadow_stack(~VM & (CPL == 3), 0, 0)
       if (shadow_stack_at(level)) call shadow_stack_entry(level_shadow_stack(level), 1, 0, CPL != 3, 0)
+      call interrupt_target(1, d, offset, ext)
       if (VM) then
-        call inner_store(stack, at + step * 5, large, zext(es, 32))
-        call inner_store(stack, at + step * 6, large, zext(ds, 32))
-        call inner_store(stack, at + step * 7, large, zext(fs, 32))
-        call inner_store(stack, at + step * 8, large, zext(gs, 32))
-        es = 0
-        ES.ATTR = 0x10000
-        ds = 0
-        DS.ATTR = 0x10000
-        fs = 0
-        FS.ATTR = 0x10000
-        gs = 0
-        GS.ATTR = 0x10000
+        call clear_segment(es, ES.ATTR)
+        call clear_segment(ds, DS.ATTR)
+        call clear_segment(fs, FS.ATTR)
+        call clear_segment(gs, GS.ATTR)
       end if
       call store_stack_pointer(0, stack[54], top)
       call load_stack_segment(inner, place, stack, null)
       call load_code_segment(target, address, d, level)
       CPL = level
     else
-      if (VM) fault (general_protection, code = error_code(target, ext))
       mask = 0xFFFF
       if (SS.ATTR[14]) mask = 0xFFFF_FFFF
       room = trunc(step, 32) * (3 + zext(coded, 32))
-      if (~segment_room(SS.LIMIT, SS.ATTR, rsp, room)) fault (stack_fault, code = zext(ext, 32))
-      call code_entry(d, offset, ext, landing)
+      if (~segment_room(SS.LIMIT, SS.ATTR, rsp, room, trunc(step, 32))) fault (stack_fault, code = zext(ext, 32))
+      call interrupt_target(0, d, offset, ext)
       top = (rsp - zext(room, 64)) & mask
       at = top
-      if (coded) then
-        call current_store(top, large, code)
-        at = (top + step) & mask
-      end if
-      call current_store(at, large, ip[31:0])
-      call current_store((at + step) & mask, large, zext(cs, 32))
+      if (coded) at = (top + step) & mask
       call current_store((at + step * 2) & mask, large, image)
+      call current_store((at + step) & mask, large, zext(cs, 32))
+      call current_store(at, large, ip[31:0])
+      if (coded) call current_store(top, large & ~error_code_push_narrow(), code)
       if (shadow_stack_at(CPL)) call shadow_stack_entry(ssp, 0, 1, 1, 0)
+      call interrupt_target(1, d, offset, ext)
       call store_stack_pointer(0, SS.ATTR[14], top)
       call load_code_segment(target, address, d, CPL)
     end if
-    ip = landing
+    ip = offset
     call entered_flags(~g[40])
     call wait_for_endbranch(level)
   end if
@@ -243,7 +261,7 @@ subroutine deliver_long(vector, software, coded, code, resume)
   bits(8), intent(in) :: vector
   bits(1), intent(in) :: software, coded, resume
   bits(32), intent(in) :: code
-  bits(64) :: entry, g, high, address, d, landing, loaded, top, at, image, shadow
+  bits(64) :: entry, g, high, address, d, offset, loaded, top, at, image, shadow
   bits(16) :: target, inner
   bits(2) :: level
   bits(1) :: ext, inward, token
@@ -257,7 +275,7 @@ subroutine deliver_long(vector, software, coded, code, resume)
   if (g[47] == 0) fault (segment_not_present, code = gate_error_code(vector, ext))
   target = gate_selector(g)
   image = flags
-  if (resume) image[16] = 1
+  image[16] = resume
   call gate_code_segment_values(target, ext, 0, address, d)
   inward = ~descriptor_conforming(d) & (d[46:45] ult CPL)
   level = CPL
@@ -265,23 +283,31 @@ subroutine deliver_long(vector, software, coded, code, resume)
   inner = 0
   loaded = rsp
   if (g[34:32] != 0) then
+    if (~inward) inner = ss
     call stack_table_pointer(g[34:32], ext, loaded)
   else if (inward) then
     call stack_switch(level, ext, inner, loaded)
   end if
-  if (~canonical(loaded)) fault (stack_fault, code = zext(ext, 32))
-  call code_entry(d, gate_offset(g, high), ext, landing)
+  if (~canonical(loaded)) fault (stack_fault, code = error_code(inner, ext))
+  offset = gate_offset(g, high)
+  call interrupt_target(0, d, offset, ext)
   top = (loaded & 0xFFFF_FFFF_FFFF_FFF0) - 40 - (zext(coded, 64) << 3)
   at = top
+  if (coded) at = top + 8
+  linear(at + 32, 8) = zext(ss, 64)
+  commit
+  linear(at + 24, 8) = rsp
+  commit
+  linear(at + 16, 8) = image
+  commit
+  linear(at + 8, 8) = zext(cs, 64)
+  commit
+  linear(at, 8) = ip
+  commit
   if (coded) then
     linear(top, 8) = zext(code, 64)
-    at = top + 8
+    commit
   end if
-  linear(at, 8) = ip
-  linear(at + 8, 8) = zext(cs, 64)
-  linear(at + 16, 8) = image
-  linear(at + 24, 8) = rsp
-  linear(at + 32, 8) = zext(ss, 64)
   shadow = ssp
   token = 0
   if (inward) then
@@ -294,13 +320,14 @@ subroutine deliver_long(vector, software, coded, code, resume)
   end if
   if (inward) call fast_entry_shadow_stack(CPL == 3, 0, 1)
   if (shadow_stack_at(level)) call shadow_stack_entry(shadow, token, ~inward, ~inward | (CPL != 3), 1)
+  call interrupt_target(1, d, offset, ext)
   rsp = top
   if (inward) then
     call load_stack_segment(zext(level, 16), 0, 0, 1)
     CPL = level
   end if
   call load_code_segment(target, address, d, level)
-  ip = landing
+  ip = offset
   call entered_flags(~g[40])
   call wait_for_endbranch(level)
 end subroutine
@@ -319,10 +346,10 @@ function fred_stack(level) result(pointer)
   end if
 end function
 
-subroutine deliver_fred(vector, kind, coded, code, resume, nested)
+subroutine deliver_fred(vector, kind, coded, code, resume, nested, injected)
   bits(8), intent(in) :: vector
   integer, intent(in) :: kind
-  bits(1), intent(in) :: coded, resume, nested
+  bits(1), intent(in) :: coded, resume, nested, injected
   bits(32), intent(in) :: code
   bits(64) :: landing, image, old_cs, old_ss, data, pointer, shadow, top, lip, kernel, user_base
   bits(2) :: old_level, event_level, level
@@ -331,30 +358,43 @@ subroutine deliver_fred(vector, kind, coded, code, resume, nested)
   old_level = MSR.FRED_CONFIG.CSL
   if (user) old_level = 0
   image = flags
-  if (resume) image[16] = 1
+  image[16] = resume
   old_cs = zext(cs, 64)
   old_cs[17:16] = old_level
-  if (~user & (kind != 4) & (kind != 7)) old_cs[18] = cr4.CET & MSR.S_CET.ENDBR_EN & MSR.S_CET.TRACKER
+  if (~user & (injected | ((kind != 4) & (kind != 7)))) old_cs[18] = cr4.CET & MSR.S_CET.ENDBR_EN & MSR.S_CET.TRACKER
   old_ss = zext(ss, 64)
   if (kind == 3) old_ss[16] = SHADOW.STI
   if ((kind == 4) | (kind == 7)) old_ss[17] = 1
+  if (kind == 2) old_ss[18] = 1
   old_ss[39:32] = vector
   old_ss[51:48] = bits(kind, 4)
   old_ss[57] = code64()
-  if (nested & (vector != 8)) old_ss[58] = 1
-  if (kind >= 4) old_ss[63:60] = CPU.INSTRUCTION_LENGTH
+  if (nested & (injected | (vector != 8))) old_ss[58] = 1
+  if (kind >= 4) then
+    if (injected) then
+      old_ss[63:60] = vmcs(0x401A)[3:0]
+    else
+      old_ss[63:60] = CPU.INSTRUCTION_LENGTH
+    end if
+  end if
   data = 0
   if ((kind == 3) & (vector == 14)) data = cr2
   if ((kind == 3) & (vector == 1)) then
     data = zext(dr6[3:0], 64) | (zext(~dr6[11], 64) << 11) | (zext(dr6[14:13], 64) << 13) | (zext(~dr6[16], 64) << 16)
   end if
+  if (injected) then
+    old_ss[16] = vmcs(0x4824)[0]
+    old_ss[56] = vmcs(0x4824)[4]
+    data = vmcs(0x2052)
+  end if
   landing = MSR.FRED_CONFIG & 0xFFFF_FFFF_FFFF_F000
   if (~user) landing = landing + 256
   if (~canonical(landing)) fault (general_protection, code = 0)
   event_level = 0
-  if ((~user | nested | (vector == 8)) & ((kind == 3) | (kind == 5) | (kind == 6))) then
+  if ((~user | nested | (vector == 8)) & ((kind == 2) | (kind == 3) | (kind == 5) | (kind == 6))) then
     event_level = trunc(MSR.FRED_STKLVLS >> (zext(vector[4:0], 64) << 1), 2)
   end if
+  if (~user & (kind == 0)) event_level = MSR.FRED_CONFIG[10:9]
   level = old_level
   if (event_level ugt old_level) level = event_level
   if (user | (level ugt old_level)) then
@@ -419,27 +459,37 @@ subroutine deliver_event(vector, kind, coded, code, resume, nested)
   integer, intent(in) :: kind
   bits(1), intent(in) :: coded, resume, nested
   bits(32), intent(in) :: code
-  bits(1) :: software, immediate
   if ((kind == 5) | (kind == 6)) call exception_exits(vector, 0, 0, 0)
+  call event_delivered(vector, kind, coded, code, resume, nested, 0)
+end subroutine
+
+subroutine event_delivered(vector, kind, coded, code, resume, nested, injected)
+  bits(8), intent(in) :: vector
+  integer, intent(in) :: kind
+  bits(1), intent(in) :: coded, resume, nested, injected
+  bits(32), intent(in) :: code
+  bits(1) :: software, immediate, redirected
   software = (kind == 4) | (kind == 6)
   immediate = kind == 4
   if (real_address()) then
     call deliver_real(vector)
+    if (kind == 3) call enter_io_break(vector)
   else if (long_mode()) then
     if (cr4.FRED) then
-      call deliver_fred(vector, kind, coded, code, resume, nested)
+      call deliver_fred(vector, kind, coded, code, resume, nested, injected)
     else
       call deliver_long(vector, software, coded, code, resume)
     end if
   else if (VM & immediate & cr4.VME) then
-    if (redirected(vector)) then
+    call redirection(vector, redirected)
+    if (redirected) then
       call deliver_redirected(vector)
-    else if (IOPL == 3) then
+    else if (injected | (IOPL == 3)) then
       call deliver_protected(vector, software, coded, code, resume)
     else
       fault (general_protection, code = 0)
     end if
-  else if (VM & immediate & (IOPL != 3)) then
+  else if (VM & immediate & ~injected & (IOPL != 3)) then
     fault (general_protection, code = 0)
   else
     call deliver_protected(vector, software, coded, code, resume)
@@ -489,11 +539,11 @@ end subroutine
 
 subroutine interrupt_return(size)
   integer, intent(in) :: size
-  bits(size) :: first, second, third, fourth, fifth
   bits(64) :: mask, from, slot, offset, image, old, new, landing, address, d, place, stack, popped, restored, after, lip
-  bits(16) :: selector, outer
-  bits(2) :: level
+  bits(16) :: selector, outer, segments(4)
+  bits(2) :: level, word
   bits(1) :: null, wide, large, sixtyfour, leaving, entering
+  integer :: i
   if (VMX.NONROOT & (VMX.VIRTUAL_NMIS | ~VMX.NMI_EXITING)) VMX.NMI_UNBLOCKED_BY_IRET = merge(NMI.VIRTUAL_BLOCKED,
     NMI.BLOCKED, VMX.VIRTUAL_NMIS)
   call unblock_nmis(1)
@@ -511,12 +561,19 @@ subroutine interrupt_return(size)
     if ((size == 64) | long_mode()) fault (general_protection, code = 0)
     call task_return(ip)
   else
-    first = mem(ss, from, size >> 3)
-    second = mem(ss, (from + slot) & mask, size >> 3)
-    third = mem(ss, (from + slot * 2) & mask, size >> 3)
-    offset = zext(first, 64)
-    selector = second[15:0]
-    image = zext(third, 64)
+    offset = 0
+    selector = 0
+    image = 0
+    do i = 0, 2
+      word = return_word(bits(i, 2))
+      if (word == 0) then
+        offset = zext(mem(ss, from, size >> 3), 64)
+      else if (word == 1) then
+        selector = return_selector(ss, (from + slot) & mask, size >> 3)
+      else
+        image = zext(mem(ss, (from + slot * 2) & mask, size >> 3), 64)
+      end if
+    end do
     if (real_address() | (VM & (IOPL == 3))) then
       if (offset ugt zext(CS.LIMIT, 64)) fault (general_protection, code = 0)
       new = old
@@ -531,6 +588,7 @@ subroutine interrupt_return(size)
       call load_code_segment_real(selector)
       ip = offset
       flags = new
+      if (size == 16) call load_saved_flags(image[7:0])
     else if (VM) then
       if ((VIP & image[9]) | image[8]) fault (general_protection, code = 0)
       if (offset ugt zext(CS.LIMIT, 64)) fault (general_protection, code = 0)
@@ -546,42 +604,40 @@ subroutine interrupt_return(size)
     else if (~long_mode() & (size == 32) & image[17] & (CPL == 0)) then
       if (cr4.CET & (MSR.U_CET.ENDBR_EN | MSR.U_CET.SH_STK_EN)) fault (general_protection, code = 0)
       leaving = shadow_stack_at(0)
-      if (offset ugt 0xFFFF) fault (general_protection, code = 0)
       if (leaving & (ssp[2:0] != 0)) fault (control_protection, code = 2)
       popped = zext(mem(ss, (from + 12) & mask, 4), 64)
       outer = mem(ss, (from + 16) & mask, 2)
-      call write_segment(0, zext(mem(ss, (from + 20) & mask, 2), 64) << 4, 0xFFFF, 0xF3, 1, 0)
-      call write_segment(3, zext(mem(ss, (from + 24) & mask, 2), 64) << 4, 0xFFFF, 0xF3, 1, 0)
-      call write_segment(4, zext(mem(ss, (from + 28) & mask, 2), 64) << 4, 0xFFFF, 0xF3, 1, 0)
-      call write_segment(5, zext(mem(ss, (from + 32) & mask, 2), 64) << 4, 0xFFFF, 0xF3, 1, 0)
-      call write_segment(2, zext(outer, 64) << 4, 0xFFFF, 0xF3, 1, 0)
-      es = mem(ss, (from + 20) & mask, 2)
-      ds = mem(ss, (from + 24) & mask, 2)
-      fs = mem(ss, (from + 28) & mask, 2)
-      gs = mem(ss, (from + 32) & mask, 2)
+      do i = 0, 3
+        segments(i) = mem(ss, (from + 20 + 4 * i) & mask, 2)
+      end do
+      call write_segment_virtual(0, segments(0))
+      call write_segment_virtual(3, segments(1))
+      call write_segment_virtual(4, segments(2))
+      call write_segment_virtual(5, segments(3))
+      call write_segment_virtual(2, outer)
+      es = segments(0)
+      ds = segments(1)
+      fs = segments(2)
+      gs = segments(3)
       ss = outer
       rsp = popped
-      cs = selector
-      CS.BASE = zext(selector, 64) << 4
-      CS.LIMIT = 0xFFFF
-      CS.ATTR = 0xFB
+      call load_code_segment_virtual(selector)
       CPL = 3
-      ip = offset
+      ip = zext(offset[15:0], 64)
       flags = image
       if (leaving & (linear(ssp, 8) == (ssp | 1))) linear(ssp, 8) = ssp
     else
       new = returned_flags(old, image, size)
       if (long_mode() & cr4.FRED & (selector[1:0] ugt CPL)) fault (general_protection,
         code = selector_error_code(selector))
-      call far_return_values(selector, address, d)
+      call far_return_values(selector, cr4.FRED & long_mode(), address, d)
       level = selector[1:0]
       wide = long_mode() & d[53]
-      if (long_mode() & cr4.FRED & (CPL == 0) & ~d[53]) fault (general_protection, code = selector_error_code(selector))
       if ((level ugt CPL) | sixtyfour) then
-        fourth = mem(ss, (from + slot * 3) & mask, size >> 3)
-        fifth = mem(ss, (from + slot * 4) & mask, size >> 3)
-        popped = zext(fourth, 64)
-        outer = fifth[15:0]
+        call alignment_checked(image[18], (from + slot * 4) & mask, 2)
+        outer = mem(ss, (from + slot * 4) & mask, 2)
+        call alignment_checked(image[18], (from + slot * 3) & mask, size >> 3)
+        popped = zext(mem(ss, (from + slot * 3) & mask, size >> 3), 64)
         call return_stack_values(outer, level, wide, place, stack, null)
       end if
       call code_entry(d, offset, 0, landing)
@@ -620,7 +676,7 @@ subroutine interrupt_return(size)
         call load_code_segment(selector, address, d, level)
         CPL = level
       else
-        call store_stack_pointer(0, large, (from + slot * 3) & mask)
+        call store_stack_pointer(wide, large, zext(esp, 64) + slot * 3)
         call load_code_segment(selector, address, d, level)
       end if
       ip = landing
@@ -628,6 +684,9 @@ subroutine interrupt_return(size)
     end if
   end if
   if (SVM.GUEST_MODE & VMCB.V_NMI_ENABLE) VMCB.V_NMI_MASK = 0
+  VMX.NMI_UNBLOCKED_BY_IRET = 0
+  UMONITOR.ARMED = 0
+  call serialize()
 end subroutine
 
 subroutine exception_exits(vector, coded, code, address)
@@ -647,10 +706,4 @@ subroutine exception_exits(vector, coded, code, address)
         merge(address, bits(0, 64), vector == 14))
     end if
   end if
-end subroutine
-
-subroutine real_push(offset, value)
-  bits(16), intent(in) :: offset, value
-  mem(ss, zext(offset, 64), 1) = value[7:0]
-  mem(ss, zext(offset + 1, 64), 1) = value[15:8]
 end subroutine

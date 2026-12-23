@@ -42,20 +42,6 @@ instruction SUBS_ADDSUB_IMM
   call add_and_set_flags(src(0), ~addsub_immediate(src(1), width(dst(0))), 1, dst(0))
 end instruction
 
-subroutine add_and_set_flags(a, b, carry, result)
-  bits(*), intent(in) :: a, b
-  bits(1), intent(in) :: carry
-  bits(*), intent(out) :: result
-  bits(width(a)) :: value
-  bits(1) :: carry_out, overflow
-  call add_with_carry(a, b, carry, value, carry_out, overflow)
-  N = value[width(a) - 1]
-  Z = value == 0
-  C = carry_out
-  V = overflow
-  result = value
-end subroutine
-
 function next_tag(start, offset, excluded) result(chosen)
   bits(4), intent(in) :: start, offset
   bits(16), intent(in) :: excluded

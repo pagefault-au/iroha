@@ -1,12 +1,3 @@
-subroutine task_segment_real(selector, base, limit, attributes)
-  bits(16), intent(in) :: selector
-  bits(64), intent(out) :: base
-  bits(32), intent(out) :: limit, attributes
-  base = zext(selector, 64) << 4
-  limit = 0xFFFF
-  attributes = 0xF3
-end subroutine
-
 subroutine task_data_segment_values(selector, level, ext, address, d, null)
   bits(16), intent(in) :: selector
   bits(2), intent(in) :: level
@@ -42,271 +33,143 @@ subroutine load_task_data_segment(number, address, d, null)
   end if
 end subroutine
 
-subroutine task_switch(selector, reason, ext, next, saved, gate, coded, error)
+subroutine task_descriptor(selector, reason, ext, address, tss)
   bits(16), intent(in) :: selector
   integer, intent(in) :: reason
-  bits(1), intent(in) :: ext, gate, coded
-  bits(64), intent(in) :: next
-  bits(32), intent(in) :: saved, error
-  bits(1) :: found, wide, was_wide, watched, virtual, null_stack, paged, pushed, verified
-  bits(1) :: null_es, null_ds, null_fs, null_gs
-  bits(2) :: level
-  bits(16) :: local, code, stack, extra, data, more, last
-  bits(32) :: image, counter, page, g0, g1, g2, g3, g4, g5, g6, g7, needed, limit, attributes
-  bits(64) :: address, tss, old, new, table, place, low, shadow, fresh, saved_cs, saved_lip, saved_ssp
-  bits(64) :: code_at, code_d, stack_at, stack_d, es_at, es_d, ds_at, ds_d, fs_at, fs_d, gs_at, gs_d, wide_base
+  bits(1), intent(in) :: ext
+  bits(64), intent(out) :: address, tss
+  bits(1) :: found
+  bits(32) :: needed
+  bits(64) :: place, d
   if (selector[2] | selector_null(selector)) then
     if (reason == 2) fault (invalid_tss, code = error_code(selector, ext))
     fault (general_protection, code = error_code(selector, ext))
   end if
-  call descriptor_fetch(selector, found, address, tss)
+  call descriptor_fetch(selector, found, place, d)
   if (reason == 2) then
-    if (~found | (tss[44] == 1) | ~(tss[43:40] in {3, 11})) fault (invalid_tss, code = error_code(selector, ext))
+    if (~found | (d[44] == 1) | ~(d[43:40] in {3, 11})) fault (invalid_tss, code = error_code(selector, ext))
   else
-    if (~found | (tss[44] == 1) | ~(tss[43:40] in {1, 9})) fault (general_protection, code = error_code(selector, ext))
+    if (~found | (d[44] == 1) | ~(d[43:40] in {1, 9})) fault (general_protection, code = error_code(selector, ext))
   end if
-  if (tss[47] == 0) fault (segment_not_present, code = error_code(selector, ext))
-  wide = tss[43]
+  if (d[47] == 0) fault (segment_not_present, code = error_code(selector, ext))
   needed = 0x2C
-  if (wide) needed = 0x67
-  if (descriptor_limit(tss) ult needed) fault (invalid_tss, code = error_code(selector, ext))
-  call task_switch_exits(selector, reason, gate, coded, error, saved[16])
-  if ((reason == 2) & shadow_stack_enabled() & (ssp[2:0] != 0)) fault (invalid_tss, code = error_code(tr, ext))
-  if (cr4.CET & (~wide | (descriptor_limit(tss) ult 0x6B))) fault (invalid_tss, code = error_code(selector, ext))
-  was_wide = TR.ATTR[3]
-  needed = 0x29
-  if (was_wide) needed = 0x5F
-  if (TR.LIMIT ult needed) fault (invalid_tss, code = error_code(tr, ext))
-  old = TR.BASE
-  new = descriptor_base(tss)
-  table = gdtr[79:16]
-  page = 0
-  watched = 0
-  extra = 0
-  more = 0
-  if (wide) then
-    page = linear(new + 0x1C, 4)
-    counter = linear(new + 0x20, 4)
-    image = linear(new + 0x24, 4)
-    g0 = linear(new + 0x28, 4)
-    g1 = linear(new + 0x2C, 4)
-    g2 = linear(new + 0x30, 4)
-    g3 = linear(new + 0x34, 4)
-    g4 = linear(new + 0x38, 4)
-    g5 = linear(new + 0x3C, 4)
-    g6 = linear(new + 0x40, 4)
-    g7 = linear(new + 0x44, 4)
-    last = linear(new + 0x48, 2)
-    code = linear(new + 0x4C, 2)
-    stack = linear(new + 0x50, 2)
-    data = linear(new + 0x54, 2)
-    extra = linear(new + 0x58, 2)
-    more = linear(new + 0x5C, 2)
-    local = linear(new + 0x60, 2)
-    watched = linear(new + 0x64, 1)[0]
-  else
-    counter = zext(linear(new + 0x0E, 2), 32)
-    image = zext(linear(new + 0x10, 2), 32)
-    g0 = zext(linear(new + 0x12, 2), 32)
-    g1 = zext(linear(new + 0x14, 2), 32)
-    g2 = zext(linear(new + 0x16, 2), 32)
-    g3 = zext(linear(new + 0x18, 2), 32)
-    g4 = zext(linear(new + 0x1A, 2), 32)
-    g5 = zext(linear(new + 0x1C, 2), 32)
-    g6 = zext(linear(new + 0x1E, 2), 32)
-    g7 = zext(linear(new + 0x20, 2), 32)
-    last = linear(new + 0x22, 2)
-    code = linear(new + 0x24, 2)
-    stack = linear(new + 0x26, 2)
-    data = linear(new + 0x28, 2)
-    local = linear(new + 0x2A, 2)
-  end if
-  if (reason != 1) linear(table + zext(tr & 0xFFF8, 64) + 5, 1) = TR.ATTR[7:0] & 0xFD
-  if (reason != 2) linear(address + 5, 1) = tss[47:40] | 2
-  if (was_wide) then
-    linear(old + 0x20, 4) = next[31:0]
-    if (reason == 2) then
-      linear(old + 0x24, 4) = saved & 0xBFFF_BFFF
-    else
-      linear(old + 0x24, 4) = saved & 0xBFFF_FFFF
-    end if
-    linear(old + 0x28, 4) = rax[31:0]
-    linear(old + 0x2C, 4) = rcx[31:0]
-    linear(old + 0x30, 4) = rdx[31:0]
-    linear(old + 0x34, 4) = rbx[31:0]
-    linear(old + 0x38, 4) = rsp[31:0]
-    linear(old + 0x3C, 4) = rbp[31:0]
-    linear(old + 0x40, 4) = rsi[31:0]
-    linear(old + 0x44, 4) = rdi[31:0]
-    linear(old + 0x48, 2) = es
-    linear(old + 0x4C, 2) = cs
-    linear(old + 0x50, 2) = ss
-    linear(old + 0x54, 2) = ds
-    linear(old + 0x58, 2) = fs
-    linear(old + 0x5C, 2) = gs
-  else
-    linear(old + 0x0E, 2) = next[15:0]
-    if (reason == 2) then
-      linear(old + 0x10, 2) = saved[15:0] & 0xBFFF
-    else
-      linear(old + 0x10, 2) = saved[15:0]
-    end if
-    linear(old + 0x12, 2) = rax[15:0]
-    linear(old + 0x14, 2) = rcx[15:0]
-    linear(old + 0x16, 2) = rdx[15:0]
-    linear(old + 0x18, 2) = rbx[15:0]
-    linear(old + 0x1A, 2) = rsp[15:0]
-    linear(old + 0x1C, 2) = rbp[15:0]
-    linear(old + 0x1E, 2) = rsi[15:0]
-    linear(old + 0x20, 2) = rdi[15:0]
-    linear(old + 0x22, 2) = es
-    linear(old + 0x24, 2) = cs
-    linear(old + 0x26, 2) = ss
-    linear(old + 0x28, 2) = ds
-  end if
-  if (reason == 1) linear(new, 2) = tr
-  commit
-  paged = cr0.PG
-  tr = selector
-  TR.BASE = new
-  TR.LIMIT = descriptor_limit(tss)
-  TR.ATTR = descriptor_attributes(tss) | 2
-  virtual = wide & image[17]
-  level = code[1:0]
-  if (virtual) level = 3
-  if (shadow_stack_enabled()) then
-    if (reason == 1) then
-      if ((level ult CPL) & (CPL == 3)) then
-        MSR.PL3_SSP = ssp
-      else
-        pushed = 1
-        saved_cs = zext(cs, 64)
-        saved_lip = zext(CS.BASE[31:0] + next[31:0], 64)
-        saved_ssp = ssp
-      end if
-    else if (reason == 2) then
-      shadow = ssp
-      if ((level != 3) | (CPL == 3)) then
-        saved_cs = linear(shadow + 16, 8)
-        saved_lip = linear(shadow + 8, 8)
-        saved_ssp = linear(shadow, 8)
-        shadow = shadow + 24
-        verified = 1
-      end if
-      if (linear(shadow, 8) == (shadow | 1)) linear(shadow, 8) = shadow
-      ssp = 0
-    end if
-  end if
-  cr0 = cr0 | 8
-  dr7 = dr7 & 0xFFFF_FFFF_FFFF_FEAA
-  if (wide & paged) then
-    cr3 = zext(page, 64)
-    call flush_translations(0)
-  end if
-  if (reason == 1) image = image | 0x4000
+  if (d[43]) needed = 0x67
+  if (descriptor_limit(d) ult needed) fault (invalid_tss, code = error_code(selector, ext))
+  address = place
+  tss = d
+end subroutine
+
+subroutine task_state_load(n, at, segments, new, counter, image, general, selectors, local)
+  integer, intent(in) :: n, at, segments
+  bits(64), intent(in) :: new
+  bits(32), intent(out) :: counter, image, general(8)
+  bits(16), intent(out) :: selectors(6), local
+  integer :: i
+  counter = zext(linear(new + at, n), 32)
+  image = zext(linear(new + at + n, n), 32)
+  do i = 0, 7
+    general(i) = zext(linear(new + at + n * (i + 2), n), 32)
+  end do
+  do i = 0, 5
+    selectors(i) = 0
+    if (i < segments) selectors(i) = linear(new + at + n * (i + 10), 2)
+  end do
+  local = linear(new + at + n * (segments + 10), 2)
+end subroutine
+
+subroutine task_state_save(n, at, segments, old, next, image)
+  integer, intent(in) :: n, at, segments
+  bits(64), intent(in) :: old, next
+  bits(32), intent(in) :: image
+  integer :: i
+  linear(old + at, n) = next[8 * n - 1:0]
+  linear(old + at + n, n) = image[8 * n - 1:0]
+  do i = 0, 7
+    linear(old + at + n * (i + 2), n) = gpr64(i)[8 * n - 1:0]
+  end do
+  do i = 0, segments - 1
+    linear(old + at + n * (i + 10), 2) = seg(i)
+  end do
+end subroutine
+
+subroutine task_registers_load(wide, counter, image, general, selectors, local)
+  bits(1), intent(in) :: wide
+  bits(32), intent(in) :: counter, image, general(8)
+  bits(16), intent(in) :: selectors(6), local
+  integer :: i
   if (wide) then
     flags = zext((image & 0x003F_7FD5) | 2, 64)
-    rax[31:0] = g0
-    rcx[31:0] = g1
-    rdx[31:0] = g2
-    rbx[31:0] = g3
-    rsp[31:0] = g4
-    rbp[31:0] = g5
-    rsi[31:0] = g6
-    rdi[31:0] = g7
+    do i = 0, 7
+      gpr64(i)[31:0] = general(i)
+    end do
   else
     flags = zext((image & 0x7FD5) | 2, 64)
-    rax[15:0] = g0[15:0]
-    rcx[15:0] = g1[15:0]
-    rdx[15:0] = g2[15:0]
-    rbx[15:0] = g3[15:0]
-    rsp[15:0] = g4[15:0]
-    rbp[15:0] = g5[15:0]
-    rsi[15:0] = g6[15:0]
-    rdi[15:0] = g7[15:0]
+    do i = 0, 7
+      gpr64(i)[15:0] = general(i)[15:0]
+    end do
   end if
   ip = zext(counter, 64)
   ldtr = local
   LDTR.ATTR = 0x10000
-  es = last
-  cs = code
-  ss = stack
-  ds = data
-  fs = extra
-  gs = more
+  do i = 0, 5
+    seg(i) = selectors(i)
+  end do
   ES.ATTR = 0x10000
   CS.ATTR = 0x10000
   SS.ATTR = 0x10000
   DS.ATTR = 0x10000
   FS.ATTR = 0x10000
   GS.ATTR = 0x10000
-  CPL = level
-  if (watched) PENDING_DB.TASK_SWITCH = 1
-  commit
-  if (wide & paged & cr4.PAE) then
-    call load_pdptes(cr3)
-    commit
-  end if
-  if (~selector_null(local)) then
-    call descriptor_fetch(local, found, place, low)
-    if (local[2] | ~found | (low[44:40] != 2) | (low[47] == 0)) fault (invalid_tss, code = error_code(local, ext))
-    LDTR.BASE = descriptor_base(low)
-    LDTR.LIMIT = descriptor_limit(low)
-    LDTR.ATTR = descriptor_attributes(low)
-    commit
-  end if
-  if (virtual) then
-    call task_segment_real(last, wide_base, limit, attributes)
-    call write_segment(0, wide_base, limit, attributes, 1, 0)
-    call task_segment_real(stack, wide_base, limit, attributes)
-    call write_segment(2, wide_base, limit, attributes, 1, 0)
-    call task_segment_real(data, wide_base, limit, attributes)
-    call write_segment(3, wide_base, limit, attributes, 1, 0)
-    call task_segment_real(extra, wide_base, limit, attributes)
-    call write_segment(4, wide_base, limit, attributes, 1, 0)
-    call task_segment_real(more, wide_base, limit, attributes)
-    call write_segment(5, wide_base, limit, attributes, 1, 0)
-    CS.BASE = zext(code, 64) << 4
-    CS.LIMIT = 0xFFFF
-    CS.ATTR = 0xFB
-  else
-    if (selector_null(code)) fault (invalid_tss, code = error_code(code, ext))
-    call descriptor_fetch(code, found, code_at, code_d)
-    if (~found | ~descriptor_code(code_d)) fault (invalid_tss, code = error_code(code, ext))
-    if (descriptor_conforming(code_d)) then
-      if (code_d[46:45] ugt level) fault (invalid_tss, code = error_code(code, ext))
+end subroutine
+
+subroutine task_shadow_leave(reason, level, next, pushed, verified, saved_cs, saved_lip, saved_ssp)
+  integer, intent(in) :: reason
+  bits(2), intent(in) :: level
+  bits(64), intent(in) :: next
+  bits(1), intent(out) :: pushed, verified
+  bits(64), intent(out) :: saved_cs, saved_lip, saved_ssp
+  bits(64) :: shadow
+  if (reason == 1) then
+    if ((level ult CPL) & (CPL == 3)) then
+      MSR.PL3_SSP = ssp
     else
-      if (code_d[46:45] != level) fault (invalid_tss, code = error_code(code, ext))
+      pushed = 1
+      saved_cs = zext(cs, 64)
+      saved_lip = zext(CS.BASE[31:0] + next[31:0], 64)
+      saved_ssp = ssp
     end if
-    if (code_d[47] == 0) fault (segment_not_present, code = error_code(code, ext))
-    if (selector_null(stack)) fault (invalid_tss, code = error_code(stack, ext))
-    call descriptor_fetch(stack, found, stack_at, stack_d)
-    if (~found | (stack[1:0] != level) | ~descriptor_writable(stack_d) | (stack_d[46:45] != level)) then
-      fault (invalid_tss, code = error_code(stack, ext))
+  else if (reason == 2) then
+    shadow = ssp
+    if ((level != 3) | (CPL == 3)) then
+      saved_cs = linear(shadow + 16, 8)
+      saved_lip = linear(shadow + 8, 8)
+      saved_ssp = linear(shadow, 8)
+      shadow = shadow + 24
+      verified = 1
     end if
-    if (stack_d[47] == 0) fault (stack_fault, code = error_code(stack, ext))
-    call task_data_segment_values(data, level, ext, ds_at, ds_d, null_ds)
-    call task_data_segment_values(last, level, ext, es_at, es_d, null_es)
-    call task_data_segment_values(extra, level, ext, fs_at, fs_d, null_fs)
-    call task_data_segment_values(more, level, ext, gs_at, gs_d, null_gs)
-    null_stack = 0
-    call load_stack_segment(stack, stack_at, stack_d, null_stack)
-    call load_task_data_segment(3, ds_at, ds_d, null_ds)
-    call load_task_data_segment(0, es_at, es_d, null_es)
-    call load_task_data_segment(4, fs_at, fs_d, null_fs)
-    call load_task_data_segment(5, gs_at, gs_d, null_gs)
-    call load_code_segment(code, code_at, code_d, level)
+    if (linear(shadow, 8) == (shadow | 1)) linear(shadow, 8) = shadow
+    ssp = 0
   end if
-  commit
-  if (virtual & (shadow_stack_at(3) | tracking_at(3))) fault (invalid_tss, code = error_code(selector, ext))
+end subroutine
+
+subroutine task_shadow_enter(selector, reason, ext, level, new, code, counter, pushed, verified, saved_cs, saved_lip,
+  saved_ssp)
+  bits(16), intent(in) :: selector, code
+  integer, intent(in) :: reason
+  bits(1), intent(in) :: ext, pushed, verified
+  bits(2), intent(in) :: level
+  bits(32), intent(in) :: counter
+  bits(64), intent(in) :: new, saved_cs, saved_lip, saved_ssp
+  bits(64) :: fresh, restored
   if (reason == 2) then
     if (verified & ((saved_cs != zext(code, 64)) | (saved_lip != zext(CS.BASE[31:0] + counter, 64)))) then
       fault (control_protection, code = 2)
     end if
     if (shadow_stack_at(level)) then
-      if (~verified) saved_ssp = MSR.PL3_SSP
-      if ((saved_ssp[1:0] != 0) | (saved_ssp[63:32] != 0)) fault (control_protection, code = 2)
-      ssp = saved_ssp
+      restored = saved_ssp
+      if (~verified) restored = MSR.PL3_SSP
+      if ((restored[1:0] != 0) | (restored[63:32] != 0)) fault (control_protection, code = 2)
+      ssp = restored
     end if
   else
     if (shadow_stack_at(level)) then
@@ -325,6 +188,164 @@ subroutine task_switch(selector, reason, ext, next, saved, gate, coded, error)
     end if
     call wait_for_endbranch(level)
   end if
+end subroutine
+
+subroutine task_local_table(local, ext)
+  bits(16), intent(in) :: local
+  bits(1), intent(in) :: ext
+  bits(1) :: found
+  bits(64) :: place, d
+  if (~selector_null(local)) then
+    call descriptor_fetch(local, found, place, d)
+    if (local[2] | ~found | (d[44:40] != 2) | (d[47] == 0)) fault (invalid_tss, code = error_code(local, ext))
+    LDTR.BASE = descriptor_base(d)
+    LDTR.LIMIT = descriptor_limit(d)
+    LDTR.ATTR = descriptor_attributes(d)
+    commit
+  end if
+end subroutine
+
+subroutine task_code_segment_values(selector, level, ext, address, d)
+  bits(16), intent(in) :: selector
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: ext
+  bits(64), intent(out) :: address, d
+  bits(1) :: found
+  bits(64) :: place, low
+  if (selector_null(selector)) fault (invalid_tss, code = error_code(selector, ext))
+  call descriptor_fetch(selector, found, place, low)
+  if (~found | ~descriptor_code(low)) fault (invalid_tss, code = error_code(selector, ext))
+  if (descriptor_conforming(low)) then
+    if (low[46:45] ugt level) fault (invalid_tss, code = error_code(selector, ext))
+  else
+    if (low[46:45] != level) fault (invalid_tss, code = error_code(selector, ext))
+  end if
+  if (low[47] == 0) fault (segment_not_present, code = error_code(selector, ext))
+  address = place
+  d = low
+end subroutine
+
+subroutine task_stack_segment_values(selector, level, ext, address, d)
+  bits(16), intent(in) :: selector
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: ext
+  bits(64), intent(out) :: address, d
+  bits(1) :: found
+  bits(64) :: place, low
+  if (selector_null(selector)) fault (invalid_tss, code = error_code(selector, ext))
+  call descriptor_fetch(selector, found, place, low)
+  if (~found | (selector[1:0] != level) | ~descriptor_writable(low) | (low[46:45] != level)) then
+    fault (invalid_tss, code = error_code(selector, ext))
+  end if
+  if (low[47] == 0) fault (stack_fault, code = error_code(selector, ext))
+  address = place
+  d = low
+end subroutine
+
+subroutine task_segments(selectors, level, ext)
+  bits(16), intent(in) :: selectors(6)
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: ext
+  bits(64) :: code_at, code_d, stack_at, stack_d, es_at, es_d, ds_at, ds_d, fs_at, fs_d, gs_at, gs_d
+  bits(1) :: null_es, null_ds, null_fs, null_gs
+  call task_code_segment_values(selectors(1), level, ext, code_at, code_d)
+  call task_stack_segment_values(selectors(2), level, ext, stack_at, stack_d)
+  call task_data_segment_values(selectors(3), level, ext, ds_at, ds_d, null_ds)
+  call task_data_segment_values(selectors(0), level, ext, es_at, es_d, null_es)
+  call task_data_segment_values(selectors(4), level, ext, fs_at, fs_d, null_fs)
+  call task_data_segment_values(selectors(5), level, ext, gs_at, gs_d, null_gs)
+  call load_stack_segment(selectors(2), stack_at, stack_d, 0)
+  call load_task_data_segment(3, ds_at, ds_d, null_ds)
+  call load_task_data_segment(0, es_at, es_d, null_es)
+  call load_task_data_segment(4, fs_at, fs_d, null_fs)
+  call load_task_data_segment(5, gs_at, gs_d, null_gs)
+  call load_code_segment(selectors(1), code_at, code_d, level)
+end subroutine
+
+subroutine task_switch(selector, reason, ext, next, saved, gate, coded, error)
+  bits(16), intent(in) :: selector
+  integer, intent(in) :: reason
+  bits(1), intent(in) :: ext, gate, coded
+  bits(64), intent(in) :: next
+  bits(32), intent(in) :: saved, error
+  bits(1) :: wide, was_wide, watched, virtual, paged, pushed, verified
+  bits(2) :: level
+  bits(16) :: local, selectors(6)
+  bits(32) :: image, kept, counter, page, general(8), needed
+  bits(64) :: address, tss, old, new, table, saved_cs, saved_lip, saved_ssp
+  call task_descriptor(selector, reason, ext, address, tss)
+  wide = tss[43]
+  call task_switch_exits(selector, reason, gate, coded, error, saved[16])
+  if ((reason == 2) & shadow_stack_enabled() & (ssp[2:0] != 0)) fault (invalid_tss, code = error_code(tr, ext))
+  if (cr4.CET & (~wide | (descriptor_limit(tss) ult 0x6B))) fault (invalid_tss, code = error_code(selector, ext))
+  was_wide = TR.ATTR[3]
+  needed = 0x29
+  if (was_wide) needed = 0x5F
+  if (TR.LIMIT ult needed) fault (invalid_tss, code = error_code(tr, ext))
+  old = TR.BASE
+  new = descriptor_base(tss)
+  table = gdtr[79:16]
+  page = 0
+  watched = 0
+  if (wide) then
+    page = linear(new + 0x1C, 4)
+    call task_state_load(4, 0x20, 6, new, counter, image, general, selectors, local)
+    watched = linear(new + 0x64, 1)[0]
+  else
+    call task_state_load(2, 0x0E, 4, new, counter, image, general, selectors, local)
+  end if
+  if (reason != 1) linear(table + zext(tr & 0xFFF8, 64) + 5, 1) = TR.ATTR[7:0] & 0xFD
+  if (reason != 2) linear(address + 5, 1) = tss[47:40] | 2
+  kept = saved
+  if (was_wide) kept = saved & 0xBFFF_FFFF
+  if (reason == 2) kept = saved & 0xBFFF_BFFF
+  if (was_wide) then
+    call task_state_save(4, 0x20, 6, old, next, kept)
+  else
+    call task_state_save(2, 0x0E, 4, old, next, kept)
+  end if
+  if (reason == 1) linear(new, 2) = tr
+  commit
+  paged = cr0.PG
+  tr = selector
+  TR.BASE = new
+  TR.LIMIT = descriptor_limit(tss)
+  TR.ATTR = descriptor_attributes(tss) | 2
+  virtual = wide & image[17]
+  level = selectors(1)[1:0]
+  if (virtual) level = 3
+  if (shadow_stack_enabled()) call task_shadow_leave(reason, level, next, pushed, verified, saved_cs, saved_lip,
+    saved_ssp)
+  cr0 = cr0 | 8
+  dr7 = dr7 & 0xFFFF_FFFF_FFFF_FEAA
+  if (wide & paged) then
+    cr3 = zext(page, 64)
+    call flush_translations(0)
+  end if
+  if (reason == 1) image = image | 0x4000
+  call task_registers_load(wide, counter, image, general, selectors, local)
+  CPL = level
+  if (watched) PENDING_DB.TASK_SWITCH = 1
+  commit
+  if (wide & paged & cr4.PAE) then
+    call load_pdptes(cr3 & 0xFFFF_FFE0)
+    commit
+  end if
+  call task_local_table(local, ext)
+  if (virtual) then
+    call write_segment_virtual(0, selectors(0))
+    call write_segment_virtual(2, selectors(2))
+    call write_segment_virtual(3, selectors(3))
+    call write_segment_virtual(4, selectors(4))
+    call write_segment_virtual(5, selectors(5))
+    call load_code_segment_virtual(selectors(1))
+  else
+    call task_segments(selectors, level, ext)
+  end if
+  commit
+  if (virtual & (shadow_stack_at(3) | tracking_at(3))) fault (invalid_tss, code = error_code(selector, ext))
+  call task_shadow_enter(selector, reason, ext, level, new, selectors(1), counter, pushed, verified, saved_cs,
+    saved_lip, saved_ssp)
   commit
 end subroutine
 
@@ -342,7 +363,7 @@ subroutine task_error_code(code, ext)
   if (SS.ATTR[14]) mask = 0xFFFF_FFFF
   size = 2
   if (TR.ATTR[3]) size = 4
-  if (~segment_room(SS.LIMIT, SS.ATTR, rsp, size)) fault (stack_fault, code = zext(ext, 32))
+  if (~segment_room(SS.LIMIT, SS.ATTR, rsp, size, size)) fault (stack_fault, code = zext(ext, 32))
   top = (rsp - zext(size, 64)) & mask
   if (TR.ATTR[3]) then
     mem(ss, top, 4) = code

@@ -24,6 +24,7 @@ instruction STI
       SHADOW.STI = ~IF
       IF = 1
     else if (CPL == 3 & cr4.PVI & ~VIP) then
+      SHADOW.STI = 0
       VIF = 1
     else
       fault (general_protection, code = 0)
@@ -33,6 +34,7 @@ instruction STI
       SHADOW.STI = ~IF
       IF = 1
     else if (cr4.VME & ~VIP) then
+      SHADOW.STI = 0
       VIF = 1
     else
       fault (general_protection, code = 0)
@@ -55,7 +57,6 @@ end instruction
 
 instruction MOV_CR forms MOV_CR_GPR32_CR, MOV_CR_GPR64_CR
   bits(64) :: value
-  call flags_control_move()
   call svm_cr_intercept(src(0)%number, dst(0)%number, 0, 0)
   value = zext(src(0), 64)
   if (VMX.NONROOT) then
@@ -79,7 +80,6 @@ instruction MOV_CR forms MOV_CR_CR_GPR32, MOV_CR_CR_GPR64
   bits(64) :: value
   bits(1) :: pae_after
   value = zext(src(0), 64)
-  call flags_control_move()
   if (VMX.NONROOT) call cr_write_exits(dst(0)%number, value, src(0)%number)
   select case (dst(0)%number)
   case (0)
@@ -87,17 +87,17 @@ instruction MOV_CR forms MOV_CR_CR_GPR32, MOV_CR_CR_GPR64
     if (cr0_refused(value) | cr0_vmx_refused(value)) fault (general_protection, code = 0)
     call svm_cr_intercept(0, src(0)%number, 1, value ^ cr0)
     pae_after = value[31] & cr4.PAE & ~EFER.LME
-    if (pae_after & ((value ^ cr0) & 0xE000_0000) != 0) call load_pdptes(cr3)
+    if (pae_after & ((value ^ cr0) & 0xE000_0000) != 0) call load_guest_pdptes(cr3)
     if (cr0.PG & ~value[31]) call flush_translations(1)
     EFER.LMA = EFER.LME & value[31]
-    dst(0) = trunc(value, width(dst(0)))
+    dst(0) = trunc(cr0_stored(value), width(dst(0)))
   case (2)
     call svm_cr_intercept(2, src(0)%number, 1, 0)
     dst(0) = trunc(value, width(dst(0)))
   case (3)
     if (cr3_refused(value)) fault (general_protection, code = 0)
     call svm_cr_intercept(3, src(0)%number, 1, 0)
-    if (cr0.PG & cr4.PAE & ~EFER.LMA) call load_pdptes(value)
+    if (cr0.PG & cr4.PAE & ~EFER.LMA) call load_guest_pdptes(value)
     if (~(cr4.PCIDE & value[63])) call flush_translations(0)
     dst(0) = trunc(value & 0x7FFF_FFFF_FFFF_FFFF, width(dst(0)))
   case (4)
@@ -105,7 +105,7 @@ instruction MOV_CR forms MOV_CR_CR_GPR32, MOV_CR_CR_GPR64
     if (cr4_refused(value) | cr4_vmx_refused(value)) fault (general_protection, code = 0)
     call svm_cr_intercept(4, src(0)%number, 1, 0)
     pae_after = cr0.PG & value[5] & ~EFER.LMA
-    if (pae_after & ((value ^ cr4) & 0x1000B0) != 0) call load_pdptes(cr3)
+    if (pae_after & ((value ^ cr4) & 0x1000B0) != 0) call load_guest_pdptes(cr3)
     if (((value ^ cr4) & 0x1200B0) != 0) call flush_translations(1)
     dst(0) = trunc(value, width(dst(0)))
   case (8)
@@ -125,28 +125,38 @@ instruction MOV_CR forms MOV_CR_CR_GPR32, MOV_CR_CR_GPR64
   if (dst(0)%number != 8) call serialize()
 end instruction
 
-instruction MOV_DR forms MOV_DR_GPR32_DR, MOV_DR_GPR64_DR
+subroutine debug_access(number)
+  integer, intent(in) :: number
+  if ((number in {4, 5}) & cr4.DE) fault (invalid_opcode)
   if (dr7[13]) then
     dr6[13:13] = 1
+    if (general_detect_clears_hits()) dr6[3:0] = 0
     commit
     fault (debug)
   end if
+  if (CPL != 0) fault (general_protection, code = 0)
+end subroutine
+
+instruction MOV_DR forms MOV_DR_GPR32_DR, MOV_DR_GPR64_DR
+  call debug_access(src(0)%number)
   call svm_dr_intercept(src(0)%number, dst(0)%number, 0)
-  call flags_control_move()
   dst(0) = trunc(zext(src(0), 64), width(dst(0)))
 end instruction
 
 instruction MOV_DR forms MOV_DR_DR_GPR32, MOV_DR_DR_GPR64
-  bits(64) :: value
+  bits(64) :: value, ones
   value = zext(src(0), 64)
-  if (dr7[13]) then
-    dr6[13:13] = 1
-    commit
-    fault (debug)
-  end if
+  call debug_access(dst(0)%number)
   if ((dst(0)%number in {4, 5, 6, 7}) & value[63:32] != 0) fault (general_protection, code = 0)
+  if (dst(0)%number in {4, 6}) then
+    ones = 0xFFFF_0FF0
+    if (feature(rtm)) ones[16] = 0
+    if (feature(bus_lock_detect)) ones[11] = 0
+    value = (value & ~bits(0x1000, 64)) | ones
+  else if (dst(0)%number in {5, 7}) then
+    value = (value & 0xFFFF_2BFF) | 0x400
+  end if
   call svm_dr_intercept(dst(0)%number, src(0)%number, 1)
-  call flags_control_move()
   dst(0) = trunc(value, width(dst(0)))
   call serialize()
 end instruction
@@ -199,10 +209,11 @@ instruction WRMSRNS forms WRMSRNS_IMM32_GPR64u64*
   msr(src(0)) = src(1)
 end instruction
 
-instruction RDMSRLIST
+instruction RDMSRLIST, WRMSRLIST
   use form, only: vmx_exit
+  use decode, only: rep
   integer :: n
-  bits(64) :: entry, left
+  bits(64) :: entry, data, left
   if (VMX.NONROOT) then
     if (~vmx_control(1, 28)) call vm_exit(vmx_exit, 0)
   end if
@@ -211,29 +222,21 @@ instruction RDMSRLIST
     n = uint(trailz(reg2))
     entry = mem0(n)
     if (entry[63:32] != 0) fault (general_protection, code = 0)
-    call msr_exits(entry[31:0], 0, 0, bits(n, 64))
     left = reg2 & ~(bits(1, 64) << n)
-    mem1(n) = msr_value(entry[31:0])
-    reg2 = left
-    if (left != 0) repeat
-  end if
-end instruction
-
-instruction WRMSRLIST
-  use form, only: vmx_exit
-  integer :: n
-  bits(64) :: entry, left
-  if (VMX.NONROOT) then
-    if (~vmx_control(1, 28)) call vm_exit(vmx_exit, 0)
-  end if
-  if (reg2 != 0) then
-    if (reg0[2:0] != 0 | reg1[2:0] != 0) fault (general_protection, code = 0)
-    n = uint(trailz(reg2))
-    entry = mem0(n)
-    if (entry[63:32] != 0) fault (general_protection, code = 0)
-    call msr_exits(entry[31:0], 1, 0, bits(n, 64))
-    left = reg2 & ~(bits(1, 64) << n)
-    msr(entry[31:0]) = mem1(n)
+    if (rep == 2) then
+      data = mem1(n)
+      if (VMX.NONROOT) then
+        if (msr_bitmap_exits(entry[31:0], 1, 0)) then
+          vmcs(0x2402) = data
+          commit
+          call vm_exit(vmx_exit, bits(n, 64))
+        end if
+      end if
+      msr(entry[31:0]) = data
+    else
+      call msr_exits(entry[31:0], 0, 0, bits(n, 64))
+      mem1(n) = msr_value(entry[31:0])
+    end if
     reg2 = left
     if (left != 0) repeat
   end if
@@ -301,8 +304,8 @@ end instruction
 
 instruction INVPCID
   bits(128) :: descriptor
-  descriptor = flat(src(1))
   if (src(0) ugt 3) fault (general_protection, code = 0)
+  descriptor = flat(src(1))
   if (descriptor[63:12] != 0) fault (general_protection, code = 0)
   if ((src(0) ule 1) & descriptor[11:0] != 0 & ~cr4.PCIDE) fault (general_protection, code = 0)
   if (src(0) == 0 & ~canonical(descriptor[127:64])) fault (general_protection, code = 0)
@@ -322,16 +325,16 @@ instruction INVLPGB
   bits(32) :: asid
   bits(16) :: pages
   bits(3) :: limits
+  bits(1) :: refused
   request = zext(src(0), 64)
-  if (request[11:7] != 0) fault (general_protection, code = 0)
-  if (request[6] & ~EFER[24]) fault (general_protection, code = 0)
-  if (request[5] & ~CPUID.80000008.0.EBX[21]) fault (general_protection, code = 0)
-  if (src(1)[31:28] != 0) fault (general_protection, code = 0)
-  if (~cr4.PCIDE & src(1)[27:16] != 0) fault (general_protection, code = 0)
-  if (~EFER.SVME & src(1)[15:0] != 0) fault (general_protection, code = 0)
-  if (zext(src(1)[15:0], 32) ugt CPUID.8000000A.0.EBX) fault (general_protection, code = 0)
-  if (src(2)[15:0] ugt CPUID.80000008.0.EDX[15:0]) fault (general_protection, code = 0)
-  if (cr0.PG & ~cr4.PAE & cr4.PSE) fault (general_protection, code = 0)
+  refused = (request[11:7] != 0) | (request[6] & ~EFER[24]) | (request[5] & ~CPUID.80000008.0.EBX[21])
+  refused = refused | (src(1)[31:28] != 0) | (~cr4.PCIDE & src(1)[27:16] != 0) | (~EFER.SVME & src(1)[15:0] != 0)
+  refused = refused | (zext(src(1)[15:0], 32) ugt CPUID.8000000A.0.EBX)
+  refused = refused | (src(2)[15:0] ugt CPUID.80000008.0.EDX[15:0]) | (cr0.PG & ~cr4.PAE & cr4.PSE)
+  if (refused) then
+    if (SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_5[1]) call svm_exit(0xA1, 0, 0)
+    fault (general_protection, code = 0)
+  end if
   page = cat(request[63:12], bits(0, 12))
   pages = src(2)[15:0]
   stride = 0x1000
@@ -393,6 +396,7 @@ end instruction
 
 instruction TLBSYNC
   if (EFER[24] & rax[63:1] != 0) fault (general_protection, code = 0)
+  if (feature(tlbsync_int) & SVM.GUEST_MODE & VMCB.INTERCEPT_VECTOR_5[4]) call svm_exit(0xA4, 0, 0)
   translation(synchronize)
 end instruction
 

@@ -3,26 +3,28 @@ instruction VLE8.V, VLE16.V, VLE32.V, VLE64.V
   first = uint(vstart)
   count = uint(vl)
   do i = 0, lanes(reg0) - 1
-    call load_element(reg0, i, mem0%address + bits(i * (width(reg0) >> 3), width(mem0%address)), operand.implicit,
-      first, count)
+    call load_element(i, mem0%address + segment_offset(i, width(mem0%address)), operand.implicit, first, count)
   end do
-  call finish_load(reg0, first, count)
+  call finish_load(first, count)
 end instruction
 
 instruction VLE8FF.V, VLE16FF.V, VLE32FF.V, VLE64FF.V
-  integer :: i, first, count
+  use decode, only: nf
+  integer :: i, field, first, count
   bits(width(mem0%address)) :: address
   first = uint(vstart)
   count = uint(vl)
   do i = 0, lanes(reg0) - 1
-    address = mem0%address + bits(i * (width(reg0) >> 3), width(mem0%address))
+    address = mem0%address + segment_offset(i, width(mem0%address))
     if (i > 0 & i < count & active(i, operand.implicit) == 1) then
-      if (faults(read mem(address, width(reg0) >> 3)) == 1) count = i
+      do field = 0, uint(nf)
+        if (faults(read mem(address + field_offset(field, width(address)), width(reg0) >> 3)) == 1) count = i
+      end do
     end if
-    call load_element(reg0, i, address, operand.implicit, first, count)
+    call load_element(i, address, operand.implicit, first, count)
   end do
   vl = bits(count, width(vl))
-  call finish_load(reg0, first, count)
+  call finish_load(first, count)
 end instruction
 
 instruction VLSE8.V, VLSE16.V, VLSE32.V, VLSE64.V
@@ -32,9 +34,9 @@ instruction VLSE8.V, VLSE16.V, VLSE32.V, VLSE64.V
   first = uint(vstart)
   count = uint(vl)
   do i = 0, lanes(reg0) - 1
-    call load_element(reg0, i, mem0%address + bits(i, width(mem0%address)) * stride, operand.implicit, first, count)
+    call load_element(i, mem0%address + bits(i, width(mem0%address)) * stride, operand.implicit, first, count)
   end do
-  call finish_load(reg0, first, count)
+  call finish_load(first, count)
 end instruction
 
 instruction VLUXEI8.V, VLUXEI16.V, VLUXEI32.V, VLUXEI64.V, VLOXEI8.V, VLOXEI16.V, VLOXEI32.V, VLOXEI64.V
@@ -42,17 +44,16 @@ instruction VLUXEI8.V, VLUXEI16.V, VLUXEI32.V, VLUXEI64.V, VLOXEI8.V, VLOXEI16.V
   first = uint(vstart)
   count = uint(vl)
   do i = 0, lanes(reg0) - 1
-    call load_element(reg0, i, mem0%base + element_of_unsigned(reg1(i), width(mem0%base)), operand.implicit, first,
-      count)
+    call load_element(i, mem0%base + element_of_unsigned(reg1(i), width(mem0%base)), operand.implicit, first, count)
   end do
-  call finish_load(reg0, first, count)
+  call finish_load(first, count)
 end instruction
 
 instruction VLM.V
   integer :: i, first, count
   first = uint(vstart)
   count = (uint(vl) + 7) >> 3
-  call load_pieces(reg0, mem0%address, 1, first, count, width(reg0) >> 3)
+  call load_pieces(mem0%address, 8, first, count, (width(reg0) + 7) >> 3)
   if (first < count) then
     do i = 0, (width(reg0) >> 3) - 1
       if (i >= count) then
@@ -65,6 +66,8 @@ end instruction
 
 instruction VL1RE8.V, VL2RE8.V, VL4RE8.V, VL8RE8.V, VL1RE16.V, VL2RE16.V, VL4RE16.V, VL8RE16.V, VL1RE32.V, VL2RE32.V,
   VL4RE32.V, VL8RE32.V, VL1RE64.V, VL2RE64.V, VL4RE64.V, VL8RE64.V
-  call load_whole(reg0, mem0%address, uint(vstart))
+  integer :: count
+  count = whole_pieces(width(reg0))
+  call load_pieces(mem0%address, width(reg0), uint(vstart), count, count)
   call vector_done()
 end instruction

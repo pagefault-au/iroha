@@ -4,7 +4,7 @@ instruction VSLIDEUP.VX, VSLIDEUP.VI
   bits(1) :: w(lanes(dst(0)))
   integer :: i, offset
   a = src(0)
-  offset = uint(src(1))
+  offset = bounded_index(src(1), lanes(dst(0)))
   do i = 0, lanes(dst(0)) - 1
     w(i) = i >= offset
     if (i >= offset) then
@@ -21,7 +21,7 @@ instruction VSLIDEDOWN.VX, VSLIDEDOWN.VI
   bits(width(dst(0))) :: a(lanes(src(0)))
   integer :: i, offset
   a = src(0)
-  offset = uint(src(1))
+  offset = bounded_index(src(1), lanes(src(0)))
   do i = 0, lanes(dst(0)) - 1
     if (i + offset < lanes(src(0))) then
       r(i) = a(i + offset)
@@ -107,7 +107,7 @@ instruction VRGATHER.VV, VRGATHEREI16.VV
   integer :: i, index
   a = src(0)
   do i = 0, lanes(dst(0)) - 1
-    index = uint(src(1)(i))
+    index = bounded_index(src(1)(i), lanes(src(0)))
     if (index < lanes(src(0))) then
       r(i) = a(index)
     else
@@ -121,7 +121,7 @@ instruction VRGATHER.VX, VRGATHER.VI
   bits(width(dst(0))) :: r(lanes(dst(0))), a(lanes(src(0)))
   integer :: i, index
   a = src(0)
-  index = uint(src(1))
+  index = bounded_index(src(1), lanes(src(0)))
   do i = 0, lanes(dst(0)) - 1
     if (index < lanes(src(0))) then
       r(i) = a(index)

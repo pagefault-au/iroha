@@ -65,6 +65,9 @@ register TRBBASER_EL1  bits=64  file=sysreg  number=0xc4da  kind=system  access=
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSTBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL1  mode=EL1      access=w  => s1poe2       when TRBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
+  raise system_trap     to=EL2  mode=EL2      access=w  => s1poe2       when TRBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
+  raise system_trap     to=EL3  mode=EL3      access=w  => s1poe2       when TRBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
 
 register TRBBASER_EL1.BASE  bits=52  at=TRBBASER_EL1@12
 
@@ -148,6 +151,9 @@ register TRBLIMITR_EL1  bits=64  file=sysreg  number=0xc4d8  kind=system  access
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSTBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL1  mode=EL1      access=w  => s1poe2       when TRBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
+  raise system_trap     to=EL2  mode=EL2      access=w  => s1poe2       when TRBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
+  raise system_trap     to=EL3  mode=EL3      access=w  => s1poe2       when TRBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
 
 register TRBLIMITR_EL1.LIMIT  bits=52  at=TRBLIMITR_EL1@12
 register TRBLIMITR_EL1.XE     bits=1   at=TRBLIMITR_EL1@6  => trbe_ext
@@ -156,7 +162,7 @@ register TRBLIMITR_EL1.TM     bits=2   at=TRBLIMITR_EL1@3
 register TRBLIMITR_EL1.FM     bits=2   at=TRBLIMITR_EL1@1
 register TRBLIMITR_EL1.E      bits=1   at=TRBLIMITR_EL1@0
 
-register TRBMAR_EL1  bits=64  file=sysreg  number=0xc4dc  kind=system  access=rw  => trbe
+register TRBMAR_EL1  bits=64  file=sysreg  number=0xc4dc  kind=system  access=rw  group=fgdt.table.el2,fgdt.table.el3  => trbe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.TRBMAR_EL1)
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.E2TB[0] == 0
@@ -188,6 +194,7 @@ register TRBMAR_EL1  bits=64  file=sysreg  number=0xc4dc  kind=system  access=rw
                                                                               MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
                                                                               MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0 |
                                                                               MDCR_EL3.NSTBE == 1 & SCR_EL3.NSE == 0)
+  raise system_trap     to=EL1  mode=EL1      access=w  => s1poe2       when FGDTState.nTT == 1
 
 register TRBMAR_EL1.FPOIndex  bits=7  at=TRBMAR_EL1@40  => s1poe2
 register TRBMAR_EL1.TIndex    bits=7  at=TRBMAR_EL1@33  => s1poe2
@@ -289,10 +296,13 @@ register TRBPTR_EL1  bits=64  file=sysreg  number=0xc4d9  kind=system  access=rw
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              EL1.aarch32 == 1 & MDCR_EL3.NSTBE == 1 & SCR_EL3.NSE == 0
+  raise system_trap     to=EL1  mode=EL1      access=w  => s1poe2       when TRBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
+  raise system_trap     to=EL2  mode=EL2      access=w  => s1poe2       when TRBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
+  raise system_trap     to=EL3  mode=EL3      access=w  => s1poe2       when TRBLIMITR_EL1.nVM == 1 & FGDTState.nTT == 1
 
 register TRBPTR_EL1.PTR  bits=64  at=TRBPTR_EL1@0
 
-register TRBSR_EL1  bits=64  file=sysreg  number=0xc4db  kind=system  access=rw  => trbe
+register TRBSR_EL1  bits=64  file=sysreg  number=0xc4db  kind=system  access=rw  group=fgdt.nested  => trbe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt_set(HDFGRTR_EL2.TRBSR_EL1)
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.E2TB[0] == 0
@@ -315,9 +325,9 @@ register TRBSR_EL1  bits=64  file=sysreg  number=0xc4db  kind=system  access=rw 
                                                                         when FGDTState.nH == 0 & MDCR_EL3.NSTB[0] == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSTB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSTB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSTB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0
@@ -332,11 +342,11 @@ register TRBSR_EL1  bits=64  file=sysreg  number=0xc4db  kind=system  access=rw 
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0 |
                                                                              FGDTState.nH == 0 & MDCR_EL3.NSTBE == 1 & SCR_EL3.NSE == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSTB[0] == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSTBE == 0 & SCR_EL3.NSE == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0 |
-                                                                             HCR_EL2.NV == 0 & MDCR_EL3.NSTBE == 1 & SCR_EL3.NSE == 0 |
+                                                                             !nested & MDCR_EL3.NSTB[0] == 0 |
+                                                                             !nested & MDCR_EL3.NSTBE == 0 & SCR_EL3.NSE == 1 |
+                                                                             !nested & MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
+                                                                             !nested & MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0 |
+                                                                             !nested & MDCR_EL3.NSTBE == 1 & SCR_EL3.NSE == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSTB[0] == 0 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSTBE == 0 & SCR_EL3.NSE == 1 |
                                                                              HCR_EL2.NV1 == 0 & MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
@@ -931,7 +941,7 @@ register TRCIMSPEC0  bits=64  file=sysreg  number=0x8807  kind=system  access=rw
 register TRCIMSPEC0.EN       bits=4  at=TRCIMSPEC0@4
 register TRCIMSPEC0.SUPPORT  bits=4  at=TRCIMSPEC0@0
 
-register TRCITECR_EL1  bits=64  file=sysreg  number=0xc093  kind=system  access=rw  => ite & trc_sr
+register TRCITECR_EL1  bits=64  file=sysreg  number=0xc093  kind=system  access=rw  group=fgdt.nested  => ite & trc_sr
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when fgt2_clear(HDFGRTR2_EL2.nTRCITECR_EL1)
   raise system_trap     to=EL3  mode=EL1,EL2  access=r                  when MDCR_EL3.EnITE == 0
@@ -939,8 +949,7 @@ register TRCITECR_EL1  bits=64  file=sysreg  number=0xc093  kind=system  access=
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0) &
                                                                              (fgt2_clear(HDFGWTR2_EL2.nTRCITECR_EL1))
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL3.EnITE == 0
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when MDCR_EL3.EnITE == 0 &
-                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when MDCR_EL3.EnITE == 0 & (FGDTState.nH == 0 | !nested | HCR_EL2.NV1 == 0)
   raise system_trap     to=EL3  mode=EL2      access=w                  when MDCR_EL3.EnITE == 0
 
 register TRCITECR_EL1.E1E  bits=1  at=TRCITECR_EL1@1
@@ -1356,7 +1365,7 @@ register TRCVMIDCCTLR1.COMP4[2]  bits=1  at=TRCVMIDCCTLR1@2
 register TRCVMIDCCTLR1.COMP4[1]  bits=1  at=TRCVMIDCCTLR1@1
 register TRCVMIDCCTLR1.COMP4[0]  bits=1  at=TRCVMIDCCTLR1@0
 
-register TRFCR_EL1  bits=64  file=sysreg  number=0xc091  kind=system  access=rw  => trf
+register TRFCR_EL1  bits=64  file=sysreg  number=0xc091  kind=system  access=rw  group=fgdt.nested  => trf
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when MDCR_EL2.TTRF == 1
   raise system_trap     to=EL3  mode=EL1,EL2  access=r                  when MDCR_EL3.TTRF == 1
@@ -1367,8 +1376,7 @@ register TRFCR_EL1  bits=64  file=sysreg  number=0xc091  kind=system  access=rw 
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when MDCR_EL2.TTRF == 1 &
                                                                              (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
   raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2 == 0  when MDCR_EL3.TTRF == 1
-  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when MDCR_EL3.TTRF == 1 &
-                                                                             (FGDTState.nH == 0 | HCR_EL2.NV == 0 | HCR_EL2.NV1 == 0)
+  raise system_trap     to=EL3  mode=EL1      access=w  => s1poe2       when MDCR_EL3.TTRF == 1 & (FGDTState.nH == 0 | !nested | HCR_EL2.NV1 == 0)
   raise system_trap     to=EL3  mode=EL2      access=w                  when MDCR_EL3.TTRF == 1
 
 register TRFCR_EL1.DnVM   bits=1  at=TRFCR_EL1@11  => trbev1p1 & nv
@@ -1485,44 +1493,19 @@ each n=2..31
     raise system_trap     to=EL2  mode=EL1          access=w  when fgt_set(HDFGWTR_EL2.TRC)
     raise system_trap     to=EL3  mode=EL1,EL2,EL3            when CPTR_EL3.TTA == 1
 
-register TRCSEQEVR0  bits=64  file=sysreg  number=0x8804  kind=system  access=rw
-  raise unknown_reason  => ete == 0 & trc_sr == 0
-  raise unknown_reason  => ete & trc_sr == 0
-  raise unknown_reason  => ete == 0 & trc_sr
-  raise unknown_reason  => ete & trc_sr                     when TRCIDR5.NUMSEQSTATE == 0
-  raise unknown_reason          mode=EL0
-  raise system_trap     to=EL1  mode=EL1                    when CPACR_EL1.TTA == 1
-  raise system_trap     to=EL2  mode=EL1,EL2                when HCR_EL2.E2H == 0 & CPTR_EL2.E2H0.TTA == 1
-  raise system_trap     to=EL2  mode=EL1,EL2                when HCR_EL2.E2H == 1 & CPTR_EL2.E2H1.TTA == 1
-  raise system_trap     to=EL2  mode=EL1          access=r  when fgt_set(HDFGRTR_EL2.TRC)
-  raise system_trap     to=EL2  mode=EL1          access=w  when fgt_set(HDFGWTR_EL2.TRC)
-  raise system_trap     to=EL3  mode=EL1,EL2,EL3            when CPTR_EL3.TTA == 1
-
-register TRCSEQEVR1  bits=64  file=sysreg  number=0x880c  kind=system  access=rw
-  raise unknown_reason  => ete == 0 & trc_sr == 0
-  raise unknown_reason  => ete & trc_sr == 0
-  raise unknown_reason  => ete == 0 & trc_sr
-  raise unknown_reason  => ete & trc_sr                     when TRCIDR5.NUMSEQSTATE == 0
-  raise unknown_reason          mode=EL0
-  raise system_trap     to=EL1  mode=EL1                    when CPACR_EL1.TTA == 1
-  raise system_trap     to=EL2  mode=EL1,EL2                when HCR_EL2.E2H == 0 & CPTR_EL2.E2H0.TTA == 1
-  raise system_trap     to=EL2  mode=EL1,EL2                when HCR_EL2.E2H == 1 & CPTR_EL2.E2H1.TTA == 1
-  raise system_trap     to=EL2  mode=EL1          access=r  when fgt_set(HDFGRTR_EL2.TRC)
-  raise system_trap     to=EL2  mode=EL1          access=w  when fgt_set(HDFGWTR_EL2.TRC)
-  raise system_trap     to=EL3  mode=EL1,EL2,EL3            when CPTR_EL3.TTA == 1
-
-register TRCSEQEVR2  bits=64  file=sysreg  number=0x8814  kind=system  access=rw
-  raise unknown_reason  => ete == 0 & trc_sr == 0
-  raise unknown_reason  => ete & trc_sr == 0
-  raise unknown_reason  => ete == 0 & trc_sr
-  raise unknown_reason  => ete & trc_sr                     when TRCIDR5.NUMSEQSTATE == 0
-  raise unknown_reason          mode=EL0
-  raise system_trap     to=EL1  mode=EL1                    when CPACR_EL1.TTA == 1
-  raise system_trap     to=EL2  mode=EL1,EL2                when HCR_EL2.E2H == 0 & CPTR_EL2.E2H0.TTA == 1
-  raise system_trap     to=EL2  mode=EL1,EL2                when HCR_EL2.E2H == 1 & CPTR_EL2.E2H1.TTA == 1
-  raise system_trap     to=EL2  mode=EL1          access=r  when fgt_set(HDFGRTR_EL2.TRC)
-  raise system_trap     to=EL2  mode=EL1          access=w  when fgt_set(HDFGWTR_EL2.TRC)
-  raise system_trap     to=EL3  mode=EL1,EL2,EL3            when CPTR_EL3.TTA == 1
+each n=0..2
+  register TRCSEQEVR{n}  bits=64  file=sysreg  number={0x8804 + n * 8}  kind=system  access=rw
+    raise unknown_reason  => ete == 0 & trc_sr == 0
+    raise unknown_reason  => ete & trc_sr == 0
+    raise unknown_reason  => ete == 0 & trc_sr
+    raise unknown_reason  => ete & trc_sr                     when TRCIDR5.NUMSEQSTATE == 0
+    raise unknown_reason          mode=EL0
+    raise system_trap     to=EL1  mode=EL1                    when CPACR_EL1.TTA == 1
+    raise system_trap     to=EL2  mode=EL1,EL2                when HCR_EL2.E2H == 0 & CPTR_EL2.E2H0.TTA == 1
+    raise system_trap     to=EL2  mode=EL1,EL2                when HCR_EL2.E2H == 1 & CPTR_EL2.E2H1.TTA == 1
+    raise system_trap     to=EL2  mode=EL1          access=r  when fgt_set(HDFGRTR_EL2.TRC)
+    raise system_trap     to=EL2  mode=EL1          access=w  when fgt_set(HDFGWTR_EL2.TRC)
+    raise system_trap     to=EL3  mode=EL1,EL2,EL3            when CPTR_EL3.TTA == 1
 
 each n=0..7
   register TRCSSCCR{n}  bits=64  file=sysreg  number={0x8882 + 8 * n}  kind=system  access=rw  => ete & trc_sr
@@ -1568,13 +1551,13 @@ each n=0..7
     raise system_trap     to=EL2  mode=EL1          access=w  when fgt_set(HDFGWTR_EL2.TRC)
     raise system_trap     to=EL3  mode=EL1,EL2,EL3            when CPTR_EL3.TTA == 1
 
-register TRBSR_EL12  bits=64  at=TRBSR_EL1@0  file=sysreg  number=0xecdb  kind=system  access=rw  => trbe
+register TRBSR_EL12  bits=64  at=TRBSR_EL1@0  file=sysreg  number=0xecdb  kind=system  access=rw  group=fgdt.alias  => trbe
   raise unknown_reason                                  => trbe_exc == 0 & vhe == 0
   raise unknown_reason                                  => trbe_exc & vhe == 0
   raise unknown_reason                                  => trbe_exc == 0 & vhe
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=r                  when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=r  => rme == 0     when HCR_EL2.E2H == 1 &
                                                                              (MDCR_EL3.NSTB[0] == 0 | MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
                                                                               MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0)
@@ -1586,8 +1569,8 @@ register TRBSR_EL12  bits=64  at=TRBSR_EL1@0  file=sysreg  number=0xecdb  kind=s
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 &
                                                                              (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
-  raise unknown_reason          mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2       when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0 & rme == 0
                                                                         when HCR_EL2.E2H == 1 &
                                                                              (MDCR_EL3.NSTB[0] == 0 | MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
@@ -1608,8 +1591,7 @@ register TRBSR_EL12  bits=64  at=TRBSR_EL1@0  file=sysreg  number=0xecdb  kind=s
                                                                               MDCR_EL3.NSTB[1] == 0 & SCR_EL3.NS == 1 |
                                                                               MDCR_EL3.NSTB[1] == 1 & SCR_EL3.NS == 0 |
                                                                               MDCR_EL3.NSTBE == 1 & SCR_EL3.NSE == 0)
-  raise system_trap     to=EL3  mode=EL3                => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
-  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0
+  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0 | !el2_enabled
 
 register TRBSR_EL12.MSS2  bits=24  at=TRBSR_EL12@32
 register TRBSR_EL12.EC    bits=6   at=TRBSR_EL12@26
@@ -1620,38 +1602,36 @@ register TRBSR_EL12.EA    bits=1   at=TRBSR_EL12@18
 register TRBSR_EL12.S     bits=1   at=TRBSR_EL12@17
 register TRBSR_EL12.MSS   bits=16  at=TRBSR_EL12@0
 
-register TRCITECR_EL12  bits=64  at=TRCITECR_EL1@0  file=sysreg  number=0xe893  kind=system  access=rw  => ite & trc_sr
+register TRCITECR_EL12  bits=64  at=TRCITECR_EL1@0  file=sysreg  number=0xe893  kind=system  access=rw  group=fgdt.alias  => ite & trc_sr
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=r                  when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=r                  when HCR_EL2.E2H == 1 & MDCR_EL3.EnITE == 0
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 &
                                                                              (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
-  raise unknown_reason          mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2       when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0  when HCR_EL2.E2H == 1 & MDCR_EL3.EnITE == 0
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.nH == 0 & MDCR_EL3.EnITE == 0
-  raise system_trap     to=EL3  mode=EL3                => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
-  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0
+  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0 | !el2_enabled
 
 register TRCITECR_EL12.E1E  bits=1  at=TRCITECR_EL12@1
 register TRCITECR_EL12.E0E  bits=1  at=TRCITECR_EL12@0
 
-register TRFCR_EL12  bits=64  at=TRFCR_EL1@0  file=sysreg  number=0xe891  kind=system  access=rw  => trf
+register TRFCR_EL12  bits=64  at=TRFCR_EL1@0  file=sysreg  number=0xe891  kind=system  access=rw  group=fgdt.alias  => trf
   raise unknown_reason          mode=EL0
   raise system_trap     to=EL2  mode=EL1      access=r                  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=r                  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=r                  when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=r                  when HCR_EL2.E2H == 1 & MDCR_EL3.TTRF == 1
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 1 & (HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
   raise system_trap     to=EL2  mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 1 &
                                                                              (FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1)
-  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when HCR_EL2.NV == 0 | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
-  raise unknown_reason          mode=EL1      access=w  => s1poe2       when HCR_EL2.NV == 0 | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2 == 0  when !nested | HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
+  raise unknown_reason          mode=EL1      access=w  => s1poe2       when !nested | FGDTState.nH == 0 & HCR_EL2.NV2 == 0 | HCR_EL2.NV1 == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2 == 0  when HCR_EL2.E2H == 1 & MDCR_EL3.TTRF == 1
   raise system_trap     to=EL3  mode=EL2      access=w  => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.nH == 0 & MDCR_EL3.TTRF == 1
-  raise system_trap     to=EL3  mode=EL3                => s1poe2       when HCR_EL2.E2H == 1 & FGDTState.E0 == 1
-  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0
+  raise unknown_reason          mode=EL2,EL3                            when HCR_EL2.E2H == 0 | !el2_enabled
 
 register TRFCR_EL12.DnVM   bits=1  at=TRFCR_EL12@11  => trbev1p1 & nv
 register TRFCR_EL12.KE     bits=1  at=TRFCR_EL12@10  => trbe_exc

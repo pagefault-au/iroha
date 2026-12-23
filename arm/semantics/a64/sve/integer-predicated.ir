@@ -26,21 +26,12 @@ instruction UMIN_Z_P_ZZ
   dst(0) = sve_int_select(src(1), merge(src(0), src(2), src(0) ult src(2)), src(0))
 end instruction
 
-function sve_int_absdiff(a, b, signed) result(r)
-  bits(*), intent(in) :: a, b
-  bits(1), intent(in) :: signed
-  bits(width(a)) :: r(lanes(a))
-  bits(1) :: less(lanes(a))
-  less = merge(a slt b, a ult b, signed)
-  r = merge(b - a, a - b, less)
-end function
-
 instruction SABD_Z_P_ZZ
-  dst(0) = sve_int_select(src(1), sve_int_absdiff(src(0), src(2), 1), src(0))
+  dst(0) = sve_int_select(src(1), avec_diff(src(0), src(2), 1), src(0))
 end instruction
 
 instruction UABD_Z_P_ZZ
-  dst(0) = sve_int_select(src(1), sve_int_absdiff(src(0), src(2), 0), src(0))
+  dst(0) = sve_int_select(src(1), avec_diff(src(0), src(2), 0), src(0))
 end instruction
 
 instruction MUL_Z_P_ZZ
@@ -368,19 +359,19 @@ instruction CNOT_Z_P_Z forms *_z
 end instruction
 
 instruction FABS_Z_P_Z forms *_m
-  dst(0) = sve_int_select(src(1), sve_int_fp_sign(src(2), 0), src(0))
+  dst(0) = sve_int_select(src(1), arm_fabs(src(2)), src(0))
 end instruction
 
 instruction FABS_Z_P_Z forms *_z
-  dst(0) = sve_int_select(src(0), sve_int_fp_sign(src(1), 0), 0)
+  dst(0) = sve_int_select(src(0), arm_fabs(src(1)), 0)
 end instruction
 
 instruction FNEG_Z_P_Z forms *_m
-  dst(0) = sve_int_select(src(1), sve_int_fp_sign(src(2), 1), src(0))
+  dst(0) = sve_int_select(src(1), arm_fneg(src(2)), src(0))
 end instruction
 
 instruction FNEG_Z_P_Z forms *_z
-  dst(0) = sve_int_select(src(0), sve_int_fp_sign(src(1), 1), 0)
+  dst(0) = sve_int_select(src(0), arm_fneg(src(1)), 0)
 end instruction
 
 instruction NOT_Z_P_Z forms *_m

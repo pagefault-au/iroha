@@ -6,20 +6,23 @@ instruction PSUBB, PSUBW, PSUBD, PSUBQ, VPSUBB, VPSUBW, VPSUBD, VPSUBQ forms *[!
   dst(0) = src(0) - src(1)
 end instruction
 
-instruction PADDSB, PADDSW, VPADDSB, VPADDSW
-  dst(0) = saturate_signed(sext(src(0), width(dst(0)) + 1) + sext(src(1), width(dst(0)) + 1), width(dst(0)))
-end instruction
-
-instruction PSUBSB, PSUBSW, VPSUBSB, VPSUBSW
-  dst(0) = saturate_signed(sext(src(0), width(dst(0)) + 1) - sext(src(1), width(dst(0)) + 1), width(dst(0)))
-end instruction
-
-instruction PADDUSB, PADDUSW, VPADDUSB, VPADDUSW
-  dst(0) = saturate_unsigned(zext(src(0), width(dst(0)) + 2) + zext(src(1), width(dst(0)) + 2), width(dst(0)))
-end instruction
-
-instruction PSUBUSB, PSUBUSW, VPSUBUSB, VPSUBUSW
-  dst(0) = saturate_unsigned(zext(src(0), width(dst(0)) + 2) - zext(src(1), width(dst(0)) + 2), width(dst(0)))
+instruction PADDSB, PADDSW, VPADDSB, VPADDSW, PSUBSB, PSUBSW, VPSUBSB, VPSUBSW, PADDUSB, PADDUSW, VPADDUSB, VPADDUSW,
+  PSUBUSB, PSUBUSW, VPSUBUSB, VPSUBUSW
+  use decode, only: opcode
+  bits(width(dst(0)) + 2) :: a(lanes(dst(0))), b(lanes(dst(0)))
+  if (opcode ult 0xE0) then
+    a = zext(src(0), width(dst(0)) + 2)
+    b = zext(src(1), width(dst(0)) + 2)
+  else
+    a = sext(src(0), width(dst(0)) + 2)
+    b = sext(src(1), width(dst(0)) + 2)
+  end if
+  if ((opcode >> 2) % 2 == 0) b = -b
+  if (opcode ult 0xE0) then
+    dst(0) = saturate_unsigned(a + b, width(dst(0)))
+  else
+    dst(0) = saturate_signed(a + b, width(dst(0)))
+  end if
 end instruction
 
 instruction PAVGB, PAVGW, VPAVGB, VPAVGW
@@ -27,27 +30,33 @@ instruction PAVGB, PAVGW, VPAVGB, VPAVGW
 end instruction
 
 instruction PABSB, PABSW, PABSD, VPABSB, VPABSW, VPABSD, VPABSQ
-  dst(0) = merge(-src(0), src(0), src(0) slt 0)
+  bits(width(dst(0))) :: a(lanes(dst(0)))
+  a = src(0)
+  dst(0) = merge(-a, a, a slt 0)
 end instruction
 
 instruction PSIGNB, PSIGNW, PSIGND, VPSIGNB, VPSIGNW, VPSIGND
-  dst(0) = merge(-src(0), merge(src(0), bits(0, width(dst(0))), src(1) != 0), src(1) slt 0)
+  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0)))
+  a = src(0)
+  b = src(1)
+  dst(0) = merge(-a, merge(a, bits(0, width(a)), b != 0), b slt 0)
 end instruction
 
-instruction PMAXSB, PMAXSW, PMAXSD, VPMAXSB, VPMAXSW, VPMAXSD, VPMAXSQ forms *[!C]
-  dst(0) = merge(src(0), src(1), src(0) sgt src(1))
-end instruction
-
-instruction PMAXUB, PMAXUW, PMAXUD, VPMAXUB, VPMAXUW, VPMAXUD, VPMAXUQ forms *[!C]
-  dst(0) = merge(src(0), src(1), src(0) ugt src(1))
-end instruction
-
-instruction PMINSB, PMINSW, PMINSD, VPMINSB, VPMINSW, VPMINSD, VPMINSQ forms *[!C]
-  dst(0) = merge(src(0), src(1), src(0) slt src(1))
-end instruction
-
-instruction PMINUB, PMINUW, PMINUD, VPMINUB, VPMINUW, VPMINUD, VPMINUQ forms *[!C]
-  dst(0) = merge(src(0), src(1), src(0) ult src(1))
+instruction PMAXSB, PMAXSW, PMAXSD, VPMAXSB, VPMAXSW, VPMAXSD, VPMAXSQ, PMAXUB, PMAXUW, PMAXUD, VPMAXUB, VPMAXUW,
+  VPMAXUD, VPMAXUQ, PMINSB, PMINSW, PMINSD, VPMINSB, VPMINSW, VPMINSD, VPMINSQ, PMINUB, PMINUW, PMINUD, VPMINUB,
+  VPMINUW, VPMINUD, VPMINUQ forms *[!C]
+  use decode, only: opcode
+  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0)))
+  bits(1) :: less(lanes(dst(0)))
+  a = src(0)
+  b = src(1)
+  if (opcode in {0x38, 0x39, 0x3C, 0x3D, 0xEA, 0xEE}) then
+    less = a slt b
+  else
+    less = a ult b
+  end if
+  if (opcode in {0x3C, 0x3D, 0x3E, 0x3F, 0xDE, 0xEE}) less = ~less
+  dst(0) = merge(a, b, less)
 end instruction
 
 instruction PHMINPOSUW, VPHMINPOSUW
@@ -69,42 +78,40 @@ instruction PMULLW, PMULLD, VPMULLW, VPMULLD, VPMULLQ forms *[!C]
   dst(0) = src(0) * src(1)
 end instruction
 
-instruction PMULHW, VPMULHW
-  dst(0) = trunc((sext(src(0), 32) * sext(src(1), 32)) >> 16, 16)
-end instruction
-
-instruction PMULHUW, VPMULHUW
-  dst(0) = trunc((zext(src(0), 32) * zext(src(1), 32)) >> 16, 16)
+instruction PMULHW, VPMULHW, PMULHUW, VPMULHUW
+  use decode, only: opcode
+  bits(32) :: product(lanes(dst(0)))
+  if (opcode == 0xE4) then
+    product = zext(src(0), 32) * zext(src(1), 32)
+  else
+    product = sext(src(0), 32) * sext(src(1), 32)
+  end if
+  dst(0) = trunc(product >> 16, 16)
 end instruction
 
 instruction PMULHRSW, VPMULHRSW
   dst(0) = trunc((((sext(src(0), 32) * sext(src(1), 32)) >> 14) + 1) >> 1, 16)
 end instruction
 
-instruction PMULDQ, VPMULDQ
-  bits(64) :: a((width(src(0)) * lanes(src(0))) >> 6), b((width(src(0)) * lanes(src(0))) >> 6)
-  a = split(flat(src(0)), 64)
-  b = split(flat(src(1)), 64)
-  dst(0) = split(flat(sext(trunc(a, 32), 64) * sext(trunc(b, 32), 64)), width(dst(0)))
+instruction PMULDQ, VPMULDQ, PMULUDQ, VPMULUDQ
+  use decode, only: opcode
+  bits(32) :: a((width(src(0)) * lanes(src(0))) >> 6), b((width(src(0)) * lanes(src(0))) >> 6)
+  bits(64) :: r((width(src(0)) * lanes(src(0))) >> 6)
+  a = trunc(split(flat(src(0)), 64), 32)
+  b = trunc(split(flat(src(1)), 64), 32)
+  if (opcode == 0x28) then
+    r = sext(a, 64) * sext(b, 64)
+  else
+    r = zext(a, 64) * zext(b, 64)
+  end if
+  dst(0) = split(flat(r), width(dst(0)))
 end instruction
 
-instruction PMULUDQ, VPMULUDQ
-  bits(64) :: a((width(src(0)) * lanes(src(0))) >> 6), b((width(src(0)) * lanes(src(0))) >> 6)
-  a = split(flat(src(0)), 64)
-  b = split(flat(src(1)), 64)
-  dst(0) = split(flat(zext(trunc(a, 32), 64) * zext(trunc(b, 32), 64)), width(dst(0)))
-end instruction
-
-instruction VPMADD52LUQ
+instruction VPMADD52LUQ, VPMADD52HUQ
+  use decode, only: opcode
   bits(104) :: product(lanes(dst(0)))
   product = zext(trunc(src(1), 52), 104) * zext(trunc(src(2), 52), 104)
-  dst(0) = src(0) + zext(trunc(product, 52), 64)
-end instruction
-
-instruction VPMADD52HUQ
-  bits(104) :: product(lanes(dst(0)))
-  product = zext(trunc(src(1), 52), 104) * zext(trunc(src(2), 52), 104)
-  dst(0) = src(0) + zext(trunc(product >> 52, 52), 64)
+  dst(0) = src(0) + zext(trunc(product >> (52 * (opcode % 2)), 52), 64)
 end instruction
 
 instruction PMADDWD, VPMADDWD
@@ -165,18 +172,22 @@ instruction VDBPSADBW
   dst(0) = split(flat(r), 16)
 end instruction
 
-instruction PHADDW, PHADDD, VPHADDW, VPHADDD
-  dst(0) = pair_members(src(0), src(1), 0) + pair_members(src(0), src(1), 1)
-end instruction
-
-instruction PHSUBW, PHSUBD, VPHSUBW, VPHSUBD
-  dst(0) = pair_members(src(0), src(1), 0) - pair_members(src(0), src(1), 1)
-end instruction
-
-instruction PHADDSW, VPHADDSW
-  dst(0) = saturate_signed(sext(pair_members(src(0), src(1), 0), 17) + sext(pair_members(src(0), src(1), 1), 17), 16)
-end instruction
-
-instruction PHSUBSW, VPHSUBSW
-  dst(0) = saturate_signed(sext(pair_members(src(0), src(1), 0), 17) - sext(pair_members(src(0), src(1), 1), 17), 16)
+instruction PHADDW, PHADDD, PHADDSW, VPHADDW, VPHADDD, VPHADDSW, PHSUBW, PHSUBD, PHSUBSW, VPHSUBW, VPHSUBD, VPHSUBSW
+  use decode, only: opcode
+  bits(width(dst(0))) :: a(lanes(dst(0))), b(lanes(dst(0)))
+  bits(width(dst(0)) + 1) :: first(lanes(dst(0))), second(lanes(dst(0))), r(lanes(dst(0)))
+  a = src(0)
+  b = src(1)
+  first = sext(pair_members(a, b, 0), width(dst(0)) + 1)
+  second = sext(pair_members(a, b, 1), width(dst(0)) + 1)
+  if (opcode ult 4) then
+    r = first + second
+  else
+    r = first - second
+  end if
+  if (opcode % 4 == 3) then
+    dst(0) = saturate_signed(r, width(dst(0)))
+  else
+    dst(0) = trunc(r, width(dst(0)))
+  end if
 end instruction

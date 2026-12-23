@@ -13,7 +13,7 @@ instruction ARPL  category=system  requires=i286protected  flags=write_zero  whe
 
 instruction LAR  category=system  requires=i286protected  flags=write_zero  tags=scalable
   syntax att=lar{size}
-  state     r  CPL
+  state     r  CPL CS.ATTR EFER
 
   form GPRv_GPRv
     operand   w?  gpr:v  reg
@@ -30,12 +30,11 @@ instruction LDS  category=load  requires=i86  group=descriptor_read,enclave_ille
   syntax att=lds{size}
   syntax mem=-
 
-  form GPRz_MEMp
+  form GPRz_MEMp  flags=test_virtual8086
     operand   w  gpr:z  reg
     operand   r  mem:p  rm
     operand   w  ds     hidden
-    state     w   DS.BASE
-    state     w?  DS.ATTR DS.LIMIT
+    state     w?  DS.ATTR DS.BASE DS.LIMIT
     encoding  C5 /r  when not64
 
 
@@ -43,12 +42,11 @@ instruction LES  category=load  requires=i86  group=descriptor_read,enclave_ille
   syntax att=les{size}
   syntax mem=-
 
-  form GPRz_MEMp
+  form GPRz_MEMp  flags=test_virtual8086
     operand   w  gpr:z  reg
     operand   r  mem:p  rm
     operand   w  es     hidden
-    state     w   ES.BASE
-    state     w?  ES.ATTR ES.LIMIT
+    state     w?  ES.ATTR ES.BASE ES.LIMIT
     encoding  C4 /r  when not64
 
 
@@ -56,12 +54,11 @@ instruction LFS  category=load  requires=i386  group=descriptor_read,enclave_ill
   syntax att=lfs{size}
   syntax mem=-
 
-  form GPRv_MEMp2
+  form GPRv_MEMp2  flags=test_virtual8086
     operand   w  gpr:v    reg
     operand   r  mem:p64  rm
     operand   w  fs       hidden
-    state     w   FS.BASE
-    state     w?  FS.ATTR FS.LIMIT
+    state     w?  FS.ATTR FS.BASE FS.LIMIT
     encoding  0F B4 /r
 
 
@@ -85,12 +82,11 @@ instruction LGS  category=load  requires=i386  group=descriptor_read,enclave_ill
   syntax att=lgs{size}
   syntax mem=-
 
-  form GPRv_MEMp2
+  form GPRv_MEMp2  flags=test_virtual8086
     operand   w  gpr:v    reg
     operand   r  mem:p64  rm
     operand   w  gs       hidden
-    state     w   GS.BASE
-    state     w?  GS.ATTR GS.LIMIT
+    state     w?  GS.ATTR GS.BASE GS.LIMIT
     encoding  0F B5 /r
 
 
@@ -129,7 +125,7 @@ instruction LLDT  category=system_register  requires=i286protected  group=ring0,
   event  fence  context
   syntax att=lldtw
   state     w   ldtr LDTR.ATTR
-  state     r   gdtr
+  state     r   gdtr CS.ATTR EFER
   state     w?  LDTR.BASE LDTR.LIMIT
 
   form GPR16
@@ -163,7 +159,7 @@ instruction LMSW  category=system_register  requires=i286real  tags=notsx
 
 instruction LSL  category=system  requires=i286protected  flags=write_zero  tags=scalable
   syntax att=lsl{size}
-  state     r  CPL
+  state     r  CPL CS.ATTR EFER
 
   form GPRv_GPRz
     operand   w?  gpr:v  reg
@@ -180,12 +176,12 @@ instruction LSS  category=load  requires=i386  group=descriptor_read,enclave_ill
   syntax att=lss{size}
   syntax mem=-
 
-  form GPRv_MEMp2
+  form GPRv_MEMp2  flags=test_virtual8086
     operand   w  gpr:v    reg
     operand   r  mem:p64  rm
     operand   w  ss       hidden
-    state     w   SS.BASE
-    state     w?  SS.ATTR SS.LIMIT
+    state     w?  SS.ATTR SS.BASE SS.LIMIT
+    state     r?  CS.ATTR EFER
     encoding  0F B2 /r
 
 
@@ -194,7 +190,7 @@ instruction LTR  category=system_register  requires=i286protected  group=ring0,l
   event  fence  context
   syntax att=ltrw
   state     w  tr TR.ATTR TR.BASE TR.LIMIT
-  state     r  gdtr
+  state     r  gdtr CS.ATTR EFER
 
   form GPR16
     operand   r  gpr:i16  rm
@@ -303,7 +299,7 @@ instruction SWAPGS  category=system_register  requires=longmode  group=ring0,fre
 
 
 instruction VERR  category=system  requires=i286protected  flags=write_zero
-  state     r  CPL
+  state     r  CPL CS.ATTR EFER
 
   form GPR16
     operand   r  gpr:i16  rm
@@ -315,7 +311,7 @@ instruction VERR  category=system  requires=i286protected  flags=write_zero
 
 
 instruction VERW  category=system  requires=i286protected  flags=write_zero
-  state     r  CPL
+  state     r  CPL CS.ATTR EFER
 
   form GPR16
     operand   r  gpr:i16  rm
@@ -329,14 +325,14 @@ instruction VERW  category=system  requires=i286protected  flags=write_zero
 instruction WRFSBASE  category=system_register  requires=rdwrfsgs  tags=notsx,scalable
 
   form GPRy
-    operand   r  gpr:y      rm
-    operand   w  FS.BASE:y  hidden
+    operand   r  gpr:y    rm
+    operand   w  FS.BASE  hidden
     encoding  F3 0F AE /2
 
 
 instruction WRGSBASE  category=system_register  requires=rdwrfsgs  tags=notsx,scalable
 
   form GPRy
-    operand   r  gpr:y      rm
-    operand   w  GS.BASE:y  hidden
+    operand   r  gpr:y    rm
+    operand   w  GS.BASE  hidden
     encoding  F3 0F AE /3

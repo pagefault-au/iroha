@@ -9,27 +9,27 @@ instruction INDEX_Z_II, INDEX_Z_IR, INDEX_Z_RI, INDEX_Z_RR
 end instruction
 
 instruction ADDVL_R_RI
-  dst(0) = src(0) + bits(sint(src(1)) * sve_pred_bytes(PSTATE.SM), 64)
+  dst(0) = src(0) + bits(sint(src(1)) * (vector_length() / 8), 64)
 end instruction
 
 instruction ADDPL_R_RI
-  dst(0) = src(0) + bits(sint(src(1)) * (sve_pred_bytes(PSTATE.SM) / 8), 64)
+  dst(0) = src(0) + bits(sint(src(1)) * (vector_length() / 64), 64)
 end instruction
 
 instruction ADDSVL_R_RI
-  dst(0) = src(0) + bits(sint(src(1)) * sve_pred_bytes(1), 64)
+  dst(0) = src(0) + bits(sint(src(1)) * (streaming_vector_length() / 8), 64)
 end instruction
 
 instruction ADDSPL_R_RI
-  dst(0) = src(0) + bits(sint(src(1)) * (sve_pred_bytes(1) / 8), 64)
+  dst(0) = src(0) + bits(sint(src(1)) * (streaming_vector_length() / 64), 64)
 end instruction
 
 instruction RDVL_R_I
-  dst(0) = bits(sint(src(0)) * sve_pred_bytes(PSTATE.SM), 64)
+  dst(0) = bits(sint(src(0)) * (vector_length() / 8), 64)
 end instruction
 
 instruction RDSVL_R_I
-  dst(0) = bits(sint(src(0)) * sve_pred_bytes(1), 64)
+  dst(0) = bits(sint(src(0)) * (streaming_vector_length() / 8), 64)
 end instruction
 
 function sve_pred_imm(imm, signed) result(value)
@@ -38,19 +38,6 @@ function sve_pred_imm(imm, signed) result(value)
   bits(1), intent(in) :: signed
   integer :: value
   value = merge(sint(imm), uint(imm), signed) << (8 * uint(sh))
-end function
-
-function sve_pred_fpimm(imm, n) result(value)
-  bits(8), intent(in) :: imm
-  integer, intent(in) :: n
-  bits(n) :: value
-  integer :: fraction
-  fraction = ieee_stored(arm_fmt(n))
-  value = 0
-  value[n - 1] = imm[7]
-  value[n - 2] = ~imm[6]
-  value[n - 3:fraction + 2] = sext(imm[6], n - fraction - 4)
-  value[fraction + 1:fraction - 4] = imm[5:0]
 end function
 
 function sve_pred_selected(pg, x) result(mask)
@@ -72,7 +59,7 @@ instruction CPY_Z_P_I
 end instruction
 
 instruction FCPY_Z_P_I
-  dst(0) = merge(sve_pred_fpimm(src(2), width(dst(0))), src(0), sve_pred_selected(src(1), src(0)))
+  dst(0) = merge(arm_fp_immediate(src(2), width(dst(0))), src(0), sve_pred_selected(src(1), src(0)))
 end instruction
 
 instruction CPY_Z_P_R, CPY_Z_P_V
@@ -88,7 +75,7 @@ instruction DUP_Z_I
 end instruction
 
 instruction FDUP_Z_I
-  dst(0) = sve_pred_fpimm(src(0), width(dst(0)))
+  dst(0) = arm_fp_immediate(src(0), width(dst(0)))
 end instruction
 
 instruction DUP_Z_ZI

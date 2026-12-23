@@ -71,7 +71,7 @@ instruction BNDLDX  category=load  requires=mpx  tags=exception_br,index_reg_is_
     operand   w?  bnd:bnd     reg
     operand   -   mem:[3]u64  rm
     state     r?  CPUID.7.0.ECX
-    encoding  NP 0F 1A /r  rules=rip_relative  when mode64
+    encoding  NP 0F 1A /r  when mode64
 
 
 instruction BNDMK  category=system  requires=mpx  tags=no_rip_rel
@@ -80,7 +80,7 @@ instruction BNDMK  category=system  requires=mpx  tags=no_rip_rel
     operand   w?  bnd:bnd  reg
     operand   -   agen     rm
     encoding  F3 0F 1B /r  when easz == 32
-    encoding  F3 0F 1B /r  rules=rip_relative  when mode64
+    encoding  F3 0F 1B /r  when mode64
 
 
 instruction BNDMOV  category=move  requires=mpx
@@ -133,10 +133,12 @@ instruction BNDSTX  category=store  requires=mpx  tags=exception_br,index_reg_is
     operand   -   mem:[3]u64  rm
     operand   r?  bnd:bnd     reg
     state     r?  CPUID.7.0.ECX
-    encoding  NP 0F 1B /r  rules=rip_relative  when mode64
+    encoding  NP 0F 1B /r  when mode64
 
 
 instruction BOUND  category=compare  requires=i186  tags=exception_br
+  state     r?  MSR.BNDCFGS bndcfgu
+  state     w?  bndstatus
 
   form GPR16_MEMa16
     operand   r  gpr:i16     reg
@@ -159,7 +161,7 @@ instruction CLAC  category=flags  requires=smap  flags=clear_alignment
     encoding  NP 0F 01 CA
 
 
-instruction PBNDKB  category=crypto  requires=pbndkb  flags=zero_only  group=ring0_ud
+instruction PBNDKB  category=crypto  requires=pbndkb  flags=zero_only  group=ring0_ud,enable_pbndkb
 
   form
     operand   w  rax:u64  hidden
@@ -167,14 +169,13 @@ instruction PBNDKB  category=crypto  requires=pbndkb  flags=zero_only  group=rin
     operand   r  rcx:u64  hidden
     state     r?  PBNDKB.ENCRYPTED_DATA PBNDKB.IV PBNDKB.MAC
     state     r   PBNDKB.ENTROPY_ERROR
-    context   r  VMCS.PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMCS.TERTIARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS VMX.NONROOT
     encoding  NP 0F 01 C7  when mode64
 
 
 instruction PCONFIG  category=system  requires=pconfig  flags=zero_only  group=ring0_ud,pconfig_intercepts
   state     r   msrs PCONFIG.KEY_TABLE_BUSY PCONFIG.UNWRAP_FAILURE
-  state     r?  PCONFIG.ENTROPY_ERROR PCONFIG.RANDOM_DATA_KEY PCONFIG.RANDOM_TWEAK_KEY PCONFIG.UNWRAPPED_KEYS
-  context   r?  TDX.SEAM_ROOT TDX.TD_GUEST
+  state     r?  PCONFIG.ENTROPY_ERROR
+  context   r?  TDX.SEAM_ROOT
   context   r?  VMCS.PCONFIG_EXITING_BITMAP
 
   form

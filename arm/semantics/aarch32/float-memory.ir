@@ -12,9 +12,9 @@ subroutine struct_ld_fp_words(address, first, count, wide)
     if (wide & PSTATE.E) word = word ^ 1
     low = 32 * (word % 4)
     if (category == fp_store) then
-      mem(zext(at, 64), 4) = v(word / 4)[low + 31:low]
+      call store_at(at, 4, v(word / 4)[low + 31:low])
     else
-      v(word / 4)[low + 31:low] = word_at(at)
+      call insert_vector(word / 4, low, word_at(at))
     end if
     at = at + 4
   end do
@@ -74,9 +74,9 @@ subroutine struct_ld_fp_half(base)
   address = struct_ld_fp_offset(base, 2)
   call check_aligned32(address, 2, 1, category == fp_store)
   if (category == fp_store) then
-    mem(zext(address, 64), 2) = operand.Sd[15:0]
+    call store_at(address, 2, operand.Sd[15:0])
   else
-    operand.Sd = zext(mem(zext(address, 64), 2), 32)
+    operand.Sd = zext(data_at(address, 2), 32)
   end if
 end subroutine
 
@@ -119,12 +119,10 @@ instruction VLDR_L forms *_D
 end instruction
 
 instruction VMOV_SS forms VMOV_toss_*
-  integer :: m, low
+  integer :: m
   m = operand.Sm%number
-  low = 32 * (m % 4)
-  v(m / 4)[low + 31:low] = operand.Rt
-  low = 32 * ((m + 1) % 4)
-  v((m + 1) / 4)[low + 31:low] = operand.Rt2
+  call insert_vector(m / 4, 32 * (m % 4), operand.Rt)
+  call insert_vector((m + 1) / 4, 32 * ((m + 1) % 4), operand.Rt2)
 end instruction
 
 instruction VMOV_SS forms VMOV_ss_*
@@ -164,7 +162,7 @@ end instruction
 function struct_ld_move_width() result(n)
   use decode, only: opc1, opc2
   integer :: n
-  n = merge(8, merge(16, 32, (opc2 & 1) == 1), opc1 >= 2)
+  n = merge(8, merge(16, 32, (opc2 & 1) == 1), uint(opc1) >= 2)
 end function
 
 instruction VMOV_RS
@@ -210,8 +208,11 @@ function struct_ld_fpexc_mask() result(mask)
 end function
 
 instruction VMSR
+  bits(64) :: written
   if (imm0 == 1) then
-    aarch32.FPSCR = operand.Rt & struct_ld_fpscr_mask()
+    written = zext(operand.Rt & struct_ld_fpscr_mask(), 64)
+    FPSR = (FPSR & ~bits(0xF800009F, 64)) | (written & 0xF800009F)
+    FPCR = (FPCR & ~bits(0x07FF9F00, 64)) | (written & 0x07FF9F00)
   else if (imm0 == 8) then
     aarch32.FPEXC = (aarch32.FPEXC & 0x04000000) | (operand.Rt & struct_ld_fpexc_mask()) | 0x700
   end if
@@ -223,7 +224,7 @@ instruction VMRS
   case (0)
     data = aarch32.FPSID
   case (1)
-    data = aarch32.FPSCR & struct_ld_fpscr_mask()
+    data = trunc((FPSR & 0xF800009F) | (FPCR & 0x07FF9F00), 32) & struct_ld_fpscr_mask()
   case (5)
     data = aarch32.MVFR2
   case (6)

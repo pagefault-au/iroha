@@ -16,20 +16,14 @@ end instruction
 
 instruction IRET
   call interrupt_return(16)
-  UMONITOR.ARMED = 0
-  call serialize()
 end instruction
 
 instruction IRETD
   call interrupt_return(32)
-  UMONITOR.ARMED = 0
-  call serialize()
 end instruction
 
 instruction IRETQ
   call interrupt_return(64)
-  UMONITOR.ARMED = 0
-  call serialize()
 end instruction
 
 instruction ERETS
@@ -57,7 +51,7 @@ instruction ERETS
   end if
   reg3 = reg3 + 48
   reg1 = landing
-  reg4 = image
+  flags = image
   reg2 = pointer
   MSR.FRED_CONFIG.CSL = level
   if (cr4.CET & MSR.S_CET.ENDBR_EN & ~MSR.S_CET.SUPPRESS & code[18]) MSR.S_CET.TRACKER = 1
@@ -92,7 +86,7 @@ instruction ERETU
   stack_d = 0
   null = 0
   if (~standard & ~compatible) then
-    call far_return_values(selector, address, d)
+    call far_return_values(selector, 0, address, d)
     wide = d[53]
     call return_stack_values(outer, 3, wide, place, stack_d, null)
   end if
@@ -109,7 +103,7 @@ instruction ERETU
   end if
   reg7 = reg7 + 48
   reg3 = landing
-  reg8 = image
+  flags = image
   reg4 = pointer
   reg1 = selector
   reg2 = outer
@@ -133,7 +127,7 @@ instruction ERETU
   if (cr4.CET & MSR.U_CET.SH_STK_EN) ssp = MSR.PL3_SSP
   if (stack[17] & image[8]) PENDING_DB.SINGLE_STEP = 1
   call unblock_nmis(stack[18])
-  MONITOR.ARMED = 0
+  UMONITOR.ARMED = 0
 end instruction
 
 instruction UIRET
@@ -166,6 +160,7 @@ instruction UIRET
     uif = 1
   end if
   MONITOR.ARMED = 0
+  UMONITOR.ARMED = 0
 end instruction
 
 instruction UD0, UD1, UD2, UDB
@@ -181,12 +176,7 @@ instruction STUI
 end instruction
 
 instruction TESTUI
-  CF = src(0)
-  PF = 0
-  AF = 0
-  ZF = 0
-  SF = 0
-  OF = 0
+  call flags_carry_zero(src(0), 0)
 end instruction
 
 instruction SENDUIPI

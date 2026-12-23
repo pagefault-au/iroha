@@ -106,7 +106,6 @@ instruction AND_Z_ZI  category=logic  requires=sve_or_sme
     operand   rw  z:[vl]u64      Zdn
     operand   r   imm:bitmask64  imm13.bitmask
     encoding  a64 000 0010 1 10 00 00 imm13 Zdn  name=and_z_zi_  when imm13[5:0] != 63 & (imm13[5:0] not in {31,47,55,59,61,62} | imm13[12] == 1)
-    accept bic
 
 
 instruction ORR_Z_ZI  category=logic  requires=sve_or_sme
@@ -116,7 +115,6 @@ instruction ORR_Z_ZI  category=logic  requires=sve_or_sme
     operand   rw  z:[vl]u64      Zdn
     operand   r   imm:bitmask64  imm13.bitmask
     encoding  a64 000 0010 1 00 00 00 imm13 Zdn  name=orr_z_zi_  when imm13[5:0] != 63 & (imm13[5:0] not in {31,47,55,59,61,62} | imm13[12] == 1)
-    accept orn
 
 
 instruction EOR_Z_ZI  category=logic  requires=sve_or_sme
@@ -126,7 +124,6 @@ instruction EOR_Z_ZI  category=logic  requires=sve_or_sme
     operand   rw  z:[vl]u64      Zdn
     operand   r   imm:bitmask64  imm13.bitmask
     encoding  a64 000 0010 1 01 00 00 imm13 Zdn  name=eor_z_zi_  when imm13[5:0] != 63 & (imm13[5:0] not in {31,47,55,59,61,62} | imm13[12] == 1)
-    accept eon
 
 
 instruction DUPM_Z_I  category=move  requires=sve_or_sme
@@ -143,6 +140,8 @@ instruction ADR_Z_AZ  category=address  requires=sve  group=fp,sve,nonstreaming
   syntax arm=adr
 
   form
+    syntax assembly=address_sxtw  when msz == 0
+    syntax assembly=address_sxtw_lsl
     operand   w  z:[vl]u64  Zd
     operand   r  z:[vl]u64  Zn
     operand   r  z:[vl]i32  Zm  stride=64
@@ -150,6 +149,8 @@ instruction ADR_Z_AZ  category=address  requires=sve  group=fp,sve,nonstreaming
     encoding  a64 000 0010 0 00 1 Zm 1010 msz Zn Zd  name=adr_z_az_d_s32_scaled
 
   form
+    syntax assembly=address_uxtw  when msz == 0
+    syntax assembly=address_uxtw_lsl
     operand   w  z:[vl]u64  Zd
     operand   r  z:[vl]u64  Zn
     operand   r  z:[vl]u32  Zm  stride=64
@@ -157,6 +158,8 @@ instruction ADR_Z_AZ  category=address  requires=sve  group=fp,sve,nonstreaming
     encoding  a64 000 0010 0 01 1 Zm 1010 msz Zn Zd  name=adr_z_az_d_u32_scaled
 
   form
+    syntax assembly=register  when msz == 0
+    syntax assembly=address_lsl
     operand   w  z:[vl]uesize.sz  Zd
     operand   r  z:[vl]uesize.sz  Zn
     operand   r  z:[vl]uesize.sz  Zm
@@ -235,7 +238,7 @@ instruction FTSSEL_Z_ZZ  category=fp_arithmetic  requires=sve  group=fp,sve,nons
     encoding  a64 000 0010 0 size 1 Zm 1011 0 0 Zn Zd  name=ftssel_z_zz_  when size != 0
 
 
-instruction FEXPA_Z_Z  category=fp_arithmetic  requires=sve_or_ssve_fexpa  group=fp,sve,nonstreaming
+instruction FEXPA_Z_Z  category=fp_arithmetic  requires=sve_or_ssve_fexpa  group=fp,sve,nonstreaming.ssve_fexpa
   syntax arm=fexpa
 
   form

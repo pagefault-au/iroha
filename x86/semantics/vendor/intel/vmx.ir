@@ -162,13 +162,14 @@ instruction VMPTRST
   end if
 end instruction
 
-instruction VMREAD forms VMREAD_GPR32_GPR32, VMREAD_GPR64_GPR64
-  bits(64) :: field, whole
-  field = zext(src(0), 64)
+subroutine vmread(field, qualification, value)
+  bits(64), intent(in) :: field, qualification
+  bits(*), intent(out) :: value
+  bits(64) :: whole
   if (vmx_refused()) then
     fault (invalid_opcode)
   else if (VMX.NONROOT & ~vmcs_shadowed(field, VMCS.VMREAD_BITMAP_ADDRESS)) then
-    call vm_exit(23, 0)
+    call vm_exit(23, qualification)
   else if (VMX.NONROOT) then
     if (VMCS.VMCS_LINK_POINTER == 0xFFFF_FFFF_FFFF_FFFF) then
       call vm_fail_invalid()
@@ -176,7 +177,7 @@ instruction VMREAD forms VMREAD_GPR32_GPR32, VMREAD_GPR64_GPR64
       call vm_fail_valid(12)
     else
       whole = vmcs_link_read(field[31:0])
-      dst(0) = trunc(vmcs_value(field, whole), width(dst(0)))
+      value = trunc(vmcs_value(field, whole), width(value))
       call vm_succeed()
     end if
   else if (~vmcs_valid()) then
@@ -185,113 +186,63 @@ instruction VMREAD forms VMREAD_GPR32_GPR32, VMREAD_GPR64_GPR64
     call vm_fail_valid(12)
   else
     whole = vmcs(uint(field[14:1]) * 2)
-    dst(0) = trunc(vmcs_value(field, whole), width(dst(0)))
+    value = trunc(vmcs_value(field, whole), width(value))
     call vm_succeed()
   end if
+end subroutine
+
+procedure vmwrite(field, qualification)
+  bits(64), intent(in) :: field, qualification
+  bits(64) :: source, whole
+  if (vmx_refused()) then
+    fault (invalid_opcode)
+  else if (VMX.NONROOT & ~vmcs_shadowed(field, VMCS.VMWRITE_BITMAP_ADDRESS)) then
+    call vm_exit(25, qualification)
+  else if (VMX.NONROOT) then
+    if (VMCS.VMCS_LINK_POINTER == 0xFFFF_FFFF_FFFF_FFFF) then
+      call vm_fail_invalid()
+    else
+      source = zext(src(1), 64)
+      if (vmcs_field_refused(field)) then
+        call vm_fail_valid(12)
+      else if (field[11:10] == 1 & ~msr(0x485)[29]) then
+        call vm_fail_valid(13)
+      else
+        whole = vmcs_link_read(field[31:0])
+        call vmcs_link_write(field[31:0], vmcs_merged(field, whole, source))
+        call vm_succeed()
+      end if
+    end if
+  else if (~vmcs_valid()) then
+    call vm_fail_invalid()
+  else
+    source = zext(src(1), 64)
+    if (vmcs_field_refused(field)) then
+      call vm_fail_valid(12)
+    else if (field[11:10] == 1 & ~msr(0x485)[29]) then
+      call vm_fail_valid(13)
+    else
+      whole = vmcs(uint(field[14:1]) * 2)
+      vmcs(uint(field[14:1]) * 2) = vmcs_merged(field, whole, source)
+      call vm_succeed()
+    end if
+  end if
+end procedure
+
+instruction VMREAD forms VMREAD_GPR32_GPR32, VMREAD_GPR64_GPR64
+  call vmread(zext(src(0), 64), 0, dst(0))
 end instruction
 
 instruction VMREAD forms VMREAD_MEMd_GPR32, VMREAD_MEMq_GPR64
-  bits(64) :: field, whole
-  field = zext(src(0), 64)
-  if (vmx_refused()) then
-    fault (invalid_opcode)
-  else if (VMX.NONROOT & ~vmcs_shadowed(field, VMCS.VMREAD_BITMAP_ADDRESS)) then
-    call vm_exit(23, sext(mem0%disp, 64))
-  else if (VMX.NONROOT) then
-    if (VMCS.VMCS_LINK_POINTER == 0xFFFF_FFFF_FFFF_FFFF) then
-      call vm_fail_invalid()
-    else if (vmcs_field_refused(field)) then
-      call vm_fail_valid(12)
-    else
-      whole = vmcs_link_read(field[31:0])
-      dst(0) = trunc(vmcs_value(field, whole), width(dst(0)))
-      call vm_succeed()
-    end if
-  else if (~vmcs_valid()) then
-    call vm_fail_invalid()
-  else if (vmcs_field_refused(field)) then
-    call vm_fail_valid(12)
-  else
-    whole = vmcs(uint(field[14:1]) * 2)
-    dst(0) = trunc(vmcs_value(field, whole), width(dst(0)))
-    call vm_succeed()
-  end if
+  call vmread(zext(src(0), 64), sext(mem0%disp, 64), dst(0))
 end instruction
 
 instruction VMWRITE forms VMWRITE_GPR32_GPR32, VMWRITE_GPR64_GPR64
-  bits(64) :: field, source, whole
-  field = zext(src(0), 64)
-  if (vmx_refused()) then
-    fault (invalid_opcode)
-  else if (VMX.NONROOT & ~vmcs_shadowed(field, VMCS.VMWRITE_BITMAP_ADDRESS)) then
-    call vm_exit(25, 0)
-  else if (VMX.NONROOT) then
-    if (VMCS.VMCS_LINK_POINTER == 0xFFFF_FFFF_FFFF_FFFF) then
-      call vm_fail_invalid()
-    else
-      source = zext(src(1), 64)
-      if (vmcs_field_refused(field)) then
-        call vm_fail_valid(12)
-      else if (field[11:10] == 1 & ~msr(0x485)[29]) then
-        call vm_fail_valid(13)
-      else
-        whole = vmcs_link_read(field[31:0])
-        call vmcs_link_write(field[31:0], vmcs_merged(field, whole, source))
-        call vm_succeed()
-      end if
-    end if
-  else if (~vmcs_valid()) then
-    call vm_fail_invalid()
-  else
-    source = zext(src(1), 64)
-    if (vmcs_field_refused(field)) then
-      call vm_fail_valid(12)
-    else if (field[11:10] == 1 & ~msr(0x485)[29]) then
-      call vm_fail_valid(13)
-    else
-      whole = vmcs(uint(field[14:1]) * 2)
-      vmcs(uint(field[14:1]) * 2) = vmcs_merged(field, whole, source)
-      call vm_succeed()
-    end if
-  end if
+  call vmwrite(zext(src(0), 64), 0)
 end instruction
 
 instruction VMWRITE forms VMWRITE_GPR32_MEMd, VMWRITE_GPR64_MEMq
-  bits(64) :: field, source, whole
-  field = zext(src(0), 64)
-  if (vmx_refused()) then
-    fault (invalid_opcode)
-  else if (VMX.NONROOT & ~vmcs_shadowed(field, VMCS.VMWRITE_BITMAP_ADDRESS)) then
-    call vm_exit(25, sext(mem0%disp, 64))
-  else if (VMX.NONROOT) then
-    if (VMCS.VMCS_LINK_POINTER == 0xFFFF_FFFF_FFFF_FFFF) then
-      call vm_fail_invalid()
-    else
-      source = zext(src(1), 64)
-      if (vmcs_field_refused(field)) then
-        call vm_fail_valid(12)
-      else if (field[11:10] == 1 & ~msr(0x485)[29]) then
-        call vm_fail_valid(13)
-      else
-        whole = vmcs_link_read(field[31:0])
-        call vmcs_link_write(field[31:0], vmcs_merged(field, whole, source))
-        call vm_succeed()
-      end if
-    end if
-  else if (~vmcs_valid()) then
-    call vm_fail_invalid()
-  else
-    source = zext(src(1), 64)
-    if (vmcs_field_refused(field)) then
-      call vm_fail_valid(12)
-    else if (field[11:10] == 1 & ~msr(0x485)[29]) then
-      call vm_fail_valid(13)
-    else
-      whole = vmcs(uint(field[14:1]) * 2)
-      vmcs(uint(field[14:1]) * 2) = vmcs_merged(field, whole, source)
-      call vm_succeed()
-    end if
-  end if
+  call vmwrite(zext(src(0), 64), sext(mem0%disp, 64))
 end instruction
 
 instruction VMXOFF

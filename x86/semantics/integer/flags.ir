@@ -1,3 +1,13 @@
+subroutine flags_carry_zero(carry, zero)
+  bits(1), intent(in) :: carry, zero
+  CF = carry
+  ZF = zero
+  PF = 0
+  AF = 0
+  SF = 0
+  OF = 0
+end subroutine
+
 instruction CLC
   CF = 0
 end instruction
@@ -19,7 +29,7 @@ instruction STD
 end instruction
 
 instruction LAHF
-  dst(0) = cat(SF, ZF, bits(0, 1), AF, bits(0, 1), PF, bits(1, 1), CF)
+  dst(0) = saved_flags(zext(cat(SF, ZF, bits(0, 1), AF, bits(0, 1), PF, bits(1, 1), CF), 16))[7:0]
 end instruction
 
 instruction SAHF
@@ -28,6 +38,7 @@ instruction SAHF
   AF = src(0)[4]
   PF = src(0)[2]
   CF = src(0)[0]
+  call load_saved_flags(src(0))
 end instruction
 
 instruction SALC

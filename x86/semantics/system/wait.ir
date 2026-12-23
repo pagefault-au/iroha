@@ -37,33 +37,35 @@ instruction UMONITOR
   MONITOR.ARMED = 0
 end instruction
 
-instruction TPAUSE
-  bits(64) :: limit, ends
+procedure wait_end(ends, capped)
+  bits(64), intent(out) :: ends
+  bits(1), intent(out) :: capped
+  bits(64) :: asked, longest
   if (reg0[31:1] != 0) fault (general_protection, code = 0)
-  limit = zext(MSR.UMWAIT_CONTROL.MAX_TIME, 64) << 2
-  ends = cat(reg1, reg2)
-  if (limit != 0 & (time_stamp() + limit) ult ends) ends = time_stamp() + limit
+  asked = cat(reg1, reg2)
+  longest = zext(MSR.UMWAIT_CONTROL.MAX_TIME, 64) << 2
+  capped = 0
+  ends = asked
+  if (longest != 0) then
+    longest = longest + time_stamp()
+    capped = longest ult asked
+    if (longest ult asked) ends = longest
+  end if
+end procedure
+
+instruction TPAUSE
+  bits(64) :: ends
+  bits(1) :: capped
+  call wait_end(ends, capped)
   wait({interrupt, deadline = ends})
-  CF = (limit != 0) & ((time_stamp() + limit) ult cat(reg1, reg2)) & WAIT.TSC_REACHED
-  PF = 0
-  AF = 0
-  ZF = 0
-  SF = 0
-  OF = 0
+  call flags_carry_zero(capped & WAIT.TSC_REACHED, 0)
 end instruction
 
 instruction UMWAIT
-  bits(64) :: limit, ends
-  if (reg0[31:1] != 0) fault (general_protection, code = 0)
-  limit = zext(MSR.UMWAIT_CONTROL.MAX_TIME, 64) << 2
-  ends = cat(reg1, reg2)
-  if (limit != 0 & (time_stamp() + limit) ult ends) ends = time_stamp() + limit
+  bits(64) :: ends
+  bits(1) :: capped
+  call wait_end(ends, capped)
   wait({interrupt, monitor, deadline = ends})
-  CF = (limit != 0) & ((time_stamp() + limit) ult cat(reg1, reg2)) & UMONITOR.ARMED & WAIT.TSC_REACHED
-  PF = 0
-  AF = 0
-  ZF = 0
-  SF = 0
-  OF = 0
+  call flags_carry_zero(capped & UMONITOR.ARMED & WAIT.TSC_REACHED, 0)
   UMONITOR.ARMED = 0
 end instruction

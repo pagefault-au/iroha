@@ -1,49 +1,55 @@
 instruction LODSB, LODSW, LODSD, LODSQ
+  call string_fault_state(0, 1)
   reg0 = mem0
   reg1 = string_next(reg1, width(mem0))
 end instruction
 
 instruction REP_LODSB, REP_LODSW, REP_LODSD, REP_LODSQ
-  bits(width(reg2)) :: left
+  call repeat_start(1, 0, 0)
   if (reg2 != 0) then
-    left = reg2 - 1
+    call repeat_fault_state(0, 1, 1)
     reg0 = mem0
     reg1 = string_next(reg1, width(mem0))
-    reg2 = left
-    if (left != 0) repeat
+    call repeat_next(1)
   end if
 end instruction
 
 instruction MOVSB, MOVSW, MOVSD, MOVSQ
-  mem0 = mem1
+  bits(width(mem0)) :: value
+  call string_fault_state(0, 1)
+  value = mem1
+  call string_fault_state(1, 0)
+  mem0 = value
   reg0 = string_next(reg0, width(mem0))
   reg1 = string_next(reg1, width(mem0))
 end instruction
 
 instruction REP_MOVSB, REP_MOVSW, REP_MOVSD, REP_MOVSQ
-  bits(width(reg2)) :: left
+  bits(width(mem0)) :: value
+  call repeat_start(0, 1, 1)
   if (reg2 != 0) then
-    left = reg2 - 1
-    mem0 = mem1
+    call repeat_fault_state(0, 1, 1)
+    value = mem1
+    call repeat_fault_state(1, 0, 2)
+    mem0 = value
     reg0 = string_next(reg0, width(mem0))
     reg1 = string_next(reg1, width(mem0))
-    reg2 = left
-    if (left != 0) repeat
+    call repeat_next(1)
   end if
 end instruction
 
 instruction STOSB, STOSW, STOSD, STOSQ
+  call string_fault_state(1, 0)
   mem0 = reg1
   reg0 = string_next(reg0, width(mem0))
 end instruction
 
 instruction REP_STOSB, REP_STOSW, REP_STOSD, REP_STOSQ
-  bits(width(reg2)) :: left
+  call repeat_start(0, 1, 0)
   if (reg2 != 0) then
-    left = reg2 - 1
+    call repeat_fault_state(1, 0, 2)
     mem0 = reg1
     reg0 = string_next(reg0, width(mem0))
-    reg2 = left
-    if (left != 0) repeat
+    call repeat_next(1)
   end if
 end instruction

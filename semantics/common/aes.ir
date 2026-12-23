@@ -82,31 +82,23 @@ function aes_inverse_shift_rows(x) result(r)
 end function
 
 function aes_double(x) result(r)
-  bits(8), intent(in) :: x
-  bits(8) :: r
-  r = (x << 1) ^ merge(bits(0x1b, 8), 0, x[7])
+  bits(*), intent(in) :: x
+  bits(width(x)) :: r
+  r = (((x & trunc(bits(0x7F7F7F7F7F7F7F7F, 64), width(x))) << 1)
+    ^ (((x >> 7) & trunc(bits(0x0101010101010101, 64), width(x))) * 0x1B))
 end function
 
 function aes_mix_column(c) result(r)
   bits(32), intent(in) :: c
-  bits(32) :: r
-  bits(8) :: all
-  integer :: row
-  all = c[7:0] ^ c[15:8] ^ c[23:16] ^ c[31:24]
-  do row = 0, 3
-    r[8 * row + 7:8 * row] = aes_byte(c, row) ^ all ^ aes_double(aes_byte(c, row) ^ aes_byte(c, (row + 1) % 4))
-  end do
+  bits(32) :: r, twice
+  twice = aes_double(c)
+  r = twice ^ ror(c ^ twice, 8) ^ ror(c, 16) ^ ror(c, 24)
 end function
 
 function aes_inverse_mix_column(c) result(r)
   bits(32), intent(in) :: c
   bits(32) :: r
-  bits(8) :: even, odd
-  bits(32) :: adjusted
-  even = aes_double(aes_double(c[7:0] ^ c[23:16]))
-  odd = aes_double(aes_double(c[15:8] ^ c[31:24]))
-  adjusted = c ^ cat(odd, even, odd, even)
-  r = aes_mix_column(adjusted)
+  r = aes_mix_column(c ^ aes_double(aes_double(c ^ ror(c, 16))))
 end function
 
 function aes_mix_columns(x) result(r)

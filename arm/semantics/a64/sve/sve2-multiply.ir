@@ -1,22 +1,10 @@
 integer, parameter :: sve_mul_unindexed = -1
 
-function sve_mul_index(lane, group_bits, index) result(selected)
+function sve_indexed_lane(lane, group_bits, index) result(selected)
   integer, intent(in) :: lane, group_bits, index
   integer :: selected
   selected = lane
   if (index != sve_mul_unindexed) selected = lane - lane % (128 / group_bits) + index
-end function
-
-function sve_mul_extend(x, n, signed) result(y)
-  bits(*), intent(in) :: x
-  integer, intent(in) :: n
-  bits(1), intent(in) :: signed
-  bits(n) :: y
-  if (signed) then
-    y = sext(x, n)
-  else
-    y = zext(x, n)
-  end if
 end function
 
 function sve_mul_dot(acc, a, b, index, signed_a, signed_b) result(r)
@@ -27,11 +15,11 @@ function sve_mul_dot(acc, a, b, index, signed_a, signed_b) result(r)
   integer :: group, i, j, k
   group = width(acc) / width(a)
   do i = 0, lanes(acc) - 1
-    j = group * sve_mul_index(i, width(acc), index)
+    j = group * sve_indexed_lane(i, width(acc), index)
     sum = acc(i)
     do k = 0, group - 1
-      x = sve_mul_extend(a(group * i + k), width(acc), signed_a)
-      y = sve_mul_extend(b(j + k), width(acc), signed_b)
+      x = extend_lanes(a(group * i + k), width(acc), signed_a)
+      y = extend_lanes(b(j + k), width(acc), signed_b)
       sum = sum + x * y
     end do
     r(i) = sum
@@ -75,7 +63,7 @@ function sve_mul_cdot(acc, a, b, index, rotation) result(r)
   swap = (rotation / 90) % 2
   subtract = (rotation == 0) | (rotation == 270)
   do i = 0, lanes(acc) - 1
-    j = 4 * sve_mul_index(i, width(acc), index)
+    j = 4 * sve_indexed_lane(i, width(acc), index)
     sum = acc(i)
     do k = 0, 1
       real_product = sext(a(4 * i + 2 * k), width(acc)) * sext(b(j + 2 * k + swap), width(acc))
@@ -100,7 +88,7 @@ function sve_mul_indexed(a, b, index) result(r)
   bits(width(a)) :: r(lanes(a))
   integer :: i
   do i = 0, lanes(a) - 1
-    r(i) = a(i) * b(sve_mul_index(i, width(b), index))
+    r(i) = a(i) * b(sve_indexed_lane(i, width(b), index))
   end do
 end function
 
@@ -136,7 +124,7 @@ function sve_mul_qhigh(a, b, index, round) result(r)
   bits(width(a)) :: r(lanes(a))
   integer :: i, j
   do i = 0, lanes(a) - 1
-    j = sve_mul_index(i, width(b), index)
+    j = sve_indexed_lane(i, width(b), index)
     r(i) = sve_mul_high(bits(0, width(a)), a(i), b(j), 0, round)
   end do
 end function
@@ -156,7 +144,7 @@ function sve_mul_rdmla(acc, a, b, index, subtract) result(r)
   bits(width(acc)) :: r(lanes(acc))
   integer :: i, j
   do i = 0, lanes(acc) - 1
-    j = sve_mul_index(i, width(b), index)
+    j = sve_indexed_lane(i, width(b), index)
     r(i) = sve_mul_high(acc(i), a(i), b(j), subtract, 1)
   end do
 end function
@@ -189,7 +177,7 @@ function sve_mul_cmla(acc, a, b, index, rotation, saturating) result(r)
   sub_imag = rotation >= 180
   do pair = 0, lanes(acc) / 2 - 1
     i = 2 * pair
-    j = 2 * sve_mul_index(pair, 2 * width(b), index)
+    j = 2 * sve_indexed_lane(pair, 2 * width(b), index)
     x = a(i + swap)
     real_part = b(j + swap)
     imag_part = b(j + 1 - swap)
@@ -262,8 +250,8 @@ function sve_mul_long(a, b, top, index, signed) result(r)
   bits(2 * width(a)) :: r(lanes(a) / 2)
   integer :: i, j
   do i = 0, lanes(r) - 1
-    j = sve_mul_index(2 * i + top, width(b), index)
-    r(i) = sve_mul_extend(a(2 * i + top), width(r), signed) * sve_mul_extend(b(j), width(r), signed)
+    j = sve_indexed_lane(2 * i + top, width(b), index)
+    r(i) = extend_lanes(a(2 * i + top), width(r), signed) * extend_lanes(b(j), width(r), signed)
   end do
 end function
 
@@ -377,7 +365,7 @@ function sve_mul_qdmull(a, b, top, index) result(r)
   bits(2 * width(a)) :: r(lanes(a) / 2)
   integer :: i, j
   do i = 0, lanes(r) - 1
-    j = sve_mul_index(2 * i + top, width(b), index)
+    j = sve_indexed_lane(2 * i + top, width(b), index)
     r(i) = sve_mul_double(a(2 * i + top), b(j))
   end do
 end function
@@ -405,7 +393,7 @@ function sve_mul_qdml(acc, a, b, top_a, top_b, index, subtract) result(r)
   bits(width(acc)) :: r(lanes(acc)), product
   integer :: i, j
   do i = 0, lanes(acc) - 1
-    j = sve_mul_index(2 * i + top_b, width(b), index)
+    j = sve_indexed_lane(2 * i + top_b, width(b), index)
     product = sve_mul_double(a(2 * i + top_a), b(j))
     r(i) = sve_mul_add(acc(i), product, subtract, 1)
   end do
@@ -476,7 +464,7 @@ function sve_mul_widen(x, top, signed) result(r)
   bits(2 * width(x)) :: r(lanes(x) / 2)
   integer :: i
   do i = 0, lanes(r) - 1
-    r(i) = sve_mul_extend(x(2 * i + top), width(r), signed)
+    r(i) = extend_lanes(x(2 * i + top), width(r), signed)
   end do
 end function
 
@@ -552,7 +540,7 @@ function sve_mul_abdl(a, b, top, signed) result(r)
   integer :: i, j
   do i = 0, lanes(r) - 1
     j = 2 * i + top
-    delta = sve_mul_extend(a(j), width(r), signed) - sve_mul_extend(b(j), width(r), signed)
+    delta = extend_lanes(a(j), width(r), signed) - extend_lanes(b(j), width(r), signed)
     r(i) = merge(-delta, delta, delta slt 0)
   end do
 end function

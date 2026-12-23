@@ -7,12 +7,7 @@ instruction BSCH
   bits(8) :: index
   index = bits(width(src(0)) - 1, 8)
   if (src(0) != 0) index = trunc(zext(trailz(src(0)), 16), 8)
-  ZF = src(0) == 0
-  CF = bit_search_flag()
-  PF = bit_search_flag()
-  AF = bit_search_flag()
-  SF = bit_search_flag()
-  OF = bit_search_flag()
+  call flags_carry_zero(0, src(0) == 0)
   dst(0) = index
 end instruction
 
@@ -38,21 +33,10 @@ end instruction
 
 instruction RSTWDT
   if (imm1 != ~imm0) then
-    fault (device_not_available)
+    fault (watchdog)
   else if (NEC.WDM[7] == 0) then
     NEC.WDM = imm0 & 0x86
   end if
-end instruction
-
-instruction BTCLRL
-  bits(2048) :: one
-  bits(64) :: landing
-  bits(1) :: found
-  one = bits(1, 2048) << cat(imm0, imm1[2:0])
-  found = (NEC.SFR & one) != 0
-  landing = reg0 + sext(rel0, 64)
-  NEC.SFR = NEC.SFR & ~one
-  if (found) reg0 = landing
 end instruction
 
 instruction IDLE
@@ -64,7 +48,7 @@ instruction BRKS
   vector = trunc(REAL.IVT >> cat(imm0, bits(0, 5)), 32)
   mem0(0) = reg2[15:0]
   mem0(1) = cs
-  mem0(2) = flags[15:0]
+  mem0(2) = saved_flags(flags[15:0])
   reg1 = reg1 - 6
   TF = 0
   IF = 0
@@ -79,7 +63,7 @@ instruction BRKN
   vector = trunc(REAL.IVT >> cat(imm0, bits(0, 5)), 32)
   mem0(0) = reg2[15:0]
   mem0(1) = cs
-  mem0(2) = flags[15:0]
+  mem0(2) = saved_flags(flags[15:0])
   reg1 = reg1 - 6
   TF = 0
   IF = 0
@@ -95,12 +79,7 @@ instruction QHOUT
   segment = register_file_word(NEC.REGISTER_FILE, imm0 + 2)
   link = register_file_word(NEC.REGISTER_FILE, imm0 + 6)
   head = linear(segment_address(segment, header, 0), 2)
-  ZF = head == 0
-  CF = v55_unspecified_flag()
-  PF = v55_unspecified_flag()
-  AF = v55_unspecified_flag()
-  SF = v55_unspecified_flag()
-  OF = v55_unspecified_flag()
+  call flags_carry_zero(0, head == 0)
   if (head != 0) then
     tail = linear(segment_address(segment, header + 2, 0), 2)
     next = 0
@@ -117,12 +96,7 @@ instruction QOUT
   block = register_file_word(NEC.REGISTER_FILE, imm0 + 4)
   link = register_file_word(NEC.REGISTER_FILE, imm0 + 6)
   head = linear(segment_address(segment, header, 0), 2)
-  ZF = head == 0
-  CF = v55_unspecified_flag()
-  PF = v55_unspecified_flag()
-  AF = v55_unspecified_flag()
-  SF = v55_unspecified_flag()
-  OF = v55_unspecified_flag()
+  call flags_carry_zero(0, head == 0)
   if (head != 0) then
     tail = linear(segment_address(segment, header + 2, 0), 2)
     if (block == head & block == tail) then
@@ -162,12 +136,7 @@ instruction ALBIT
   bits(8) :: pending
   bits(1) :: stored
   call codec_put_bits(reg0, reg1, reg4, reg5, reg2, reg3, held, pending, room, at, word, stored)
-  ZF = room == 0
-  CF = pending != 0
-  PF = v55_unspecified_flag()
-  AF = v55_unspecified_flag()
-  SF = v55_unspecified_flag()
-  OF = v55_unspecified_flag()
+  call flags_carry_zero(pending != 0, room == 0)
   if (stored) mem0 = word
   reg0 = held
   reg1 = pending
@@ -196,10 +165,10 @@ instruction GETBIT
     count = count - 1
   end if
   ZF = size == 0
-  PF = v55_unspecified_flag()
-  AF = v55_unspecified_flag()
-  SF = v55_unspecified_flag()
-  OF = v55_unspecified_flag()
+  PF = 0
+  AF = 0
+  SF = 0
+  OF = 0
   file = bank_put(NEC.REGISTER_FILE, reg0, 0x04, data)
   file = bank_put(file, reg0, 0x06, count)
   file = bank_put(file, reg0, 0x0A, offset)
@@ -243,12 +212,7 @@ instruction SCHEOL
   end if
   waiting = ~found & available
   status = merge(merge(bits(0x03, 8), merge(bits(0x01, 8), bits(0x02, 8), zeros == 11), seen), bits(0, 8), found)
-  ZF = (size == 0) | ~found
-  CF = seen | ~found
-  PF = v55_unspecified_flag()
-  AF = v55_unspecified_flag()
-  SF = v55_unspecified_flag()
-  OF = v55_unspecified_flag()
+  call flags_carry_zero(seen | ~found, (size == 0) | ~found)
   file = bank_put(NEC.REGISTER_FILE, reg0, 0x04, data)
   file = bank_put(file, reg0, 0x06, count)
   file = bank_put(file, reg0, 0x0A, offset)
@@ -395,12 +359,7 @@ instruction MHENC
     end if
   end if
   full = stored & (room == 0)
-  ZF = merge(room == 0, full, finished)
-  CF = full & ~finished
-  PF = v55_unspecified_flag()
-  AF = v55_unspecified_flag()
-  SF = v55_unspecified_flag()
-  OF = v55_unspecified_flag()
+  call flags_carry_zero(full & ~finished, merge(room == 0, full, finished))
   place = segment_address(es, reg4, 0)
   if (stored) linear(place, 2) = word
   file = bank_put(NEC.REGISTER_FILE, reg0, 0x0A, offset)
@@ -552,12 +511,7 @@ instruction MRENC
   if (settled & ~finished) call codec_put_bits(reg1, reg2, reg3, reg4, code, length, held, pending, room, at, word,
     stored)
   full = stored & (room == 0)
-  ZF = merge(room == 0, full, finished)
-  CF = full & ~finished
-  PF = v55_unspecified_flag()
-  AF = v55_unspecified_flag()
-  SF = v55_unspecified_flag()
-  OF = v55_unspecified_flag()
+  call flags_carry_zero(full & ~finished, merge(room == 0, full, finished))
   place = segment_address(es, reg4, 0)
   if (stored) linear(place, 2) = word
   file = bank_put(NEC.REGISTER_FILE, reg0, 0x0A, coding)
@@ -652,12 +606,7 @@ instruction MHDEC
   status = merge(bits(0x00, 8),
     merge(merge(merge(bits(0x01, 8), bits(0x02, 8), zeros == 11), bits(0x03, 8), position == 0),
     merge(bits(0x05, 8), bits(0x04, 8), abnormal), eol), short)
-  CF = failed
-  ZF = size == 0
-  PF = v55_unspecified_flag()
-  AF = v55_unspecified_flag()
-  SF = v55_unspecified_flag()
-  OF = v55_unspecified_flag()
+  call flags_carry_zero(failed, size == 0)
   if (failed) reg1 = status
   file = bank_put(NEC.REGISTER_FILE, reg0, 0x04, data)
   file = bank_put(file, reg0, 0x06, count)
@@ -847,12 +796,7 @@ instruction MRDEC
   status = merge(bits(0x00, 8),
     merge(merge(merge(bits(0x01, 8), bits(0x02, 8), zeros == 11), bits(0x03, 8), ~started & (start == 0)),
     merge(bits(0x05, 8), bits(0x04, 8), abnormal | invalid), eol), short)
-  CF = failed
-  ZF = size == 0
-  PF = v55_unspecified_flag()
-  AF = v55_unspecified_flag()
-  SF = v55_unspecified_flag()
-  OF = v55_unspecified_flag()
+  call flags_carry_zero(failed, size == 0)
   if (failed) reg1 = status
   file = bank_put(NEC.REGISTER_FILE, reg0, 0x04, data)
   file = bank_put(file, reg0, 0x06, count)

@@ -6,7 +6,8 @@ subroutine esp_enter()
   esp.mext_pie_status.STATE = context_dirty
 end subroutine
 
-subroutine esp_status()
+subroutine esp_enter_saturating()
+  call esp_enter()
   if (esp.cfg.vxsat_en == 1) esp.cfg.vxsat = 0
 end subroutine
 
@@ -266,12 +267,7 @@ instruction ESP.MOVI.8.A
   dst(0) = zext(trunc(src(0) >> (8 * uint(src(1))), 8), width(dst(0)))
 end instruction
 
-instruction ESP.MOVI.8.Q forms *_V2P1
-  call esp_enter()
-  dst(0)[8 * uint(src(1)) + 7:8 * uint(src(1))] = src(0)[7:0]
-end instruction
-
-instruction ESP.MOVI.8.Q forms *.Q
+instruction ESP.MOVI.8.Q
   call esp_enter()
   dst(0)[8 * uint(src(2)) + 7:8 * uint(src(2))] = src(1)[7:0]
 end instruction
@@ -281,12 +277,7 @@ instruction ESP.MOVI.16.A
   dst(0) = zext(trunc(src(0) >> (16 * uint(src(1))), 16), width(dst(0)))
 end instruction
 
-instruction ESP.MOVI.16.Q forms *_V2P1
-  call esp_enter()
-  if (src(1) ult 8) dst(0)[16 * uint(src(1)) + 15:16 * uint(src(1))] = src(0)[15:0]
-end instruction
-
-instruction ESP.MOVI.16.Q forms *.Q
+instruction ESP.MOVI.16.Q
   call esp_enter()
   if (src(2) ult 8) dst(0)[16 * uint(src(2)) + 15:16 * uint(src(2))] = src(1)[15:0]
 end instruction
@@ -296,12 +287,7 @@ instruction ESP.MOVI.32.A
   dst(0) = zext(trunc(src(0) >> (32 * uint(src(1))), 32), width(dst(0)))
 end instruction
 
-instruction ESP.MOVI.32.Q forms *_V2P1
-  call esp_enter()
-  dst(0)[32 * uint(src(1)) + 31:32 * uint(src(1))] = src(0)[31:0]
-end instruction
-
-instruction ESP.MOVI.32.Q forms *.Q
+instruction ESP.MOVI.32.Q
   call esp_enter()
   dst(0)[32 * uint(src(2)) + 31:32 * uint(src(2))] = src(1)[31:0]
 end instruction
@@ -320,8 +306,8 @@ end instruction
 
 instruction ESP.VLD.H.64.IP, ESP.VLD.H.64.XP
   call esp_enter()
-  dst(0)[127:64] = esp_load(src(0), 8)
-  dst(1) = esp_step(src(0), src(1))
+  dst(0)[127:64] = esp_load(src(1), 8)
+  dst(1) = esp_step(src(1), src(2))
 end instruction
 
 instruction ESP.VST.H.64.IP, ESP.VST.H.64.XP
@@ -332,8 +318,8 @@ end instruction
 
 instruction ESP.VLD.L.64.IP, ESP.VLD.L.64.XP
   call esp_enter()
-  dst(0)[63:0] = esp_load(src(0), 8)
-  dst(1) = esp_step(src(0), src(1))
+  dst(0)[63:0] = esp_load(src(1), 8)
+  dst(1) = esp_step(src(1), src(2))
 end instruction
 
 instruction ESP.VST.L.64.IP, ESP.VST.L.64.XP
@@ -446,22 +432,13 @@ instruction ESP.VEXT.S8, ESP.VEXT.S16
   dst(1) = split(wide[255:128], width(dst(1)))
 end instruction
 
-instruction ESP.VLDEXT.S8.IP, ESP.VLDEXT.S8.XP, ESP.VLDEXT.S16.IP, ESP.VLDEXT.S16.XP forms *_V2P1
+instruction ESP.VLDEXT.S8.IP, ESP.VLDEXT.S8.XP, ESP.VLDEXT.S16.IP, ESP.VLDEXT.S16.XP
   bits(256) :: wide
   call esp_enter()
   wide = esp_widen(esp_load(src(0), 16), width(dst(0)), 2, 1)
   dst(0) = split(wide[127:0], width(dst(0)))
   dst(1) = split(wide[255:128], width(dst(0)))
   dst(2) = esp_step(src(0), src(1))
-end instruction
-
-instruction ESP.VLDEXT.S8.IP, ESP.VLDEXT.S8.XP, ESP.VLDEXT.S16.IP, ESP.VLDEXT.S16.XP forms *.IP, *.XP
-  bits(256) :: wide
-  call esp_enter()
-  wide = esp_widen(esp_load(src(1), 16), width(dst(0)), 2, 1)
-  dst(0) = split(wide[127:0], width(dst(0)))
-  reg1 = split(wide[255:128], width(dst(0)))
-  dst(1) = esp_step(src(1), src(2))
 end instruction
 
 instruction ESP.ST.U.XACC.IP
@@ -495,7 +472,7 @@ instruction ESP.VEXT.U8, ESP.VEXT.U16
   dst(1) = split(wide[255:128], width(dst(1)))
 end instruction
 
-instruction ESP.VLDEXT.U8.IP, ESP.VLDEXT.U8.XP, ESP.VLDEXT.U16.IP, ESP.VLDEXT.U16.XP forms *_V2P1
+instruction ESP.VLDEXT.U8.IP, ESP.VLDEXT.U8.XP, ESP.VLDEXT.U16.IP, ESP.VLDEXT.U16.XP
   bits(256) :: wide
   call esp_enter()
   wide = esp_widen(esp_load(src(0), 16), width(dst(0)), 2, 0)
@@ -504,30 +481,9 @@ instruction ESP.VLDEXT.U8.IP, ESP.VLDEXT.U8.XP, ESP.VLDEXT.U16.IP, ESP.VLDEXT.U1
   dst(2) = esp_step(src(0), src(1))
 end instruction
 
-instruction ESP.VLDEXT.U8.IP, ESP.VLDEXT.U8.XP, ESP.VLDEXT.U16.IP, ESP.VLDEXT.U16.XP forms *.IP, *.XP
-  bits(256) :: wide
+instruction ESP.VLDBC.8.IP, ESP.VLDBC.8.XP, ESP.VLDBC.16.IP, ESP.VLDBC.16.XP, ESP.VLDBC.32.IP, ESP.VLDBC.32.XP
   call esp_enter()
-  wide = esp_widen(esp_load(src(1), 16), width(dst(0)), 2, 0)
-  dst(0) = split(wide[127:0], width(dst(0)))
-  reg1 = split(wide[255:128], width(dst(0)))
-  dst(1) = esp_step(src(1), src(2))
-end instruction
-
-instruction ESP.VLDBC.8.IP, ESP.VLDBC.8.XP
-  call esp_enter()
-  dst(0) = esp_broadcast(esp_load(src(0), 1))
-  dst(1) = esp_step(src(0), src(1))
-end instruction
-
-instruction ESP.VLDBC.16.IP, ESP.VLDBC.16.XP
-  call esp_enter()
-  dst(0) = esp_broadcast(esp_load(src(0), 2))
-  dst(1) = esp_step(src(0), src(1))
-end instruction
-
-instruction ESP.VLDBC.32.IP, ESP.VLDBC.32.XP
-  call esp_enter()
-  dst(0) = esp_broadcast(esp_load(src(0), 4))
+  dst(0) = esp_broadcast(esp_load(src(0), width(mem0) >> 3))
   dst(1) = esp_step(src(0), src(1))
 end instruction
 
@@ -560,8 +516,8 @@ end function
 instruction ESP.LDXQ.32
   integer :: pos
   call esp_enter()
-  pos = 32 * uint(src(2))
-  dst(0)[pos + 31:pos] = esp_load(esp_indexed(src(1), src(0), src(3)), 4)
+  pos = 32 * uint(src(3))
+  dst(0)[pos + 31:pos] = esp_load(esp_indexed(src(2), src(1), src(4)), 4)
 end instruction
 
 instruction ESP.STXQ.32
@@ -582,42 +538,15 @@ instruction ESP.SRC.Q
   dst(0) = esp_align(src(0), src(1))
 end instruction
 
-instruction ESP.SRC.Q.QUP forms *_V2P1
+instruction ESP.SRC.Q.QUP
   call esp_enter()
   dst(0) = esp_align(src(0), src(1))
   dst(1) = src(1)
 end instruction
 
-instruction ESP.SRC.Q.LD.IP forms *_V2P1
+instruction ESP.SRC.Q.LD.IP, ESP.SRC.Q.LD.XP
   call esp_enter()
   dst(2) = esp_align(src(2), src(3))
-  dst(0) = esp_load(src(0), 16)
-  dst(1) = esp_step(src(0), src(1))
-end instruction
-
-instruction ESP.SRC.Q.LD.XP forms *_V2P1
-  call esp_enter()
-  dst(2) = esp_align(src(2), src(3))
-  dst(0) = esp_load(src(0), 16)
-  dst(1) = esp_step(src(0), src(1))
-end instruction
-
-instruction ESP.SRC.Q.QUP forms *.QUP
-  call esp_enter()
-  dst(0) = esp_align(src(0), src(1))
-  reg1 = src(1)
-end instruction
-
-instruction ESP.SRC.Q.LD.IP forms *.IP
-  call esp_enter()
-  reg2 = esp_align(src(2), src(3))
-  dst(0) = esp_load(src(0), 16)
-  dst(1) = esp_step(src(0), src(1))
-end instruction
-
-instruction ESP.SRC.Q.LD.XP forms *.XP
-  call esp_enter()
-  reg3 = esp_align(src(2), src(3))
   dst(0) = esp_load(src(0), 16)
   dst(1) = esp_step(src(0), src(1))
 end instruction
@@ -645,15 +574,7 @@ instruction ESP.SLCXXP.2Q
   dst(2) = src(2) + src(3)
 end instruction
 
-instruction ESP.SRCI.2Q forms *.2Q
-  bits(256) :: pair
-  call esp_enter()
-  pair = cat(src(0), src(1)) >> (8 * (uint(src(2)) + 1))
-  reg0 = pair[255:128]
-  dst(0) = pair[127:0]
-end instruction
-
-instruction ESP.SRCI.2Q forms *_V2P1
+instruction ESP.SRCI.2Q
   bits(256) :: pair
   call esp_enter()
   pair = cat(src(0), src(1)) >> (8 * (uint(src(2)) + 1))
@@ -690,88 +611,77 @@ function esp_zip(data, n, unzip) result(q)
   end do
 end function
 
-instruction ESP.VZIP.8
+subroutine esp_zip2(d0, d1, a, b, n, unzip)
+  bits(*), intent(out) :: d0, d1
+  bits(128), intent(in) :: a, b
+  integer, intent(in) :: n
+  bits(1), intent(in) :: unzip
   bits(256) :: q
+  q = esp_zip(cat(b, a), n, unzip)
+  d0 = q[127:0]
+  d1 = q[255:128]
+end subroutine
+
+subroutine esp_zip3(d0, d1, d2, a, b, c, n, unzip)
+  bits(*), intent(out) :: d0, d1, d2
+  bits(128), intent(in) :: a, b, c
+  integer, intent(in) :: n
+  bits(1), intent(in) :: unzip
+  bits(384) :: q
+  q = esp_zip(cat(c, b, a), n, unzip)
+  d0 = q[127:0]
+  d1 = q[255:128]
+  d2 = q[383:256]
+end subroutine
+
+instruction ESP.VZIP.8
   call esp_enter()
-  q = esp_zip(cat(src(1), src(0)), 8, 0)
-  dst(0) = q[127:0]
-  dst(1) = q[255:128]
+  call esp_zip2(dst(0), dst(1), src(0), src(1), 8, 0)
 end instruction
 
 instruction ESP.VZIPT.8
-  bits(384) :: q
   call esp_enter()
-  q = esp_zip(cat(src(2), src(1), src(0)), 8, 0)
-  dst(0) = q[127:0]
-  dst(1) = q[255:128]
-  dst(2) = q[383:256]
+  call esp_zip3(dst(0), dst(1), dst(2), src(0), src(1), src(2), 8, 0)
 end instruction
 
 instruction ESP.VZIP.16
-  bits(256) :: q
   call esp_enter()
-  q = esp_zip(cat(src(1), src(0)), 16, 0)
-  dst(0) = q[127:0]
-  dst(1) = q[255:128]
+  call esp_zip2(dst(0), dst(1), src(0), src(1), 16, 0)
 end instruction
 
 instruction ESP.VZIPT.16
-  bits(384) :: q
   call esp_enter()
-  q = esp_zip(cat(src(2), src(1), src(0)), 16, 0)
-  dst(0) = q[127:0]
-  dst(1) = q[255:128]
-  dst(2) = q[383:256]
+  call esp_zip3(dst(0), dst(1), dst(2), src(0), src(1), src(2), 16, 0)
 end instruction
 
 instruction ESP.VZIP.32
-  bits(256) :: q
   call esp_enter()
-  q = esp_zip(cat(src(1), src(0)), 32, 0)
-  dst(0) = q[127:0]
-  dst(1) = q[255:128]
+  call esp_zip2(dst(0), dst(1), src(0), src(1), 32, 0)
 end instruction
 
 instruction ESP.VUNZIP.8
-  bits(256) :: q
   call esp_enter()
-  q = esp_zip(cat(src(1), src(0)), 8, 1)
-  dst(0) = q[127:0]
-  dst(1) = q[255:128]
+  call esp_zip2(dst(0), dst(1), src(0), src(1), 8, 1)
 end instruction
 
 instruction ESP.VUNZIPT.8
-  bits(384) :: q
   call esp_enter()
-  q = esp_zip(cat(src(2), src(1), src(0)), 8, 1)
-  dst(0) = q[127:0]
-  dst(1) = q[255:128]
-  dst(2) = q[383:256]
+  call esp_zip3(dst(0), dst(1), dst(2), src(0), src(1), src(2), 8, 1)
 end instruction
 
 instruction ESP.VUNZIP.16
-  bits(256) :: q
   call esp_enter()
-  q = esp_zip(cat(src(1), src(0)), 16, 1)
-  dst(0) = q[127:0]
-  dst(1) = q[255:128]
+  call esp_zip2(dst(0), dst(1), src(0), src(1), 16, 1)
 end instruction
 
 instruction ESP.VUNZIPT.16
-  bits(384) :: q
   call esp_enter()
-  q = esp_zip(cat(src(2), src(1), src(0)), 16, 1)
-  dst(0) = q[127:0]
-  dst(1) = q[255:128]
-  dst(2) = q[383:256]
+  call esp_zip3(dst(0), dst(1), dst(2), src(0), src(1), src(2), 16, 1)
 end instruction
 
 instruction ESP.VUNZIP.32
-  bits(256) :: q
   call esp_enter()
-  q = esp_zip(cat(src(1), src(0)), 32, 1)
-  dst(0) = q[127:0]
-  dst(1) = q[255:128]
+  call esp_zip2(dst(0), dst(1), src(0), src(1), 32, 1)
 end instruction
 
 subroutine esp_load_post(d, next, base, offset)
@@ -860,15 +770,26 @@ instruction ESP.VCMP.GT.S8, ESP.VCMP.GT.S16, ESP.VCMP.GT.S32
   dst(0) = sext(src(0) sgt src(1), width(dst(0)))
 end instruction
 
-instruction ESP.MAX.S8.A, ESP.MAX.S16.A, ESP.MAX.S32.A
-  bits(width(src(0))) :: best
+function esp_extreme(x, greatest, signed) result(best)
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: greatest, signed
+  bits(width(x)) :: best
+  bits(1) :: better
   integer :: i
-  call esp_enter()
-  best = src(0)(0)
-  do i = 1, lanes(src(0)) - 1
-    if (src(0)(i) sgt best) best = src(0)(i)
+  best = x(0)
+  do i = 1, lanes(x) - 1
+    if (greatest == 1) then
+      better = merge(x(i) sgt best, x(i) ugt best, signed)
+    else
+      better = merge(x(i) slt best, x(i) ult best, signed)
+    end if
+    if (better == 1) best = x(i)
   end do
-  dst(0) = sext(best, width(dst(0)))
+end function
+
+instruction ESP.MAX.S8.A, ESP.MAX.S16.A, ESP.MAX.S32.A
+  call esp_enter()
+  dst(0) = sext(esp_extreme(src(0), 1, 1), width(dst(0)))
 end instruction
 
 instruction ESP.VMAX.S8, ESP.VMAX.S16, ESP.VMAX.S32
@@ -889,14 +810,8 @@ instruction ESP.VMAX.S8.ST.INCP, ESP.VMAX.S16.ST.INCP, ESP.VMAX.S32.ST.INCP
 end instruction
 
 instruction ESP.MIN.S8.A, ESP.MIN.S16.A, ESP.MIN.S32.A
-  bits(width(src(0))) :: best
-  integer :: i
   call esp_enter()
-  best = src(0)(0)
-  do i = 1, lanes(src(0)) - 1
-    if (src(0)(i) slt best) best = src(0)(i)
-  end do
-  dst(0) = sext(best, width(dst(0)))
+  dst(0) = sext(esp_extreme(src(0), 0, 1), width(dst(0)))
 end instruction
 
 instruction ESP.VMIN.S8, ESP.VMIN.S16, ESP.VMIN.S32
@@ -940,14 +855,8 @@ instruction ESP.VCMP.EQ.S8, ESP.VCMP.EQ.S16, ESP.VCMP.EQ.S32, ESP.VCMP.EQ.U8, ES
 end instruction
 
 instruction ESP.MAX.U8.A, ESP.MAX.U16.A, ESP.MAX.U32.A
-  bits(width(src(0))) :: best
-  integer :: i
   call esp_enter()
-  best = src(0)(0)
-  do i = 1, lanes(src(0)) - 1
-    if (src(0)(i) ugt best) best = src(0)(i)
-  end do
-  dst(0) = zext(best, width(dst(0)))
+  dst(0) = zext(esp_extreme(src(0), 1, 0), width(dst(0)))
 end instruction
 
 instruction ESP.VMAX.U8, ESP.VMAX.U16, ESP.VMAX.U32
@@ -968,14 +877,8 @@ instruction ESP.VMAX.U8.ST.INCP, ESP.VMAX.U16.ST.INCP, ESP.VMAX.U32.ST.INCP
 end instruction
 
 instruction ESP.MIN.U8.A, ESP.MIN.U16.A, ESP.MIN.U32.A
-  bits(width(src(0))) :: best
-  integer :: i
   call esp_enter()
-  best = src(0)(0)
-  do i = 1, lanes(src(0)) - 1
-    if (src(0)(i) ult best) best = src(0)(i)
-  end do
-  dst(0) = zext(best, width(dst(0)))
+  dst(0) = zext(esp_extreme(src(0), 0, 0), width(dst(0)))
 end instruction
 
 instruction ESP.VMIN.U8, ESP.VMIN.U16, ESP.VMIN.U32
@@ -1008,7 +911,7 @@ subroutine esp_add(d, x, y, subtract, signed, sat)
   end do
 end subroutine
 
-instruction ESP.VADD.S8, ESP.VADD.S16, ESP.VADD.S32 forms *_V2P1
+instruction ESP.VADD.S8, ESP.VADD.S16, ESP.VADD.S32, ESP.VSADDS.S8, ESP.VSADDS.S16 forms *_V2P1
   call esp_enter()
   call esp_add(dst(0), src(0), src(1), 0, 1, 1)
 end instruction
@@ -1025,38 +928,24 @@ instruction ESP.VADD.S8.ST.INCP, ESP.VADD.S16.ST.INCP, ESP.VADD.S32.ST.INCP form
   call esp_add(dst(1), src(2), src(3), 0, 1, 1)
 end instruction
 
-instruction ESP.VSADDS.S8, ESP.VSADDS.S16 forms *_V2P1
-  call esp_enter()
-  call esp_add(dst(0), src(0), src(1), 0, 1, 1)
-end instruction
-
-instruction ESP.VADD.S8, ESP.VADD.S16, ESP.VADD.S32 forms *.S8, *.S16, *.S32
-  call esp_enter()
-  call esp_status()
+instruction ESP.VADD.S8, ESP.VADD.S16, ESP.VADD.S32, ESP.VSADDS.S8, ESP.VSADDS.S16 forms *.S8, *.S16, *.S32
+  call esp_enter_saturating()
   call esp_add(dst(0), src(0), src(1), 0, 1, src(2))
 end instruction
 
 instruction ESP.VADD.S8.LD.INCP, ESP.VADD.S16.LD.INCP, ESP.VADD.S32.LD.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
   call esp_add(dst(2), src(1), src(2), 0, 1, src(3))
 end instruction
 
 instruction ESP.VADD.S8.ST.INCP, ESP.VADD.S16.ST.INCP, ESP.VADD.S32.ST.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), bits(16, 32))
   call esp_add(dst(1), src(2), src(3), 0, 1, src(4))
 end instruction
 
-instruction ESP.VSADDS.S8, ESP.VSADDS.S16 forms *.S8, *.S16
-  call esp_enter()
-  call esp_status()
-  call esp_add(dst(0), src(0), src(1), 0, 1, src(2))
-end instruction
-
-instruction ESP.VSUB.S8, ESP.VSUB.S16, ESP.VSUB.S32 forms *_V2P1
+instruction ESP.VSUB.S8, ESP.VSUB.S16, ESP.VSUB.S32, ESP.VSSUBS.S8, ESP.VSSUBS.S16 forms *_V2P1
   call esp_enter()
   call esp_add(dst(0), src(0), src(1), 1, 1, 1)
 end instruction
@@ -1073,38 +962,24 @@ instruction ESP.VSUB.S8.ST.INCP, ESP.VSUB.S16.ST.INCP, ESP.VSUB.S32.ST.INCP form
   call esp_add(dst(1), src(2), src(3), 1, 1, 1)
 end instruction
 
-instruction ESP.VSSUBS.S8, ESP.VSSUBS.S16 forms *_V2P1
-  call esp_enter()
-  call esp_add(dst(0), src(0), src(1), 1, 1, 1)
-end instruction
-
-instruction ESP.VSUB.S8, ESP.VSUB.S16, ESP.VSUB.S32 forms *.S8, *.S16, *.S32
-  call esp_enter()
-  call esp_status()
+instruction ESP.VSUB.S8, ESP.VSUB.S16, ESP.VSUB.S32, ESP.VSSUBS.S8, ESP.VSSUBS.S16 forms *.S8, *.S16, *.S32
+  call esp_enter_saturating()
   call esp_add(dst(0), src(0), src(1), 1, 1, src(2))
 end instruction
 
 instruction ESP.VSUB.S8.LD.INCP, ESP.VSUB.S16.LD.INCP, ESP.VSUB.S32.LD.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
   call esp_add(dst(2), src(1), src(2), 1, 1, src(3))
 end instruction
 
 instruction ESP.VSUB.S8.ST.INCP, ESP.VSUB.S16.ST.INCP, ESP.VSUB.S32.ST.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), bits(16, 32))
   call esp_add(dst(1), src(2), src(3), 1, 1, src(4))
 end instruction
 
-instruction ESP.VSSUBS.S8, ESP.VSSUBS.S16 forms *.S8, *.S16
-  call esp_enter()
-  call esp_status()
-  call esp_add(dst(0), src(0), src(1), 1, 1, src(2))
-end instruction
-
-instruction ESP.VADD.U8, ESP.VADD.U16, ESP.VADD.U32 forms *_V2P1
+instruction ESP.VADD.U8, ESP.VADD.U16, ESP.VADD.U32, ESP.VSADDS.U8, ESP.VSADDS.U16 forms *_V2P1
   call esp_enter()
   call esp_add(dst(0), src(0), src(1), 0, 0, 1)
 end instruction
@@ -1121,38 +996,24 @@ instruction ESP.VADD.U8.ST.INCP, ESP.VADD.U16.ST.INCP, ESP.VADD.U32.ST.INCP form
   call esp_add(dst(1), src(2), src(3), 0, 0, 1)
 end instruction
 
-instruction ESP.VSADDS.U8, ESP.VSADDS.U16 forms *_V2P1
-  call esp_enter()
-  call esp_add(dst(0), src(0), src(1), 0, 0, 1)
-end instruction
-
-instruction ESP.VADD.U8, ESP.VADD.U16, ESP.VADD.U32 forms *.U8, *.U16, *.U32
-  call esp_enter()
-  call esp_status()
+instruction ESP.VADD.U8, ESP.VADD.U16, ESP.VADD.U32, ESP.VSADDS.U8, ESP.VSADDS.U16 forms *.U8, *.U16, *.U32
+  call esp_enter_saturating()
   call esp_add(dst(0), src(0), src(1), 0, 0, src(2))
 end instruction
 
 instruction ESP.VADD.U8.LD.INCP, ESP.VADD.U16.LD.INCP, ESP.VADD.U32.LD.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
   call esp_add(dst(2), src(1), src(2), 0, 0, src(3))
 end instruction
 
 instruction ESP.VADD.U8.ST.INCP, ESP.VADD.U16.ST.INCP, ESP.VADD.U32.ST.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), bits(16, 32))
   call esp_add(dst(1), src(2), src(3), 0, 0, src(4))
 end instruction
 
-instruction ESP.VSADDS.U8, ESP.VSADDS.U16 forms *.U8, *.U16
-  call esp_enter()
-  call esp_status()
-  call esp_add(dst(0), src(0), src(1), 0, 0, src(2))
-end instruction
-
-instruction ESP.VSUB.U8, ESP.VSUB.U16, ESP.VSUB.U32 forms *_V2P1
+instruction ESP.VSUB.U8, ESP.VSUB.U16, ESP.VSUB.U32, ESP.VSSUBS.U8, ESP.VSSUBS.U16 forms *_V2P1
   call esp_enter()
   call esp_add(dst(0), src(0), src(1), 1, 0, 1)
 end instruction
@@ -1169,35 +1030,21 @@ instruction ESP.VSUB.U8.ST.INCP, ESP.VSUB.U16.ST.INCP, ESP.VSUB.U32.ST.INCP form
   call esp_add(dst(1), src(2), src(3), 1, 0, 1)
 end instruction
 
-instruction ESP.VSSUBS.U8, ESP.VSSUBS.U16 forms *_V2P1
-  call esp_enter()
-  call esp_add(dst(0), src(0), src(1), 1, 0, 1)
-end instruction
-
-instruction ESP.VSUB.U8, ESP.VSUB.U16, ESP.VSUB.U32 forms *.U8, *.U16, *.U32
-  call esp_enter()
-  call esp_status()
+instruction ESP.VSUB.U8, ESP.VSUB.U16, ESP.VSUB.U32, ESP.VSSUBS.U8, ESP.VSSUBS.U16 forms *.U8, *.U16, *.U32
+  call esp_enter_saturating()
   call esp_add(dst(0), src(0), src(1), 1, 0, src(2))
 end instruction
 
 instruction ESP.VSUB.U8.LD.INCP, ESP.VSUB.U16.LD.INCP, ESP.VSUB.U32.LD.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
   call esp_add(dst(2), src(1), src(2), 1, 0, src(3))
 end instruction
 
 instruction ESP.VSUB.U8.ST.INCP, ESP.VSUB.U16.ST.INCP, ESP.VSUB.U32.ST.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), bits(16, 32))
   call esp_add(dst(1), src(2), src(3), 1, 0, src(4))
-end instruction
-
-instruction ESP.VSSUBS.U8, ESP.VSSUBS.U16 forms *.U8, *.U16
-  call esp_enter()
-  call esp_status()
-  call esp_add(dst(0), src(0), src(1), 1, 0, src(2))
 end instruction
 
 function esp_variable_shift(x, counts, n, k, right, sat, rm) result(q)
@@ -1253,90 +1100,85 @@ instruction ESP.VSRD.32 forms *_V2P1
   dst(0) = esp_variable_shift(src(0), src(1), 32, 6, 1, 0, 0)
 end instruction
 
-instruction ESP.VSR.S32 forms *_V2P1
+subroutine esp_shift_right(d, x, signed, rm)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: signed
+  bits(3), intent(in) :: rm
   integer :: i
-  call esp_enter()
   do i = 0, 3
-    dst(0)(i) = trunc(esp_shift(sext(src(0)(i), 33), esp.sar, 0), 32)
+    d(i) = trunc(esp_shift(esp_extend(x(i), 33, signed), esp.sar, rm), 32)
   end do
+end subroutine
+
+subroutine esp_shift_left(d, x, signed, sat)
+  bits(*), intent(out) :: d
+  bits(*), intent(in) :: x
+  bits(1), intent(in) :: signed, sat
+  integer :: i
+  do i = 0, 3
+    d(i) = esp_pack(esp_extend(x(i), 96, signed) << esp.sar, 32, signed, sat)
+  end do
+end subroutine
+
+instruction ESP.VSR.S32 forms *_V2P1
+  call esp_enter()
+  call esp_shift_right(dst(0), src(0), 1, 0)
 end instruction
 
 instruction ESP.VSR.U32 forms *_V2P1
-  integer :: i
   call esp_enter()
-  do i = 0, 3
-    dst(0)(i) = trunc(esp_shift(zext(src(0)(i), 33), esp.sar, 0), 32)
-  end do
+  call esp_shift_right(dst(0), src(0), 0, 0)
 end instruction
 
 instruction ESP.VSLD.8 forms *.8
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   dst(0) = esp_variable_shift(src(0), src(1), 8, 4, 0, src(2), src(3))
 end instruction
 
 instruction ESP.VSLD.16 forms *.16
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   dst(0) = esp_variable_shift(src(0), src(1), 16, 5, 0, src(2), src(3))
 end instruction
 
 instruction ESP.VSLD.32 forms *.32
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   dst(0) = esp_variable_shift(src(0), src(1), 32, 6, 0, src(2), src(3))
 end instruction
 
 instruction ESP.VSRD.8 forms *.8
-  call esp_enter()
-  call esp_status()
-  reg0 = esp_variable_shift(src(1), src(2), 8, 4, 1, src(3), src(4))
+  call esp_enter_saturating()
+  dst(0) = esp_variable_shift(src(0), src(1), 8, 4, 1, src(2), src(3))
 end instruction
 
 instruction ESP.VSRD.16 forms *.16
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   dst(0) = esp_variable_shift(src(0), src(1), 16, 5, 1, src(2), src(3))
 end instruction
 
 instruction ESP.VSRD.32 forms *.32
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   dst(0) = esp_variable_shift(src(0), src(1), 32, 6, 1, src(2), src(3))
 end instruction
 
 instruction ESP.VSR.S32 forms *.S32
-  integer :: i
   call esp_enter()
-  do i = 0, 3
-    dst(0)(i) = trunc(esp_shift(sext(src(0)(i), 33), esp.sar, src(1)), 32)
-  end do
+  call esp_shift_right(dst(0), src(0), 1, src(1))
 end instruction
 
 instruction ESP.VSL.S32
-  integer :: i
-  call esp_enter()
-  call esp_status()
-  do i = 0, 3
-    dst(0)(i) = esp_pack(sext(src(0)(i), 96) << esp.sar, 32, 1, src(1))
-  end do
+  call esp_enter_saturating()
+  call esp_shift_left(dst(0), src(0), 1, src(1))
 end instruction
 
 instruction ESP.VSR.U32 forms *.U32
-  integer :: i
   call esp_enter()
-  do i = 0, 3
-    dst(0)(i) = trunc(esp_shift(zext(src(0)(i), 33), esp.sar, src(1)), 32)
-  end do
+  call esp_shift_right(dst(0), src(0), 0, src(1))
 end instruction
 
 instruction ESP.VSL.U32
-  integer :: i
-  call esp_enter()
-  call esp_status()
-  do i = 0, 3
-    dst(0)(i) = esp_pack(zext(src(0)(i), 96) << esp.sar, 32, 0, src(1))
-  end do
+  call esp_enter_saturating()
+  call esp_shift_left(dst(0), src(0), 0, src(1))
 end instruction
 
 instruction ESP.VSL.32
@@ -1388,9 +1230,12 @@ subroutine esp_mul(d, a, b, signed, sat, rm)
   bits(*), intent(in) :: a, b
   bits(1), intent(in) :: signed, sat
   bits(3), intent(in) :: rm
+  bits(6) :: amount
   integer :: i
+  amount = esp.sar
+  if (width(d) == 8 & signed == 1) amount[5] = 0
   do i = 0, lanes(a) - 1
-    d(i) = esp_pack(esp_shift(esp_product(a(i), b(i), signed), esp.sar, rm), width(d), signed, sat)
+    d(i) = esp_pack(esp_shift(esp_product(a(i), b(i), signed), amount, rm), width(d), signed, sat)
   end do
 end subroutine
 
@@ -1457,8 +1302,8 @@ end instruction
 
 instruction ESP.CMUL.S8.LD.INCP, ESP.CMUL.S16.LD.INCP forms *_V2P1
   call esp_enter()
-  call esp_load_post(dst(0), reg1, src(0), bits(16, 32))
-  call esp_cmul(dst(1), src(1), src(2), src(3), 1, 0, 0)
+  call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
+  call esp_cmul(dst(2), src(1), src(2), src(3), 1, 0, 0)
 end instruction
 
 instruction ESP.VMUL.S8.ST.INCP, ESP.VMUL.S16.ST.INCP forms *_V2P1
@@ -1469,8 +1314,8 @@ end instruction
 
 instruction ESP.CMUL.S8.ST.INCP, ESP.CMUL.S16.ST.INCP forms *_V2P1
   call esp_enter()
-  call esp_store_post(src(0), reg1, src(1), bits(16, 32))
-  call esp_cmul(dst(0), src(2), src(3), src(4), 1, 0, 0)
+  call esp_store_post(src(0), dst(0), src(1), bits(16, 32))
+  call esp_cmul(dst(1), src(2), src(3), src(4), 1, 0, 0)
 end instruction
 
 instruction ESP.VMUL.U8, ESP.VMUL.U16 forms *_V2P1
@@ -1491,8 +1336,8 @@ end instruction
 
 instruction ESP.CMUL.U8.LD.INCP, ESP.CMUL.U16.LD.INCP forms *_V2P1
   call esp_enter()
-  call esp_load_post(dst(0), reg1, src(0), bits(16, 32))
-  call esp_cmul(dst(1), src(1), src(2), src(3), 0, 0, 0)
+  call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
+  call esp_cmul(dst(2), src(1), src(2), src(3), 0, 0, 0)
 end instruction
 
 instruction ESP.VMUL.U8.ST.INCP, ESP.VMUL.U16.ST.INCP forms *_V2P1
@@ -1503,8 +1348,8 @@ end instruction
 
 instruction ESP.CMUL.U8.ST.INCP, ESP.CMUL.U16.ST.INCP forms *_V2P1
   call esp_enter()
-  call esp_store_post(src(0), reg1, src(1), bits(16, 32))
-  call esp_cmul(dst(0), src(2), src(3), src(4), 0, 0, 0)
+  call esp_store_post(src(0), dst(0), src(1), bits(16, 32))
+  call esp_cmul(dst(1), src(2), src(3), src(4), 0, 0, 0)
 end instruction
 
 instruction ESP.VMUL.S16.S8XS8, ESP.VMUL.S32.S16XS16 forms *.S8XS8, *.S16XS16
@@ -1513,93 +1358,79 @@ instruction ESP.VMUL.S16.S8XS8, ESP.VMUL.S32.S16XS16 forms *.S8XS8, *.S16XS16
 end instruction
 
 instruction ESP.VRELU.S8, ESP.VRELU.S16 forms *.S8, *.S16
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_relu(dst(0), src(0), src(1), src(2), src(3), src(4))
 end instruction
 
 instruction ESP.VPRELU.S8, ESP.VPRELU.S16 forms *.S8, *.S16
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_relu(dst(0), src(1), src(0), src(2), src(3), src(4))
 end instruction
 
 instruction ESP.VMUL.S8, ESP.VMUL.S16 forms *.S8, *.S16
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_mul(dst(0), src(0), src(1), 1, src(2), src(3))
 end instruction
 
 instruction ESP.CMUL.S8, ESP.CMUL.S16 forms *.S8, *.S16
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_cmul(dst(0), src(0), src(1), src(2), 1, src(3), src(4))
 end instruction
 
 instruction ESP.VMUL.S8.LD.INCP, ESP.VMUL.S16.LD.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
   call esp_mul(dst(2), src(1), src(2), 1, src(3), src(4))
 end instruction
 
 instruction ESP.CMUL.S8.LD.INCP, ESP.CMUL.S16.LD.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
   call esp_cmul(dst(2), src(1), src(2), src(3), 1, src(4), src(5))
 end instruction
 
 instruction ESP.VMUL.S8.ST.INCP, ESP.VMUL.S16.ST.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), bits(16, 32))
   call esp_mul(dst(1), src(2), src(3), 1, src(4), src(5))
 end instruction
 
 instruction ESP.CMUL.S8.ST.INCP, ESP.CMUL.S16.ST.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), bits(16, 32))
   call esp_cmul(dst(1), src(2), src(3), src(4), 1, src(5), src(6))
 end instruction
 
 instruction ESP.VMUL.U8, ESP.VMUL.U16 forms *.U8, *.U16
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_mul(dst(0), src(0), src(1), 0, src(2), src(3))
 end instruction
 
 instruction ESP.CMUL.U8, ESP.CMUL.U16 forms *.U8, *.U16
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_cmul(dst(0), src(0), src(1), src(2), 0, src(3), src(4))
 end instruction
 
 instruction ESP.VMUL.U8.LD.INCP, ESP.VMUL.U16.LD.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
   call esp_mul(dst(2), src(1), src(2), 0, src(3), src(4))
 end instruction
 
 instruction ESP.CMUL.U8.LD.INCP, ESP.CMUL.U16.LD.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
   call esp_cmul(dst(2), src(1), src(2), src(3), 0, src(4), src(5))
 end instruction
 
 instruction ESP.VMUL.U8.ST.INCP, ESP.VMUL.U16.ST.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), bits(16, 32))
   call esp_mul(dst(1), src(2), src(3), 0, src(4), src(5))
 end instruction
 
 instruction ESP.CMUL.U8.ST.INCP, ESP.CMUL.U16.ST.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), bits(16, 32))
   call esp_cmul(dst(1), src(2), src(3), src(4), 0, src(5), src(6))
 end instruction
@@ -1680,7 +1511,7 @@ subroutine esp_shift_qacc(d, counts, signed, sat, rm)
     acc(i) = trunc(result, width(acc))
     d(i) = esp_pack(result, width(d), signed, sat)
   end do
-  if (feature(xespv2p2)) call esp_set_qacc(flat(acc))
+  call esp_set_qacc(flat(acc))
 end subroutine
 
 function esp_shift_xacc(count, signed, sat, rm) result(value)
@@ -1694,12 +1525,7 @@ function esp_shift_xacc(count, signed, sat, rm) result(value)
   value = esp_pack(shifted, 32, signed, sat)
 end function
 
-instruction ESP.SRCMB.S8.QACC, ESP.SRCMB.S16.QACC forms *_V2P1
-  call esp_enter()
-  call esp_shift_qacc(dst(0), src(0), 1, src(1), 0)
-end instruction
-
-instruction ESP.SRCMB.S8.Q.QACC, ESP.SRCMB.S16.Q.QACC forms *_V2P1
+instruction ESP.SRCMB.S8.QACC, ESP.SRCMB.S16.QACC, ESP.SRCMB.S8.Q.QACC, ESP.SRCMB.S16.Q.QACC forms *_V2P1
   call esp_enter()
   call esp_shift_qacc(dst(0), src(0), 1, src(1), 0)
 end instruction
@@ -1765,12 +1591,7 @@ instruction ESP.VSMULAS.S8.QACC.LD.INCP, ESP.VSMULAS.S16.QACC.LD.INCP forms *_V2
   call esp_qmac(src(1), src(2)(uint(src(3)) % lanes(src(2))), 1, 1)
 end instruction
 
-instruction ESP.SRCMB.U8.QACC, ESP.SRCMB.U16.QACC forms *_V2P1
-  call esp_enter()
-  call esp_shift_qacc(dst(0), src(0), 0, src(1), 0)
-end instruction
-
-instruction ESP.SRCMB.U8.Q.QACC, ESP.SRCMB.U16.Q.QACC forms *_V2P1
+instruction ESP.SRCMB.U8.QACC, ESP.SRCMB.U16.QACC, ESP.SRCMB.U8.Q.QACC, ESP.SRCMB.U16.Q.QACC forms *_V2P1
   call esp_enter()
   call esp_shift_qacc(dst(0), src(0), 0, src(1), 0)
 end instruction
@@ -1860,221 +1681,158 @@ instruction ESP.VCMULAS.S8.QACC.H.LD.IP, ESP.VCMULAS.S8.QACC.H.LD.XP, ESP.VCMULA
   call esp_cmac(src(2), src(3), 1, 1)
 end instruction
 
-instruction ESP.SRCMB.S8.QACC, ESP.SRCMB.S16.QACC forms *.QACC
-  call esp_enter()
-  call esp_status()
-  call esp_shift_qacc(dst(0), src(0), 1, src(1), src(2))
-end instruction
-
-instruction ESP.SRCMB.S8.Q.QACC, ESP.SRCMB.S16.Q.QACC forms *.QACC
-  call esp_enter()
-  call esp_status()
+instruction ESP.SRCMB.S8.QACC, ESP.SRCMB.S16.QACC, ESP.SRCMB.S8.Q.QACC, ESP.SRCMB.S16.Q.QACC forms *.QACC
+  call esp_enter_saturating()
   call esp_shift_qacc(dst(0), src(0), 1, src(1), src(2))
 end instruction
 
 instruction ESP.SRS.S.XACC forms *.XACC
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   dst(0) = zext(esp_shift_xacc(src(0), 1, src(1), src(2)), width(dst(0)))
 end instruction
 
 instruction ESP.VMULAS.S8.QACC, ESP.VMULAS.S16.QACC forms *.QACC
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_qmac(src(0), src(1), 1, src(2))
 end instruction
 
 instruction ESP.VMULAS.S8.QACC.LD.IP, ESP.VMULAS.S8.QACC.LD.XP, ESP.VMULAS.S16.QACC.LD.IP,
   ESP.VMULAS.S16.QACC.LD.XP forms *.IP, *.XP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), src(1))
   call esp_qmac(src(2), src(3), 1, src(4))
 end instruction
 
-instruction ESP.VMULAS.S8.QACC.ST.IP forms *.IP
-  call esp_enter()
-  call esp_status()
-  call esp_store_post(src(0), reg1, src(1), src(2))
-  call esp_qmac(src(3), src(4), 1, src(5))
-end instruction
-
-instruction ESP.VMULAS.S8.QACC.ST.XP, ESP.VMULAS.S16.QACC.ST.IP, ESP.VMULAS.S16.QACC.ST.XP forms *.XP, *.IP
-  call esp_enter()
-  call esp_status()
+instruction ESP.VMULAS.S8.QACC.ST.IP, ESP.VMULAS.S8.QACC.ST.XP, ESP.VMULAS.S16.QACC.ST.IP,
+  ESP.VMULAS.S16.QACC.ST.XP forms *.IP, *.XP
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), src(2))
   call esp_qmac(src(3), src(4), 1, src(5))
 end instruction
 
 instruction ESP.VMULAS.S8.QACC.LDBC.INCP, ESP.VMULAS.S16.QACC.LDBC.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   dst(0) = split(esp_broadcast(esp_load(src(0), width(dst(0)) >> 3)), width(dst(0)))
   dst(1) = src(0) + bits(width(dst(0)) >> 3, width(src(0)))
   call esp_qmac(src(1), src(2), 1, src(3))
 end instruction
 
 instruction ESP.VMULAS.S8.XACC, ESP.VMULAS.S16.XACC forms *.XACC
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_xmac(src(0), src(1), 1, src(2))
 end instruction
 
 instruction ESP.VMULAS.S8.XACC.LD.IP, ESP.VMULAS.S8.XACC.LD.XP, ESP.VMULAS.S16.XACC.LD.IP,
   ESP.VMULAS.S16.XACC.LD.XP forms *.IP, *.XP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), src(1))
   call esp_xmac(src(2), src(3), 1, src(4))
 end instruction
 
-instruction ESP.VMULAS.S8.XACC.ST.IP forms *.IP
-  call esp_enter()
-  call esp_status()
-  call esp_store_post(src(0), dst(1), src(1), src(2))
-  call esp_xmac(src(3), src(4), 1, src(5))
-end instruction
-
-instruction ESP.VMULAS.S8.XACC.ST.XP forms *.XP
-  call esp_enter()
-  call esp_status()
-  call esp_store_post(reg0, dst(1), src(0), src(1))
-  call esp_xmac(src(2), src(3), 1, src(4))
-end instruction
-
-instruction ESP.VMULAS.S16.XACC.ST.IP, ESP.VMULAS.S16.XACC.ST.XP forms *.IP, *.XP
-  call esp_enter()
-  call esp_status()
+instruction ESP.VMULAS.S8.XACC.ST.IP, ESP.VMULAS.S8.XACC.ST.XP, ESP.VMULAS.S16.XACC.ST.IP,
+  ESP.VMULAS.S16.XACC.ST.XP forms *.IP, *.XP
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), src(2))
   call esp_xmac(src(3), src(4), 1, src(5))
 end instruction
 
 instruction ESP.VSMULAS.S8.QACC, ESP.VSMULAS.S16.QACC forms *.QACC
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_qmac(src(0), src(1)(uint(src(2)) % lanes(src(1))), 1, src(3))
 end instruction
 
 instruction ESP.VSMULAS.S8.QACC.LD.INCP, ESP.VSMULAS.S16.QACC.LD.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
   call esp_qmac(src(1), src(2)(uint(src(3)) % lanes(src(2))), 1, src(4))
 end instruction
 
-instruction ESP.SRCMB.U8.QACC, ESP.SRCMB.U16.QACC forms *.QACC
-  call esp_enter()
-  call esp_status()
-  call esp_shift_qacc(dst(0), src(0), 0, src(1), src(2))
-end instruction
-
-instruction ESP.SRCMB.U8.Q.QACC, ESP.SRCMB.U16.Q.QACC forms *.QACC
-  call esp_enter()
-  call esp_status()
+instruction ESP.SRCMB.U8.QACC, ESP.SRCMB.U16.QACC, ESP.SRCMB.U8.Q.QACC, ESP.SRCMB.U16.Q.QACC forms *.QACC
+  call esp_enter_saturating()
   call esp_shift_qacc(dst(0), src(0), 0, src(1), src(2))
 end instruction
 
 instruction ESP.SRS.U.XACC forms *.XACC
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   dst(0) = zext(esp_shift_xacc(src(0), 0, src(1), src(2)), width(dst(0)))
 end instruction
 
 instruction ESP.VMULAS.U8.QACC, ESP.VMULAS.U16.QACC forms *.QACC
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_qmac(src(0), src(1), 0, src(2))
 end instruction
 
 instruction ESP.VMULAS.U8.QACC.LD.IP, ESP.VMULAS.U8.QACC.LD.XP, ESP.VMULAS.U16.QACC.LD.IP,
   ESP.VMULAS.U16.QACC.LD.XP forms *.IP, *.XP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), src(1))
   call esp_qmac(src(2), src(3), 0, src(4))
 end instruction
 
 instruction ESP.VMULAS.U8.QACC.ST.IP, ESP.VMULAS.U8.QACC.ST.XP, ESP.VMULAS.U16.QACC.ST.IP,
   ESP.VMULAS.U16.QACC.ST.XP forms *.IP, *.XP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), src(2))
   call esp_qmac(src(3), src(4), 0, src(5))
 end instruction
 
 instruction ESP.VMULAS.U8.QACC.LDBC.INCP, ESP.VMULAS.U16.QACC.LDBC.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   dst(0) = split(esp_broadcast(esp_load(src(0), width(dst(0)) >> 3)), width(dst(0)))
   dst(1) = src(0) + bits(width(dst(0)) >> 3, width(src(0)))
   call esp_qmac(src(1), src(2), 0, src(3))
 end instruction
 
 instruction ESP.VMULAS.U8.XACC, ESP.VMULAS.U16.XACC forms *.XACC
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_xmac(src(0), src(1), 0, src(2))
 end instruction
 
 instruction ESP.VMULAS.U8.XACC.LD.IP, ESP.VMULAS.U8.XACC.LD.XP, ESP.VMULAS.U16.XACC.LD.IP,
   ESP.VMULAS.U16.XACC.LD.XP forms *.IP, *.XP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), src(1))
   call esp_xmac(src(2), src(3), 0, src(4))
 end instruction
 
 instruction ESP.VMULAS.U8.XACC.ST.IP, ESP.VMULAS.U8.XACC.ST.XP, ESP.VMULAS.U16.XACC.ST.IP,
   ESP.VMULAS.U16.XACC.ST.XP forms *.IP, *.XP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_store_post(src(0), dst(0), src(1), src(2))
   call esp_xmac(src(3), src(4), 0, src(5))
 end instruction
 
 instruction ESP.VSMULAS.U8.QACC, ESP.VSMULAS.U16.QACC forms *.QACC
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_qmac(src(0), src(1)(uint(src(2)) % lanes(src(1))), 0, src(3))
 end instruction
 
 instruction ESP.VSMULAS.U8.QACC.LD.INCP, ESP.VSMULAS.U16.QACC.LD.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
   call esp_qmac(src(1), src(2)(uint(src(3)) % lanes(src(2))), 0, src(4))
 end instruction
 
 instruction ESP.VCMULAS.S8.QACC.L, ESP.VCMULAS.S16.QACC.L forms *.L
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_cmac(src(0), src(1), 0, src(2))
 end instruction
 
-instruction ESP.VCMULAS.S16.QACC.L.LD.XP forms *.XP
-  call esp_enter()
-  call esp_status()
-  call esp_load_post(dst(0), reg1, src(0), src(1))
-  call esp_cmac(src(2), src(3), 0, src(4))
-end instruction
-
-instruction ESP.VCMULAS.S8.QACC.L.LD.IP, ESP.VCMULAS.S8.QACC.L.LD.XP, ESP.VCMULAS.S16.QACC.L.LD.IP forms *.IP, *.XP
-  call esp_enter()
-  call esp_status()
+instruction ESP.VCMULAS.S8.QACC.L.LD.IP, ESP.VCMULAS.S8.QACC.L.LD.XP, ESP.VCMULAS.S16.QACC.L.LD.IP,
+  ESP.VCMULAS.S16.QACC.L.LD.XP forms *.IP, *.XP
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), src(1))
   call esp_cmac(src(2), src(3), 0, src(4))
 end instruction
 
 instruction ESP.VCMULAS.S8.QACC.H, ESP.VCMULAS.S16.QACC.H forms *.H
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_cmac(src(0), src(1), 1, src(2))
 end instruction
 
 instruction ESP.VCMULAS.S8.QACC.H.LD.IP, ESP.VCMULAS.S8.QACC.H.LD.XP, ESP.VCMULAS.S16.QACC.H.LD.IP,
   ESP.VCMULAS.S16.QACC.H.LD.XP forms *.IP, *.XP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), src(1))
   call esp_cmac(src(2), src(3), 1, src(4))
 end instruction
@@ -2148,11 +1906,11 @@ subroutine esp_butterfly_store(d, x, y, address, shift, sat)
   call esp_store(address, flat(sum))
 end subroutine
 
-subroutine esp_ams(x, w, y, i, inverse, sat, plus, minus)
+subroutine esp_ams(plus, minus, x, w, y, i, inverse, sat)
+  bits(*), intent(out) :: plus, minus
   bits(*), intent(in) :: x, w, y
   integer, intent(in) :: i
   bits(1), intent(in) :: inverse, sat
-  bits(32), intent(out) :: plus, minus
   bits(36) :: xr, xi, wr, wi, real, imag
   xr = sext(x(i), 36)
   xi = sext(x(i + 1), 36)
@@ -2161,10 +1919,10 @@ subroutine esp_ams(x, w, y, i, inverse, sat, plus, minus)
   call esp_complex(y(i), y(i + 1), xr - wr, xi + wi, inverse, 1, real, imag)
   real = sar(real, esp.sar)
   imag = sar(imag, esp.sar)
-  plus[15:0] = esp_pack(xr + wr + real, 16, 1, sat)
-  plus[31:16] = esp_pack(xi - wi + imag, 16, 1, sat)
-  minus[15:0] = esp_pack(xr + wr - real, 16, 1, sat)
-  minus[31:16] = esp_pack(imag - xi + wi, 16, 1, sat)
+  plus(i) = esp_pack(xr + wr + real, 16, 1, sat)
+  plus(i + 1) = esp_pack(xi - wi + imag, 16, 1, sat)
+  minus(i) = esp_pack(xr + wr - real, 16, 1, sat)
+  minus(i + 1) = esp_pack(imag - xi + wi, 16, 1, sat)
 end subroutine
 
 instruction ESP.FFT.BITREV
@@ -2222,67 +1980,48 @@ instruction ESP.FFT.CMUL.S16.ST.XP forms *_V2P1
 end instruction
 
 instruction ESP.FFT.AMS.S16.LD.INCP.UAUP forms *_V2P1
-  bits(32) :: plus, minus
   bits(128) :: data
   call esp_enter()
   data = esp_load(src(0), 16)
   dst(0) = split(esp_align(esp.ua_state, data), 16)
   esp.ua_state = data
   dst(1) = src(0) + 16
-  call esp_ams(src(1), src(2), src(3), 0, src(4), 0, plus, minus)
-  dst(2)(0) = plus[15:0]
-  dst(2)(1) = plus[31:16]
-  dst(3)(0) = minus[15:0]
-  dst(3)(1) = minus[31:16]
+  call esp_ams(dst(2), dst(3), src(1), src(2), src(3), 0, src(4), 0)
 end instruction
 
 instruction ESP.FFT.AMS.S16.LD.INCP forms *_V2P1
-  bits(32) :: plus, minus
   call esp_enter()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
-  call esp_ams(src(1), src(2), src(3), 2, src(4), 0, plus, minus)
-  dst(2)(2) = plus[15:0]
-  dst(2)(3) = plus[31:16]
-  dst(3)(2) = minus[15:0]
-  dst(3)(3) = minus[31:16]
+  call esp_ams(dst(2), dst(3), src(1), src(2), src(3), 2, src(4), 0)
 end instruction
 
 instruction ESP.FFT.AMS.S16.LD.R32.DECP forms *_V2P1
-  bits(32) :: plus, minus
   call esp_enter()
   dst(0) = split(esp_reverse_words(esp_load(src(0), 16)), 16)
   dst(1) = src(0) - 16
-  call esp_ams(src(1), src(2), src(3), 4, src(4), 0, plus, minus)
-  dst(2)(4) = plus[15:0]
-  dst(2)(5) = plus[31:16]
-  dst(3)(4) = minus[15:0]
-  dst(3)(5) = minus[31:16]
+  call esp_ams(dst(2), dst(3), src(1), src(2), src(3), 4, src(4), 0)
 end instruction
 
 instruction ESP.FFT.AMS.S16.ST.INCP forms *_V2P1
-  bits(32) :: plus, minus
+  bits(16) :: plus(8)
   bits(128) :: data
   call esp_enter()
   data = cat(flat(src(0))[95:0], src(1)[31:0])
   if (src(6) == 0) data = flat(sar(split(data, 16), 1))
   call esp_store(src(2), data)
-  call esp_ams(src(3), src(4), src(5), 6, src(6), 0, plus, minus)
-  dst(0)(6) = minus[15:0]
-  dst(0)(7) = minus[31:16]
-  dst(1) = zext(plus, width(src(1)))
+  call esp_ams(plus, dst(0), src(3), src(4), src(5), 6, src(6), 0)
+  dst(1) = zext(cat(plus(7), plus(6)), width(src(1)))
   dst(2) = src(2) + 16
 end instruction
 
 instruction ESP.FFT.R2BF.S16 forms *.S16
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_butterfly(dst(0), src(0), src(2), src(3))
   call esp_butterfly(dst(1), src(1), src(2), src(3))
 end instruction
 
 instruction ESP.FFT.R2BF.S16.ST.INCP forms *.INCP
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_butterfly_store(dst(0), src(0), src(1), src(2), src(3), src(4))
   dst(1) = src(2) + 16
 end instruction
@@ -2290,8 +2029,7 @@ end instruction
 instruction ESP.FFT.CMUL.S16.LD.XP forms *.XP
   bits(32) :: product
   integer :: i
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), src(1))
   product = esp_fft_mul(src(2), src(3), src(4), src(5))
   i = 2 * uint(src(4)[2:1])
@@ -2301,65 +2039,43 @@ end instruction
 
 instruction ESP.FFT.CMUL.S16.ST.XP forms *.XP
   bits(32) :: product
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   product = esp_fft_mul(src(0), src(1), src(5), src(8))
   call esp_store(src(3), esp_fft_merge(product, flat(src(2)), flat(src(0)), src(6), src(7)))
   dst(0) = src(3) + src(4)
 end instruction
 
 instruction ESP.FFT.AMS.S16.LD.INCP.UAUP forms *.UAUP
-  bits(32) :: plus, minus
   bits(128) :: data
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   data = esp_load(src(0), 16)
   dst(0) = split(esp_align(esp.ua_state, data), 16)
   esp.ua_state = data
   dst(1) = src(0) + 16
-  call esp_ams(src(1), src(2), src(3), 0, src(4), src(5), plus, minus)
-  dst(2)(0) = plus[15:0]
-  dst(2)(1) = plus[31:16]
-  dst(3)(0) = minus[15:0]
-  dst(3)(1) = minus[31:16]
+  call esp_ams(dst(2), dst(3), src(1), src(2), src(3), 0, src(4), src(5))
 end instruction
 
 instruction ESP.FFT.AMS.S16.LD.INCP forms *.INCP
-  bits(32) :: plus, minus
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   call esp_load_post(dst(0), dst(1), src(0), bits(16, 32))
-  call esp_ams(src(1), src(2), src(3), 2, src(4), src(5), plus, minus)
-  dst(2)(2) = plus[15:0]
-  dst(2)(3) = plus[31:16]
-  dst(3)(2) = minus[15:0]
-  dst(3)(3) = minus[31:16]
+  call esp_ams(dst(2), dst(3), src(1), src(2), src(3), 2, src(4), src(5))
 end instruction
 
 instruction ESP.FFT.AMS.S16.LD.R32.DECP forms *.DECP
-  bits(32) :: plus, minus
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   dst(0) = split(esp_reverse_words(esp_load(src(0), 16)), 16)
   dst(1) = src(0) - 16
-  call esp_ams(src(1), src(2), src(3), 4, src(4), src(5), plus, minus)
-  dst(2)(4) = plus[15:0]
-  dst(2)(5) = plus[31:16]
-  dst(3)(4) = minus[15:0]
-  dst(3)(5) = minus[31:16]
+  call esp_ams(dst(2), dst(3), src(1), src(2), src(3), 4, src(4), src(5))
 end instruction
 
 instruction ESP.FFT.AMS.S16.ST.INCP forms *.INCP
-  bits(32) :: plus, minus
+  bits(16) :: plus(8)
   bits(128) :: data
-  call esp_enter()
-  call esp_status()
+  call esp_enter_saturating()
   data = cat(flat(src(0))[95:0], src(1)[31:0])
   if (src(6) == 0) data = flat(sar(split(data, 16), 1))
   call esp_store(src(2), data)
-  call esp_ams(src(3), src(4), src(5), 6, src(6), src(7), plus, minus)
-  dst(0)(6) = minus[15:0]
-  dst(0)(7) = minus[31:16]
-  reg2 = zext(plus, width(src(1)))
-  dst(1) = src(2) + 16
+  call esp_ams(plus, dst(0), src(3), src(4), src(5), 6, src(6), src(7))
+  dst(1) = zext(cat(plus(7), plus(6)), width(src(1)))
+  dst(2) = src(2) + 16
 end instruction

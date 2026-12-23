@@ -1,6 +1,5 @@
 instruction FNSTCW
   mem0 = FCW
-  call x87_control_codes()
 end instruction
 
 instruction FLDCW
@@ -11,69 +10,142 @@ instruction FLDCW
   FCW = (control & 0x1F3F) | 0x0040
   FSW.ES = pending
   FSW.B = pending
-  call x87_control_codes()
 end instruction
 
 instruction FNSTSW
   dst(0) = FSW
-  FSW.C3 = x87_special_code(FSW.C3)
-  FSW.C2 = x87_special_code(FSW.C2)
-  FSW.C1 = x87_special_code(FSW.C1)
-  FSW.C0 = x87_special_code(FSW.C0)
 end instruction
 
 instruction FNCLEX
   FSW[7:0] = 0
   FSW.B = 0
-  call x87_control_codes()
 end instruction
 
 instruction FNINIT
   call x87_initialise()
 end instruction
 
+subroutine x87_area_written(element)
+  integer, intent(in) :: element
+  touch write mem(mem0%segment, mem0%address, element)
+  touch write mem(mem0%segment, second_address(mem0%address, (width(mem0) >> 3) - 1), 1)
+end subroutine
+
+subroutine x87_area_read(element)
+  integer, intent(in) :: element
+  touch read mem(mem0%segment, mem0%address, element)
+  touch read mem(mem0%segment, second_address(mem0%address, (width(mem0) >> 3) - 1), 1)
+end subroutine
+
+subroutine x87_environment_stored(element, image)
+  integer, intent(in) :: element
+  bits(*), intent(in) :: image
+  integer :: i
+  call x87_area_written(element)
+  do i = 0, 6
+    mem(mem0%segment, second_address(mem0%address, i * element), element) = trunc(image >> (8 * element * i),
+      8 * element)
+    commit
+  end do
+end subroutine
+
+subroutine x87_registers_stored(first)
+  integer, intent(in) :: first
+  integer :: i
+  do i = 0, 7
+    call x87_memory80_stored(first + 10 * i, FPU.R(uint(TOP + i)))
+    commit
+  end do
+end subroutine
+
+subroutine x87_environment_loaded(element, control, image)
+  integer, intent(in) :: element
+  bits(16), intent(out) :: control
+  bits(224), intent(out) :: image
+  bits(224) :: fields
+  integer :: i
+  call x87_area_read(element)
+  fields = 0
+  do i = 0, 6
+    fields = fields | (zext(mem(mem0%segment, second_address(mem0%address, i * element), element), 224)
+      << (8 * element * i))
+    if (i == 1 | i == 2 | i == 6) then
+      if (merge(i == 6, i < 6, x87_environment_loaded_whole())) then
+        if (i != 2) call x87_set_status(trunc(fields >> (8 * element), 16))
+        if (i != 1) FTW = trunc(fields >> (16 * element), 16)
+      end if
+      commit
+    end if
+  end do
+  control = trunc(fields, 16)
+  image = fields
+end subroutine
+
+subroutine x87_registers_loaded(first)
+  integer, intent(in) :: first
+  integer :: i
+  commit
+  do i = 0, 7
+    FPU.R(uint(TOP + i)) = x87_memory80(first + 10 * i)
+    commit
+  end do
+end subroutine
+
 instruction FNSTENV
   if (width(mem0) == 224) then
-    mem0 = x87_environment28()
+    call x87_environment_stored(4, x87_environment28())
   else
-    mem0 = x87_environment14()
+    call x87_environment_stored(2, x87_environment14())
   end if
   FCW[5:0] = 0x3F
   FSW.ES = 0
   FSW.B = 0
-  call x87_control_codes()
 end instruction
 
 instruction FLDENV forms FLDENV_MEMmem28
-  call x87_set_environment28(mem0)
+  bits(16) :: control
+  bits(224) :: image
+  call x87_environment_loaded(4, control, image)
+  call x87_set_pointers28(image)
+  call x87_set_control(control)
 end instruction
 
 instruction FLDENV forms FLDENV_MEMmem14
-  call x87_set_environment14(mem0)
+  bits(16) :: control
+  bits(224) :: image
+  call x87_environment_loaded(2, control, image)
+  call x87_set_pointers14(image[111:0])
+  call x87_set_control(control)
 end instruction
 
 instruction FNSAVE forms FNSAVE_MEMmem108
-  mem0 = cat(x87_registers(), x87_environment28())
+  call x87_environment_stored(4, x87_environment28())
+  call x87_registers_stored(28)
   call x87_initialise()
 end instruction
 
 instruction FNSAVE forms FNSAVE_MEMmem94
-  mem0 = cat(x87_registers(), x87_environment14())
+  call x87_environment_stored(2, x87_environment14())
+  call x87_registers_stored(14)
   call x87_initialise()
 end instruction
 
 instruction FRSTOR forms FRSTOR_MEMmem108
-  bits(864) :: image
-  image = mem0
-  call x87_set_environment28(image[223:0])
-  call x87_set_registers(image[863:224], image[45:43])
+  bits(16) :: control
+  bits(224) :: image
+  call x87_environment_loaded(4, control, image)
+  call x87_set_pointers28(image)
+  call x87_registers_loaded(28)
+  call x87_set_control(control)
 end instruction
 
 instruction FRSTOR forms FRSTOR_MEMmem94
-  bits(752) :: image
-  image = mem0
-  call x87_set_environment14(image[111:0])
-  call x87_set_registers(image[751:112], image[29:27])
+  bits(16) :: control
+  bits(224) :: image
+  call x87_environment_loaded(2, control, image)
+  call x87_set_pointers14(image[111:0])
+  call x87_registers_loaded(14)
+  call x87_set_control(control)
 end instruction
 
 instruction FNOP

@@ -1,24 +1,14 @@
-subroutine vm_flags(cf, zf)
-  bits(1), intent(in) :: cf, zf
-  CF = cf
-  ZF = zf
-  PF = 0
-  AF = 0
-  SF = 0
-  OF = 0
-end subroutine
-
 subroutine vm_succeed()
-  call vm_flags(0, 0)
+  call flags_carry_zero(0, 0)
 end subroutine
 
 subroutine vm_fail_invalid()
-  call vm_flags(1, 0)
+  call flags_carry_zero(1, 0)
 end subroutine
 
 subroutine vm_fail_valid(error)
   bits(32), intent(in) :: error
-  call vm_flags(0, 1)
+  call flags_carry_zero(0, 1)
   VMCS.VM_INSTRUCTION_ERROR = error
 end subroutine
 
@@ -44,8 +34,13 @@ end function
 function vmx_address_refused(address) result(refused)
   bits(64), intent(in) :: address
   bits(1) :: refused
-  refused = (address[11:0] != 0) | ((address >> uint(CPUID.MAXPHYADDR)) != 0) | (MSR.VMX_BASIC.PHYADDR32
-    & (address[63:32] != 0))
+  refused = (address[11:0] != 0) | vmx_address_outside(address)
+end function
+
+function vmx_address_outside(address) result(outside)
+  bits(64), intent(in) :: address
+  bits(1) :: outside
+  outside = ((address >> uint(CPUID.MAXPHYADDR)) != 0) | (MSR.VMX_BASIC.PHYADDR32 & (address[63:32] != 0))
 end function
 
 function eptp_refused(eptp) result(refused)
@@ -54,8 +49,8 @@ function eptp_refused(eptp) result(refused)
   bits(1) :: kind, walk
   kind = (eptp[2:0] == 0 & MSR.VMX_EPT_VPID_CAP[8]) | (eptp[2:0] == 6 & MSR.VMX_EPT_VPID_CAP[14])
   walk = (eptp[5:3] == 3 & MSR.VMX_EPT_VPID_CAP[6]) | (eptp[5:3] == 4 & MSR.VMX_EPT_VPID_CAP[7])
-  refused = ~kind | ~walk | (eptp[6]
-    & ~MSR.VMX_EPT_VPID_CAP[21]) | (eptp[11:7] != 0) | ((eptp >> uint(CPUID.MAXPHYADDR)) != 0)
+  refused = (~kind | ~walk | (eptp[6] & ~MSR.VMX_EPT_VPID_CAP[21]) | (eptp[7] & ~MSR.VMX_EPT_VPID_CAP[23])
+    | (eptp[11:8] != 0) | ((eptp >> uint(CPUID.MAXPHYADDR)) != 0))
 end function
 
 function vpid_canonical(address) result(holds)
@@ -146,8 +141,13 @@ function vmrun_refused() result(refused)
     | (paging & ~VMCB.CR4[5]) | (paging & ~VMCB.CR0[0]) | (paging & VMCB.CR4[5] & VMCB.CS.ATTR[9] & VMCB.CS.ATTR[10])
     | ~VMCB.INTERCEPT_VECTOR_4[0] | (VMCB.GUEST_ASID == 0)
     | ((((VMCB.MSRPM_BASE_PA & 0xFFFF_FFFF_FFFF_F000) + 0x1FFF) >> uint(CPUID.MAXPHYADDR)) != 0)
-    | ((((VMCB.IOPM_BASE_PA & 0xFFFF_FFFF_FFFF_F000) + 0x2FFF) >> uint(CPUID.MAXPHYADDR)) != 0))
+    | ((((VMCB.IOPM_BASE_PA & 0xFFFF_FFFF_FFFF_F000) + 0x2FFF) >> uint(CPUID.MAXPHYADDR)) != 0)
+    | svm_efer_refused(VMCB.EFER) | svm_event_refused() | svm_shadow_refused() | svm_nesting_refused()
+    | svm_avic_refused()
+    | (VMCB.V_NMI_ENABLE & ~VMCB.INTERCEPT_VECTOR_3[1]))
 end function
+
+bits(64), parameter :: nested_rmp_violation = 0x4_8000_0000
 
 space rmp(address) bits(128)
 
@@ -186,27 +186,30 @@ function rmp_asid() result(asid)
   asid = merge(VMCB.GUEST_ASID, 0, SVM.GUEST_MODE)
 end function
 
-behaviour rmp_status_flag() result(flag)
-  bits(1) :: flag
+behaviour rmp_status_flags(code) result(flags)
+  bits(32), intent(in) :: code
+  bits(5) :: flags
   select chip
   case default
-    flag = undefined
+    flags = cat(bits(0, 1), code[31], code == 0, bits(0, 1), ~poppar(code[7:0]))
   end select
 end behaviour
 
 subroutine rmp_flags()
-  OF = rmp_status_flag()
-  SF = rmp_status_flag()
-  ZF = rmp_status_flag()
-  AF = rmp_status_flag()
-  PF = rmp_status_flag()
+  bits(5) :: flags
+  flags = rmp_status_flags(eax)
+  OF = flags[4]
+  SF = flags[3]
+  ZF = flags[2]
+  AF = flags[1]
+  PF = flags[0]
 end subroutine
 
 behaviour rmpchkd_flag() result(flag)
   bits(1) :: flag
   select chip
   case default
-    flag = undefined
+    flag = 0
   end select
 end behaviour
 
@@ -279,54 +282,6 @@ function rmp_updated(old, request) result(made)
     made = cat(old[127:96], request[127:96], bits(0, 6), old[57:55], request[80], request[72], bits(1, 1), gpa)
   end if
 end function
-
-behaviour vm_entry_controls_first() result(first)
-  bits(1) :: first
-  select chip
-  case default
-    first = undefined
-  end select
-end behaviour
-
-subroutine vm_launch(launch)
-  bits(1), intent(in) :: launch
-  bits(64) :: outcome
-  if (vmx_refused()) then
-    fault (invalid_opcode)
-  else if (VMX.NONROOT) then
-    if (launch) then
-      call vm_exit(20, 0)
-    else
-      call vm_exit(24, 0)
-    end if
-  else if (~vmcs_valid() | VMCS.SHADOW) then
-    call vm_fail_invalid()
-  else if (VMX.BLOCKED_BY_MOV_SS) then
-    call vm_fail_valid(26)
-  else if (launch & VMCS.LAUNCHED) then
-    call vm_fail_valid(4)
-  else if (~launch & ~VMCS.LAUNCHED) then
-    call vm_fail_valid(5)
-  else if (~VMCS.CONTROLS_VALID & (VMCS.HOST_STATE_VALID | vm_entry_controls_first())) then
-    call vm_fail_valid(7)
-  else if (~VMCS.HOST_STATE_VALID) then
-    call vm_fail_valid(8)
-  else
-    MONITOR.ARMED = 0
-    outcome = vm_entry_check(launch)
-    if (outcome[15:0] != 0) then
-      call vm_exit(zext(outcome[15:0], 32) | 0x8000_0000, zext(outcome[63:32], 64))
-    else
-      call vm_entry_load(launch)
-      if (launch) VMCS.LAUNCHED = 1
-      VMX.PLE_VALID = 0
-      VMX.NONROOT = 1
-      ip = VMCS.GUEST_RIP
-      rsp = VMCS.GUEST_RSP
-      flags = VMCS.GUEST_RFLAGS
-    end if
-  end if
-end subroutine
 
 function sgx_exiting(bitmap, leaf) result(exits)
   bits(64), intent(in) :: bitmap

@@ -2,30 +2,8 @@ function ld64_base(base, number) result(address)
   bits(64), intent(in) :: base
   integer, intent(in) :: number
   bits(64) :: address
-  bits(1) :: check
   address = base
-  if ((number != 31) | (base[3:0] == 0)) return
-  select case (regime_of(PSTATE.EL))
-  case (1)
-    check = merge(SCTLR_EL1.SA0, SCTLR_EL1.SA, PSTATE.EL == 0)
-  case (2)
-    check = merge(SCTLR_EL2.SA0, SCTLR_EL2.SA, PSTATE.EL == 0)
-  case (3)
-    check = SCTLR_EL3.SA
-  end select
-  if (check) fault (sp_alignment)
-end function
-
-function ld64_alignment() result(enabled)
-  bits(1) :: enabled
-  select case (regime_of(PSTATE.EL))
-  case (1)
-    enabled = SCTLR_EL1.A
-  case (2)
-    enabled = SCTLR_EL2.A
-  case (3)
-    enabled = SCTLR_EL3.A
-  end select
+  if (number == 31) call check_stack(base)
 end function
 
 function ld64_big_endian() result(big)
@@ -170,7 +148,7 @@ function ld64_access(address, nbytes, alignment, writing, checked, unprivileged,
   bits(4) :: expected
   integer :: i, size, remaining
   aligned = (address & bits(alignment - 1, 64)) == 0
-  if (~aligned & (forced | ld64_alignment())) call alignment_fault(writing)
+  if (~aligned & (forced | alignment_control())) call alignment_fault(writing)
   level = ld64_level(unprivileged)
   call ld64_top(address, location, can_check)
   mode = 0

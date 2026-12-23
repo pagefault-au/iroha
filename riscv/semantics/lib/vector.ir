@@ -61,6 +61,14 @@ function element_at(x, i) result(e)
   end if
 end function
 
+function bounded_index(x, limit) result(index)
+  bits(*), intent(in) :: x
+  integer, intent(in) :: limit
+  integer :: index
+  index = limit
+  if (zext(x, 64) ult bits(limit, 64)) index = uint(x)
+end function
+
 function in_body(i) result(a)
   integer, intent(in) :: i
   bits(1) :: a
@@ -272,49 +280,119 @@ subroutine clip_unsigned(t, size, r, clipped)
   end if
 end subroutine
 
-subroutine load_element(d, i, address, m, first, count)
-  use decode, only: vm
-  bits(*), intent(out) :: d
+function segment_offset(i, n) result(offset)
+  use decode, only: nf
+  integer, intent(in) :: i, n
+  bits(n) :: offset
+  offset = bits(i * (uint(nf) + 1) * (width(reg0) >> 3), n)
+end function
+
+function field_offset(field, n) result(offset)
+  integer, intent(in) :: field, n
+  bits(n) :: offset
+  offset = bits(field * (width(reg0) >> 3), n)
+end function
+
+function group_registers(size) result(count)
+  integer, intent(in) :: size
+  integer :: count
+  count = (((size << ((uint(vtype.vlmul) + 3) & 7)) >> (uint(vtype.vsew) + 3)) + 7) >> 3
+end function
+
+function spreads_by(spread) result(r)
+  use decode, only: nf
+  integer, intent(in) :: spread
+  bits(1) :: r
+  if (uint(nf) == 0) then
+    r = spread == 0
+  else if ((uint(nf) + 1) << spread > 8) then
+    r = 0
+  else
+    r = group_registers(width(reg0)) == 1 << spread
+  end if
+end function
+
+function field_register(i, field, spread) result(number)
+  use decode, only: rd
+  use processor, only: vlen
+  integer, intent(in) :: i, field, spread
+  integer :: number
+  number = (uint(rd) + (field << spread) + i / (vlen / width(reg0))) & 31
+end function
+
+function field_element(i, field) result(x)
+  use processor, only: vlen
+  integer, intent(in) :: i, field
+  bits(width(reg0)) :: x
+  integer :: spread, low
+  low = i * width(reg0) % vlen
+  x = 0
+  do spread = 0, 2
+    if (spreads_by(spread) == 1) x = v(field_register(i, field, spread))[low + width(reg0) - 1:low]
+  end do
+end function
+
+subroutine set_field_element(i, field, x)
+  use processor, only: vlen
+  integer, intent(in) :: i, field
+  bits(*), intent(in) :: x
+  integer :: spread, low
+  low = i * width(reg0) % vlen
+  do spread = 0, 2
+    if (spreads_by(spread) == 1) v(field_register(i, field, spread))[low + width(reg0) - 1:low] = x
+  end do
+end subroutine
+
+subroutine load_element(i, address, m, first, count)
+  use decode, only: nf, vm
   integer, intent(in) :: i, first, count
   bits(*), intent(in) :: address, m
   bits(1) :: taken
+  integer :: field
   if (i >= first & i < count) then
     taken = 1
     if (vm == 0) taken = m[i]
     vstart = bits(i, width(vstart))
     commit
-    if (taken == 1) then
-      d(i) = mem(address, width(d) >> 3)
-    else if (vtype.vma == 1) then
-      if (mask_fills() == 1) d(i) = ~bits(0, width(d))
-    end if
+    do field = 0, uint(nf)
+      if (taken == 1) then
+        call set_field_element(i, field, mem(address + field_offset(field, width(address)), width(reg0) >> 3))
+      else if (vtype.vma == 1) then
+        if (mask_fills() == 1) call set_field_element(i, field, ~bits(0, width(reg0)))
+      end if
+    end do
     commit
   end if
 end subroutine
 
-subroutine store_element(x, i, address, m, first, count)
-  use decode, only: vm
-  bits(*), intent(in) :: x, address, m
+subroutine store_element(i, address, m, first, count)
+  use decode, only: nf, vm
   integer, intent(in) :: i, first, count
+  bits(*), intent(in) :: address, m
   bits(1) :: taken
+  integer :: field
   if (i >= first & i < count) then
     taken = 1
     if (vm == 0) taken = m[i]
     vstart = bits(i, width(vstart))
     commit
-    if (taken == 1) mem(address, width(x) >> 3) = x
+    do field = 0, uint(nf)
+      if (taken == 1) mem(address + field_offset(field, width(address)), width(reg0) >> 3) = field_element(i, field)
+    end do
     commit
   end if
 end subroutine
 
-subroutine finish_load(d, first, count)
-  bits(*), intent(out) :: d
+subroutine finish_load(first, count)
+  use decode, only: nf
   integer, intent(in) :: first, count
-  integer :: i
+  integer :: i, field
   if (first < count & vtype.vta == 1) then
-    do i = 0, lanes(d) - 1
+    do i = 0, lanes(reg0) - 1
       if (i >= count) then
-        if (tail_fills() == 1) d(i) = ~bits(0, width(d))
+        do field = 0, uint(nf)
+          if (tail_fills() == 1) call set_field_element(i, field, ~bits(0, width(reg0)))
+        end do
       end if
     end do
   end if
@@ -339,62 +417,68 @@ function reverse_bits_in_bytes(x) result(y)
   end do
 end function
 
-subroutine load_pieces(d, address, size, first, count, pieces)
-  bits(*), intent(out) :: d
+function piece_register(number, i, size) result(at)
+  use processor, only: vlen
+  integer, intent(in) :: number, i, size
+  integer :: at
+  at = (number + i / (vlen / size)) & 31
+end function
+
+subroutine load_pieces(address, size, first, count, pieces)
+  use decode, only: rd
+  use processor, only: vlen
   bits(*), intent(in) :: address
   integer, intent(in) :: size, first, count, pieces
-  integer :: i
+  integer :: i, low
   do i = 0, pieces - 1
     if (i >= first & i < count) then
+      low = i * size % vlen
       vstart = bits(i, width(vstart))
       commit
-      d[8 * size * i + 8 * size - 1:8 * size * i] = mem(address + bits(i * size, width(address)), size)
+      v(piece_register(uint(rd), i, size))[low + size - 1:low] = mem(address + bits(i * (size >> 3), width(address)),
+        size >> 3)
       commit
     end if
   end do
 end subroutine
 
-subroutine store_pieces(x, address, size, first, count, pieces)
-  bits(*), intent(in) :: x, address
-  integer, intent(in) :: size, first, count, pieces
-  integer :: i
-  do i = 0, pieces - 1
-    if (i >= first & i < count) then
-      vstart = bits(i, width(vstart))
-      commit
-      mem(address + bits(i * size, width(address)), size) = x[8 * size * i + 8 * size - 1:8 * size * i]
-      commit
-    end if
-  end do
-end subroutine
-
-subroutine load_whole(d, address, first)
-  bits(*), intent(out) :: d
+subroutine store_pieces(address, size, first, count, pieces)
+  use decode, only: rd
+  use processor, only: vlen
   bits(*), intent(in) :: address
-  integer, intent(in) :: first
-  integer :: i
-  do i = 0, lanes(d) - 1
-    if (i >= first) then
+  integer, intent(in) :: size, first, count, pieces
+  integer :: i, low
+  do i = 0, pieces - 1
+    if (i >= first & i < count) then
+      low = i * size % vlen
       vstart = bits(i, width(vstart))
       commit
-      d(i) = mem(address + bits(i * (width(d) >> 3), width(address)), width(d) >> 3)
+      mem(address + bits(i * (size >> 3), width(address)), size >> 3) = v(piece_register(uint(rd), i, size))[low + size
+        - 1:low]
       commit
     end if
   end do
 end subroutine
 
-subroutine store_whole(x, address, first)
-  bits(*), intent(in) :: x, address
-  integer, intent(in) :: first
-  integer :: i
-  do i = 0, lanes(x) - 1
-    if (i >= first) then
-      vstart = bits(i, width(vstart))
-      commit
-      mem(address + bits(i * (width(x) >> 3), width(address)), width(x) >> 3) = x(i)
-      commit
-    end if
+function whole_pieces(size) result(count)
+  use decode, only: nf
+  use processor, only: vlen
+  integer, intent(in) :: size
+  integer :: count
+  count = (uint(nf) + 1) * (vlen / size)
+end function
+
+subroutine move_registers(count)
+  use decode, only: rd, rs2
+  use processor, only: vlen
+  integer, intent(in) :: count
+  integer :: i, first, low
+  first = uint(vstart << zext(vtype.vsew, width(vstart)))
+  do i = 0, count * (vlen >> 3) - 1
+    low = i * 8 % vlen
+    if (i >= first) v(piece_register(uint(rd), i, 8))[low + 7:low] = v(piece_register(uint(rs2), i, 8))[low + 7:low]
   end do
+  call vector_done()
 end subroutine
 
 function length_limit(setting, length) result(limit)
@@ -437,11 +521,7 @@ subroutine configure(setting, avl, top, keep, d)
   wanted = zext(avl, width(vl))
   if (keep == 1) wanted = vl
   if (setting_refused(setting, element_limit()) == 1) then
-    vtype.vill = 1
-    vtype.vma = 0
-    vtype.vta = 0
-    vtype.vsew = 0
-    vtype.vlmul = 0
+    vtype = top_bit(width(d))
     vl = 0
     d = 0
   else
@@ -455,11 +535,7 @@ subroutine configure(setting, avl, top, keep, d)
     else
       length = split_length(wanted, limit)
     end if
-    vtype.vill = 0
-    vtype.vma = setting[7]
-    vtype.vta = setting[6]
-    vtype.vsew = setting[5:3]
-    vtype.vlmul = setting[2:0]
+    vtype = zext(setting, width(vtype))
     vl = length
     d = trunc(length, width(d))
   end if
@@ -507,95 +583,46 @@ function canonical_element(x) result(v)
   bits(*), intent(in) :: x
   bits(width(x)) :: v
   integer, parameter :: fmt = element_format(width(x) >> 5)
-  v = merge(canonical_nan(fmt, width(x)), x, is_nan(fmt, x))
+  v = merge(canonical_nan(fmt, width(x)), x, ieee_is_nan(fmt, x))
 end function
 
-subroutine flags_arithmetic(raised)
-  bits(5), intent(in) :: raised
-  call report(raised, 0, arithmetic_flags)
-end subroutine
+integer, parameter :: float_add      = 0
+integer, parameter :: float_subtract = 1
+integer, parameter :: float_multiply = 2
+integer, parameter :: float_divide   = 3
 
-subroutine flags_divide(raised)
-  bits(5), intent(in) :: raised
-  call report(raised, 0, divide_flags)
-end subroutine
-
-subroutine flags_root(raised)
-  bits(5), intent(in) :: raised
-  call report(raised, 0, root_flags)
-end subroutine
-
-subroutine flags_invalid(raised)
-  bits(5), intent(in) :: raised
-  call report(raised, 0, invalid_flags)
-end subroutine
-
-subroutine flags_to_integer(raised)
-  bits(5), intent(in) :: raised
-  call report(raised, 0, to_integer_flags)
-end subroutine
-
-subroutine flags_inexact(raised)
-  bits(5), intent(in) :: raised
-  call report(raised, 0, inexact_flags)
-end subroutine
-
-subroutine flags_overflow(raised)
-  bits(5), intent(in) :: raised
-  call report(raised, 0, overflow_flags)
-end subroutine
-
-subroutine flags_estimate(raised)
-  bits(5), intent(in) :: raised
-  call report(raised, 0, estimate_flags)
-end subroutine
-
-subroutine element_add(a, b, mode, r, raised)
+subroutine element_binary(op, a, b, mode, r, raised)
+  integer, intent(in) :: op, mode
   bits(*), intent(in) :: a, b
-  integer, intent(in) :: mode
   bits(*), intent(out) :: r
   bits(5), intent(out) :: raised
+  integer, parameter :: fmt = element_format(width(a) >> 5)
   bits(width(a)) :: t
   bits(8) :: e
-  call fp_add(element_format(width(a) >> 5), a, b, mode, t, e)
+  select case (op)
+  case (float_add)
+    call fp_add(fmt, a, b, mode, t, e)
+  case (float_subtract)
+    call fp_sub(fmt, a, b, mode, t, e)
+  case (float_multiply)
+    call fp_mul(fmt, a, b, mode, t, e)
+  case (float_divide)
+    call fp_div(fmt, a, b, mode, t, e)
+  end select
   r = canonical_element(t)
   raised = raised_flags(e)
 end subroutine
 
-subroutine element_subtract(a, b, mode, r, raised)
-  bits(*), intent(in) :: a, b
-  integer, intent(in) :: mode
+subroutine element_input(a, r, raised)
+  bits(*), intent(in) :: a
   bits(*), intent(out) :: r
   bits(5), intent(out) :: raised
-  bits(width(a)) :: t
-  bits(8) :: e
-  call fp_sub(element_format(width(a) >> 5), a, b, mode, t, e)
-  r = canonical_element(t)
-  raised = raised_flags(e)
-end subroutine
-
-subroutine element_multiply(a, b, mode, r, raised)
-  bits(*), intent(in) :: a, b
-  integer, intent(in) :: mode
-  bits(*), intent(out) :: r
-  bits(5), intent(out) :: raised
-  bits(width(a)) :: t
-  bits(8) :: e
-  call fp_mul(element_format(width(a) >> 5), a, b, mode, t, e)
-  r = canonical_element(t)
-  raised = raised_flags(e)
-end subroutine
-
-subroutine element_divide(a, b, mode, r, raised)
-  bits(*), intent(in) :: a, b
-  integer, intent(in) :: mode
-  bits(*), intent(out) :: r
-  bits(5), intent(out) :: raised
-  bits(width(a)) :: t
-  bits(8) :: e
-  call fp_div(element_format(width(a) >> 5), a, b, mode, t, e)
-  r = canonical_element(t)
-  raised = raised_flags(e)
+  if (width(a) == width(r)) then
+    r = a
+    raised = 0
+  else
+    call element_widen(a, r, raised)
+  end if
 end subroutine
 
 subroutine element_root(a, mode, r, raised)
@@ -620,7 +647,7 @@ subroutine element_fused(a, b, c, mode, r, raised)
   bits(8) :: e
   bits(1) :: lost
   call fp_fma(fmt, a, b, c, mode, t, e)
-  lost = (is_infinite(fmt, a) & is_zero(b)) | (is_zero(a) & is_infinite(fmt, b))
+  lost = (ieee_is_infinite(fmt, a) & is_zero(b)) | (is_zero(a) & ieee_is_infinite(fmt, b))
   r = canonical_element(t)
   raised = raised_flags(e | (zext(lost, 8) << fp_invalid))
 end subroutine
@@ -653,15 +680,8 @@ subroutine element_to_integer(a, signed, mode, r, raised)
   integer, intent(in) :: signed, mode
   bits(*), intent(out) :: r
   bits(5), intent(out) :: raised
-  integer, parameter :: fmt = element_format(width(a) >> 5)
-  bits(width(r)) :: t
   bits(8) :: e
-  if (signed == 1) then
-    call fp_to_int(fmt, a, width(r), 1, mode, t, e)
-  else
-    call fp_to_int(fmt, a, width(r), 0, mode, t, e)
-  end if
-  r = merge(largest_integer(width(r), signed), t, is_nan(fmt, a))
+  call saturated_integer(element_format(width(a) >> 5), a, signed, mode, r, e)
   raised = raised_flags(e)
 end subroutine
 
@@ -698,9 +718,9 @@ subroutine element_extreme(a, b, want, r, raised)
   end if
   value = merge(a, b, first)
   value = merge(zeros, value, equal)
-  value = merge(b, value, is_nan(fmt, a))
-  value = merge(a, value, is_nan(fmt, b))
-  r = merge(canonical_nan(fmt, width(a)), value, is_nan(fmt, a) & is_nan(fmt, b))
+  value = merge(b, value, ieee_is_nan(fmt, a))
+  value = merge(a, value, ieee_is_nan(fmt, b))
+  r = merge(canonical_nan(fmt, width(a)), value, ieee_is_nan(fmt, a) & ieee_is_nan(fmt, b))
   raised = raised_flags(e)
 end subroutine
 
@@ -752,16 +772,16 @@ subroutine element_reciprocal_root(a, r, raised)
   r = bits((3 * bias - 1 - exponent) >> 1, width(a)) << fraction | bits(root_estimate(index),
     width(a)) << (fraction - 7)
   raised = 0
-  if (is_nan(fmt, a) == 1) then
+  if (ieee_is_nan(fmt, a) == 1) then
     r = canonical_nan(fmt, width(a))
-    raised = cat(is_signalling(fmt, a), bits(0, 4))
+    raised = cat(ieee_is_signalling(fmt, a), bits(0, 4))
   else if (is_zero(a) == 1) then
     r = sign_of(a) | ieee_infinity(fmt, width(a))
     raised = 0b01000
   else if (a[width(a) - 1] == 1) then
     r = canonical_nan(fmt, width(a))
     raised = 0b10000
-  else if (is_infinite(fmt, a) == 1) then
+  else if (ieee_is_infinite(fmt, a) == 1) then
     r = 0
   end if
 end subroutine
@@ -794,10 +814,10 @@ subroutine element_reciprocal(a, mode, r, raised)
   else
     r = sign | bits(result_exponent, width(a)) << fraction | estimate
   end if
-  if (is_nan(fmt, a) == 1) then
+  if (ieee_is_nan(fmt, a) == 1) then
     r = canonical_nan(fmt, width(a))
-    raised = cat(is_signalling(fmt, a), bits(0, 4))
-  else if (is_infinite(fmt, a) == 1) then
+    raised = cat(ieee_is_signalling(fmt, a), bits(0, 4))
+  else if (ieee_is_infinite(fmt, a) == 1) then
     r = sign
   else if (is_zero(a) == 1) then
     r = sign | ieee_infinity(fmt, width(a))

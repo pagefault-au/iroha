@@ -1,27 +1,11 @@
 instruction ENDBR64
   use decode, only: bitness
-  if (bitness == 64 & endbranch_enabled()) then
-    if (CPL == 3) then
-      MSR.U_CET.TRACKER = 0
-      MSR.U_CET.SUPPRESS = 0
-    else
-      MSR.S_CET.TRACKER = 0
-      MSR.S_CET.SUPPRESS = 0
-    end if
-  end if
+  if (bitness == 64 & endbranch_enabled()) call set_tracker(CPL, 0)
 end instruction
 
 instruction ENDBR32
   use decode, only: bitness
-  if (bitness != 64 & endbranch_enabled()) then
-    if (CPL == 3) then
-      MSR.U_CET.TRACKER = 0
-      MSR.U_CET.SUPPRESS = 0
-    else
-      MSR.S_CET.TRACKER = 0
-      MSR.S_CET.SUPPRESS = 0
-    end if
-  end if
+  if (bitness != 64 & endbranch_enabled()) call set_tracker(CPL, 0)
 end instruction
 
 instruction INCSSPD, INCSSPQ
@@ -52,7 +36,7 @@ instruction SAVEPREVSSP
   if (~token[1]) fault (general_protection, code = 0)
   if (~long & token[63:32] != 0) fault (general_protection, code = 0)
   old = token & ~bits(3, 64)
-  saved = old | zext(long, 64)
+  saved = restore_token(old)
   linear(old - 4, 4) = 0
   linear((old & ~bits(7, 64)) - 8, 8) = saved
   dst(0) = top + 8 + (zext(CF, 64) << 2)
@@ -69,12 +53,7 @@ instruction RSTORSSP
   if (token[1:0] != zext(long, 2)) fault (control_protection, code = 4)
   if (~long & token[63:32] != 0) fault (control_protection, code = 4)
   if ((((token & ~bits(1, 64)) - 8) & ~bits(7, 64)) != place) fault (control_protection, code = 4)
-  CF = token[2]
-  PF = 0
-  AF = 0
-  ZF = 0
-  SF = 0
-  OF = 0
+  call flags_carry_zero(token[2], 0)
   dst(0) = previous
   dst(1) = place
 end instruction
@@ -92,12 +71,7 @@ instruction CLRSSBSY
   place = linear_address(mem0%segment, mem0%address)
   if (place[2:0] != 0) fault (general_protection, code = 0)
   valid = src(0) == (place | 1)
-  CF = ~valid
-  PF = 0
-  AF = 0
-  ZF = 0
-  SF = 0
-  OF = 0
+  call flags_carry_zero(~valid, 0)
   dst(0) = merge(place, src(0), valid)
   ssp = 0
 end instruction

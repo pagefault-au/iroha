@@ -2,18 +2,56 @@ function amx_rows(n) result(r)
   integer, intent(in) :: n
   integer :: r
   r = uint(trunc(TILECFG >> (384 + 8 * n), 8))
+  if (TILECFG[7:0] == 2) r = 16
 end function
 
 function amx_colsb(n) result(c)
   integer, intent(in) :: n
   integer :: c
   c = uint(trunc(TILECFG >> (128 + 16 * n), 16))
+  if (TILECFG[7:0] == 2) c = 64
 end function
 
 function amx_start() result(s)
   integer :: s
   s = uint(TILECFG[15:8])
 end function
+
+function amx_shaped(n, rows, nbytes) result(ok)
+  integer, intent(in) :: n, rows, nbytes
+  bits(1) :: ok
+  ok = (amx_rows(n) > 0) & (amx_colsb(n) % 4 == 0) & (amx_rows(n) == rows) & (amx_colsb(n) == nbytes)
+end function
+
+subroutine amx_check_tile(n, first)
+  integer, intent(in) :: n, first
+  if (~amx_shaped(n, amx_rows(n), amx_colsb(n)) | (first >= amx_rows(n))) fault (invalid_opcode)
+end subroutine
+
+subroutine amx_check_row(n)
+  integer, intent(in) :: n
+  if (~feature(ace)) then
+    call amx_check_tile(n, 0)
+  else if (amx_colsb(n) % 4 != 0) then
+    fault (invalid_opcode)
+  end if
+end subroutine
+
+subroutine amx_check_product(dst, left, right, transposed)
+  integer, intent(in) :: dst, left, right, transposed
+  integer :: rows, inner, nbytes
+  bits(1) :: ok
+  rows = amx_rows(dst)
+  inner = amx_rows(right)
+  nbytes = amx_colsb(dst)
+  ok = amx_shaped(dst, rows, nbytes) & amx_shaped(right, inner, nbytes)
+  if (transposed == 1) then
+    ok = ok & amx_shaped(left, inner, 4 * rows)
+  else
+    ok = ok & amx_shaped(left, rows, 4 * inner)
+  end if
+  if (~ok) fault (invalid_opcode)
+end subroutine
 
 function amx_row(data, nbytes) result(r)
   bits(*), intent(in) :: data
@@ -119,24 +157,17 @@ function amx_dpbd(acc, x, y, xs, ys) result(r)
   end do
 end function
 
-function amx_daz(x) result(v)
-  bits(*), intent(in) :: x
-  bits(width(x)) :: v(lanes(x))
-  v = merge(ieee_signed_zero(x), x, ieee_is_subnormal(binary32, x))
-end function
-
 function amx_settled(r) result(v)
   bits(*), intent(in) :: r
   bits(32) :: v(lanes(r))
-  v = merge(ieee_signed_zero(r), r, ieee_is_subnormal(binary32, r))
-  v = merge(amx_nan(r), v, ieee_is_nan(binary32, r))
+  v = merge(amx_nan(r), single_flushed(r), ieee_is_nan(binary32, r))
 end function
 
 function amx_fma(c, a, b) result(v)
   bits(*), intent(in) :: c, a, b
   bits(32) :: v(lanes(c)), r(lanes(c))
   bits(8) :: e(lanes(c))
-  call fp_fma(binary32, amx_daz(a), amx_daz(b), amx_daz(c), ieee_nearest, r, e)
+  call fp_fma(binary32, single_flushed(a), single_flushed(b), single_flushed(c), ieee_nearest, r, e)
   v = amx_settled(r)
 end function
 
@@ -144,7 +175,7 @@ function amx_sum(a, b) result(v)
   bits(*), intent(in) :: a, b
   bits(32) :: v(lanes(a)), r(lanes(a))
   bits(8) :: e(lanes(a))
-  call fp_add(binary32, amx_daz(a), amx_daz(b), ieee_nearest, r, e)
+  call fp_add(binary32, single_flushed(a), single_flushed(b), ieee_nearest, r, e)
   v = amx_settled(r)
 end function
 

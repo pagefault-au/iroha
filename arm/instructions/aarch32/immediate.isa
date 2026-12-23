@@ -225,12 +225,14 @@ instruction RSB_I  category=arithmetic  requires=aa32  flags=test_nzcv
     encoding  a32 cond 0010 011 1 Rn Rd imm12  name=RSBS_i_A1
 
   form
+    syntax assembly=zero2
     operand   w  core:32  Rd
     operand   r  core:32  Rn
     encoding  t16 010000 1001 Rn Rd  name=RSB_i_T1  when it.mask != 0
 
   form  flags=write_nzcv
     syntax arm=rsbs
+    syntax assembly=zero2
     operand   w  core:32  Rd
     operand   r  core:32  Rn
     encoding  t16 010000 1001 Rn Rd  name=RSBS_i_T1  when it.mask == 0
@@ -460,7 +462,7 @@ instruction MOV_I  category=move  requires=aa32  flags=test_nzcv
     operand   r  imm:u8   imm8
     encoding  t16 00 1 00 Rd imm8  name=MOV_i_T1  when it.mask != 0
 
-  form  flags=test_c_write_nzc
+  form  flags=write_nz
     syntax arm=movs
     operand   w  core:32  Rd
     operand   r  imm:u8   imm8
@@ -534,8 +536,8 @@ instruction YIELD_A32  category=hint  requires=aa32  flags=test_nzcv
 
 instruction WFE_A32  category=wait  requires=aa32  group=wfe32  flags=test_nzcv
   syntax arm=wfe
-  state     r  PSTATE.M
-  state     w  EventRegister
+  state     r   PSTATE.M
+  state     rw  EventRegister
 
   form
     encoding  a32 cond 00 1 10 0 10 0000 (1)(1)(1)(1) (0)(0)(0)(0) 00000010  name=WFE_A1

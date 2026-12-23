@@ -35,8 +35,10 @@ field vlenb        of=vlen_bytes  bits=64
 field ratio        of=ratio       bits=3
 
 field feature.e            bits=1  error=feature  initial=0
-field feature.zcd          bits=1  error=feature  initial=0
-field feature.zcmop        bits=1  error=feature  initial=0
+field feature.zcd          bits=1  error=feature
+field feature.zcmop        bits=1  error=feature
+field feature.zcmp         bits=1  error=feature  initial=0
+field feature.zcmt         bits=1  error=feature  initial=0
 field feature.zclsd        bits=1  error=feature  initial=0
 field feature.zfinx        bits=1  error=feature  initial=0
 field feature.v            bits=1  error=feature  initial=0
@@ -230,7 +232,8 @@ relation operand.rd
   odd       error=reserved
     when bank == pair & rd[0] == 1
   group     error=reserved
-    when bank == vr & (emul == 0 | emul == 16 & rd[0] == 1 | emul == 32 & rd[1:0] != 0 | emul == 64 & rd[2:0] != 0)
+    when bank == vr &
+         (stride == 0 & untyped == 0 | elements == vl & emul == 0 | emul == 16 & rd[0] == 1 | emul == 32 & rd[1:0] != 0 | emul == 64 & rd[2:0] != 0)
   whole1    file=operand  attribute=whole_1  => rd
   whole2    file=operand  attribute=whole_2  => rd
   whole4    file=operand  attribute=whole_4  => rd
@@ -245,7 +248,9 @@ relation operand.rs1  kinds=mem,agen
   odd       error=reserved
     when bank == pair & rs1[0] == 1
   group     error=reserved
-    when bank == vr & (emul == 0 | emul == 16 & rs1[0] == 1 | emul == 32 & rs1[1:0] != 0 | emul == 64 & rs1[2:0] != 0)
+    when bank == vr &
+         (stride == 0 & untyped == 0 | elements == vl & emul == 0 | emul == 16 & rs1[0] == 1 | emul == 32 & rs1[1:0] != 0 |
+          emul == 64 & rs1[2:0] != 0)
   default   file=operand  => rs1
 
 relation operand.rs2  kinds=mem
@@ -254,7 +259,11 @@ relation operand.rs2  kinds=mem
   odd       error=reserved
     when bank == pair & rs2[0] == 1
   group     error=reserved
-    when bank == vr & (emul == 0 | emul == 16 & rs2[0] == 1 | emul == 32 & rs2[1:0] != 0 | emul == 64 & rs2[2:0] != 0)
+    when bank == vr &
+         (stride == 0 & untyped == 0 | elements == vl & emul == 0 | emul == 16 & rs2[0] == 1 | emul == 32 & rs2[1:0] != 0 |
+          emul == 64 & rs2[2:0] != 0)
+  segment   error=reserved
+    when bank == vr & feature.zve32x == 1 & opcode == 0x07 & nf != 0 & rd < rs2 + (emul + 7 >> 3) & rs2 < rd + (nf + 1) * (lmul + 7 >> 3)
   default   file=operand  => rs2
 
 relation operand.rs3
@@ -348,6 +357,8 @@ relation vlen_bytes
   default  => vlen >> 3
 
 relation ratio
+  nibble  values=2,1,0,7,0,0,0,0  => lut{vtype.vsew}
+    when stride == 4
   byte    values=3,2,1,0,0,0,0,0  => lut{vtype.vsew}
     when stride == 8
   half    values=4,3,2,1,0,0,0,0  => lut{vtype.vsew}
@@ -360,17 +371,27 @@ relation ratio
 relation lmul
   default  values=8,16,32,64,0,1,2,4  => lut{vtype.vlmul}
 
+relation untyped
+  yes  => 0b1
+    when elements == one & opcode == 0x2b
+  no   => 0b0
+
 relation emul
-  single                                                                                      => 8
-    when elements == one | stride == 1
-  thead   values=1,2,4,8,2,4,8,16,4,8,16,32,8,16,32,64,16,32,64,0,32,64,0,0,64,0,0,0,0,0,0,0  => lut{th.ratio, th.vtype.vlmul}
+  single                     => 8
+    when untyped == 1
+  none                       => 0
+    when stride == 0 | elements == one
+  mask                       => 8
+    when stride == 1
+  thead   values=1,2,4,8,2,4,8,16,4,8,16,32,8,16,32,64,16,32,64,0,32,64,0,0,64,0,0,0,0,0,0,0
+                             => lut{th.ratio, th.vtype.vlmul}
     when custom == thead & feature.zve32x == 0
-  whole1  attribute=whole_1                                                                   => 8
-  whole2  attribute=whole_2                                                                   => 16
-  whole4  attribute=whole_4                                                                   => 32
-  whole8  attribute=whole_8                                                                   => 64
-  group   values=1,2,4,8,0,0,0,0,2,4,8,16,0,0,0,1,4,8,16,32,0,0,1,2,8,16,32,64,0,1,2,4,16,32,64,0,0,2,4,8,32,64,0,0,0,4,8,16,64,0,0,0,0,8,16,32,0,0,0
-                 ,0,0,0,0,0                                                                   => lut{ratio, vtype.vlmul}
+  whole1  attribute=whole_1  => 8
+  whole2  attribute=whole_2  => 16
+  whole4  attribute=whole_4  => 32
+  whole8  attribute=whole_8  => 64
+  group   values=1,2,4,8,0,0,0,0,2,4,8,16,0,0,0,1,4,8,16,32,0,0,1,2,8,16,32,64,0,1,2,4,16,32,64,0,0,2,4,8,32,64,0,0,0,4,8,16,64,0,0,0,0,8,16,32,0,1,2
+                 ,4,0,0,0,0  => lut{ratio, vtype.vlmul}
 
 tag whole_1
 tag whole_2
@@ -498,8 +519,14 @@ reject groups_of_eight          attached  error=reserved                   when 
 reject aes_round                attached  error=reserved                   when rnum > 10
 reject masked_into_v0           attached  error=reserved                   when vm == 0 & rd == 0
 reject overlaps_source          attached  error=reserved     differ=operand.rd,operand.rs2
-reject overlaps_sources         attached  error=reserved     differ=operand.rd,operand.rs2,operand.rs1
+reject overlaps_sources         attached  error=reserved                   when rd == rs2 | rd == rs1
+reject registers_differ         attached  error=reserved     differ=operand.rd,operand.rs2,operand.rs1
+reject index_in_group           attached  error=reserved                   when vtype.vlmul < 4 & rd >> vtype.vlmul == rs1 >> vtype.vlmul
+reject element_in_group         attached  error=reserved                   when vtype.vlmul < 4 & rd >> vtype.vlmul == rs2 >> vtype.vlmul
+reject index_in_source          attached  error=reserved                   when rs1 == rs2 & vtype.vsew != 1
+reject mask_in_source           attached  error=reserved                   when vtype.vlmul < 4 & rs2 >> vtype.vlmul == rs1 >> vtype.vlmul
 reject group_overlap                      error=reserved     after=instruction  overlap=vr
+reject element_width_float      attached  error=reserved                   when vtype.vsew == 0
 reject element_width_16         attached  error=reserved                   when vtype.vsew != 1
 reject element_width_32         attached  error=reserved                   when vtype.vsew != 2
 reject element_width_64         attached  error=reserved                   when vtype.vsew != 3
@@ -512,6 +539,9 @@ reject th.same_base              attached  error=reserved  differ=rd,rs1
 reject th.pair_overlap           attached  error=reserved  differ=rd,rs2,rs1
 reject bit_number_rv32           attached  error=reserved  when rv32 & cimm[5] == 1
 reject bit_field_rv32            attached  error=reserved  when rv32 & (msb >= 32 | lsb >= 32)
+reject sf.clip_width             attached  error=reserved  when vtype.vsew != 0
+reject nds.dot_width             attached  error=reserved  when vtype.vsew < 2
+reject nds.convert_width         attached  error=reserved  when vtype.vsew in {0,3}
 reject shuffle_amount            attached  error=reserved  when rv32 & shamt >= 16
 reject exp_element_width         attached  error=reserved  when vtype.vsew in {0,3} |
                                                                 vtype.vsew == 2 & (feature.xsfvfexp32e == 0 | vtype.altfmt == 1) |
@@ -522,12 +552,19 @@ reject exp_approx_element_width  attached  error=reserved  when vtype.vsew == 0 
 reject th.masked_into_v0         attached  error=reserved  when vm == 0 & rd == 0 & th.vtype.vlmul != 0
 reject th.v0_group               attached  error=reserved  when rd == 0 & th.vtype.vlmul != 0
 reject th.overlaps_narrow        attached  error=reserved  differ=operand.rd,operand.rs1
+reject th.compare_source         attached  error=reserved  when th.vtype.vlmul != 0 & rd == rs2
+reject th.mask_in_group          attached  error=reserved  when rd >> th.vtype.vlmul == rs1 >> th.vtype.vlmul
+reject th.compare_sources        attached  error=reserved  when th.vtype.vlmul != 0 & (rd == rs2 | rd == rs1)
+reject th.wide_over_source       attached  error=reserved  when rs2 == rd + (1 << th.vtype.vlmul)
+reject th.wide_over_sources      attached  error=reserved  when rs2 == rd + (1 << th.vtype.vlmul) | rs1 == rd + (1 << th.vtype.vlmul)
+reject th.wide_over_narrow       attached  error=reserved  when rs1 == rd + (1 << th.vtype.vlmul)
+reject th.amo_into_v0            attached  error=reserved  when wd == 1 & vm == 0 & rd == 0 & th.vtype.vlmul != 0
 reject th.element_width_16       attached  error=reserved  when th.vtype.vsew == 0
 reject th.element_width_32       attached  error=reserved  when th.vtype.vsew < 2
 reject th.amo_word               attached  error=reserved  when th.vtype.vsew < 2 | th.vtype.vsew > 3 | rv32 & th.vtype.vsew == 3
 reject th.amo_double             attached  error=reserved  when th.vtype.vsew != 3
-reject smt.overlap               attached  error=reserved  differ=operand.smt.vd,operand.rs1,operand.rs2
-reject smt.slide_overlap         attached  error=reserved  differ=operand.smt.vd,operand.smt.vs1,operand.rs2
+reject smt.overlap               attached  error=reserved  when rs1[4:1] == smt.vd | rs2[4:1] == smt.vd
+reject smt.slide_overlap         attached  error=reserved  when smt.vs1 == smt.vd | rs2[4:1] == smt.vd
 
 condition rv64              => bitness == 64
 condition rv32              => bitness == 32

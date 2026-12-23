@@ -24,7 +24,7 @@ behaviour cyrix_smint_io_fields() result(fields)
   bits(96) :: fields
   select chip
   case default
-    fields = undefined
+    fields = 0
   end select
 end behaviour
 
@@ -49,21 +49,22 @@ behaviour cyrix_smm_entry_limit() result(limit)
   end select
 end behaviour
 
+behaviour cyrix_header_fields(header) result(fields)
+  bits(384), intent(in) :: header
+  bits(4) :: fields
+  select chip
+  case (cyrix_6x86mx | cyrix_m2_pre_1_3 | cyrix_m2_from_1_3)
+    fields = cat(header[118:117], header[98], header[97])
+  case default
+    fields = cat(header[214:213], header[97], header[96])
+  end select
+end behaviour
+
 behaviour storeall_unstated() result(image)
   bits(816) :: image
   select chip
   case default
-    image = undefined
-  end select
-end behaviour
-
-behaviour nexgen_not_model() result(m)
-  bits(4) :: m
-  select chip
-  case (nexgen_nx586)
-    m = 0xF
-  case default
-    m = undefined
+    image = 0
   end select
 end behaviour
 
@@ -71,7 +72,7 @@ behaviour nexgen_not_stepping() result(s)
   bits(4) :: s
   select chip
   case default
-    s = undefined
+    s = 0xF
   end select
 end behaviour
 
@@ -79,7 +80,7 @@ behaviour nexgen_most_unused() result(u)
   bits(24) :: u
   select chip
   case default
-    u = undefined
+    u = 0
   end select
 end behaviour
 
@@ -87,6 +88,6 @@ behaviour ct_version() result(version)
   bits(32) :: version
   select chip
   case default
-    version = undefined
+    version = 0x10000
   end select
 end behaviour

@@ -92,14 +92,16 @@ field base           of=base           match=no
 field sib.base       of=sib.base       match=no
 field sib.index      of=sib.index      match=no
 
-field bitness         of=caller          error=mode  enum=bitness
-field stack_segment   of=caller          enum=bitness
-field emulation8080   of=caller  bits=1  error=mode
-field unaligned       of=caller  bits=1
-field misaligned      of=caller  bits=1
-field misaligned_sse  of=caller  bits=1
-field beyond_limit    of=caller  bits=1
-field port_denied     of=caller  bits=1
+field bitness          of=caller          error=mode  enum=bitness
+field stack_segment    of=caller          enum=bitness
+field emulation8080    of=caller  bits=1  error=mode
+field unaligned        of=caller  bits=1
+field misaligned       of=caller  bits=1
+field misaligned_sse   of=caller  bits=1
+field beyond_limit     of=caller  bits=1
+field port_denied      of=caller  bits=1
+field simd_unmasked    of=caller  bits=1
+field efficiency_core  of=caller  bits=1
 
 field modrm         of=encoding  enum=modrm
 field tuple         of=encoding  enum=tuple
@@ -112,6 +114,7 @@ field vsib          of=encoding  enum=vsib
 field round         of=encoding  enum=round
 field broadcast     of=encoding  enum=broadcast
 field convert       of=encoding  enum=convert
+field ac_exempt     of=encoding  bits=1
 
 field kind            of=operand  enum=kind
 field bank            of=operand  enum=bank
@@ -200,6 +203,9 @@ field feature.ali_hsm                  bits=1  error=feature  initial=0
 field feature.nexgen_hypercode         bits=1  error=feature  initial=0
 field feature.ibm_slc                  bits=1  error=feature  initial=0
 field feature.k6_3dnow_undocumented    bits=1  error=feature  initial=0
+field feature.movbe_rejects_66_w       bits=1  error=feature  initial=0
+field feature.prefetchwt1              bits=1  error=feature  initial=1
+field feature.vcvt_to_gpr_rejects_l    bits=1  error=feature  initial=0
 field feature.vblendv_ignores_w        bits=1  error=feature  initial=0
 
 field opcode_0f_role               error=unallocated  enum=opcode_0f_role  => 0
@@ -877,8 +883,6 @@ reject control_r4               attached  error=register  when r4 == 1
 
 reject gather_mask  error=register  special=nonzero  when aaa == 0
 
-reject rip_relative  attached  error=operand  when mode64 & mod == 0 & rm == 5
-
 reject gather_vex             attached  error=same_register  differ=operand.reg,index,operand.vvvv
 reject gather_evex            attached  error=same_register  differ=operand.reg,index
 reject tile_registers         attached  error=same_register  differ=operand.reg,operand.rm,operand.vvvv
@@ -921,6 +925,7 @@ tag indirect_branch
 tag lockable
 tag locked
 tag mask_as_control
+tag mask_explicit
 tag mask_variable_memop
 tag memory_fault_suppression
 tag mmx_except

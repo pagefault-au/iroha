@@ -14,30 +14,20 @@ instruction VMINNM forms *_A2_[SD]
   dst(0) = arm_fminmax(src(0), src(1), 0, 1)
 end instruction
 
-function vfp_extrema(a, b, maximum, numeric) result(r)
-  bits(*), intent(in) :: a, b
-  bits(1), intent(in) :: maximum, numeric
-  bits(width(a)) :: r(lanes(a))
-  integer :: i
-  do i = 0, lanes(a) - 1
-    r(i) = arm_fminmax(a(i), b(i), maximum, numeric)
-  end do
-end function
-
 instruction VMAXNM forms *_A1_*
-  dst(0) = vfp_extrema(src(0), src(1), 1, 1)
+  dst(0) = fp_extremum(src(0), src(1), 1, 1)
 end instruction
 
 instruction VMINNM forms *_A1_*
-  dst(0) = vfp_extrema(src(0), src(1), 0, 1)
+  dst(0) = fp_extremum(src(0), src(1), 0, 1)
 end instruction
 
 instruction VMAX_F
-  dst(0) = vfp_extrema(src(0), src(1), 1, 0)
+  dst(0) = fp_extremum(src(0), src(1), 1, 0)
 end instruction
 
 instruction VMIN_F
-  dst(0) = vfp_extrema(src(0), src(1), 0, 0)
+  dst(0) = fp_extremum(src(0), src(1), 0, 0)
 end instruction
 
 instruction VMLA_F forms *_A2_H

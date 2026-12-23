@@ -22,10 +22,7 @@ function sme_dot_default_nan(fmt, x) result(v)
   bits(*), intent(in) :: x
   bits(width(x)) :: v
   v = x
-  if (ieee_is_nan(fmt, x)) then
-    v = ieee_quiet_nan(fmt, width(x))
-    if (arm_fp_control()[1]) v = ieee_negated(v)
-  end if
+  if (ieee_is_nan(fmt, x)) v = arm_default_nan(fmt)
 end function
 
 function sme_dot_result(fmt, x, exc) result(v)
@@ -183,248 +180,279 @@ function sme_dot_accumulate(sum, a, b, kind, subtract) result(v)
   end if
 end function
 
-subroutine sme_dot_outer(za, pn, pm, a, b, kind, subtract, out)
-  bits(*), intent(in) :: za, pn, pm, a, b
-  integer, intent(in) :: kind
+function sme_dot_lanes(a, first, count) result(x)
+  bits(*), intent(in) :: a
+  integer, intent(in) :: first, count
+  bits(width(a)) :: x(count)
+  integer :: i
+  do i = 0, count - 1
+    x(i) = a((first + i) % lanes(a))
+  end do
+end function
+
+function sme_dot_enabled(p, stride, first, count) result(v)
+  bits(*), intent(in) :: p
+  integer, intent(in) :: stride, first, count
+  bits(count) :: v
+  integer :: i
+  do i = 0, count - 1
+    v[i] = p[(first + i) * stride]
+  end do
+end function
+
+function sme_dot_masked(a, first, enabled) result(x)
+  bits(*), intent(in) :: a, enabled
+  integer, intent(in) :: first
+  bits(width(a)) :: x(width(enabled))
+  integer :: i
+  do i = 0, width(enabled) - 1
+    x(i) = merge(a(first + i), 0, enabled[i])
+  end do
+end function
+
+subroutine sme_dot_outer(tile, size, pn, pm, a, b, kind, subtract)
+  integer, intent(in) :: tile, size, kind
+  bits(*), intent(in) :: pn, pm, a, b
   bits(1), intent(in) :: subtract
-  bits(*), intent(out) :: out
-  integer, parameter :: count = width(za) / width(a)
+  integer, parameter :: count = size / width(a)
   integer, parameter :: dim = lanes(a) / count
-  bits(width(a)) :: x(count), y(count)
-  bits(1) :: negate, active, enabled(count)
-  integer :: row, col, i, j, k
+  bits(width(a)) :: factor(lanes(a)), x(count), y(count)
+  bits(size) :: line(dim)
+  bits(count) :: rows, columns
+  bits(1) :: negate
+  integer :: row, col, pos
   negate = subtract & (kind == sme_dot_fp | kind == sme_dot_bf)
+  factor = a
+  if (negate) factor = ieee_negated(a)
   do row = 0, dim - 1
-    do i = 0, count - 1
-      j = row * count + i
-      enabled(i) = pn[j * (width(a) / 8)]
-      x(i) = merge(merge(ieee_negated(a(j)), a(j), negate), 0, enabled(i))
-    end do
+    rows = sme_dot_enabled(pn, width(a) / 8, row * count, count)
+    x = sme_dot_masked(factor, row * count, rows)
+    pos = sme_za_cell(dim * size, size, tile, 0, row, 0)
+    line = split(za[pos + dim * size - 1:pos], size)
     do col = 0, dim - 1
-      active = 0
-      do i = 0, count - 1
-        j = col * count + i
-        y(i) = 0
-        if (pm[j * (width(b) / 8)]) then
-          y(i) = b(j)
-          active = active | enabled(i)
-        end if
-      end do
-      k = row * dim + col
-      if (active) then
-        out(k) = sme_dot_accumulate(za(k), x, y, kind, subtract & ~negate)
-      else
-        out(k) = za(k)
-      end if
+      columns = sme_dot_enabled(pm, width(b) / 8, col * count, count)
+      y = sme_dot_masked(b, col * count, columns)
+      line(col) = merge(sme_dot_accumulate(line(col), x, y, kind, subtract & ~negate), line(col), (rows & columns) != 0)
     end do
+    za[pos + dim * size - 1:pos] = flat(line)
   end do
 end subroutine
 
-subroutine sme_dot_quarters(za, a, b, kind, subtract, out)
-  bits(*), intent(in) :: za, a, b
-  integer, intent(in) :: kind
+subroutine sme_dot_quarters(tile, size, cells, a, b, kind, subtract)
+  integer, intent(in) :: tile, size, cells, kind
+  bits(*), intent(in) :: a, b
   bits(1), intent(in) :: subtract
-  bits(*), intent(out) :: out
-  integer, parameter :: count = width(za) / width(a)
+  integer, parameter :: count = size / width(a)
+  integer, parameter :: span = lanes(a) / count
+  integer, parameter :: dim = merge(span, span / 2, span * span == cells)
   bits(width(a)) :: x(count), y(count)
-  integer :: dim, row, col, i, n, m, k
-  dim = lanes(a) / count
-  if (dim * dim != lanes(za)) dim = dim / 2
+  bits(size) :: line(dim)
+  integer :: row, col, n, m, pos
   do row = 0, dim - 1
+    pos = sme_za_cell(dim * size, size, tile, 0, row, 0)
+    line = split(za[pos + dim * size - 1:pos], size)
     do col = 0, dim - 1
       n = row * count + (col * 2 / dim) * (lanes(a) - dim * count)
       m = col * count + (row * 2 / dim) * (lanes(b) - dim * count)
-      do i = 0, count - 1
-        x(i) = a(n + i)
-        y(i) = b(m + i)
-      end do
-      k = row * dim + col
-      out(k) = sme_dot_accumulate(za(k), x, y, kind, subtract)
+      x = sme_dot_lanes(a, n, count)
+      y = sme_dot_lanes(b, m, count)
+      line(col) = sme_dot_accumulate(line(col), x, y, kind, subtract)
     end do
+    za[pos + dim * size - 1:pos] = flat(line)
   end do
 end subroutine
 
-subroutine sme_dot_sparse(za, a, b, ctrl, index, kind, out)
-  bits(*), intent(in) :: za, a, b, ctrl, index
-  integer, intent(in) :: kind
-  bits(*), intent(out) :: out
-  integer, parameter :: count = width(za) / width(a)
+function sme_dot_selected(a, control, row, dim, count) result(x)
+  bits(*), intent(in) :: a, control
+  integer, intent(in) :: row, dim, count
+  bits(width(a)) :: x(count)
+  integer :: j, selected
+  x = 0
+  selected = 0
+  do j = 0, 2 * count - 1
+    if (count == 4 & j == 4) selected = 2
+    if (control[j] & selected < count & (count != 4 | j >= 4 | selected < 2)) then
+      x(selected) = a((j / count * dim + row) * count + j % count)
+      selected = selected + 1
+    end if
+  end do
+end function
+
+subroutine sme_dot_sparse(tile, size, a, b, ctrl, index, kind)
+  integer, intent(in) :: tile, size, kind
+  bits(*), intent(in) :: a, b, ctrl, index
+  integer, parameter :: count = size / width(a)
   integer, parameter :: dim = lanes(b) / count
   bits(width(a)) :: x(count), y(count)
-  integer :: row, col, i, j, k, selected, base
-  do col = 0, dim - 1
-    base = (uint(index) * dim + col) * count * 2
-    do i = 0, count - 1
-      y(i) = b(col * count + i)
+  bits(size) :: line(dim)
+  integer :: row, col, pos, base
+  do row = 0, dim - 1
+    pos = sme_za_cell(dim * size, size, tile, 0, row, 0)
+    line = split(za[pos + dim * size - 1:pos], size)
+    do col = 0, dim - 1
+      base = (uint(index) * dim + col) * count * 2
+      x = sme_dot_selected(a, ctrl[base + 2 * count - 1:base], row, dim, count)
+      y = sme_dot_lanes(b, col * count, count)
+      line(col) = sme_dot_accumulate(line(col), x, y, kind, 0)
     end do
-    do row = 0, dim - 1
-      x = 0
-      selected = 0
-      do j = 0, 2 * count - 1
-        if (count == 4 & j == 4) selected = 2
-        if (ctrl[base + j] & selected < count & (count != 4 | j >= 4 | selected < 2)) then
-          x(selected) = a((j / count * dim + row) * count + j % count)
-          selected = selected + 1
-        end if
-      end do
-      k = row * dim + col
-      out(k) = sme_dot_accumulate(za(k), x, y, kind, 0)
-    end do
+    za[pos + dim * size - 1:pos] = flat(line)
   end do
 end subroutine
 
-subroutine sme_dot_mixed_outer(za, a, b, scales, top, out)
-  bits(*), intent(in) :: za, a, b, scales
-  integer, intent(in) :: top
-  bits(*), intent(out) :: out
+subroutine sme_dot_mixed_outer(tile, a, b, scales, top)
+  integer, intent(in) :: tile, top
+  bits(*), intent(in) :: a, b, scales
   bits(16) :: x(2)
   bits(8) :: y(2)
-  integer :: row, col, dim, k
-  dim = lanes(b) / 2
+  bits(16) :: line(lanes(b) / 2)
+  integer :: row, col, dim, pos
+  dim = lanes(line)
   do row = 0, dim - 1
+    pos = sme_za_cell(dim * 16, 16, tile, 0, row, 0)
+    line = split(za[pos + dim * 16 - 1:pos], 16)
     x(0) = a(row)
     x(1) = a(dim + row)
     do col = 0, dim - 1
       y(0) = b(2 * col)
       y(1) = b(2 * col + 1)
-      k = row * dim + col
-      out(k) = sme_dot_scaled(za(k), x, y, uint(scales(2 * col + top)) - 127)
+      line(col) = sme_dot_scaled(line(col), x, y, uint(scales(2 * col + top)) - 127)
     end do
+    za[pos + dim * 16 - 1:pos] = flat(line)
   end do
 end subroutine
 
 instruction FMOPA_ZA_PP_ZZ, FMOPA_ZA32_PP_ZZ, FMOPA_ZA16_PP_Z8Z8, FMOPA_ZA32_PP_Z8Z8
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_fp, 0, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_fp, 0)
 end instruction
 
 instruction FMOPS_ZA_PP_ZZ, FMOPS_ZA32_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_fp, 1, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_fp, 1)
 end instruction
 
 instruction BFMOPA_ZA_PP_ZZ, BFMOPA_ZA32_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_bf, 0, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_bf, 0)
 end instruction
 
 instruction BFMOPS_ZA_PP_ZZ, BFMOPS_ZA32_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_bf, 1, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_bf, 1)
 end instruction
 
 instruction SMOPA_ZA_PP_ZZ, SMOPA_ZA32_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_ss, 0, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_ss, 0)
 end instruction
 
 instruction SMOPS_ZA_PP_ZZ, SMOPS_ZA32_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_ss, 1, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_ss, 1)
 end instruction
 
 instruction UMOPA_ZA_PP_ZZ, UMOPA_ZA32_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_uu, 0, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_uu, 0)
 end instruction
 
 instruction UMOPS_ZA_PP_ZZ, UMOPS_ZA32_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_uu, 1, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_uu, 1)
 end instruction
 
 instruction SUMOPA_ZA_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_su, 0, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_su, 0)
 end instruction
 
 instruction SUMOPS_ZA_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_su, 1, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_su, 1)
 end instruction
 
 instruction USMOPA_ZA_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_us, 0, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_us, 0)
 end instruction
 
 instruction USMOPS_ZA_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_us, 1, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_us, 1)
 end instruction
 
 instruction BMOPA_ZA_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_binary, 0, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_binary, 0)
 end instruction
 
 instruction BMOPS_ZA_PP_ZZ
-  call sme_dot_outer(src(0), src(1), src(2), src(3), src(4), sme_dot_binary, 1, dst(0))
+  call sme_dot_outer(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_binary, 1)
 end instruction
 
 instruction FMOP4A_ZA_ZZ, FMOP4A_ZA32_ZZ, FMOP4A_ZA16_Z8Z8, FMOP4A_ZA32_Z8Z8
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_fp, 0, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_fp, 0)
 end instruction
 
 instruction FMOP4S_ZA_ZZ, FMOP4S_ZA32_ZZ
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_fp, 1, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_fp, 1)
 end instruction
 
 instruction BFMOP4A_ZA_ZZ, BFMOP4A_ZA32_ZZ
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_bf, 0, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_bf, 0)
 end instruction
 
 instruction BFMOP4S_ZA_ZZ, BFMOP4S_ZA32_ZZ
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_bf, 1, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_bf, 1)
 end instruction
 
 instruction SMOP4A_ZA_ZZ, SMOP4A_ZA32_ZZ
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_ss, 0, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_ss, 0)
 end instruction
 
 instruction SMOP4S_ZA_ZZ, SMOP4S_ZA32_ZZ
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_ss, 1, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_ss, 1)
 end instruction
 
 instruction UMOP4A_ZA_ZZ, UMOP4A_ZA32_ZZ
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_uu, 0, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_uu, 0)
 end instruction
 
 instruction UMOP4S_ZA_ZZ, UMOP4S_ZA32_ZZ
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_uu, 1, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_uu, 1)
 end instruction
 
 instruction SUMOP4A_ZA_ZZ
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_su, 0, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_su, 0)
 end instruction
 
 instruction SUMOP4S_ZA_ZZ
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_su, 1, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_su, 1)
 end instruction
 
 instruction USMOP4A_ZA_ZZ
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_us, 0, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_us, 0)
 end instruction
 
 instruction USMOP4S_ZA_ZZ
-  call sme_dot_quarters(src(0), src(1), src(2), sme_dot_us, 1, dst(0))
+  call sme_dot_quarters(dst(0)%number, width(dst(0)), lanes(dst(0)), src(1), src(2), sme_dot_us, 1)
 end instruction
 
 instruction FTMOPA_ZA_ZZZI, FTMOPA_ZA32_ZZZI, FTMOPA_ZA16_Z8Z8ZI, FTMOPA_ZA32_Z8Z8ZI
-  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_fp, dst(0))
+  call sme_dot_sparse(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_fp)
 end instruction
 
 instruction BFTMOPA_ZA_ZZZI, BFTMOPA_ZA32_ZZZI
-  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_bf, dst(0))
+  call sme_dot_sparse(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_bf)
 end instruction
 
 instruction STMOPA_ZA_ZZZI, STMOPA_ZA32_ZZZI
-  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_ss, dst(0))
+  call sme_dot_sparse(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_ss)
 end instruction
 
 instruction UTMOPA_ZA_ZZZI, UTMOPA_ZA32_ZZZI
-  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_uu, dst(0))
+  call sme_dot_sparse(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_uu)
 end instruction
 
 instruction SUTMOPA_ZA_ZZZI
-  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_su, dst(0))
+  call sme_dot_sparse(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_su)
 end instruction
 
 instruction USTMOPA_ZA_ZZZI
-  call sme_dot_sparse(src(0), src(1), src(2), src(3), src(4), sme_dot_us, dst(0))
+  call sme_dot_sparse(dst(0)%number, width(dst(0)), src(1), src(2), src(3), src(4), sme_dot_us)
 end instruction
 
 instruction FMOPAB_ZA16_ZZ8Z
-  call sme_dot_mixed_outer(src(0), src(1), src(2), src(3), 0, dst(0))
+  call sme_dot_mixed_outer(dst(0)%number, src(1), src(2), src(3), 0)
 end instruction
 
 instruction FMOPAT_ZA16_ZZ8Z
-  call sme_dot_mixed_outer(src(0), src(1), src(2), src(3), 1, dst(0))
+  call sme_dot_mixed_outer(dst(0)%number, src(1), src(2), src(3), 1)
 end instruction

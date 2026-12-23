@@ -2,7 +2,7 @@ behaviour arm_target_aligned() result(yes)
   bits(1) :: yes
   select chip
   case default
-    yes = undefined
+    yes = 0
   end select
 end behaviour
 
@@ -10,30 +10,34 @@ behaviour exception_return_undefined() result(yes)
   bits(1) :: yes
   select chip
   case default
-    yes = undefined
+    yes = 1
   end select
 end behaviour
 
 behaviour unknown_status() result(value)
   bits(32) :: value
   select chip
+  case (aa32el1 | aa32el2)
+    value = current_status()
   case default
-    value = undefined
+    value = 0
   end select
 end behaviour
 
-behaviour written_back_base() result(value)
+behaviour written_back_base(loaded) result(value)
+  bits(32), intent(in) :: loaded
   bits(32) :: value
   select chip
   case default
-    value = undefined
+    value = loaded
   end select
 end behaviour
 
-behaviour stored_base() result(value)
+behaviour stored_base(original) result(value)
+  bits(32), intent(in) :: original
   bits(32) :: value
   select chip
   case default
-    value = undefined
+    value = original
   end select
 end behaviour

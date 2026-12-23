@@ -1,0 +1,50 @@
+behaviour saved_flags(stated) result(image)
+  bits(16), intent(in) :: stated
+  bits(16) :: image
+  bits(1) :: top, user
+  select chip
+  case (nec_v25)
+    top = merge(NEC.RB[3], ~feature(nec_software_guard) | MD, feature(nec_v55))
+    user = ~feature(nec_v55)
+    image = cat(top, NEC.RB[2:0], stated[11:6], NEC.F1 & user, stated[4], NEC.F0 & user, stated[2], NEC.IBRK, stated[0])
+  case default
+    image = stated
+  end select
+end behaviour
+
+behaviour load_saved_flags(image)
+  bits(8), intent(in) :: image
+  select chip
+  case (nec_v25)
+    NEC.IBRK = image[1]
+    if (~feature(nec_v55)) then
+      NEC.F0 = image[3]
+      NEC.F1 = image[5]
+    end if
+  end select
+end behaviour
+
+behaviour check_io_break()
+  select chip
+  case (nec_v25)
+    if (~NEC.IBRK) then
+      if (feature(nec_v55)) fault (io_break_v55)
+      fault (io_break)
+    end if
+  end select
+end behaviour
+
+behaviour enter_io_break(vector)
+  bits(8), intent(in) :: vector
+  select chip
+  case (nec_v25)
+    if (vector == merge(bits(6, 8), bits(19, 8), feature(nec_v55))) NEC.IBRK = 1
+  end select
+end behaviour
+
+behaviour trap_escape()
+  select chip
+  case (nec_v25)
+    fault (device_not_available)
+  end select
+end behaviour

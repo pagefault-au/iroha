@@ -1,20 +1,20 @@
 instruction VFMA  category=fp_arithmetic  requires=aa32  extension=fpsimd  group=simd32.exceptions  flags=test_nzcv
 
-  form  requires=fp16  group=fp32.exceptions  flags=-
+  form  requires=fp16  group=fp32.scalar.exceptions  flags=-
     operand   rw  sreg  Sd
     operand   r   sreg  Sn
     operand   r   sreg  Sm
     encoding  a32 cond 1110 1 D 10 Vn Vd 10 01 N 0 M 0 Vm  name=VFMA_A2_H  rules=conditional
     encoding  t32 11101110 1 D 10 Vn Vd 10 01 N 0 M 0 Vm   name=VFMA_T2_H  rules=in_it_block
 
-  form  group=fp32.exceptions
+  form  group=fp32.scalar.exceptions
     operand   rw  sreg  Sd
     operand   r   sreg  Sn
     operand   r   sreg  Sm
     encoding  a32 cond 1110 1 D 10 Vn Vd 10 10 N 0 M 0 Vm  name=VFMA_A2_S
     encoding  t32 11101110 1 D 10 Vn Vd 10 10 N 0 M 0 Vm   name=VFMA_T2_S
 
-  form  group=fp32.exceptions
+  form  group=fp32.scalar.exceptions
     operand   rw  dreg  Dd
     operand   r   dreg  Dn
     operand   r   dreg  Dm
@@ -48,21 +48,21 @@ instruction VFMA  category=fp_arithmetic  requires=aa32  extension=fpsimd  group
 
 instruction VFMS  category=fp_arithmetic  requires=aa32  extension=fpsimd  group=simd32.exceptions  flags=test_nzcv
 
-  form  requires=fp16  group=fp32.exceptions  flags=-
+  form  requires=fp16  group=fp32.scalar.exceptions  flags=-
     operand   rw  sreg  Sd
     operand   r   sreg  Sn
     operand   r   sreg  Sm
     encoding  a32 cond 1110 1 D 10 Vn Vd 10 01 N 1 M 0 Vm  name=VFMS_A2_H  rules=conditional
     encoding  t32 11101110 1 D 10 Vn Vd 10 01 N 1 M 0 Vm   name=VFMS_T2_H  rules=in_it_block
 
-  form  group=fp32.exceptions
+  form  group=fp32.scalar.exceptions
     operand   rw  sreg  Sd
     operand   r   sreg  Sn
     operand   r   sreg  Sm
     encoding  a32 cond 1110 1 D 10 Vn Vd 10 10 N 1 M 0 Vm  name=VFMS_A2_S
     encoding  t32 11101110 1 D 10 Vn Vd 10 10 N 1 M 0 Vm   name=VFMS_T2_S
 
-  form  group=fp32.exceptions
+  form  group=fp32.scalar.exceptions
     operand   rw  dreg  Dd
     operand   r   dreg  Dn
     operand   r   dreg  Dm
@@ -109,13 +109,13 @@ instruction VCEQ_R  category=compare  requires=aa32  extension=fpsimd  group=sim
     operand   r  qreg:fTq.fp16  Qm
     encoding  a32 1111001 0 0 D 0 sz Vn Vd 1110 N 1 M 0 Vm  name=VCEQ_r_A2_Q  when (sz == 0 | feature.fp16 == 1)
 
-  form
+  form  group=simd32
     operand   w  dreg:Td  Dd
     operand   r  dreg:Td  Dn
     operand   r  dreg:Td  Dm
     encoding  a32 1111001 1 0 D size Vn Vd 1000 N 0 M 1 Vm  name=VCEQ_r_A1_D  when size != 3
 
-  form
+  form  group=simd32
     operand   w  qreg:Tq  Qd
     operand   r  qreg:Tq  Qn
     operand   r  qreg:Tq  Qm
@@ -133,13 +133,13 @@ instruction VCEQ_R  category=compare  requires=aa32  extension=fpsimd  group=sim
     operand   r  qreg:fTq.fp16  Qm
     encoding  t32 111 0 11110 D 0 sz Vn Vd 1110 N 1 M 0 Vm  name=VCEQ_r_T2_Q  rules=half_in_it_block  when (sz == 0 | feature.fp16 == 1)
 
-  form  flags=test_nzcv
+  form  group=simd32  flags=test_nzcv
     operand   w  dreg:Td  Dd
     operand   r  dreg:Td  Dn
     operand   r  dreg:Td  Dm
     encoding  t32 111 1 11110 D size Vn Vd 1000 N 0 M 1 Vm  name=VCEQ_r_T1_D  when size != 3
 
-  form  flags=test_nzcv
+  form  group=simd32  flags=test_nzcv
     operand   w  qreg:Tq  Qd
     operand   r  qreg:Tq  Qn
     operand   r  qreg:Tq  Qm
@@ -379,14 +379,14 @@ instruction VQSUB  category=fixed_point  requires=aa32  extension=fpsimd  group=
 instruction VCGT_R  category=compare  requires=aa32  extension=fpsimd  group=simd32.exceptions
   syntax arm=vcgt
 
-  form
+  form  group=simd32
     operand   w  dreg:Td.U  Dd
     operand   r  dreg:Td.U  Dn
     operand   r  dreg:Td.U  Dm
     encoding  a32 1111001 U 0 D size Vn Vd 0011 N 0 M 0 Vm  name=VCGT_r_A1_D  when size != 3
     accept vclt  operands=reg0,reg2,reg1
 
-  form
+  form  group=simd32
     operand   w  qreg:Tq.U  Qd
     operand   r  qreg:Tq.U  Qn
     operand   r  qreg:Tq.U  Qm
@@ -407,14 +407,14 @@ instruction VCGT_R  category=compare  requires=aa32  extension=fpsimd  group=sim
     encoding  a32 1111001 1 0 D 1 sz Vn Vd 1110 N 1 M 0 Vm  name=VCGT_r_A2_Q  when (sz == 0 | feature.fp16 == 1)
     accept vclt  operands=reg0,reg2,reg1
 
-  form  flags=test_nzcv
+  form  group=simd32  flags=test_nzcv
     operand   w  dreg:Td.U  Dd
     operand   r  dreg:Td.U  Dn
     operand   r  dreg:Td.U  Dm
     encoding  t32 111 U 11110 D size Vn Vd 0011 N 0 M 0 Vm  name=VCGT_r_T1_D  when size != 3
     accept vclt  operands=reg0,reg2,reg1
 
-  form  flags=test_nzcv
+  form  group=simd32  flags=test_nzcv
     operand   w  qreg:Tq.U  Qd
     operand   r  qreg:Tq.U  Qn
     operand   r  qreg:Tq.U  Qm
@@ -439,14 +439,14 @@ instruction VCGT_R  category=compare  requires=aa32  extension=fpsimd  group=sim
 instruction VCGE_R  category=compare  requires=aa32  extension=fpsimd  group=simd32.exceptions
   syntax arm=vcge
 
-  form
+  form  group=simd32
     operand   w  dreg:Td.U  Dd
     operand   r  dreg:Td.U  Dn
     operand   r  dreg:Td.U  Dm
     encoding  a32 1111001 U 0 D size Vn Vd 0011 N 0 M 1 Vm  name=VCGE_r_A1_D  when size != 3
     accept vcle  operands=reg0,reg2,reg1
 
-  form
+  form  group=simd32
     operand   w  qreg:Tq.U  Qd
     operand   r  qreg:Tq.U  Qn
     operand   r  qreg:Tq.U  Qm
@@ -467,14 +467,14 @@ instruction VCGE_R  category=compare  requires=aa32  extension=fpsimd  group=sim
     encoding  a32 1111001 1 0 D 0 sz Vn Vd 1110 N 1 M 0 Vm  name=VCGE_r_A2_Q  when (sz == 0 | feature.fp16 == 1)
     accept vcle  operands=reg0,reg2,reg1
 
-  form  flags=test_nzcv
+  form  group=simd32  flags=test_nzcv
     operand   w  dreg:Td.U  Dd
     operand   r  dreg:Td.U  Dn
     operand   r  dreg:Td.U  Dm
     encoding  t32 111 U 11110 D size Vn Vd 0011 N 0 M 1 Vm  name=VCGE_r_T1_D  when size != 3
     accept vcle  operands=reg0,reg2,reg1
 
-  form  flags=test_nzcv
+  form  group=simd32  flags=test_nzcv
     operand   w  qreg:Tq.U  Qd
     operand   r  qreg:Tq.U  Qn
     operand   r  qreg:Tq.U  Qm
@@ -784,6 +784,7 @@ instruction VQDMULH  category=fixed_point  requires=aa32  extension=fpsimd  grou
     encoding  a32 1111001 0 0 D size Vn Vd 1011 N 1 M 0 Vm  name=VQDMULH_A1_Q
 
   form
+    syntax assembly=indexed3
     operand   w  dreg:Td  Dd
     operand   r  dreg:Td  Dn
     operand   r  dreg:Td  Dm.size
@@ -791,6 +792,7 @@ instruction VQDMULH  category=fixed_point  requires=aa32  extension=fpsimd  grou
     encoding  a32 1111001 0 1 D size Vn Vd 1100 N 1 M 0 Vm  name=VQDMULH_A2_D
 
   form
+    syntax assembly=indexed3
     operand   w  qreg:Tq  Qd
     operand   r  qreg:Tq  Qn
     operand   r  dreg:Td  Dm.size
@@ -810,6 +812,7 @@ instruction VQDMULH  category=fixed_point  requires=aa32  extension=fpsimd  grou
     encoding  t32 111 0 11110 D size Vn Vd 1011 N 1 M 0 Vm  name=VQDMULH_T1_Q
 
   form  flags=test_nzcv
+    syntax assembly=indexed3
     operand   w  dreg:Td  Dd
     operand   r  dreg:Td  Dn
     operand   r  dreg:Td  Dm.size
@@ -817,6 +820,7 @@ instruction VQDMULH  category=fixed_point  requires=aa32  extension=fpsimd  grou
     encoding  t32 111 0 11111 D size Vn Vd 1100 N 1 M 0 Vm  name=VQDMULH_T2_D
 
   form  flags=test_nzcv
+    syntax assembly=indexed3
     operand   w  qreg:Tq  Qd
     operand   r  qreg:Tq  Qn
     operand   r  dreg:Td  Dm.size
@@ -1294,6 +1298,7 @@ instruction VQRDMULH  category=fixed_point  requires=aa32  extension=fpsimd  gro
     encoding  a32 1111001 1 0 D size Vn Vd 1011 N 1 M 0 Vm  name=VQRDMULH_A1_Q
 
   form
+    syntax assembly=indexed3
     operand   w  dreg:Td  Dd
     operand   r  dreg:Td  Dn
     operand   r  dreg:Td  Dm.size
@@ -1301,6 +1306,7 @@ instruction VQRDMULH  category=fixed_point  requires=aa32  extension=fpsimd  gro
     encoding  a32 1111001 0 1 D size Vn Vd 1101 N 1 M 0 Vm  name=VQRDMULH_A2_D
 
   form
+    syntax assembly=indexed3
     operand   w  qreg:Tq  Qd
     operand   r  qreg:Tq  Qn
     operand   r  dreg:Td  Dm.size
@@ -1320,6 +1326,7 @@ instruction VQRDMULH  category=fixed_point  requires=aa32  extension=fpsimd  gro
     encoding  t32 111 1 11110 D size Vn Vd 1011 N 1 M 0 Vm  name=VQRDMULH_T1_Q
 
   form  flags=test_nzcv
+    syntax assembly=indexed3
     operand   w  dreg:Td  Dd
     operand   r  dreg:Td  Dn
     operand   r  dreg:Td  Dm.size
@@ -1327,6 +1334,7 @@ instruction VQRDMULH  category=fixed_point  requires=aa32  extension=fpsimd  gro
     encoding  t32 111 0 11111 D size Vn Vd 1101 N 1 M 0 Vm  name=VQRDMULH_T2_D
 
   form  flags=test_nzcv
+    syntax assembly=indexed3
     operand   w  qreg:Tq  Qd
     operand   r  qreg:Tq  Qn
     operand   r  dreg:Td  Dm.size
@@ -1362,6 +1370,7 @@ instruction VQRDMLAH  category=fixed_point  requires=rdm  extension=fpsimd  grou
     encoding  t32 111 1 11110 D size Vn Vd 1011 N 1 M 1 Vm  name=VQRDMLAH_T1_Q  rules=in_it_block
 
   form
+    syntax assembly=indexed3
     operand   rw  dreg:Td  Dd
     operand   r   dreg:Td  Dn
     operand   r   dreg:Td  Dm.size
@@ -1370,6 +1379,7 @@ instruction VQRDMLAH  category=fixed_point  requires=rdm  extension=fpsimd  grou
     encoding  t32 111 0 11111 D size Vn Vd 1110 N 1 M 0 Vm  name=VQRDMLAH_T2_D  rules=in_it_block
 
   form
+    syntax assembly=indexed3
     operand   rw  qreg:Tq  Qd
     operand   r   qreg:Tq  Qn
     operand   r   dreg:Td  Dm.size
@@ -1423,6 +1433,7 @@ instruction VQRDMLSH  category=fixed_point  requires=rdm  extension=fpsimd  grou
     encoding  t32 111 1 11110 D size Vn Vd 1100 N 1 M 1 Vm  name=VQRDMLSH_T1_Q  rules=in_it_block
 
   form
+    syntax assembly=indexed3
     operand   rw  dreg:Td  Dd
     operand   r   dreg:Td  Dn
     operand   r   dreg:Td  Dm.size
@@ -1431,6 +1442,7 @@ instruction VQRDMLSH  category=fixed_point  requires=rdm  extension=fpsimd  grou
     encoding  t32 111 0 11111 D size Vn Vd 1111 N 1 M 0 Vm  name=VQRDMLSH_T2_D  rules=in_it_block
 
   form
+    syntax assembly=indexed3
     operand   rw  qreg:Tq  Qd
     operand   r   qreg:Tq  Qn
     operand   r   dreg:Td  Dm.size

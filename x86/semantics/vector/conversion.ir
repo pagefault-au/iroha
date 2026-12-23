@@ -74,25 +74,25 @@ end instruction
 
 instruction VCVTBF162IBS
   bits(8) :: r(lanes(dst(0))), unused(lanes(dst(0)))
-  call fp_to_int(bfloat16, operand.rm, 8, 1, ieee_nearest, r, unused)
+  call saturated_integer(bfloat16, operand.rm, 8, 1, ieee_nearest, r, unused)
   dst(0) = zext(r, width(dst(0)))
 end instruction
 
 instruction VCVTBF162IUBS
   bits(8) :: r(lanes(dst(0))), unused(lanes(dst(0)))
-  call fp_to_int(bfloat16, operand.rm, 8, 0, ieee_nearest, r, unused)
+  call saturated_integer(bfloat16, operand.rm, 8, 0, ieee_nearest, r, unused)
   dst(0) = zext(r, width(dst(0)))
 end instruction
 
 instruction VCVTTBF162IBS
   bits(8) :: r(lanes(dst(0))), unused(lanes(dst(0)))
-  call fp_to_int(bfloat16, operand.rm, 8, 1, ieee_to_zero, r, unused)
+  call saturated_integer(bfloat16, operand.rm, 8, 1, ieee_to_zero, r, unused)
   dst(0) = zext(r, width(dst(0)))
 end instruction
 
 instruction VCVTTBF162IUBS
   bits(8) :: r(lanes(dst(0))), unused(lanes(dst(0)))
-  call fp_to_int(bfloat16, operand.rm, 8, 0, ieee_to_zero, r, unused)
+  call saturated_integer(bfloat16, operand.rm, 8, 0, ieee_to_zero, r, unused)
   dst(0) = zext(r, width(dst(0)))
 end instruction
 
@@ -166,14 +166,17 @@ instruction VCVTPS2PH
   bits(16) :: r(lanes(dst(0)))
   bits(8) :: raised(lanes(dst(0)))
   call float_of_float(binary32, binary16, src(0), 16, sse_immediate_rounding(imm0), 1, r, raised)
-  call convert_deliver(raised, r, dst(0))
+  raised = raised | ((raised & 2) << 4)
+  call convert_report(raised)
+  commit
+  call convert_store(r, dst(0))
 end instruction
 
 instruction VCVT2PS2PHX
   bits(16) :: low(lanes(operand.vvvv)), high(lanes(operand.vvvv))
   bits(8) :: low_raised(lanes(operand.vvvv)), high_raised(lanes(operand.vvvv))
-  call float_of_float(binary32, binary16, operand.rm, 16, sse_rounding(), 1, low, low_raised)
-  call float_of_float(binary32, binary16, operand.vvvv, 16, sse_rounding(), 1, high, high_raised)
+  call float_of_float_under(binary32, binary16, operand.rm, 16, sse_rounding(), 1, 0, low, low_raised)
+  call float_of_float_under(binary32, binary16, operand.vvvv, 16, sse_rounding(), 1, 0, high, high_raised)
   call sse_record(pack_whole(low_raised, high_raised))
   dst(0) = pack_whole(low, high)
 end instruction

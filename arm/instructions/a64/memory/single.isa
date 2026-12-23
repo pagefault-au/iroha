@@ -405,7 +405,7 @@ instruction GCSSTR  category=cfi  requires=gcs
     encoding  a64 1101 1 0 0 1000111110 000 11 Rn Rt  name=GCSSTR_64_ldst_gcs
 
 
-instruction GCSSTTR  category=cfi  requires=gcs
+instruction GCSSTTR  category=cfi  requires=gcs  group=memory,sp,gcssttr
 
   form
     operand   r  gpr:64    Rt
@@ -418,20 +418,20 @@ instruction STG  category=store  requires=mte
 
   form
     operand   r   gprsp:64  Rt
-    operand   w   mem:u4    base=reg1
+    operand   w?  mem:u4    base=reg1
     operand   rw  gprsp:64  Rn
     operand   r   imm:i13   imm9.x16
     encoding  a64 1101 1 0 0 1 00 1 imm9 01 Rn Rt  name=STG_64Spost_ldsttags
 
   form
-    operand   r  gprsp:64  Rt
-    operand   w  mem:u4    base=reg1  displacement=imm9.x16
-    operand   r  gprsp:64  Rn
+    operand   r   gprsp:64  Rt
+    operand   w?  mem:u4    base=reg1  displacement=imm9.x16
+    operand   r   gprsp:64  Rn
     encoding  a64 1101 1 0 0 1 00 1 imm9 10 Rn Rt  name=STG_64Soffset_ldsttags
 
   form
     operand   r   gprsp:64  Rt
-    operand   w   mem:u4    base=reg1  displacement=imm9.x16
+    operand   w?  mem:u4    base=reg1  displacement=imm9.x16
     operand   rw  gprsp:64  Rn
     encoding  a64 1101 1 0 0 1 00 1 imm9 11 Rn Rt  name=STG_64Spre_ldsttags
 
@@ -450,7 +450,7 @@ instruction LDG  category=load  requires=mte
 
   form
     operand   rw  gpr:64    Rt
-    operand   r   mem:u4    base=reg1  displacement=imm9.x16
+    operand   r?  mem:u4    base=reg1  displacement=imm9.x16
     operand   r   gprsp:64  Rn
     encoding  a64 1101 1 0 0 1 01 1 imm9 00 Rn Rt  name=LDG_64Loffset_ldsttags
 
@@ -481,20 +481,20 @@ instruction ST2G  category=store  requires=mte
 
   form
     operand   r   gprsp:64  Rt
-    operand   w   mem:u4    base=reg1
+    operand   w?  mem:u4    base=reg1
     operand   rw  gprsp:64  Rn
     operand   r   imm:i13   imm9.x16
     encoding  a64 1101 1 0 0 1 10 1 imm9 01 Rn Rt  name=ST2G_64Spost_ldsttags
 
   form
-    operand   r  gprsp:64  Rt
-    operand   w  mem:u4    base=reg1  displacement=imm9.x16
-    operand   r  gprsp:64  Rn
+    operand   r   gprsp:64  Rt
+    operand   w?  mem:u4    base=reg1  displacement=imm9.x16
+    operand   r   gprsp:64  Rn
     encoding  a64 1101 1 0 0 1 10 1 imm9 10 Rn Rt  name=ST2G_64Soffset_ldsttags
 
   form
     operand   r   gprsp:64  Rt
-    operand   w   mem:u4    base=reg1  displacement=imm9.x16
+    operand   w?  mem:u4    base=reg1  displacement=imm9.x16
     operand   rw  gprsp:64  Rn
     encoding  a64 1101 1 0 0 1 10 1 imm9 11 Rn Rt  name=ST2G_64Spre_ldsttags
 
@@ -502,9 +502,9 @@ instruction ST2G  category=store  requires=mte
 instruction STGM  category=store  requires=mte2
 
   form
-    operand   r  gpr:64    Rt
-    operand   w  mem:u4    base=reg1
-    operand   r  gprsp:64  Rn
+    operand   r   gpr:64    Rt
+    operand   w?  mem:u4    base=reg1
+    operand   r   gprsp:64  Rn
     state     r  GMID_EL1
     encoding  a64 1101 1 0 0 1 10 1 000000000 00 Rn Rt  name=STGM_64bulk_ldsttags
 
@@ -534,9 +534,9 @@ instruction STZ2G  category=store  requires=mte
 instruction LDGM  category=load  requires=mte2
 
   form
-    operand   w  gpr:64    Rt
-    operand   r  mem:u4    base=reg1
-    operand   r  gprsp:64  Rn
+    operand   w   gpr:64    Rt
+    operand   r?  mem:u4    base=reg1
+    operand   r   gprsp:64  Rn
     state     r  GMID_EL1
     encoding  a64 1101 1 0 0 1 11 1 000000000 00 Rn Rt  name=LDGM_64bulk_ldsttags
 

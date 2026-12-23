@@ -14,13 +14,13 @@ subroutine thv_compare(d, a, b, outcomes, loud, m)
     if (thv_active(i, m) == 1) then
       y = element_at(b, i)
       call element_compare(a(i), y, loud, less, equal, raised)
-      unordered = is_nan(fmt, a(i)) | is_nan(fmt, y)
+      unordered = ieee_is_nan(fmt, a(i)) | ieee_is_nan(fmt, y)
       greater = ~(less | equal | unordered)
       r(i) = zext((cat(unordered, greater, equal, less) & outcomes) != 0, width(d))
       flags = flags | raised
     end if
   end do
-  call flags_invalid(flags)
+  call report(flags, 0, invalid_flags)
   call thv_store(d, r, m)
 end subroutine
 

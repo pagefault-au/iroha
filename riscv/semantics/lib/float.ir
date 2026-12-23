@@ -13,48 +13,6 @@ bits(32), parameter :: fli_single(32) = [
   0x3f800000, 0x3fa00000, 0x3fc00000, 0x3fe00000, 0x40000000, 0x40200000, 0x40400000, 0x40800000,
   0x41000000, 0x41800000, 0x43000000, 0x43800000, 0x47000000, 0x47800000, 0x7f800000, 0x7fc00000]
 
-function is_nan(fmt, x) result(r)
-  integer, intent(in) :: fmt
-  bits(*), intent(in) :: x
-  bits(1) :: r
-  r = ieee_is_nan(fmt, x)
-end function
-
-function is_quiet(fmt, x) result(r)
-  integer, intent(in) :: fmt
-  bits(*), intent(in) :: x
-  bits(1) :: r
-  r = ieee_is_quiet(fmt, x)
-end function
-
-function is_signalling(fmt, x) result(r)
-  integer, intent(in) :: fmt
-  bits(*), intent(in) :: x
-  bits(1) :: r
-  r = ieee_is_signalling(fmt, x)
-end function
-
-function is_infinite(fmt, x) result(r)
-  integer, intent(in) :: fmt
-  bits(*), intent(in) :: x
-  bits(1) :: r
-  r = ieee_is_infinite(fmt, x)
-end function
-
-function is_normal(fmt, x) result(r)
-  integer, intent(in) :: fmt
-  bits(*), intent(in) :: x
-  bits(1) :: r
-  r = ieee_is_normal(fmt, x)
-end function
-
-function is_subnormal(fmt, x) result(r)
-  integer, intent(in) :: fmt
-  bits(*), intent(in) :: x
-  bits(1) :: r
-  r = ieee_is_subnormal(fmt, x)
-end function
-
 function is_zero(x) result(r)
   bits(*), intent(in) :: x
   bits(1) :: r
@@ -115,8 +73,8 @@ subroutine float_operand(fmt, x, whole, value, subnormal)
   bits(1), intent(out) :: subnormal
   bits(width(x)) :: held
   held = unboxed(fmt, x, whole)
-  subnormal = is_subnormal(fmt, held)
-  value = merge(sign_of(held), held, is_subnormal(fmt, held) & flushes_subnormals())
+  subnormal = ieee_is_subnormal(fmt, held)
+  value = merge(sign_of(held), held, ieee_is_subnormal(fmt, held) & flushes_subnormals())
 end subroutine
 
 function raised_flags(e) result(x)
@@ -193,55 +151,10 @@ subroutine deliver_number(fmt, r, e, subnormal, class, to)
   bits(5) :: raised
   bits(1) :: flushed
   flushed = e[fp_tiny_before] & flushes_subnormals()
-  value = merge(canonical_nan(fmt, width(r)), r, is_nan(fmt, r))
+  value = merge(canonical_nan(fmt, width(r)), r, ieee_is_nan(fmt, r))
   value = merge(sign_of(r), value, flushed)
   raised = merge(raised_flags(e) | 0b00011, raised_flags(e), flushed)
   call deliver(to, value, raised, subnormal, class)
-end subroutine
-
-subroutine deliver_arithmetic(fmt, r, e, subnormal, to)
-  integer, intent(in) :: fmt
-  bits(*), intent(in) :: r
-  bits(8), intent(in) :: e
-  bits(1), intent(in) :: subnormal
-  bits(*), intent(out) :: to
-  call deliver_number(fmt, r, e, subnormal, class_arithmetic, to)
-end subroutine
-
-subroutine deliver_divide(fmt, r, e, subnormal, to)
-  integer, intent(in) :: fmt
-  bits(*), intent(in) :: r
-  bits(8), intent(in) :: e
-  bits(1), intent(in) :: subnormal
-  bits(*), intent(out) :: to
-  call deliver_number(fmt, r, e, subnormal, class_divide, to)
-end subroutine
-
-subroutine deliver_root(fmt, r, e, subnormal, to)
-  integer, intent(in) :: fmt
-  bits(*), intent(in) :: r
-  bits(8), intent(in) :: e
-  bits(1), intent(in) :: subnormal
-  bits(*), intent(out) :: to
-  call deliver_number(fmt, r, e, subnormal, class_root, to)
-end subroutine
-
-subroutine deliver_invalid(fmt, r, e, subnormal, to)
-  integer, intent(in) :: fmt
-  bits(*), intent(in) :: r
-  bits(8), intent(in) :: e
-  bits(1), intent(in) :: subnormal
-  bits(*), intent(out) :: to
-  call deliver_number(fmt, r, e, subnormal, class_invalid, to)
-end subroutine
-
-subroutine deliver_to_integer(fmt, r, e, subnormal, to)
-  integer, intent(in) :: fmt
-  bits(*), intent(in) :: r
-  bits(8), intent(in) :: e
-  bits(1), intent(in) :: subnormal
-  bits(*), intent(out) :: to
-  call deliver_number(fmt, r, e, subnormal, class_to_integer, to)
 end subroutine
 
 subroutine deliver_from_integer(fmt, r, e, n, to)
@@ -269,7 +182,7 @@ subroutine fused(fmt, a, b, c, mode, subnormal, to)
   bits(8) :: e
   bits(1) :: lost
   call fp_fma(fmt, a, b, c, mode, r, e)
-  lost = (is_infinite(fmt, a) & is_zero(b)) | (is_zero(a) & is_infinite(fmt, b))
+  lost = (ieee_is_infinite(fmt, a) & is_zero(b)) | (is_zero(a) & ieee_is_infinite(fmt, b))
   call deliver_number(fmt, r, e | (zext(lost, 8) << fp_invalid), subnormal, class_arithmetic, to)
 end subroutine
 
@@ -293,9 +206,9 @@ subroutine extreme(fmt, a, b, want, strict, subnormal, to)
   if (strict == 1) then
     value = merge(canonical_nan(fmt, width(a)), value, unordered)
   else
-    value = merge(b, value, is_nan(fmt, a))
-    value = merge(a, value, is_nan(fmt, b))
-    value = merge(canonical_nan(fmt, width(a)), value, is_nan(fmt, a) & is_nan(fmt, b))
+    value = merge(b, value, ieee_is_nan(fmt, a))
+    value = merge(a, value, ieee_is_nan(fmt, b))
+    value = merge(canonical_nan(fmt, width(a)), value, ieee_is_nan(fmt, a) & ieee_is_nan(fmt, b))
   end if
   call deliver(to, value, raised_flags(e), subnormal, class_invalid)
 end subroutine
@@ -321,17 +234,21 @@ function class_mask(fmt, x) result(m)
   bits(10) :: m
   bits(1) :: minus
   minus = x[width(x) - 1]
-  m = cat(is_quiet(fmt, x), is_signalling(fmt, x), is_infinite(fmt, x) & ~minus, is_normal(fmt, x) & ~minus,
-    is_subnormal(fmt, x) & ~minus, is_zero(x) & ~minus, is_zero(x) & minus, is_subnormal(fmt, x) & minus,
-    is_normal(fmt, x) & minus, is_infinite(fmt, x) & minus)
+  m = cat(ieee_is_quiet(fmt, x), ieee_is_signalling(fmt, x), ieee_is_infinite(fmt, x) & ~minus,
+    ieee_is_normal(fmt, x) & ~minus, ieee_is_subnormal(fmt, x) & ~minus, is_zero(x) & ~minus,
+    is_zero(x) & minus, ieee_is_subnormal(fmt, x) & minus, ieee_is_normal(fmt, x) & minus,
+    ieee_is_infinite(fmt, x) & minus)
 end function
 
-function largest_integer(n, signed) result(v)
-  integer, intent(in) :: n, signed
-  bits(n) :: v
-  v = ~bits(0, n)
-  if (signed == 1) v = ~ieee_sign_mask(n)
-end function
+subroutine saturated_integer(fmt, x, signed, mode, r, e)
+  integer, intent(in) :: fmt, signed, mode
+  bits(*), intent(in) :: x
+  bits(*), intent(out) :: r
+  bits(8), intent(out) :: e
+  bits(width(r)) :: v
+  call fp_to_int(fmt, x, width(r), bits(signed, 1), mode, v, e)
+  r = ieee_clamped(v, bits(signed, 1), ieee_sign(x) & ~ieee_is_nan(fmt, x), e[fp_invalid])
+end subroutine
 
 function fli_constant(fmt, index, n) result(v)
   integer, intent(in) :: fmt, n

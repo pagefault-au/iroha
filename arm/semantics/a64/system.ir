@@ -59,9 +59,9 @@ subroutine ctl64_syscall(class, immediate)
   if (feature(pauth_lr)) PSTATE.PACM = 0
   if (MDSCR_EL1.SS & debug_exceptions_from(PSTATE.EL, secure_at(PSTATE.EL), PSTATE.D)) PSTATE.SS = 0
   if (Halted) then
-    call take_exception_halted(level, bits(class, 6), zext(immediate, 25), 0, 0)
+    call take_exception_halted(level, bits(class, 6), zext(immediate, 26), 0, 0)
   else
-    call take_exception(level, bits(class, 6), zext(immediate, 25), 0, 0, pc, 0, 0)
+    call take_exception(level, bits(class, 6), zext(immediate, 26), 0, 0, pc, 0, 0)
   end if
 end subroutine
 
@@ -104,28 +104,8 @@ instruction UDF_PERM_UNDEF
 end instruction
 
 instruction HLT
-  if (~EDSCR.HDE | ~HaltingAllowed) fault (unknown_reason)
-  DLR_EL0 = here(pc)
-  DSPSR_EL0 = saved_status()
-  EDSCR.ITE = 1
-  EDSCR.ITO = 0
-  EDSCR.MA = 0
-  EDSCR.EL = PSTATE.EL
-  if (feature(s1poe2)) DPOCR_EL0.DPOE2 = 0
-  PSTATE.SS = unknown_bit()
-  if (feature(ssbs)) PSTATE.SSBS = unknown_bit()
-  PSTATE.D = unknown_bit()
-  PSTATE.A = unknown_bit()
-  PSTATE.I = unknown_bit()
-  PSTATE.F = unknown_bit()
-  PSTATE.IL = 0
-  if (feature(mte)) PSTATE.TCO = 1
-  if (feature(bti)) PSTATE.BTYPE = 0
-  if (feature(pauth_lr)) PSTATE.PACM = 0
-  if (feature(uinj)) PSTATE.UINJ = 0
-  EDSCR.STATUS = 0b101111
-  Halted = 1
-  wait({debug})
+  if (feature(bti) & (~EDSCR.HDE | ~HaltingAllowed)) call land(0)
+  call enter_halt(here(pc))
 end instruction
 
 instruction DCPS1
@@ -143,108 +123,29 @@ instruction DCPS3
   call debug_change_level(3)
 end instruction
 
-service ctl64_broadcast_event()
-end service
-
 instruction SEV
   EventRegister = 1
-  call ctl64_broadcast_event()
+  call broadcast_event()
 end instruction
 
 instruction SEVL
   EventRegister = 1
 end instruction
 
-function ctl64_wait_trap(event_wait) result(level)
-  bits(1), intent(in) :: event_wait
-  bits(2) :: level
-  bits(1) :: os_trap
-  level = 0
-  if (PSTATE.EL == 0) then
-    os_trap = ~merge(SCTLR_EL1.nTWE, SCTLR_EL1.nTWI, event_wait)
-    if (el0_in_host()) os_trap = ~merge(SCTLR_EL2.nTWE, SCTLR_EL2.nTWI, event_wait)
-    if (os_trap) level = 1
-  end if
-  if ((level == 0) & (PSTATE.EL ult 2) & el2_enabled() & ~in_host()) then
-    if (merge(HCR_EL2.TWE, HCR_EL2.TWI, event_wait)) level = 2
-  end if
-  if ((level == 0) & feature(el3) & (PSTATE.EL != 3)) then
-    if (merge(SCR_EL3.TWE, SCR_EL3.TWI, event_wait)) level = 3
-  end if
-end function
-
-subroutine ctl64_wait(event_wait, timed, timeout, rd)
-  bits(1), intent(in) :: event_wait, timed
-  bits(64), intent(in) :: timeout
-  integer, intent(in) :: rd
-  bits(2) :: level
-  bits(25) :: syndrome
-  bits(4) :: exponent
-  bits(1) :: delayed
-  bits(64) :: limit
-  if (event_wait & EventRegister) then
-    EventRegister = 0
-    return
-  end if
-  if (~event_wait & (ISR_EL1.I | ISR_EL1.F | ISR_EL1.A)) return
-  if (timed & (CNTVCT_EL0 uge timeout)) return
-  level = ctl64_wait_trap(event_wait)
-  if (level != 0) then
-    if (event_wait & feature(twed)) then
-      select case (level)
-      case (1)
-        delayed = merge(SCTLR_EL2.TWEDEn, SCTLR_EL1.TWEDEn, el0_in_host())
-        exponent = merge(SCTLR_EL2.TWEDEL, SCTLR_EL1.TWEDEL, el0_in_host())
-      case (2)
-        delayed = HCR_EL2.TWEDEn
-        exponent = HCR_EL2.TWEDEL
-      case (3)
-        delayed = SCR_EL3.TWEDEn
-        exponent = SCR_EL3.TWEDEL
-      end select
-      if (delayed) then
-        limit = CNTVCT_EL0 + (bits(256, 64) << uint(exponent))
-        if (timed & (timeout ult limit)) limit = timeout
-        wait({event, interrupt, deadline = limit})
-        if (EventRegister) then
-          EventRegister = 0
-          return
-        end if
-        if (timed & (CNTVCT_EL0 uge timeout)) return
-      end if
-    end if
-    if ((level == 1) & el2_enabled() & HCR_EL2.TGE) level = 2
-    syndrome = zext(cat(timed, timed, event_wait), 25)
-    if (timed) syndrome[9:5] = bits(rd, 5)
-    call trap_to(uint(level), 1, syndrome)
-  else if (event_wait) then
-    if (timed) then
-      wait({event, interrupt, deadline = timeout})
-    else
-      wait({event, interrupt})
-    end if
-    EventRegister = 0
-  else if (timed) then
-    wait({interrupt, deadline = timeout})
-  else
-    wait({interrupt})
-  end if
-end subroutine
-
 instruction WFE
-  call ctl64_wait(1, 0, 0, 0)
+  call wait_for_wakeup(1, 0, 0, 0, 14, 0)
 end instruction
 
 instruction WFET
-  call ctl64_wait(1, 1, src(0), operand.Rd%number)
+  call wait_for_wakeup(1, 1, src(0), operand.Rd%number, 14, 0)
 end instruction
 
 instruction WFI
-  call ctl64_wait(0, 0, 0, 0)
+  call wait_for_wakeup(0, 0, 0, 0, 14, 0)
 end instruction
 
 instruction WFIT
-  call ctl64_wait(0, 1, src(0), operand.Rd%number)
+  call wait_for_wakeup(0, 1, src(0), operand.Rd%number, 14, 0)
 end instruction
 
 instruction NOP, HINT, HINTE
@@ -258,34 +159,8 @@ instruction DGH
   fence(gathering)
 end instruction
 
-service ctl64_physical_serror(pending, masked, syndrome)
-  bits(1), intent(out) :: pending, masked
-  bits(25), intent(out) :: syndrome
-  reads PSTATE.EL, PSTATE.A, Halted, SCR_EL3, HCR_EL2, ISR_EL1
-  writes ISR_EL1.A
-end service
-
 instruction ESB
-  bits(1) :: pending, masked, virtual, delegated, amo, tge, tmea
-  bits(25) :: syndrome
-  fence(errors)
-  call ctl64_physical_serror(pending, masked, syndrome)
-  if (pending & masked) DISR_EL1 = 0x80000000 | zext(syndrome, 64)
-  tge = el2_enabled() & HCR_EL2.TGE
-  amo = el2_enabled() & merge(~e2h(), HCR_EL2.AMO, tge)
-  tmea = hcrx_enabled() & feature(doublefault2) & HCRX_EL2.TMEA
-  virtual = (PSTATE.EL ult 2) & el2_enabled() & ~tge & (amo | tmea) & HCR_EL2.VSE
-  if (virtual & (PSTATE.A | Halted)) then
-    VDISR_EL2 = 0x80000000 | zext(VSESR_EL2[24:0], 64)
-    HCR_EL2.VSE = 0
-  else if (feature(e3dse) & (PSTATE.EL != 3) & SCR_EL3.EnDSE & SCR_EL3.DSE) then
-    delegated = merge((~tge & ~amo) | PSTATE.A, ~amo & PSTATE.A & ~tmea, PSTATE.EL == 2)
-    if (delegated | Halted) then
-      VDISR_EL3 = 0x80000000 | zext(VSESR_EL3[24:0], 64)
-      SCR_EL3.DSE = 0
-    end if
-  end if
-  fence(errors, interrupt)
+  call error_barrier()
 end instruction
 
 instruction PSB
@@ -320,12 +195,7 @@ end instruction
 instruction BTI
   bits(2) :: targets
   targets = src(0)[2:1]
-  if (InGuardedPage & ~Halted & (PSTATE.BTYPE != 0)) then
-    if ((targets == 0) | ((PSTATE.BTYPE == 2) & ~targets[0]) | ((PSTATE.BTYPE == 3) & ~targets[1])) then
-      fault (branch_target, code = zext(PSTATE.BTYPE, 32))
-    end if
-  end if
-  PSTATE.BTYPE = 0
+  call land(~((targets == 0) | ((PSTATE.BTYPE == 2) & ~targets[0]) | ((PSTATE.BTYPE == 3) & ~targets[1])))
 end instruction
 
 instruction PACM
@@ -360,38 +230,20 @@ instruction CLREX
   ExclusiveMonitor = 0
 end instruction
 
-subroutine ctl64_barrier(option, sync, nxs)
-  bits(4), intent(in) :: option
-  bits(1), intent(in) :: sync, nxs
-  bits(2) :: domain
-  domain = option[3:2]
-  if (option[1:0] == 0) domain = 3
-  select case (option[1:0])
-  case (1)
-    fence({r}, {r, w}, domain = domain, complete = sync, nxs = nxs)
-  case (2)
-    fence({w}, {w}, domain = domain, complete = sync, nxs = nxs)
-  case default
-    fence({r, w}, {r, w}, domain = domain, complete = sync, nxs = nxs)
-  end select
-end subroutine
-
 instruction DMB
-  call ctl64_barrier(src(0), 0, 0)
+  call memory_barrier(src(0), 0, 0)
 end instruction
 
 instruction DSB forms DSB_BO_barriers
-  bits(1) :: nxs
   if (src(1) in {0, 4}) then
-    fence(speculation, store_bypass, physical = src(1)[2])
+    call store_bypass_barrier(src(1)[2])
   else
-    nxs = feature(xs) & (PSTATE.EL ult 2) & hcrx_enabled() & HCRX_EL2.FnXS
-    call ctl64_barrier(src(0), 1, nxs)
+    call synchronization_barrier(src(0))
   end if
 end instruction
 
 instruction DSB forms DSB_BOn_barriers
-  call ctl64_barrier(cat(src(0), bits(3, 2)), 1, 1)
+  call memory_barrier(cat(src(0), bits(3, 2)), 1, 1)
 end instruction
 
 instruction ISB
@@ -447,7 +299,7 @@ instruction MSR_IMM
   bits(1) :: value
   bits(4) :: masks
   value = src(1)[0]
-  if ((op1 < 3) & (PSTATE.EL == 0)) fault (unknown_reason)
+  if ((uint(op1) < 3) & (PSTATE.EL == 0)) fault (unknown_reason)
   if (op1 == 1) then
     if (src(0) == 1) then
       PSTATE.PM = value
@@ -483,84 +335,6 @@ instruction MSR_IMM
   end if
 end instruction
 
-instruction MSR_REG
-  select case (0x8000 | operand.sysreg%number)
-  case (0xC210)
-    PSTATE.SP = src(0)[0]
-  case (0xC213)
-    PSTATE.PAN = src(0)[22]
-  case (0xC214)
-    PSTATE.UAO = src(0)[23]
-  case (0xC218)
-    PSTATE.ALLINT = src(0)[13]
-  case (0xDA10)
-    call flags_set(src(0)[31:28])
-  case (0xDA11)
-    call ctl64_set_daif(src(0)[9:6])
-  case (0xDA12)
-    call ctl64_svcr(3, src(0)[1:0])
-  case (0xDA15)
-    PSTATE.DIT = src(0)[24]
-  case (0xDA16)
-    PSTATE.SSBS = src(0)[12]
-  case (0xDA17)
-    PSTATE.TCO = src(0)[25]
-  case default
-    if (width(dst(0)) > 64) then
-      dst(0)[63:0] = src(0)
-    else
-      dst(0) = trunc(src(0), width(dst(0)))
-    end if
-  end select
-end instruction
-
-instruction MRS
-  bits(3) :: nvx
-  select case (0x8000 | operand.sysreg%number)
-  case (0xC210)
-    dst(0) = zext(PSTATE.SP, 64)
-  case (0xC212)
-    nvx = nested()
-    dst(0) = zext(merge(bits(2, 2), PSTATE.EL, (PSTATE.EL == 1) & nvx[0]), 64) << 2
-  case (0xC213)
-    dst(0) = zext(PSTATE.PAN, 64) << 22
-  case (0xC214)
-    dst(0) = zext(PSTATE.UAO, 64) << 23
-  case (0xC218)
-    dst(0) = zext(PSTATE.ALLINT, 64) << 13
-  case (0xDA10)
-    dst(0) = zext(cat(N, Z, C, V), 64) << 28
-  case (0xDA11)
-    dst(0) = zext(cat(PSTATE.D, PSTATE.A, PSTATE.I, PSTATE.F), 64) << 6
-  case (0xDA12)
-    dst(0) = zext(cat(PSTATE.ZA, PSTATE.SM), 64)
-  case (0xDA15)
-    dst(0) = zext(PSTATE.DIT, 64) << 24
-  case (0xDA16)
-    dst(0) = zext(PSTATE.SSBS, 64) << 12
-  case (0xDA17)
-    dst(0) = zext(PSTATE.TCO, 64) << 25
-  case default
-    if (width(src(0)) > 64) then
-      dst(0) = src(0)[63:0]
-    else
-      dst(0) = zext(src(0), 64)
-    end if
-  end select
-end instruction
-
-instruction MSRR
-  bits(64) :: high
-  high = 0
-  if (operand.Rt%number != 30) high = x(operand.Rt%number + 1)
-  dst(0) = cat(high, src(0))
-end instruction
-
-instruction MRRS
-  dst(0) = src(0)[63:0]
-  if (operand.Rt%number != 30) x(operand.Rt%number + 1) = src(0)[127:64]
-end instruction
-
 function ctl64_sysop(op1, crn, crm, op2) result(number)
   bits(3), intent(in) :: op1, op2
   bits(4), intent(in) :: crn, crm
@@ -584,20 +358,20 @@ subroutine ctl64_gcs_exception(op, rt)
   if (~feature(gcs) | (PSTATE.EL == 0)) fault (unknown_reason)
   ptr = ctl64_gcs_pointer()
   if (op == 0x43BC) then
-    mem(ptr - 8, 8) = x30
-    mem(ptr - 16, 8) = saved_of(PSTATE.EL)
-    mem(ptr - 24, 8) = link_of(PSTATE.EL)
-    mem(ptr - 32, 8) = bits(9, 64)
+    mem(ptr - 8, 8) = ld64_endian(x30)
+    mem(ptr - 16, 8) = ld64_endian(saved_of(PSTATE.EL))
+    mem(ptr - 24, 8) = ld64_endian(link_of(PSTATE.EL))
+    mem(ptr - 32, 8) = ld64_endian(bits(9, 64))
     call ctl64_set_gcs_pointer(ptr - 32)
     PSTATE.EXLOCK = 0
   else
     detail = merge(bits(8, 32), bits(rt * 32 + 9, 32), op == 0x43BD)
-    if (mem(ptr, 8) != 9) fault (gcs_fail, code = detail)
-    recorded = mem(ptr + 8, 8)
+    if (ld64_endian(mem(ptr, 8)) != 9) fault (gcs_fail, code = detail)
+    recorded = ld64_endian(mem(ptr + 8, 8))
     if ((op == 0x43BD) & (recorded != link_of(PSTATE.EL))) fault (gcs_fail, code = detail)
-    recorded = mem(ptr + 16, 8)
+    recorded = ld64_endian(mem(ptr + 16, 8))
     if ((op == 0x43BD) & (recorded != saved_of(PSTATE.EL))) fault (gcs_fail, code = detail)
-    recorded = mem(ptr + 24, 8)
+    recorded = ld64_endian(mem(ptr + 24, 8))
     if ((op == 0x43BD) & (recorded != x30)) fault (gcs_fail, code = detail)
     call ctl64_set_gcs_pointer(ptr + 32)
     if (op == 0x43BD) PSTATE.EXLOCK = lock_enabled()
@@ -734,8 +508,8 @@ instruction SYS
     if (ctl64_gcs_access(op, rt, 0)) then
       if (value[2:0] != 0) call alignment_fault(1)
       token = cat(value[63:12], bits(1, 12))
-      if (mem(value, 8) != token) fault (gcs_fail, code = bits(rt * 32 + 4, 32))
-      mem(value, 8) = ctl64_gcs_pointer() | 5
+      if (ld64_endian(mem(value, 8)) != token) fault (gcs_fail, code = bits(rt * 32 + 4, 32))
+      mem(value, 8) = ld64_endian(ctl64_gcs_pointer() | 5)
       call ctl64_set_gcs_pointer(value)
     end if
   case (0x43C0, 0x43C1, 0x43C2, 0x43C3, 0x43C8, 0x43C9, 0x43CA, 0x63C0, 0x63C1, 0x63C4, 0x63C5, 0x63C6, 0x63C7, 0x63CA,
@@ -799,7 +573,7 @@ instruction SYSL
   case (0x5BB9, 0x5BBB)
     if (~ctl64_gcs_access(op, rt, 1)) return
     ptr = ctl64_gcs_pointer()
-    value = mem(ptr, 8)
+    value = ld64_endian(mem(ptr, 8))
     if (op == 0x5BB9) then
       if (value[1:0] != 0) fault (gcs_fail, code = bits(rt * 32 + 1, 32))
       call ctl64_set_gcs_pointer(ptr + 8)
@@ -807,7 +581,7 @@ instruction SYSL
     else
       if (value[2:0] != 5) fault (gcs_fail, code = bits(5, 32))
       outgoing = (value & ~bits(7, 64)) - 8
-      mem(outgoing, 8) = cat(outgoing[63:12], bits(1, 12))
+      mem(outgoing, 8) = ld64_endian(cat(outgoing[63:12], bits(1, 12)))
       call ctl64_set_gcs_pointer(ptr + 8)
       fence(gcs, complete)
       dst(0) = outgoing
@@ -861,7 +635,9 @@ subroutine ctl64_overlay_context(irt, table, current)
   select case (regime_of(PSTATE.EL))
   case (1)
     enabled = enabled & SCTLR_EL1.M & TCR2_EL1.POE2F
-    if (el2_enabled()) enabled = enabled & ~HCR_EL2.DC & ~HCR_EL2.TGE & hcrx_enabled() & HCRX_EL2.TCR2En & HCRX_EL2.POE2En
+    if (el2_enabled()) then
+      enabled = enabled & ~HCR_EL2.DC & ~HCR_EL2.TGE & hcrx_enabled() & HCRX_EL2.TCR2En & HCRX_EL2.POE2En
+    end if
   case (2)
     enabled = enabled & e2h() & SCTLR_EL2.M & TCR2_EL2.POE2F
   case (3)
@@ -1022,7 +798,7 @@ instruction TEXIT
     ExclusiveMonitor = 0
     EventRegister = 1
     if (status[4]) then
-      unknown = unknown_register()
+      unknown = unknown_register(target)
       dst(0) = cat(unknown[63:32], target[31:2], unknown[1:0])
     else
       dst(0) = branch_address(target, PSTATE.EL)

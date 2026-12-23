@@ -1,13 +1,22 @@
+subroutine add_and_set_flags(a, b, carry, result)
+  bits(*), intent(in) :: a, b
+  bits(1), intent(in) :: carry
+  bits(*), intent(out) :: result
+  bits(width(a)) :: value
+  bits(1) :: carry_out, overflow
+  call add_with_carry(a, b, carry, value, carry_out, overflow)
+  N = value[width(a) - 1]
+  Z = value == 0
+  C = carry_out
+  V = overflow
+  result = value
+end subroutine
+
 subroutine flags_add(x, y, carry_in)
   bits(*), intent(in) :: x, y
   bits(1), intent(in) :: carry_in
   bits(width(x)) :: sum
-  bits(1) :: carry, overflow
-  call add_with_carry(x, y, carry_in, sum, carry, overflow)
-  N = sum[width(sum) - 1]
-  Z = sum == 0
-  C = carry
-  V = overflow
+  call add_and_set_flags(x, y, carry_in, sum)
 end subroutine
 
 subroutine flags_subtract(x, y)

@@ -4,17 +4,6 @@ function stack_address(pointer) result(address)
   address = zext(pointer, 64)
 end function
 
-function stack_pointer_view(top, n) result(view)
-  bits(*), intent(in) :: top
-  integer, intent(in) :: n
-  bits(n) :: view
-  if (n <= width(top)) then
-    view = trunc(top, n)
-  else
-    view = zext(cat(esp[31:16], trunc(top, 16)), n)
-  end if
-end function
-
 subroutine load_stack_flags(image, interrupts, privileged, nested)
   bits(*), intent(in) :: image
   bits(1), intent(in) :: interrupts, privileged, nested

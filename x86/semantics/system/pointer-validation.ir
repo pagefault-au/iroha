@@ -13,8 +13,11 @@ subroutine inspectable(selector, system_types, system_types_long, ok, d)
       if (low[44]) then
         valid = 1
       else if (long_mode()) then
-        call descriptor_fetch_wide(selector, found, address, low, high)
-        valid = found & system_types_long[low[43:40]] & (high[44:40] == 0)
+        valid = system_types_long[low[43:40]]
+        if (code64() | (low[43:40] == 12)) then
+          call descriptor_fetch_wide(selector, found, address, low, high)
+          valid = valid & found & (high[44:40] == 0)
+        end if
       else
         valid = system_types[low[43:40]]
       end if
@@ -35,7 +38,7 @@ instruction LAR
     if (width(dst(0)) == 16) then
       dst(0) = cat(d[47:40], bits(0, 8))
     else
-      dst(0) = zext(cat(d[55:52], access_rights_gap(), d[47:40], bits(0, 8)), width(dst(0)))
+      dst(0) = zext(cat(d[55:52], access_rights_gap(d[51:48]), d[47:40], bits(0, 8)), width(dst(0)))
     end if
   end if
 end instruction

@@ -60,13 +60,18 @@ instruction VMV.S.X
   call vector_done()
 end instruction
 
-instruction VMV1R.V, VMV2R.V, VMV4R.V, VMV8R.V
-  bits(width(dst(0))) :: a(lanes(src(0)))
-  integer :: i, first
-  a = src(0)
-  first = uint(vstart << zext(vtype.vsew, width(vstart)))
-  do i = 0, lanes(dst(0)) - 1
-    if (i >= first) dst(0)(i) = a(i)
-  end do
-  call vector_done()
+instruction VMV1R.V
+  call move_registers(1)
+end instruction
+
+instruction VMV2R.V
+  call move_registers(2)
+end instruction
+
+instruction VMV4R.V
+  call move_registers(4)
+end instruction
+
+instruction VMV8R.V
+  call move_registers(8)
 end instruction

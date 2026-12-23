@@ -10,43 +10,12 @@ instruction MOV forms MOV_SEG_GPR16, MOV_SEG_MEMw
   dst(0) = selector
 end instruction
 
-instruction LDS
+instruction LDS, LES, LFS, LGS, LSS
   bits(16) :: selector
-  selector = src(0)[width(dst(0)) + 15:width(dst(0))]
-  call load_segment(3, selector)
-  dst(0) = src(0)[width(dst(0)) - 1:0]
-  dst(1) = selector
-end instruction
-
-instruction LES
-  bits(16) :: selector
-  selector = src(0)[width(dst(0)) + 15:width(dst(0))]
-  call load_segment(0, selector)
-  dst(0) = src(0)[width(dst(0)) - 1:0]
-  dst(1) = selector
-end instruction
-
-instruction LFS
-  bits(16) :: selector
-  selector = src(0)[width(dst(0)) + 15:width(dst(0))]
-  call load_segment(4, selector)
-  dst(0) = src(0)[width(dst(0)) - 1:0]
-  dst(1) = selector
-end instruction
-
-instruction LGS
-  bits(16) :: selector
-  selector = src(0)[width(dst(0)) + 15:width(dst(0))]
-  call load_segment(5, selector)
-  dst(0) = src(0)[width(dst(0)) - 1:0]
-  dst(1) = selector
-end instruction
-
-instruction LSS
-  bits(16) :: selector
-  selector = src(0)[width(dst(0)) + 15:width(dst(0))]
-  call load_segment(2, selector)
-  dst(0) = src(0)[width(dst(0)) - 1:0]
+  bits(64) :: offset
+  call memory_pointer(offset, selector)
+  call load_segment(dst(1)%number, selector)
+  dst(0) = trunc(offset, width(dst(0)))
   dst(1) = selector
 end instruction
 
@@ -59,15 +28,10 @@ instruction LLDT
     LDTR.ATTR = 0x10000
   else
     if (selector[2]) fault (general_protection, code = selector_error_code(selector))
-    if (long_mode()) then
-      call descriptor_fetch_wide(selector, found, address, d, high)
-    else
-      call descriptor_fetch(selector, found, address, d)
-      high = 0
-    end if
+    call system_descriptor_fetch(selector, found, address, d, high)
     if (~found | (d[44:40] != 2)) fault (general_protection, code = selector_error_code(selector))
     if (d[47] == 0) fault (segment_not_present, code = selector_error_code(selector))
-    LDTR.BASE = cat(high[31:0], descriptor_base(d)[31:0])
+    call system_descriptor_base(selector, d, high, LDTR.BASE)
     LDTR.LIMIT = descriptor_limit(d)
     LDTR.ATTR = descriptor_attributes(d)
   end if
@@ -78,22 +42,17 @@ end instruction
 instruction LTR
   bits(16) :: selector
   bits(1) :: found, available
-  bits(64) :: address, d, high
+  bits(64) :: address, d, high, base
   selector = src(0)
   if (selector_null(selector)) fault (general_protection, code = 0)
   if (selector[2]) fault (general_protection, code = selector_error_code(selector))
-  if (long_mode()) then
-    call descriptor_fetch_wide(selector, found, address, d, high)
-    available = d[44:40] == 9
-  else
-    call descriptor_fetch(selector, found, address, d)
-    high = 0
-    available = d[44:40] in {1, 9}
-  end if
-  if (~found | ~available | (high[44:40] != 0)) fault (general_protection, code = selector_error_code(selector))
+  call system_descriptor_fetch(selector, found, address, d, high)
+  available = (d[44:40] == 9) | (~long_mode() & (d[44:40] == 1))
+  if (~found | ~available) fault (general_protection, code = selector_error_code(selector))
   if (d[47] == 0) fault (segment_not_present, code = selector_error_code(selector))
+  call system_descriptor_base(selector, d, high, base)
   linear(address + 5, 1) = d[47:40] | 2
-  TR.BASE = cat(high[31:0], descriptor_base(d)[31:0])
+  TR.BASE = base
   TR.LIMIT = descriptor_limit(d)
   TR.ATTR = descriptor_attributes(d) | 2
   tr = selector
@@ -185,5 +144,5 @@ instruction WRFSBASE, WRGSBASE
   if (width(src(0)) == 64) then
     if (~canonical(zext(src(0), 64))) fault (general_protection, code = 0)
   end if
-  dst(0) = src(0)
+  dst(0) = zext(src(0), 64)
 end instruction

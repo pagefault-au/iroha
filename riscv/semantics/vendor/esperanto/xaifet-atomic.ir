@@ -156,6 +156,7 @@ subroutine et_rmw(scope, address, value, op, d)
   integer, intent(in) :: scope, op
   bits(*), intent(in) :: address, value
   bits(*), intent(out) :: d
+  integer, parameter :: fmt = element_format(width(value) >> 5)
   bits(width(value)) :: old, updated
   bits(5) :: ignored
   old = et_read(scope, address, width(value) >> 3)
@@ -179,6 +180,8 @@ subroutine et_rmw(scope, address, value, op, d)
     updated = merge(old, value, old ugt value)
   else
     call element_extreme(old, value, op - et_fmin, updated, ignored)
+    updated = merge(canonical_nan(fmt, width(old)), updated,
+      ieee_is_signalling(fmt, old) | ieee_is_signalling(fmt, value))
   end if
   call et_store(scope, address, updated)
   d = sext(old, width(d))

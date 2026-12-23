@@ -1,0 +1,437 @@
+integer, parameter :: vm_msr(21) = [
+  0x174, 0x175, 0x176, 0x1D9, 0x277, 0x38F, 0xD90, 0x570, 0x14CE, 0x6E1, 0x6A2, 0x6A8, 0x48,
+  0x1D4, 0x1CD, 0x1CE, 0x1CF, 0x1D0, 0x1D1, 0x1D2, 0x1D3]
+integer, parameter :: vm_msr_guest_field(21) = [
+  0x482A, 0x6824, 0x6826, 0x2802, 0x2804, 0x2808, 0x2812, 0x2814, 0x2816, 0x2818, 0x6828, 0x682C, 0x282E,
+  0x281A, 0x281C, 0x281E, 0x2820, 0x2822, 0x2824, 0x2826, 0x2828]
+integer, parameter :: vm_msr_host_field(21) = [
+  0x4C00, 0x6C10, 0x6C12, 0, 0x2C00, 0x2C04, 0, 0, 0, 0x2C06, 0x6C18, 0x6C1C, 0x2C1A,
+  0x2C08, 0x2C0A, 0x2C0C, 0x2C0E, 0x2C10, 0x2C12, 0x2C14, 0x2C16]
+integer, parameter :: vm_msr_saved_by(21) = [
+  200, 200, 200, 98, 114, 126, 201, 202, 203, 204, 205, 205, 206, 192, 192, 192, 192, 192, 192, 192, 192]
+integer, parameter :: vm_msr_restored_by(21) = [
+  200, 200, 200, 200, 115, 108, 119, 121, 122, 125, 124, 124, 194, 193, 193, 193, 193, 193, 193, 193, 193]
+
+bits(64), parameter :: vm_transition_kept_cr0 = 0xFFFF_FFFF_7FFA_FFD0
+
+bits(32), parameter :: saved_rights = 0x1_F0FF
+bits(32), parameter :: unusable_rights = 0x1_0000
+bits(32), parameter :: flat_data_rights = 0xC093
+bits(32), parameter :: flat_code_rights = 0xC09B
+bits(32), parameter :: long_code_rights = 0xA09B
+bits(32), parameter :: busy_task_rights = 0x008B
+
+function vm_transition_controls() result(controls)
+  bits(256) :: controls
+  bits(192) :: shared
+  bits(32) :: enter, leave
+  bits(8) :: second
+  bits(64) :: supported
+  shared = vm_controls()
+  enter = msr(0x484)[63:32]
+  leave = msr(0x483)[63:32]
+  second = merge(vmcs(0x2044)[7:0], bits(0, 8), shared[127])
+  supported = 0
+  supported[7:0] = second
+  supported[8] = 1
+  supported[9] = enter[16] | leave[23]
+  supported[10] = enter[18] | leave[25]
+  supported[11] = enter[21] | leave[26]
+  supported[12] = enter[22]
+  supported[13] = enter[20]
+  supported[14] = enter[24]
+  controls = cat(supported, shared)
+end function
+
+function vm_list_entry_refused(entry, storing) result(refused)
+  bits(64), intent(in) :: entry
+  bits(1), intent(in) :: storing
+  bits(1) :: refused
+  refused = (entry[63:32] != 0) | (entry[31:8] == 8)
+  if (storing) then
+    refused = refused | (~SMM & (entry[31:0] == 0x9E))
+  else
+    refused = refused | (~SMM & (entry[31:0] == 0x9B)) | (entry[31:0] in {0xC000_0100, 0xC000_0101})
+  end if
+end function
+
+subroutine vm_list_stored(count, address, refused)
+  bits(32), intent(in) :: count
+  bits(64), intent(in) :: address
+  bits(1), intent(out) :: refused
+  bits(64) :: entry, place
+  integer :: i
+  refused = 0
+  do i = 0, uint(count) - 1
+    place = address + (bits(i, 64) << 4)
+    entry = physical(place, 8)
+    refused = refused | vm_list_entry_refused(entry, 1)
+    if (~refused) then
+      if (entry[31:0] == 0xC000_0080) then
+        physical(place + 8, 8) = EFER
+      else
+        physical(place + 8, 8) = msr_value(entry[31:0])
+      end if
+    end if
+    commit
+  end do
+end subroutine
+
+subroutine vm_list_loaded(count, address, refused)
+  bits(32), intent(in) :: count
+  bits(64), intent(in) :: address
+  bits(32), intent(out) :: refused
+  bits(64) :: entry, place, value
+  bits(1) :: extended
+  integer :: i
+  refused = 0
+  do i = 0, uint(count) - 1
+    place = address + (bits(i, 64) << 4)
+    entry = physical(place, 8)
+    value = physical(place + 8, 8)
+    extended = entry[31:0] == 0xC000_0080
+    if (extended) value[10] = EFER.LMA
+    if ((refused == 0) & (vm_list_entry_refused(entry, 0) | (extended & vm_efer_refused(value, EFER.LMA, cr0.PG)))) then
+      refused = bits(i + 1, 32)
+    end if
+    if (refused == 0) then
+      if (extended) then
+        EFER = value
+      else
+        msr(entry[31:0]) = value
+      end if
+    end if
+    commit
+  end do
+end subroutine
+
+function vm_event_resumes(event) result(resume)
+  use cause, only: restartable
+  bits(32), intent(in) :: event
+  bits(1) :: resume
+  select case (uint(event[10:8]))
+  case (3)
+    resume = RF | restartable(uint(event[7:0])) | (event[7:0] == 20)
+  case (4, 5, 6, 7)
+    resume = 0
+  case default
+    resume = RF
+  end select
+end function
+
+function vm_exit_resumes(reason, event, source) result(resume)
+  bits(32), intent(in) :: reason, event, source
+  bits(1) :: resume
+  select case (uint(reason[15:0]))
+  case (0)
+    resume = vm_event_resumes(event)
+  case (9)
+    resume = merge(vm_event_resumes(source), RF, source[31])
+  case (44, 48, 49, 62, 66)
+    resume = ~source[31] | vm_event_resumes(source)
+  case (1, 2, 3, 4, 5, 6, 7, 8, 37, 43, 45, 52, 56, 74, 75)
+    resume = RF
+  case default
+    resume = 0
+  end select
+  if (reason[27]) resume = 0
+end function
+
+function vm_pending_debug(reason, qualification, event, source) result(pending)
+  bits(32), intent(in) :: reason, event, source
+  bits(64), intent(in) :: qualification
+  bits(64) :: pending
+  bits(8) :: vector
+  bits(1) :: kept
+  vector = merge(event[7:0], bits(0xFF, 8), event[31] & (event[10:8] in {3, 5}))
+  kept = (reason[15:0] in {3, 5, 6, 37, 43, 45, 56, 74}) | (vector == 18)
+  kept = kept | (SHADOW.MOV_SS & ~source[31] & (vector != 1))
+  kept = kept | ((reason[15:0] in {44, 48, 62, 66}) & qualification[16])
+  pending = 0
+  if (kept) then
+    pending[3:0] = PENDING_DB.BREAKPOINTS
+    pending[11] = PENDING_DB.BUS_LOCK
+    pending[12] = PENDING_DB.ENABLED
+    pending[14] = PENDING_DB.SINGLE_STEP
+    pending[16] = PENDING_DB.RTM
+  end if
+end function
+
+function vm_event_identified(event) result(identified)
+  bits(32), intent(in) :: event
+  bits(32) :: identified
+  identified = 0
+  if (event[31]) then
+    identified = event & 0x8000_2FFF
+    if (~cr0.PE) identified[11] = 0
+  end if
+end function
+
+subroutine vm_exit_recorded(length, event, code, source, source_code, source_data, information, address, place)
+  bits(32), intent(in) :: length, event, code, source, source_code, information
+  bits(64), intent(in) :: source_data, address, place
+  bits(32) :: identified
+  identified = vm_event_identified(event)
+  if (event[31] & ~source[31] & (event[10:8] == 3) & (event[7:0] != 8)) identified[12] = VMX.NMI_UNBLOCKED_BY_IRET
+  vmcs(0x4404) = zext(identified, 64)
+  vmcs(0x4406) = zext(code, 64)
+  vmcs(0x4408) = zext(vm_event_identified(source), 64)
+  vmcs(0x440A) = zext(source_code, 64)
+  vmcs(0x2404) = source_data
+  vmcs(0x440C) = zext(length, 64)
+  vmcs(0x440E) = zext(information, 64)
+  vmcs(0x640A) = address
+  vmcs(0x2400) = place
+  vmcs(0x4016) = vmcs(0x4016) & 0x7FFF_FFFF
+  if (msr(0x485)[5]) vmcs(0x4012) = (vmcs(0x4012) & 0xFFFF_FDFF) | (zext(EFER.LMA, 64) << 9)
+end subroutine
+
+subroutine vm_segment_saved(number, selector, base, limit, rights)
+  integer, intent(in) :: number
+  bits(16), intent(in) :: selector
+  bits(64), intent(in) :: base
+  bits(32), intent(in) :: limit, rights
+  vmcs(0x800 + 2 * number) = zext(selector, 64)
+  vmcs(0x6806 + 2 * number) = base
+  vmcs(0x4800 + 2 * number) = zext(limit, 64)
+  vmcs(0x4814 + 2 * number) = zext(rights & saved_rights, 64)
+end subroutine
+
+subroutine vm_segments_saved()
+  bits(32) :: stack
+  stack = SS.ATTR
+  stack[6:5] = CPL
+  call vm_segment_saved(0, es, zext(ES.BASE[31:0], 64), ES.LIMIT, ES.ATTR)
+  call vm_segment_saved(1, cs, CS.BASE, CS.LIMIT, CS.ATTR)
+  call vm_segment_saved(2, ss, zext(SS.BASE[31:0], 64), SS.LIMIT, stack)
+  call vm_segment_saved(3, ds, zext(DS.BASE[31:0], 64), DS.LIMIT, DS.ATTR)
+  call vm_segment_saved(4, fs, FS.BASE, FS.LIMIT, FS.ATTR)
+  call vm_segment_saved(5, gs, GS.BASE, GS.LIMIT, GS.ATTR)
+  call vm_segment_saved(6, ldtr, LDTR.BASE, LDTR.LIMIT, LDTR.ATTR)
+  call vm_segment_saved(7, tr, TR.BASE, TR.LIMIT, TR.ATTR)
+  vmcs(0x6816) = gdtr[79:16]
+  vmcs(0x4810) = zext(gdtr[15:0], 64)
+  vmcs(0x6818) = idtr[79:16]
+  vmcs(0x4812) = zext(idtr[15:0], 64)
+end subroutine
+
+subroutine vm_msrs_saved(controls)
+  bits(256), intent(in) :: controls
+  integer :: i
+  do i = 0, 20
+    if (controls[vm_msr_saved_by(i)]) then
+      if (i == 0) then
+        vmcs(vm_msr_guest_field(i)) = zext(msr(vm_msr(i))[31:0], 64)
+      else
+        vmcs(vm_msr_guest_field(i)) = msr(vm_msr(i))
+      end if
+    end if
+  end do
+  if (controls[116]) vmcs(0x2806) = EFER
+  if (feature(uintr)) vmcs(0x814) = zext(msr(0x988)[39:32], 64)
+end subroutine
+
+subroutine vm_activity_saved(controls, reason, qualification, event, source)
+  bits(256), intent(in) :: controls
+  bits(64), intent(in) :: qualification
+  bits(32), intent(in) :: reason, event, source
+  bits(64) :: activity, blocking
+  activity = 0
+  if (~source[31]) then
+    if (CPU.HALTED) activity = 1
+    if (CPU.SHUTDOWN) activity = 2
+    if (CPU.WAIT_FOR_SIPI) activity = 3
+  end if
+  blocking = 0
+  if (~source[31] & ~(event[31] & (event[10:8] == 3) & (event[7:0] == 16))) then
+    blocking[0] = SHADOW.STI
+    blocking[1] = SHADOW.MOV_SS
+  end if
+  blocking[3] = merge(NMI.VIRTUAL_BLOCKED, NMI.BLOCKED, controls[5]) | (source[31] & (source[10:8] == 2))
+  blocking[4] = reason[27]
+  vmcs(0x4826) = activity
+  vmcs(0x4824) = blocking
+  vmcs(0x6822) = vm_pending_debug(reason, qualification, event, source)
+  if (controls[118]) vmcs(0x482E) = merge(bits(0, 64), zext(VMX.PREEMPTION_TIMER, 64), reason[15:0] == 52)
+end subroutine
+
+subroutine vm_guest_saved(controls, reason, qualification, event, source)
+  bits(256), intent(in) :: controls
+  bits(64), intent(in) :: qualification
+  bits(32), intent(in) :: reason, event, source
+  bits(64) :: image
+  vmcs(0x6800) = cr0
+  vmcs(0x6802) = cr3
+  vmcs(0x6804) = cr4
+  if (controls[98]) vmcs(0x681A) = dr7
+  image = flags
+  image[16] = vm_exit_resumes(reason, event, source)
+  VMCS.GUEST_RFLAGS = image
+  VMCS.GUEST_RSP = rsp
+  VMCS.GUEST_RIP = ip
+  if (controls[205]) vmcs(0x682A) = ssp
+  call vm_msrs_saved(controls)
+  call vm_segments_saved()
+  call vm_activity_saved(controls, reason, qualification, event, source)
+  if (controls[65] & cr0.PG & cr4.PAE & ~EFER.LMA) then
+    vmcs(0x280A) = PDPTE0
+    vmcs(0x280C) = PDPTE1
+    vmcs(0x280E) = PDPTE2
+    vmcs(0x2810) = PDPTE3
+  end if
+end subroutine
+
+subroutine vm_host_msrs_loaded(controls)
+  bits(256), intent(in) :: controls
+  bits(64) :: fresh
+  integer :: i
+  do i = 0, 20
+    if (controls[vm_msr_restored_by(i)]) then
+      if (vm_msr_host_field(i) == 0) then
+        msr(vm_msr(i)) = 0
+      else
+        msr(vm_msr(i)) = vmcs(vm_msr_host_field(i))
+      end if
+    end if
+  end do
+  if (controls[123]) msr(0x988) = msr(0x988) & 0xFFFF_FF00_FFFF_FFFF
+  if (controls[124]) ssp = vmcs(0x6C1A)
+  fresh = merge(vmcs(0x2C02), EFER, controls[117])
+  fresh[8] = controls[105]
+  fresh[10] = controls[105]
+  EFER = fresh
+end subroutine
+
+subroutine vm_host_segments_loaded(wide)
+  bits(1), intent(in) :: wide
+  bits(16) :: selector
+  integer :: i
+  do i = 0, 5
+    selector = vmcs(0xC00 + 2 * i)[15:0]
+    seg(i) = selector
+    if (i != 1) call write_segment(i, 0, 0xFFFF_FFFF, flat_data_rights, 1, selector == 0)
+  end do
+  CS.BASE = 0
+  CS.LIMIT = 0xFFFF_FFFF
+  CS.ATTR = merge(long_code_rights, flat_code_rights, wide)
+  SS.ATTR[14] = 1
+  FS.BASE = vmcs(0x6C06)
+  GS.BASE = vmcs(0x6C08)
+  tr = vmcs(0xC0C)[15:0]
+  TR.BASE = vmcs(0x6C0A)
+  TR.LIMIT = 0x67
+  TR.ATTR = busy_task_rights
+  ldtr = 0
+  LDTR.BASE = 0
+  LDTR.LIMIT = 0
+  LDTR.ATTR = unusable_rights
+  gdtr = cat(vmcs(0x6C0C), bits(0xFFFF, 16))
+  idtr = cat(vmcs(0x6C0E), bits(0xFFFF, 16))
+end subroutine
+
+subroutine vm_activity_reset()
+  CPU.HALTED = 0
+  CPU.SHUTDOWN = 0
+  CPU.WAIT_FOR_SIPI = 0
+  SHADOW.STI = 0
+  SHADOW.MOV_SS = 0
+  VMX.BLOCKED_BY_MOV_SS = 0
+  VMX.ENTRY_FAILED = 0
+  VMX.INJECTING = 0
+  VMX.MTF_PENDING = 0
+  VMX.THRESHOLD_PENDING = 0
+  VMX.NMI_UNBLOCKED_BY_IRET = 0
+  VMX.PLE_VALID = 0
+  MONITOR.ARMED = 0
+  PENDING_DB.BREAKPOINTS = 0
+  PENDING_DB.BUS_LOCK = 0
+  PENDING_DB.ENABLED = 0
+  PENDING_DB.SINGLE_STEP = 0
+  PENDING_DB.TASK_SWITCH = 0
+  PENDING_DB.RTM = 0
+end subroutine
+
+subroutine vm_host_loaded(controls, refused)
+  bits(256), intent(in) :: controls
+  bits(1), intent(out) :: refused
+  bits(64) :: control, address, first, second, third, fourth
+  bits(1) :: wide
+  wide = controls[105]
+  control = vmcs(0x6C04)
+  if (wide) then
+    control[5] = 1
+  else
+    control[17] = 0
+    control[32] = 0
+  end if
+  refused = 0
+  if (~wide & control[5]) then
+    call read_pdptes(vmcs(0x6C02) & 0xFFFF_FFE0, first, second, third, fourth, refused)
+    if (~refused) then
+      PDPTE0 = first
+      PDPTE1 = second
+      PDPTE2 = third
+      PDPTE3 = fourth
+    end if
+  end if
+  cr0 = (cr0 & vm_transition_kept_cr0) | (vmcs(0x6C00) & ~vm_transition_kept_cr0)
+  address = (bits(1, 64) << uint(CPUID.MAXPHYADDR)) - 1
+  if (feature(lam)) address[62:61] = 3
+  cr3 = (cr3 & ~address) | (vmcs(0x6C02) & address)
+  cr4 = control
+  dr7 = 0x400
+  rsp = vmcs(0x6C14)
+  ip = vmcs(0x6C16)
+  flags = 2
+  CPL = 0
+  call vm_host_msrs_loaded(controls)
+  call vm_host_segments_loaded(wide)
+  call vm_activity_reset()
+  if (~controls[69]) call flush_translations(1)
+end subroutine
+
+procedure vm_exited(reason, qualification, length, event, code, source, source_code, source_data, information, address,
+  place)
+  bits(32), intent(in) :: reason, length, event, code, source, source_code, information
+  bits(64), intent(in) :: qualification, source_data, address, place
+  bits(256) :: controls
+  bits(32) :: abort, stores, loads, failed
+  bits(64) :: recorded, store_area, load_area
+  bits(1) :: wide, refused
+  controls = vm_transition_controls()
+  wide = EFER.LMA
+  stores = merge(bits(0, 32), vmcs(0x400E)[31:0], reason[31])
+  loads = vmcs(0x4010)[31:0]
+  store_area = vmcs(0x2006)
+  load_area = vmcs(0x2008)
+  recorded = qualification
+  if (~reason[31] & (reason[15:0] in {48, 62, 66, 75}) & ~source[31]) recorded[12] = VMX.NMI_UNBLOCKED_BY_IRET
+  vmcs(0x4402) = zext(reason, 64)
+  vmcs(0x6400) = recorded
+  if (~reason[31]) then
+    call vm_exit_recorded(length, event, code, source, source_code, source_data, information, address, place)
+    call vm_guest_saved(controls, reason, qualification, event, source)
+    if ((reason[15:0] == 0) & event[31] & (event[10:8] == 2)) NMI.BLOCKED = 1
+    if (source[31] & (source[10:8] == 2) & ~controls[5]) NMI.BLOCKED = 1
+  end if
+  VMX.NONROOT = 0
+  commit
+  call vm_list_stored(stores, store_area, refused)
+  abort = 0
+  if (refused) then
+    abort = 1
+  else if (wide & ~controls[105]) then
+    abort = 6
+  else
+    call vm_host_loaded(controls, refused)
+    if (refused) abort = 2
+  end if
+  commit
+  loads = merge(loads, bits(0, 32), abort == 0)
+  call vm_list_loaded(loads, load_area, failed)
+  if (failed != 0) abort = 4
+  if (abort != 0) then
+    physical(VMX.CURRENT_VMCS + 4, 4) = abort
+    CPU.SHUTDOWN = 1
+  end if
+end procedure

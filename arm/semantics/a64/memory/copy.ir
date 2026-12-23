@@ -25,7 +25,8 @@ function ld64_option_b_size(stage, setting, tagged, options, source, maximum) re
   size = operand.Rn
   if (stage == ld64_prologue) then
     if (size ugt maximum) size = maximum
-  else if (~C | (size ugt maximum) | ((stage == ld64_epilogue) & (size uge 64))) then
+  else if (~C | (size ugt maximum)
+    | ((stage == ld64_epilogue) & ((size uge 64) | (tagged & (size[3:0] != 0))))) then
     syndrome = 0
     syndrome[24:24] = setting
     syndrome[23:23] = tagged
@@ -35,7 +36,7 @@ function ld64_option_b_size(stage, setting, tagged, options, source, maximum) re
     syndrome[14:10] = bits(operand.Rd%number, 5)
     syndrome[9:5] = bits(source, 5)
     syndrome[4:0] = bits(operand.Rn%number, 5)
-    fault (mops, code = syndrome)
+    fault (mops_mismatch, code = syndrome)
   end if
   if (tagged & (size != 0) & ((size[3:0] != 0) | (operand.Rd[3:0] != 0))) call alignment_fault(1)
   if (size != operand.Rn) then

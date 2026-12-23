@@ -67,12 +67,10 @@ instruction FMULX_ADVSIMD_VEC
 end instruction
 
 instruction FABD_ADVSIMD
-  bits(width(src(0))) :: y(lanes(src(0))), diff
-  integer :: i, f
-  f = arm_fmt(width(src(0)))
+  bits(width(src(0))) :: y(lanes(src(0)))
+  integer :: i
   do i = 0, lanes(src(0)) - 1
-    diff = arm_fsub(src(0)(i), src(1)(i))
-    y(i) = merge(diff, ieee_magnitude(diff), arm_fp_control()[1] & ieee_is_nan(f, diff))
+    y(i) = arm_fabs(arm_fsub(src(0)(i), src(1)(i)))
   end do
   call ascalar_merge(y, operand.Rd%number, operand.Rn%number)
 end instruction
@@ -84,9 +82,8 @@ function ascalar_step(a, b, root) result(y)
   bits(8) :: exc, unused
   integer :: f, mode
   f = arm_fmt(width(a))
-  x = ascalar_recip_input(f, a)
+  x = arm_fneg(ascalar_recip_input(f, a))
   z = ascalar_recip_input(f, b)
-  if (~(arm_fp_control()[1] & ieee_is_nan(f, x))) x = ieee_negated(x)
   mode = merge(ieee_nearest, arm_round(), arm_fp_control()[1])
   one = ieee_one(f, width(a))
   addend = merge(one | ieee_quiet_bit(f, width(a)), ieee_power_of_two(f, 1, width(a)), root)
@@ -166,8 +163,8 @@ function ascalar_add(a, b, signed, subtract) result(y)
   bits(1), intent(in) :: signed, subtract
   bits(width(a) + 2) :: x(lanes(a)), z(lanes(a))
   bits(width(a)) :: y(lanes(a))
-  x = ascalar_extend(a, width(a) + 2, signed)
-  z = ascalar_extend(b, width(a) + 2, signed)
+  x = extend_lanes(a, width(a) + 2, signed)
+  z = extend_lanes(b, width(a) + 2, signed)
   y = ascalar_sat(x + merge(-z, z, subtract), width(a), signed)
 end function
 

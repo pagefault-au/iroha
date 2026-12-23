@@ -1,695 +1,144 @@
-instruction VFADD.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
+subroutine vector_float_binary(op, a, b, class)
+  integer, intent(in) :: op, class
+  bits(*), intent(in) :: a, b
+  bits(width(dst(0))) :: x, y, r(lanes(dst(0)))
+  bits(5) :: rx, ry, raised, flags
   integer :: i, mode
   mode = vector_rounding()
   flags = 0
   do i = 0, lanes(dst(0)) - 1
-    call element_add(src(0)(i), src(1)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
+    call element_input(element_at(a, i), x, rx)
+    call element_input(element_at(b, i), y, ry)
+    call element_binary(op, x, y, mode, r(i), raised)
+    flags = flags | when_active(rx | ry | raised, i, operand.implicit)
   end do
-  call flags_arithmetic(flags)
+  call report(flags, 0, class)
   call store_elements(dst(0), r, operand.implicit)
+end subroutine
+
+subroutine vector_float_fused(a, b, c, minus_product, minus_addend)
+  bits(*), intent(in) :: a, b, c
+  integer, intent(in) :: minus_product, minus_addend
+  bits(width(dst(0))) :: x, y, z, r(lanes(dst(0)))
+  bits(5) :: rx, ry, raised, flags
+  integer :: i, mode
+  mode = vector_rounding()
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call element_input(element_at(a, i), x, rx)
+    call element_input(element_at(b, i), y, ry)
+    z = element_at(c, i)
+    if (minus_product == 1) x = negated(x)
+    if (minus_addend == 1) z = negated(z)
+    call element_fused(x, y, z, mode, r(i), raised)
+    flags = flags | when_active(rx | ry | raised, i, operand.implicit)
+  end do
+  call report(flags, 0, arithmetic_flags)
+  call store_elements(dst(0), r, operand.implicit)
+end subroutine
+
+instruction VFADD.VV, VFWADD.VV, VFWADD.WV
+  call vector_float_binary(float_add, src(0), src(1), arithmetic_flags)
 end instruction
 
-instruction VFADD.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_add(src(0)(i), b, mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFADD.VF, VFWADD.VF, VFWADD.WF
+  call vector_float_binary(float_add, src(0), scalar_element(src(1), src(1)%register), arithmetic_flags)
 end instruction
 
-instruction VFSUB.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_subtract(src(0)(i), src(1)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFSUB.VV, VFWSUB.VV, VFWSUB.WV
+  call vector_float_binary(float_subtract, src(0), src(1), arithmetic_flags)
 end instruction
 
-instruction VFSUB.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_subtract(src(0)(i), b, mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFSUB.VF, VFWSUB.VF, VFWSUB.WF
+  call vector_float_binary(float_subtract, src(0), scalar_element(src(1), src(1)%register), arithmetic_flags)
 end instruction
 
-instruction VFRSUB.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_subtract(b, src(0)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFMUL.VV, VFWMUL.VV
+  call vector_float_binary(float_multiply, src(0), src(1), arithmetic_flags)
 end instruction
 
-instruction VFWADD.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(0)(i), a, ra)
-    call element_widen(src(1)(i), b, rb)
-    call element_add(a, b, mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWADD.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  call element_widen(scalar_element(src(1), src(1)%register), b, rb)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(0)(i), a, ra)
-    call element_add(a, b, mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWADD.WV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(1)(i), b, rb)
-    call element_add(src(0)(i), b, mode, r(i), raised)
-    flags = flags | when_active(rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWADD.WF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  call element_widen(scalar_element(src(1), src(1)%register), b, rb)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_add(src(0)(i), b, mode, r(i), raised)
-    flags = flags | when_active(rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWSUB.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(0)(i), a, ra)
-    call element_widen(src(1)(i), b, rb)
-    call element_subtract(a, b, mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWSUB.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  call element_widen(scalar_element(src(1), src(1)%register), b, rb)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(0)(i), a, ra)
-    call element_subtract(a, b, mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWSUB.WV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(1)(i), b, rb)
-    call element_subtract(src(0)(i), b, mode, r(i), raised)
-    flags = flags | when_active(rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWSUB.WF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  call element_widen(scalar_element(src(1), src(1)%register), b, rb)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_subtract(src(0)(i), b, mode, r(i), raised)
-    flags = flags | when_active(rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFMUL.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_multiply(src(0)(i), src(1)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFMUL.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_multiply(src(0)(i), b, mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFMUL.VF, VFWMUL.VF
+  call vector_float_binary(float_multiply, src(0), scalar_element(src(1), src(1)%register), arithmetic_flags)
 end instruction
 
 instruction VFDIV.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_divide(src(0)(i), src(1)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_divide(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_binary(float_divide, src(0), src(1), divide_flags)
 end instruction
 
 instruction VFDIV.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_divide(src(0)(i), b, mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_divide(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_binary(float_divide, src(0), scalar_element(src(1), src(1)%register), divide_flags)
+end instruction
+
+instruction VFRSUB.VF
+  call vector_float_binary(float_subtract, scalar_element(src(1), src(1)%register), src(0), arithmetic_flags)
 end instruction
 
 instruction VFRDIV.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_divide(b, src(0)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_divide(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_binary(float_divide, scalar_element(src(1), src(1)%register), src(0), divide_flags)
 end instruction
 
-instruction VFWMUL.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(0)(i), a, ra)
-    call element_widen(src(1)(i), b, rb)
-    call element_multiply(a, b, mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFMACC.VV, VFWMACC.VV
+  call vector_float_fused(src(1), src(2), src(0), 0, 0)
 end instruction
 
-instruction VFWMUL.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  call element_widen(scalar_element(src(1), src(1)%register), b, rb)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(0)(i), a, ra)
-    call element_multiply(a, b, mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFMACC.VF, VFWMACC.VF
+  call vector_float_fused(scalar_element(src(1), src(1)%register), src(2), src(0), 0, 0)
 end instruction
 
-instruction VFMACC.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(src(1)(i), src(2)(i), src(0)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFNMACC.VV, VFWNMACC.VV
+  call vector_float_fused(src(1), src(2), src(0), 1, 1)
 end instruction
 
-instruction VFMACC.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(b, src(2)(i), src(0)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFNMACC.VF, VFWNMACC.VF
+  call vector_float_fused(scalar_element(src(1), src(1)%register), src(2), src(0), 1, 1)
 end instruction
 
-instruction VFNMACC.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(negated(src(1)(i)), src(2)(i), negated(src(0)(i)), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFMSAC.VV, VFWMSAC.VV
+  call vector_float_fused(src(1), src(2), src(0), 0, 1)
 end instruction
 
-instruction VFNMACC.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(negated(b), src(2)(i), negated(src(0)(i)), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFMSAC.VF, VFWMSAC.VF
+  call vector_float_fused(scalar_element(src(1), src(1)%register), src(2), src(0), 0, 1)
 end instruction
 
-instruction VFMSAC.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(src(1)(i), src(2)(i), negated(src(0)(i)), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFNMSAC.VV, VFWNMSAC.VV
+  call vector_float_fused(src(1), src(2), src(0), 1, 0)
 end instruction
 
-instruction VFMSAC.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(b, src(2)(i), negated(src(0)(i)), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFNMSAC.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(negated(src(1)(i)), src(2)(i), src(0)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFNMSAC.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(negated(b), src(2)(i), src(0)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+instruction VFNMSAC.VF, VFWNMSAC.VF
+  call vector_float_fused(scalar_element(src(1), src(1)%register), src(2), src(0), 1, 0)
 end instruction
 
 instruction VFMADD.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(src(1)(i), src(0)(i), src(2)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_fused(src(1), src(0), src(2), 0, 0)
 end instruction
 
 instruction VFMADD.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(b, src(0)(i), src(2)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_fused(scalar_element(src(1), src(1)%register), src(0), src(2), 0, 0)
 end instruction
 
 instruction VFNMADD.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(negated(src(1)(i)), src(0)(i), negated(src(2)(i)), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_fused(src(1), src(0), src(2), 1, 1)
 end instruction
 
 instruction VFNMADD.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(negated(b), src(0)(i), negated(src(2)(i)), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_fused(scalar_element(src(1), src(1)%register), src(0), src(2), 1, 1)
 end instruction
 
 instruction VFMSUB.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(src(1)(i), src(0)(i), negated(src(2)(i)), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_fused(src(1), src(0), src(2), 0, 1)
 end instruction
 
 instruction VFMSUB.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(b, src(0)(i), negated(src(2)(i)), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_fused(scalar_element(src(1), src(1)%register), src(0), src(2), 0, 1)
 end instruction
 
 instruction VFNMSUB.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(negated(src(1)(i)), src(0)(i), src(2)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_fused(src(1), src(0), src(2), 1, 0)
 end instruction
 
 instruction VFNMSUB.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: b
-  bits(5) :: raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  b = scalar_element(src(1), src(1)%register)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_fused(negated(b), src(0)(i), src(2)(i), mode, r(i), raised)
-    flags = flags | when_active(raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWMACC.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(1)(i), a, ra)
-    call element_widen(src(2)(i), b, rb)
-    call element_fused(a, b, src(0)(i), mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWMACC.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  call element_widen(scalar_element(src(1), src(1)%register), a, ra)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(2)(i), b, rb)
-    call element_fused(a, b, src(0)(i), mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWNMACC.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(1)(i), a, ra)
-    call element_widen(src(2)(i), b, rb)
-    call element_fused(negated(a), b, negated(src(0)(i)), mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWNMACC.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  call element_widen(scalar_element(src(1), src(1)%register), a, ra)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(2)(i), b, rb)
-    call element_fused(negated(a), b, negated(src(0)(i)), mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWMSAC.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(1)(i), a, ra)
-    call element_widen(src(2)(i), b, rb)
-    call element_fused(a, b, negated(src(0)(i)), mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWMSAC.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  call element_widen(scalar_element(src(1), src(1)%register), a, ra)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(2)(i), b, rb)
-    call element_fused(a, b, negated(src(0)(i)), mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWNMSAC.VV
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(1)(i), a, ra)
-    call element_widen(src(2)(i), b, rb)
-    call element_fused(negated(a), b, src(0)(i), mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
-end instruction
-
-instruction VFWNMSAC.VF
-  bits(width(dst(0))) :: r(lanes(dst(0)))
-  bits(width(dst(0))) :: a, b
-  bits(5) :: ra, rb, raised, flags
-  integer :: i, mode
-  mode = vector_rounding()
-  call element_widen(scalar_element(src(1), src(1)%register), a, ra)
-  flags = 0
-  do i = 0, lanes(dst(0)) - 1
-    call element_widen(src(2)(i), b, rb)
-    call element_fused(negated(a), b, src(0)(i), mode, r(i), raised)
-    flags = flags | when_active(ra | rb | raised, i, operand.implicit)
-  end do
-  call flags_arithmetic(flags)
-  call store_elements(dst(0), r, operand.implicit)
+  call vector_float_fused(scalar_element(src(1), src(1)%register), src(0), src(2), 1, 0)
 end instruction
 
 instruction VFSQRT.V
@@ -702,7 +151,7 @@ instruction VFSQRT.V
     call element_root(src(0)(i), mode, r(i), raised)
     flags = flags | when_active(raised, i, operand.implicit)
   end do
-  call flags_root(flags)
+  call report(flags, 0, root_flags)
   call store_elements(dst(0), r, operand.implicit)
 end instruction
 
@@ -715,7 +164,7 @@ instruction VFRSQRT7.V
     call element_reciprocal_root(src(0)(i), r(i), raised)
     flags = flags | when_active(raised, i, operand.implicit)
   end do
-  call flags_estimate(flags)
+  call report(flags, 0, estimate_flags)
   call store_elements(dst(0), r, operand.implicit)
 end instruction
 
@@ -729,6 +178,6 @@ instruction VFREC7.V
     call element_reciprocal(src(0)(i), mode, r(i), raised)
     flags = flags | when_active(raised, i, operand.implicit)
   end do
-  call flags_estimate(flags)
+  call report(flags, 0, estimate_flags)
   call store_elements(dst(0), r, operand.implicit)
 end instruction

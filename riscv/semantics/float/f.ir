@@ -6,7 +6,8 @@ instruction FSW, FSD, FSQ, FSH
   dst(0) = src(0)
 end instruction
 
-instruction FMADD.S, FMADD.D, FMADD.Q, FMADD.H
+subroutine float_fused(minus_product, minus_addend)
+  integer, intent(in) :: minus_product, minus_addend
   bits(width(dst(0))) :: a, b, c
   bits(1) :: da, db, dc
   integer :: mode
@@ -14,40 +15,25 @@ instruction FMADD.S, FMADD.D, FMADD.Q, FMADD.H
   call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
   call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
   call float_operand(format(dst(0)), src(2), src(2)%register, c, dc)
+  if (minus_product == 1) a = negated(a)
+  if (minus_addend == 1) c = negated(c)
   call fused(format(dst(0)), a, b, c, mode, da | db | dc, dst(0))
+end subroutine
+
+instruction FMADD.S, FMADD.D, FMADD.Q, FMADD.H
+  call float_fused(0, 0)
 end instruction
 
 instruction FMSUB.S, FMSUB.D, FMSUB.Q, FMSUB.H
-  bits(width(dst(0))) :: a, b, c
-  bits(1) :: da, db, dc
-  integer :: mode
-  mode = rounding_mode(src(3))
-  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
-  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
-  call float_operand(format(dst(0)), src(2), src(2)%register, c, dc)
-  call fused(format(dst(0)), a, b, negated(c), mode, da | db | dc, dst(0))
+  call float_fused(0, 1)
 end instruction
 
 instruction FNMSUB.S, FNMSUB.D, FNMSUB.Q, FNMSUB.H
-  bits(width(dst(0))) :: a, b, c
-  bits(1) :: da, db, dc
-  integer :: mode
-  mode = rounding_mode(src(3))
-  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
-  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
-  call float_operand(format(dst(0)), src(2), src(2)%register, c, dc)
-  call fused(format(dst(0)), negated(a), b, c, mode, da | db | dc, dst(0))
+  call float_fused(1, 0)
 end instruction
 
 instruction FNMADD.S, FNMADD.D, FNMADD.Q, FNMADD.H
-  bits(width(dst(0))) :: a, b, c
-  bits(1) :: da, db, dc
-  integer :: mode
-  mode = rounding_mode(src(3))
-  call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
-  call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
-  call float_operand(format(dst(0)), src(2), src(2)%register, c, dc)
-  call fused(format(dst(0)), negated(a), b, negated(c), mode, da | db | dc, dst(0))
+  call float_fused(1, 1)
 end instruction
 
 instruction FADD.S, FADD.D, FADD.Q, FADD.H
@@ -59,7 +45,7 @@ instruction FADD.S, FADD.D, FADD.Q, FADD.H
   call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
   call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
   call fp_add(format(dst(0)), a, b, mode, r, e)
-  call deliver_arithmetic(format(dst(0)), r, e, da | db, dst(0))
+  call deliver_number(format(dst(0)), r, e, da | db, class_arithmetic, dst(0))
 end instruction
 
 instruction FSUB.S, FSUB.D, FSUB.Q, FSUB.H
@@ -71,7 +57,7 @@ instruction FSUB.S, FSUB.D, FSUB.Q, FSUB.H
   call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
   call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
   call fp_sub(format(dst(0)), a, b, mode, r, e)
-  call deliver_arithmetic(format(dst(0)), r, e, da | db, dst(0))
+  call deliver_number(format(dst(0)), r, e, da | db, class_arithmetic, dst(0))
 end instruction
 
 instruction FMUL.S, FMUL.D, FMUL.Q, FMUL.H
@@ -83,7 +69,7 @@ instruction FMUL.S, FMUL.D, FMUL.Q, FMUL.H
   call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
   call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
   call fp_mul(format(dst(0)), a, b, mode, r, e)
-  call deliver_arithmetic(format(dst(0)), r, e, da | db, dst(0))
+  call deliver_number(format(dst(0)), r, e, da | db, class_arithmetic, dst(0))
 end instruction
 
 instruction FDIV.S, FDIV.D, FDIV.Q, FDIV.H
@@ -95,7 +81,7 @@ instruction FDIV.S, FDIV.D, FDIV.Q, FDIV.H
   call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
   call float_operand(format(dst(0)), src(1), src(1)%register, b, db)
   call fp_div(format(dst(0)), a, b, mode, r, e)
-  call deliver_divide(format(dst(0)), r, e, da | db, dst(0))
+  call deliver_number(format(dst(0)), r, e, da | db, class_divide, dst(0))
 end instruction
 
 instruction FSQRT.S, FSQRT.D, FSQRT.Q, FSQRT.H
@@ -106,7 +92,7 @@ instruction FSQRT.S, FSQRT.D, FSQRT.Q, FSQRT.H
   mode = rounding_mode(src(1))
   call float_operand(format(dst(0)), src(0), src(0)%register, a, da)
   call fp_sqrt(format(dst(0)), a, mode, r, e)
-  call deliver_root(format(dst(0)), r, e, da, dst(0))
+  call deliver_number(format(dst(0)), r, e, da, class_root, dst(0))
 end instruction
 
 instruction FSGNJ.S, FSGNJ.D, FSGNJ.Q, FSGNJ.H
@@ -154,8 +140,7 @@ instruction FCVT.W.S, FCVT.W.D, FCVT.W.Q, FCVT.W.H, FCVT.L.S, FCVT.L.D, FCVT.L.Q
   integer :: mode
   mode = rounding_mode(src(1))
   call float_operand(format(src(0)), src(0), src(0)%register, a, da)
-  call fp_to_int(format(src(0)), a, width(dst(0)), 1, mode, r, e)
-  if (is_nan(format(src(0)), a)) r = largest_integer(width(dst(0)), 1)
+  call saturated_integer(format(src(0)), a, 1, mode, r, e)
   call report_to_integer(raised_flags(e), da)
   dst(0) = r
 end instruction
@@ -168,8 +153,7 @@ instruction FCVT.WU.S, FCVT.WU.D, FCVT.WU.Q, FCVT.WU.H, FCVT.LU.S, FCVT.LU.D, FC
   integer :: mode
   mode = rounding_mode(src(1))
   call float_operand(format(src(0)), src(0), src(0)%register, a, da)
-  call fp_to_int(format(src(0)), a, width(dst(0)), 0, mode, r, e)
-  if (is_nan(format(src(0)), a)) r = largest_integer(width(dst(0)), 0)
+  call saturated_integer(format(src(0)), a, 0, mode, r, e)
   call report_to_integer(raised_flags(e), da)
   dst(0) = r
 end instruction

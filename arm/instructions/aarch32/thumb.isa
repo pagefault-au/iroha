@@ -1,4 +1,19 @@
-instruction IT  category=conditional  requires=aa32  group=it
+instruction IT  category=conditional  requires=aa32
+  syntax arm=it operands=imm0  when it.pattern == 8
+  syntax arm=itt operands=imm0  when it.pattern == 4
+  syntax arm=ite operands=imm0  when it.pattern == 12
+  syntax arm=ittt operands=imm0  when it.pattern == 2
+  syntax arm=itte operands=imm0  when it.pattern == 6
+  syntax arm=itet operands=imm0  when it.pattern == 10
+  syntax arm=itee operands=imm0  when it.pattern == 14
+  syntax arm=itttt operands=imm0  when it.pattern == 1
+  syntax arm=ittte operands=imm0  when it.pattern == 3
+  syntax arm=ittet operands=imm0  when it.pattern == 5
+  syntax arm=ittee operands=imm0  when it.pattern == 7
+  syntax arm=itett operands=imm0  when it.pattern == 9
+  syntax arm=itete operands=imm0  when it.pattern == 11
+  syntax arm=iteet operands=imm0  when it.pattern == 13
+  syntax arm=iteee operands=imm0  when it.pattern == 15
 
   form
     operand   r  imm:u4  firstcond
@@ -67,6 +82,7 @@ instruction ORN_R  category=logic  requires=aa32  flags=test_nzcv  when Rn != 15
   syntax arm=orn
 
   form
+    syntax assembly=rrx3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn
     operand   r  core:32  Rm  nopc
@@ -77,11 +93,12 @@ instruction ORN_R  category=logic  requires=aa32  flags=test_nzcv  when Rn != 15
     operand   r  core:32  Rn
     operand   r  core:32  Rm  nopc
     operand   r  imm:u2   stype
-    operand   r  imm:u5   imm5.t32
+    operand   r  imm:u6   imm5.t32.amount
     encoding  t32 1110101 0011 0 Rn (0) imm3 Rd imm2 stype Rm  name=ORN_r_T1  when (imm2 != 0 | stype != 3 | imm3 != 0)
 
   form  flags=test_nzcv_write_nzc
     syntax arm=orns
+    syntax assembly=rrx3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn
     operand   r  core:32  Rm  nopc
@@ -93,7 +110,7 @@ instruction ORN_R  category=logic  requires=aa32  flags=test_nzcv  when Rn != 15
     operand   r  core:32  Rn
     operand   r  core:32  Rm  nopc
     operand   r  imm:u2   stype
-    operand   r  imm:u5   imm5.t32
+    operand   r  imm:u6   imm5.t32.amount
     encoding  t32 1110101 0011 1 Rn (0) imm3 Rd imm2 stype Rm  name=ORNS_r_T1  when (imm2 != 0 | stype != 3 | imm3 != 0)
 
 
@@ -103,7 +120,6 @@ instruction DCPS1_A32  category=system  requires=aa32  group=debug
   form
     state     w  DLR_EL0
     state     w  DSPSR_EL0
-    state     w  PSTATE.E
     state     r  PSTATE.M
     state     w  PSTATE.PAN
     state     w  PSTATE.SP
@@ -118,7 +134,6 @@ instruction DCPS2_A32  category=system  requires=aa32_el2  group=debug
   form
     state     w  DLR_EL0
     state     w  DSPSR_EL0
-    state     w  PSTATE.E
     state     w  PSTATE.PAN
     state     w  PSTATE.SP
     state     w  PSTATE.UAO
@@ -132,7 +147,6 @@ instruction DCPS3_A32  category=system  requires=aa32_el3  group=debug
   form
     state     w  DLR_EL0
     state     w  DSPSR_EL0
-    state     w  PSTATE.E
     state     r  PSTATE.M
     state     w  PSTATE.PAN
     state     w  PSTATE.SP

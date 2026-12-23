@@ -134,7 +134,7 @@ subroutine ctl64_push(value)
   bits(64), intent(in) :: value
   bits(64) :: ptr
   ptr = ctl64_gcs_pointer() - 8
-  mem(ptr, 8) = value
+  mem(ptr, 8) = ld64_endian(value)
   call ctl64_set_gcs_pointer(ptr)
 end subroutine
 
@@ -156,11 +156,10 @@ function ctl64_return(target, rn, kind) result(address)
       check = GCSCR_EL3.RVCHKEN
     end select
     ptr = ctl64_gcs_pointer()
-    address = mem(ptr, 8)
+    address = ld64_endian(mem(ptr, 8))
     if (check & (address != target)) fault (gcs_fail, code = bits(rn * 32 + kind, 32))
     call ctl64_set_gcs_pointer(ptr + 8)
   end if
-  if (feature(bti)) PSTATE.BTYPE = 0
   address = branch_address(address, PSTATE.EL)
 end function
 
@@ -275,7 +274,7 @@ end function
 subroutine ctl64_eret(authenticate, key_b)
   bits(1), intent(in) :: authenticate, key_b
   bits(64) :: target, status
-  bits(1) :: intercept, synchronize
+  bits(1) :: intercept
   bits(3) :: nvx
   if (PSTATE.EL == 0) fault (unknown_reason)
   status = saved_of(PSTATE.EL)
@@ -290,15 +289,7 @@ subroutine ctl64_eret(authenticate, key_b)
   end if
   target = link_of(PSTATE.EL)
   if (authenticate) target = arm_auth(target, sp, 0, 0, 0, key_b, 1)
-  select case (PSTATE.EL)
-  case (1)
-    synchronize = SCTLR_EL1.EOS
-  case (2)
-    synchronize = SCTLR_EL2.EOS
-  case (3)
-    synchronize = SCTLR_EL3.EOS
-  end select
-  if (~feature(exs) | synchronize) fence(context)
+  if (~feature(exs) | control_of(PSTATE.EL)[11]) fence(context)
   call exception_return(target, status)
 end subroutine
 

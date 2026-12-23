@@ -593,9 +593,9 @@ instruction LDR_Z_BI  category=load  requires=sve_or_sme  group=memory,sp,fp,sve
   syntax arm=ldr
 
   form
-    operand   w  z         Zt
-    operand   r  mem:u64   base=reg1  displacement=imm9.hl
-    operand   r  gprsp:64  Rn
+    operand   w  z           Zt
+    operand   r  mem:[vl]u8  base=reg1  displacement=imm9.hl
+    operand   r  gprsp:64    Rn
     encoding  a64 100 0010 11 0 imm9h:6 010 imm9l:3 Rn Zt  name=ldr_z_bi_
 
 
@@ -1282,10 +1282,10 @@ instruction LD1ROD_Z_P_BI  category=load  requires=f64mm
     encoding  a64 101 0010 11 01 0 imm4 001 Pg Rn Zt  name=ld1rod_z_p_bi_u64
 
 
-instruction LD1W_Z_P_BI  category=load  requires=sve_or_sme  group=memory,sp,fp,sve,nonstreaming
+instruction LD1W_Z_P_BI  category=load  requires=sve_or_sme  group=memory,sp,fp,sve
   syntax arm=ld1w
 
-  form  requires=sve2p1
+  form  requires=sve2p1  group=memory,sp,fp,sve,nonstreaming
     operand   w     z:[vl]i128   Zt
     operand   mask  p            Pg
     operand   r     mem:[vl]u32  base=reg2  displacement=imm4.signed
@@ -1307,10 +1307,10 @@ instruction LD1W_Z_P_BI  category=load  requires=sve_or_sme  group=memory,sp,fp,
     encoding  a64 101 0010 1011 0 imm4 101 Pg Rn Zt  name=ld1w_z_p_bi_u64
 
 
-instruction LD1D_Z_P_BI  category=load  requires=sve2p1  group=memory,sp,fp,sve,nonstreaming
+instruction LD1D_Z_P_BI  category=load  requires=sve2p1  group=memory,sp,fp,sve
   syntax arm=ld1d
 
-  form
+  form  group=memory,sp,fp,sve,nonstreaming
     operand   w     z:[vl]i128   Zt
     operand   mask  p            Pg
     operand   r     mem:[vl]u64  base=reg2  displacement=imm4.signed
@@ -1421,7 +1421,7 @@ instruction LD1SH_Z_P_BR  category=load  requires=sve_or_sme  group=memory,sp,fp
     encoding  a64 101 0010 1001 Rm 010 Pg Rn Zt  name=ld1sh_z_p_br_s32
 
 
-instruction LD1W_Z_P_BR  category=load  requires=sve_or_sme  group=memory,sp,fp,sve,nonstreaming  when Rm != 31
+instruction LD1W_Z_P_BR  category=load  requires=sve_or_sme  group=memory,sp,fp,sve  when Rm != 31
   syntax arm=ld1w
 
   form
@@ -1440,7 +1440,7 @@ instruction LD1W_Z_P_BR  category=load  requires=sve_or_sme  group=memory,sp,fp,
     operand   r     gpr:64       Rm
     encoding  a64 101 0010 1011 Rm 010 Pg Rn Zt  name=ld1w_z_p_br_u64
 
-  form  requires=sve2p1
+  form  requires=sve2p1  group=memory,sp,fp,sve,nonstreaming
     operand   w     z:[vl]i128   Zt
     operand   mask  p            Pg
     operand   r     mem:[vl]u32  base=reg2  index=reg3
@@ -1477,7 +1477,7 @@ instruction LD1SB_Z_P_BR  category=load  requires=sve_or_sme  group=memory,sp,fp
     encoding  a64 101 0010 1110 Rm 010 Pg Rn Zt  name=ld1sb_z_p_br_s16
 
 
-instruction LD1D_Z_P_BR  category=load  requires=sve_or_sme  group=memory,sp,fp,sve,nonstreaming  when Rm != 31
+instruction LD1D_Z_P_BR  category=load  requires=sve_or_sme  group=memory,sp,fp,sve  when Rm != 31
   syntax arm=ld1d
 
   form
@@ -1488,7 +1488,7 @@ instruction LD1D_Z_P_BR  category=load  requires=sve_or_sme  group=memory,sp,fp,
     operand   r     gpr:64       Rm
     encoding  a64 101 0010 1111 Rm 010 Pg Rn Zt  name=ld1d_z_p_br_u64
 
-  form  requires=sve2p1
+  form  requires=sve2p1  group=memory,sp,fp,sve,nonstreaming
     operand   w     z:[vl]i128   Zt
     operand   mask  p            Pg
     operand   r     mem:[vl]u64  base=reg2  index=reg3

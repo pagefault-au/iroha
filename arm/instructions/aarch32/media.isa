@@ -443,13 +443,16 @@ instruction REVSH  category=bit  requires=aa32  flags=test_nzcv
 instruction SSAT  category=fixed_point  requires=aa32  flags=test_nzcv_write_q
 
   form
+    syntax assembly=saturate_asr
     operand   w  core:32  Rd  nopc
     operand   r  imm:u6   sat_imm.plus1
     operand   r  core:32  Rn  nopc
-    operand   r  imm:u5   imm5
+    operand   r  imm:u6   imm5.right
     encoding  a32 cond 01101 0 1 sat_imm Rd imm5 1 01 Rn  name=SSAT_A1_ASR
 
   form
+    syntax assembly=saturate  when imm5 == 0
+    syntax assembly=saturate_lsl
     operand   w  core:32  Rd  nopc
     operand   r  imm:u6   sat_imm.plus1
     operand   r  core:32  Rn  nopc
@@ -457,13 +460,16 @@ instruction SSAT  category=fixed_point  requires=aa32  flags=test_nzcv_write_q
     encoding  a32 cond 01101 0 1 sat_imm Rd imm5 0 01 Rn  name=SSAT_A1_LSL
 
   form
+    syntax assembly=saturate_asr
     operand   w  core:32  Rd  nopc
     operand   r  imm:u6   sat_imm.plus1
     operand   r  core:32  Rn  nopc
-    operand   r  imm:u5   imm5.t32
+    operand   r  imm:u6   imm5.t32.right
     encoding  t32 11110 (0) 1100 1 0 Rn 0 imm3 Rd imm2 (0) sat_imm  name=SSAT_T1_ASR  when imm2 != 0 | imm3 != 0
 
   form
+    syntax assembly=saturate  when imm3 == 0 & imm2 == 0
+    syntax assembly=saturate_lsl
     operand   w  core:32  Rd  nopc
     operand   r  imm:u6   sat_imm.plus1
     operand   r  core:32  Rn  nopc
@@ -474,13 +480,16 @@ instruction SSAT  category=fixed_point  requires=aa32  flags=test_nzcv_write_q
 instruction USAT  category=fixed_point  requires=aa32  flags=test_nzcv_write_q
 
   form
+    syntax assembly=saturate_asr
     operand   w  core:32  Rd  nopc
     operand   r  imm:u5   sat_imm
     operand   r  core:32  Rn  nopc
-    operand   r  imm:u5   imm5
+    operand   r  imm:u6   imm5.right
     encoding  a32 cond 01101 1 1 sat_imm Rd imm5 1 01 Rn  name=USAT_A1_ASR
 
   form
+    syntax assembly=saturate  when imm5 == 0
+    syntax assembly=saturate_lsl
     operand   w  core:32  Rd  nopc
     operand   r  imm:u5   sat_imm
     operand   r  core:32  Rn  nopc
@@ -488,13 +497,16 @@ instruction USAT  category=fixed_point  requires=aa32  flags=test_nzcv_write_q
     encoding  a32 cond 01101 1 1 sat_imm Rd imm5 0 01 Rn  name=USAT_A1_LSL
 
   form
+    syntax assembly=saturate_asr
     operand   w  core:32  Rd  nopc
     operand   r  imm:u5   sat_imm
     operand   r  core:32  Rn  nopc
-    operand   r  imm:u5   imm5.t32
+    operand   r  imm:u6   imm5.t32.right
     encoding  t32 11110 (0) 1110 1 0 Rn 0 imm3 Rd imm2 (0) sat_imm  name=USAT_T1_ASR  when imm2 != 0 | imm3 != 0
 
   form
+    syntax assembly=saturate  when imm3 == 0 & imm2 == 0
+    syntax assembly=saturate_lsl
     operand   w  core:32  Rd  nopc
     operand   r  imm:u5   sat_imm
     operand   r  core:32  Rn  nopc
@@ -505,6 +517,8 @@ instruction USAT  category=fixed_point  requires=aa32  flags=test_nzcv_write_q
 instruction SXTAB16  category=convert  requires=aa32  flags=test_nzcv  when Rn != 15
 
   form
+    syntax assembly=registers3  when rotate == 0
+    syntax assembly=ror3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn
     operand   r  core:32  Rm  nopc
@@ -516,6 +530,8 @@ instruction SXTAB16  category=convert  requires=aa32  flags=test_nzcv  when Rn !
 instruction SXTB16  category=convert  requires=aa32  flags=test_nzcv
 
   form
+    syntax assembly=registers2  when rotate == 0
+    syntax assembly=ror2
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rm  nopc
     operand   r  imm:u2   rotate
@@ -526,6 +542,8 @@ instruction SXTB16  category=convert  requires=aa32  flags=test_nzcv
 instruction SXTAB  category=convert  requires=aa32  flags=test_nzcv  when Rn != 15
 
   form
+    syntax assembly=registers3  when rotate == 0
+    syntax assembly=ror3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn
     operand   r  core:32  Rm  nopc
@@ -537,6 +555,8 @@ instruction SXTAB  category=convert  requires=aa32  flags=test_nzcv  when Rn != 
 instruction SXTB  category=convert  requires=aa32  flags=test_nzcv
 
   form
+    syntax assembly=registers2  when rotate == 0
+    syntax assembly=ror2
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rm  nopc
     operand   r  imm:u2   rotate
@@ -552,6 +572,8 @@ instruction SXTB  category=convert  requires=aa32  flags=test_nzcv
 instruction SXTAH  category=convert  requires=aa32  flags=test_nzcv  when Rn != 15
 
   form
+    syntax assembly=registers3  when rotate == 0
+    syntax assembly=ror3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn
     operand   r  core:32  Rm  nopc
@@ -564,6 +586,8 @@ instruction PKH  category=convert  requires=aa32  flags=test_nzcv
   syntax arm=pkhbt
 
   form
+    syntax assembly=registers3  when imm5 == 0
+    syntax assembly=lsl3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn  nopc
     operand   r  core:32  Rm  nopc
@@ -572,13 +596,16 @@ instruction PKH  category=convert  requires=aa32  flags=test_nzcv
 
   form
     syntax arm=pkhtb
+    syntax assembly=asr3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn  nopc
     operand   r  core:32  Rm  nopc
-    operand   r  imm:u5   imm5
+    operand   r  imm:u6   imm5.right
     encoding  a32 cond 01101000 Rn Rd imm5 1 01 Rm  name=PKHTB_A1
 
   form
+    syntax assembly=registers3  when imm3 == 0 & imm2 == 0
+    syntax assembly=lsl3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn  nopc
     operand   r  core:32  Rm  nopc
@@ -587,16 +614,19 @@ instruction PKH  category=convert  requires=aa32  flags=test_nzcv
 
   form
     syntax arm=pkhtb
+    syntax assembly=asr3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn  nopc
     operand   r  core:32  Rm  nopc
-    operand   r  imm:u5   imm5.t32
+    operand   r  imm:u6   imm5.t32.right
     encoding  t32 1110101 0110 0 Rn (0) imm3 Rd imm2 1 0 Rm  name=PKHTB_T1
 
 
 instruction SXTH  category=convert  requires=aa32  flags=test_nzcv
 
   form
+    syntax assembly=registers2  when rotate == 0
+    syntax assembly=ror2
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rm  nopc
     operand   r  imm:u2   rotate
@@ -612,6 +642,8 @@ instruction SXTH  category=convert  requires=aa32  flags=test_nzcv
 instruction UXTAB16  category=convert  requires=aa32  flags=test_nzcv  when Rn != 15
 
   form
+    syntax assembly=registers3  when rotate == 0
+    syntax assembly=ror3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn
     operand   r  core:32  Rm  nopc
@@ -623,6 +655,8 @@ instruction UXTAB16  category=convert  requires=aa32  flags=test_nzcv  when Rn !
 instruction UXTB16  category=convert  requires=aa32  flags=test_nzcv
 
   form
+    syntax assembly=registers2  when rotate == 0
+    syntax assembly=ror2
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rm  nopc
     operand   r  imm:u2   rotate
@@ -633,6 +667,8 @@ instruction UXTB16  category=convert  requires=aa32  flags=test_nzcv
 instruction UXTAB  category=convert  requires=aa32  flags=test_nzcv  when Rn != 15
 
   form
+    syntax assembly=registers3  when rotate == 0
+    syntax assembly=ror3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn
     operand   r  core:32  Rm  nopc
@@ -644,6 +680,8 @@ instruction UXTAB  category=convert  requires=aa32  flags=test_nzcv  when Rn != 
 instruction UXTB  category=convert  requires=aa32  flags=test_nzcv
 
   form
+    syntax assembly=registers2  when rotate == 0
+    syntax assembly=ror2
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rm  nopc
     operand   r  imm:u2   rotate
@@ -659,6 +697,8 @@ instruction UXTB  category=convert  requires=aa32  flags=test_nzcv
 instruction UXTAH  category=convert  requires=aa32  flags=test_nzcv  when Rn != 15
 
   form
+    syntax assembly=registers3  when rotate == 0
+    syntax assembly=ror3
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rn
     operand   r  core:32  Rm  nopc
@@ -670,6 +710,8 @@ instruction UXTAH  category=convert  requires=aa32  flags=test_nzcv  when Rn != 
 instruction UXTH  category=convert  requires=aa32  flags=test_nzcv
 
   form
+    syntax assembly=registers2  when rotate == 0
+    syntax assembly=ror2
     operand   w  core:32  Rd  nopc
     operand   r  core:32  Rm  nopc
     operand   r  imm:u2   rotate
@@ -905,14 +947,14 @@ instruction BFI  category=bit  requires=aa32  flags=test_nzcv  when Rn != 15
     operand   rw  core:32  Rd  nopc
     operand   r   core:32  Rn
     operand   r   imm:u5   lsb
-    operand   r   imm:u5   lsb
+    operand   r   imm:u6   msb.width
     encoding  a32 cond 011 1110 msb Rd lsb 00 1 Rn  name=BFI_A1  rules=inverted_field
 
   form
     operand   rw  core:32  Rd  nopc
     operand   r   core:32  Rn
     operand   r   imm:u5   imm5.t32
-    operand   r   imm:u5   imm5.t32
+    operand   r   imm:u6   msb.width.t32
     encoding  t32 111 10 (0) 1 1 011 0 Rn 0 imm3 Rd imm2 (0) msb  name=BFI_T1  rules=inverted_field_t32
 
 
@@ -921,13 +963,13 @@ instruction BFC  category=bit  requires=aa32  flags=test_nzcv
   form
     operand   rw  core:32  Rd  nopc
     operand   r   imm:u5   lsb
-    operand   r   imm:u5   lsb
+    operand   r   imm:u6   msb.width
     encoding  a32 cond 011 1110 msb Rd lsb 00 1 1111  name=BFC_A1  rules=inverted_field
 
   form
     operand   rw  core:32  Rd  nopc
     operand   r   imm:u5   imm5.t32
-    operand   r   imm:u5   imm5.t32
+    operand   r   imm:u6   msb.width.t32
     encoding  t32 111 10 (0) 1 1 011 0 1111 0 imm3 Rd imm2 (0) msb  name=BFC_T1  rules=inverted_field_t32
 
 

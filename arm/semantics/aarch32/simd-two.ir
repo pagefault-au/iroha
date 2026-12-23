@@ -31,11 +31,11 @@ end instruction
 instruction VQABS
   bits(width(src(0)) + 1) :: x(lanes(src(0)))
   x = sext(src(0), width(x))
-  dst(0) = neon2_saturate(merge(-x, x, x slt 0), width(dst(0)), 0)
+  dst(0) = neon_saturate(merge(-x, x, x slt 0), width(dst(0)), 0)
 end instruction
 
 instruction VQNEG
-  dst(0) = neon2_saturate(-sext(src(0), width(src(0)) + 1), width(dst(0)), 0)
+  dst(0) = neon_saturate(-sext(src(0), width(src(0)) + 1), width(dst(0)), 0)
 end instruction
 
 function neon2_reverse(x, block) result(r)
@@ -117,64 +117,51 @@ end instruction
 
 instruction VSWP
   bits(width(src(0))) :: first
-  if (src(0)%number == src(1)%number) then
-    dst(0) = undefined
-  else
-    first = src(0)
-    dst(0) = src(1)
-    dst(1) = first
-  end if
+  first = src(0)
+  dst(0) = src(1)
+  dst(1) = first
 end instruction
 
 instruction VTRN
   bits(width(src(0))) :: x(lanes(src(0))), y(lanes(src(0)))
   integer :: i
-  if (src(0)%number == src(1)%number) then
-    dst(0) = undefined
-  else
-    x = src(0)
-    y = src(1)
-    do i = 0, lanes(x) / 2 - 1
-      x(2 * i + 1) = src(1)(2 * i)
-      y(2 * i) = src(0)(2 * i + 1)
-    end do
-    dst(0) = x
-    dst(1) = y
-  end if
+  x = src(0)
+  y = src(1)
+  do i = 0, lanes(x) / 2 - 1
+    x(2 * i + 1) = src(1)(2 * i)
+    y(2 * i) = src(0)(2 * i + 1)
+  end do
+  if (src(0)%number == src(1)%number) x = y
+  dst(0) = x
+  dst(1) = y
 end instruction
 
 instruction VZIP
   bits(width(src(0))) :: x(lanes(src(0))), y(lanes(src(0)))
   integer :: i, half
-  if (src(0)%number == src(1)%number) then
-    dst(0) = undefined
-  else
-    half = lanes(x) / 2
-    do i = 0, half - 1
-      x(2 * i) = src(0)(i)
-      x(2 * i + 1) = src(1)(i)
-      y(2 * i) = src(0)(i + half)
-      y(2 * i + 1) = src(1)(i + half)
-    end do
-    dst(0) = x
-    dst(1) = y
-  end if
+  half = lanes(x) / 2
+  do i = 0, half - 1
+    x(2 * i) = src(0)(i)
+    x(2 * i + 1) = src(1)(i)
+    y(2 * i) = src(0)(i + half)
+    y(2 * i + 1) = src(1)(i + half)
+  end do
+  if (src(0)%number == src(1)%number) x = y
+  dst(0) = x
+  dst(1) = y
 end instruction
 
 instruction VUZP
   bits(width(src(0))) :: x(lanes(src(0))), y(lanes(src(0))), pair(2 * lanes(src(0)))
   integer :: i
-  if (src(0)%number == src(1)%number) then
-    dst(0) = undefined
-  else
-    pair = split(cat(flat(src(1)), flat(src(0))), width(x))
-    do i = 0, lanes(x) - 1
-      x(i) = pair(2 * i)
-      y(i) = pair(2 * i + 1)
-    end do
-    dst(0) = x
-    dst(1) = y
-  end if
+  pair = split(cat(flat(src(1)), flat(src(0))), width(x))
+  do i = 0, lanes(x) - 1
+    x(i) = pair(2 * i)
+    y(i) = pair(2 * i + 1)
+  end do
+  if (src(0)%number == src(1)%number) x = y
+  dst(0) = x
+  dst(1) = y
 end instruction
 
 instruction VMOVN
@@ -185,11 +172,11 @@ instruction VQMOVN forms VQMOVN_*
   use decode, only: op
   bits(width(src(0)) + 1) :: wide(lanes(src(0)))
   wide = neon2_extend(src(0), width(wide), op == 3)
-  dst(0) = neon2_saturate(wide, width(dst(0)), op == 3)
+  dst(0) = neon_saturate(wide, width(dst(0)), op == 3)
 end instruction
 
 instruction VQMOVN forms VQMOVUN_*
-  dst(0) = neon2_saturate(src(0), width(dst(0)), 1)
+  dst(0) = neon_saturate(src(0), width(dst(0)), 1)
 end instruction
 
 function neon2_compare_zero(x, floating, accept) result(r)
@@ -274,6 +261,7 @@ function neon2_rint(x, mode, exact) result(r)
   do i = 0, lanes(x) - 1
     call fp_rint(fmt, arm_fp_input(fmt, x(i)), mode, v, exc)
     if (!exact) exc[fp_inexact] = 0
+    if (ieee_is_nan(fmt, x(i))) v = ieee_quieted(fmt, x(i))
     r(i) = arm_fp_result(fmt, v, exc)
   end do
 end function
@@ -351,27 +339,6 @@ instruction VCVT_IS
   dst(0) = neon2_convert(src(0), bits(op, 2)[1], bits(op, 2)[0], 0, ieee_to_zero)
 end instruction
 
-function neon2_estimate(scaled, root) result(estimate)
-  integer, intent(in) :: scaled
-  bits(1), intent(in) :: root
-  integer :: estimate, a, b, trial, i
-  if (root) then
-    if (scaled < 256) then
-      a = scaled * 2 + 1
-    else
-      a = ((scaled >> 1) * 2 + 1) * 2
-    end if
-    b = 512
-    do i = 0, 8
-      trial = b + (256 >> i)
-      if (a * trial * trial < (1 << 28)) b = trial
-    end do
-  else
-    b = (1 << 19) / (scaled * 2 + 1)
-  end if
-  estimate = (b + 1) / 2
-end function
-
 function neon2_fp_estimate(x, root) result(r)
   bits(*), intent(in) :: x
   bits(1), intent(in) :: root
@@ -412,7 +379,7 @@ function neon2_fp_estimate(x, root) result(r)
       r = sign
       aarch32.FPSCR.UFC = 1
     else
-      estimate = neon2_estimate(scaled, root)
+      estimate = arm_integer_estimate(scaled, root)
       if (power <= 0) then
         r = sign | (bits(estimate, width(x)) << (f - 9 + power))
       else
@@ -427,17 +394,12 @@ function neon2_estimates(x, floating, root) result(r)
   bits(*), intent(in) :: x
   bits(1), intent(in) :: floating, root
   bits(width(x)) :: r(lanes(x))
-  integer :: i, scaled
+  integer :: i
   do i = 0, lanes(x) - 1
     if (floating) then
       r(i) = neon2_fp_estimate(x(i), root)
     else
-      scaled = uint(x(i)[31:23])
-      if ((scaled < 128) | ((scaled < 256) & !root)) then
-        r(i) = 0xffffffff
-      else
-        r(i) = bits(neon2_estimate(scaled, root), 32) << 23
-      end if
+      r(i) = arm_unsigned_estimate(x(i), root)
     end if
   end do
 end function

@@ -104,7 +104,7 @@ instruction XGETBV  category=system_register  requires=xsave  group=osxsave
     operand   w   edx   hidden
     operand   w   eax   hidden
     operand   r?  xcr0  hidden
-    state     r?  XINUSE
+    state     r?  XINUSE mxcsr
     encoding  NP 0F 01 D0
 
 
@@ -116,7 +116,6 @@ instruction XRSTOR  category=configuration  requires=xsave  tags=notsx,special_a
     operand   r  eax               hidden
     operand   r  xcr0              hidden
     state     r?  CPU.X87.DEPRECATED_SELECTORS
-    state     w?  FPU.CS FPU.DS
     encoding  NP W0 0F AE /5  when rex2 == 0
 
 
@@ -130,7 +129,7 @@ instruction XRSTOR64  category=configuration  requires=xsave  tags=notsx,special
     encoding  NP REX.W 0F AE /5  when rex2 == 0
 
 
-instruction XRSTORS  category=configuration  requires=xsaves  group=xrstors_intercepts,xsave_restore,supervisor_xsave  tags=notsx,special_agen_required,x87_mmx_state_w,xmm_state_w
+instruction XRSTORS  category=configuration  requires=xsaves  group=osxsave,xrstors_intercepts,xsave_restore,supervisor_restore  tags=notsx,special_agen_required,x87_mmx_state_w,xmm_state_w
 
   form MEMmxsave
     operand   r  mem:xsave_prefix  rm  align=64
@@ -138,11 +137,10 @@ instruction XRSTORS  category=configuration  requires=xsaves  group=xrstors_inte
     operand   r  eax               hidden
     operand   r  xcr0              hidden
     state     r?  CPU.X87.DEPRECATED_SELECTORS
-    state     w?  FPU.CS FPU.DS
     encoding  NP W0 0F C7 /3  when rex2 == 0
 
 
-instruction XRSTORS64  category=configuration  requires=xsaves  group=xrstors_intercepts,xsave_restore,supervisor_xsave  tags=notsx,special_agen_required,x87_mmx_state_w,xmm_state_w
+instruction XRSTORS64  category=configuration  requires=xsaves  group=osxsave,xrstors_intercepts,xsave_restore,supervisor_restore  tags=notsx,special_agen_required,x87_mmx_state_w,xmm_state_w
 
   form MEMmxsave
     operand   r  mem:xsave_prefix64  rm  align=64
@@ -218,7 +216,7 @@ instruction XSAVEOPT64  category=configuration  requires=xsaveopt  tags=notsx,x8
     encoding  NP REX.W 0F AE /6  when rex2 == 0
 
 
-instruction XSAVES  category=configuration  requires=xsaves  group=xsaves_intercepts,xsave_save,supervisor_xsave  tags=notsx,special_agen_required,x87_mmx_state_r,xmm_state_r
+instruction XSAVES  category=configuration  requires=xsaves  group=osxsave,xsaves_intercepts,xsave_save,supervisor_save  tags=notsx,special_agen_required,x87_mmx_state_r,xmm_state_r
 
   form MEMmxsave
     operand   w  mem:xsave_prefix  rm  align=64
@@ -230,7 +228,7 @@ instruction XSAVES  category=configuration  requires=xsaves  group=xsaves_interc
     encoding  NP W0 0F C7 /5  when rex2 == 0
 
 
-instruction XSAVES64  category=configuration  requires=xsaves  group=xsaves_intercepts,xsave_save,supervisor_xsave  tags=notsx,special_agen_required,x87_mmx_state_r,xmm_state_r
+instruction XSAVES64  category=configuration  requires=xsaves  group=osxsave,xsaves_intercepts,xsave_save,supervisor_save  tags=notsx,special_agen_required,x87_mmx_state_r,xmm_state_r
 
   form MEMmxsave
     operand   w  mem:xsave_prefix64  rm  align=64

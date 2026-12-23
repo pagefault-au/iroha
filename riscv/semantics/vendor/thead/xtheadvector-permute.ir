@@ -2,7 +2,7 @@ instruction TH.VRGATHER.VV
   bits(width(dst(0))) :: r(lanes(dst(0)))
   integer :: i, index
   do i = 0, lanes(dst(0)) - 1
-    index = uint(src(1)(i))
+    index = bounded_index(src(1)(i), lanes(src(0)))
     r(i) = 0
     if (index < lanes(src(0))) r(i) = src(0)(index)
   end do
@@ -12,7 +12,7 @@ end instruction
 instruction TH.VRGATHER.VX, TH.VRGATHER.VI
   bits(width(dst(0))) :: value
   integer :: index
-  index = uint(src(1))
+  index = bounded_index(src(1), lanes(src(0)))
   value = 0
   if (index < lanes(src(0))) value = src(0)(index)
   call thv_store(dst(0), value, operand.implicit)
@@ -20,7 +20,7 @@ end instruction
 
 instruction TH.VSLIDEUP.VX, TH.VSLIDEUP.VI
   integer :: i, offset
-  offset = uint(src(1))
+  offset = bounded_index(src(1), lanes(dst(0)))
   if (th.vstart ult th.vl) then
     do i = 0, lanes(dst(0)) - 1
       if (i >= uint(th.vl)) then
@@ -36,7 +36,7 @@ end instruction
 instruction TH.VSLIDEDOWN.VX, TH.VSLIDEDOWN.VI
   bits(width(dst(0))) :: r(lanes(dst(0)))
   integer :: i, offset
-  offset = uint(src(1))
+  offset = bounded_index(src(1), lanes(src(0)))
   do i = 0, lanes(dst(0)) - 1
     r(i) = 0
     if (offset < lanes(src(0)) - i) r(i) = src(0)(i + offset)
@@ -46,9 +46,10 @@ end instruction
 
 instruction TH.VEXT.X.V
   use processor, only: vlen
-  integer :: base
-  if (uint(src(1)) < vlen / width(src(0))) then
-    base = uint(src(1)) * width(src(0))
+  integer :: index, base
+  index = bounded_index(src(1), vlen / width(src(0)))
+  if (index < vlen / width(src(0))) then
+    base = index * width(src(0))
     dst(0) = element_of_unsigned(src(0)%register[base + width(src(0)) - 1:base], width(dst(0)))
   else
     dst(0) = 0

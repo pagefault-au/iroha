@@ -1,0 +1,138 @@
+function interrupt_pending() result(yes)
+  bits(1) :: yes
+  if (PSTATE.nRW) then
+    yes = aarch32.ISR.I | aarch32.ISR.F | aarch32.ISR.A
+  else
+    yes = ISR_EL1.I | ISR_EL1.F | ISR_EL1.A
+  end if
+end function
+
+function wait_trapped_by(level, event_wait) result(yes)
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: event_wait
+  bits(1) :: yes
+  select case (level)
+  case (1)
+    if (EL1.aarch32) then
+      yes = ~merge(merge(aarch32.SCTLR_secure.nTWE, aarch32.SCTLR_secure.nTWI, event_wait),
+        merge(aarch32.SCTLR.nTWE, aarch32.SCTLR.nTWI, event_wait), secure_bank())
+    else if (el0_in_host()) then
+      yes = ~merge(SCTLR_EL2.nTWE, SCTLR_EL2.nTWI, event_wait)
+    else
+      yes = ~merge(SCTLR_EL1.nTWE, SCTLR_EL1.nTWI, event_wait)
+    end if
+  case (2)
+    if (EL2.aarch32) then
+      yes = merge(aarch32.HCR.TWE, aarch32.HCR.TWI, event_wait)
+    else
+      yes = merge(HCR_EL2.TWE, HCR_EL2.TWI, event_wait)
+    end if
+  case (3)
+    if (EL3.aarch32) then
+      yes = merge(aarch32.SCR.TWE, aarch32.SCR.TWI, event_wait)
+    else
+      yes = merge(SCR_EL3.TWE, SCR_EL3.TWI, event_wait)
+    end if
+  end select
+end function
+
+function wait_trap_level(event_wait) result(level)
+  bits(1), intent(in) :: event_wait
+  bits(2) :: level
+  level = 0
+  if (PSTATE.EL == 0) then
+    if (wait_trapped_by(1, event_wait)) level = 1
+  end if
+  if ((level == 0) & (PSTATE.EL ult 2) & el2_enabled() & ~in_host()) then
+    if (wait_trapped_by(2, event_wait)) level = 2
+  end if
+  if ((level == 0) & feature(el3) & (PSTATE.EL != 3)) then
+    if (wait_trapped_by(3, event_wait)) level = 3
+  end if
+end function
+
+subroutine trap_wait(level, detail, narrow)
+  bits(2), intent(in) :: level
+  bits(25), intent(in) :: detail
+  bits(1), intent(in) :: narrow
+  bits(2) :: to
+  to = level
+  if ((level == 1) & el2_enabled() & ~EL2.aarch32 & HCR_EL2.TGE) to = 2
+  if (~PSTATE.nRW) then
+    call trap_to(uint(to), 1, detail)
+  else if (level_in_aarch32(to) & (to == 1)) then
+    fault (unknown_reason)
+  else if (level_in_aarch32(to) & (to == 3)) then
+    fault (monitor_trap)
+  else
+    fault (wf_trap, code = zext(cat(to, narrow, detail), 32))
+  end if
+end subroutine
+
+subroutine delayed_trap(level, delayed, exponent)
+  bits(2), intent(in) :: level
+  bits(1), intent(out) :: delayed
+  bits(4), intent(out) :: exponent
+  select case (level)
+  case (1)
+    delayed = merge(SCTLR_EL2.TWEDEn, SCTLR_EL1.TWEDEn, el0_in_host())
+    exponent = merge(SCTLR_EL2.TWEDEL, SCTLR_EL1.TWEDEL, el0_in_host())
+  case (2)
+    delayed = HCR_EL2.TWEDEn
+    exponent = HCR_EL2.TWEDEL
+  case (3)
+    delayed = SCR_EL3.TWEDEn
+    exponent = SCR_EL3.TWEDEL
+  end select
+end subroutine
+
+subroutine wait_for_wakeup(event_wait, timed, timeout, rd, held, narrow)
+  bits(1), intent(in) :: event_wait, timed, narrow
+  bits(64), intent(in) :: timeout
+  integer, intent(in) :: rd
+  bits(4), intent(in) :: held
+  bits(2) :: level
+  bits(25) :: detail
+  bits(4) :: exponent
+  bits(1) :: delayed
+  bits(64) :: limit
+  if (event_wait & EventRegister) then
+    EventRegister = 0
+    return
+  end if
+  if (~event_wait & interrupt_pending()) return
+  if (timed & (CNTVCT_EL0 uge timeout)) return
+  level = wait_trap_level(event_wait)
+  if (level != 0) then
+    if (event_wait & feature(twed) & ~PSTATE.nRW) then
+      call delayed_trap(level, delayed, exponent)
+      if (delayed) then
+        limit = CNTVCT_EL0 + (bits(256, 64) << uint(exponent))
+        if (timed & (timeout ult limit)) limit = timeout
+        wait({event, interrupt, deadline = limit})
+        if (EventRegister) then
+          EventRegister = 0
+          return
+        end if
+        if (timed & (CNTVCT_EL0 uge timeout)) return
+      end if
+    end if
+    detail = zext(cat(timed, timed, event_wait), 25)
+    detail[24:20] = cat(bits(1, 1), held)
+    if (timed) detail[9:5] = bits(rd, 5)
+    call trap_wait(level, detail, narrow)
+  else if (Halted) then
+    return
+  else if (event_wait) then
+    if (timed) then
+      wait({event, interrupt, deadline = timeout})
+    else
+      wait({event, interrupt})
+    end if
+    EventRegister = 0
+  else if (timed) then
+    wait({interrupt, deadline = timeout})
+  else
+    wait({interrupt})
+  end if
+end subroutine

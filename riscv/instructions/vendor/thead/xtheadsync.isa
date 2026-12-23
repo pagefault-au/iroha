@@ -1,8 +1,15 @@
 instruction TH.SFENCE.VMAS  category=system  requires=xtheadsync  ud=U
+  event  fence  before=w  after=t
+  event  translation  op=invalidate  address asid  scope=system  when rs1 != 0 & rs2 != 0
+  event  translation  op=invalidate  address  scope=system  when rs1 != 0 & rs2 == 0
+  event  translation  op=invalidate  asid  scope=system  when rs1 == 0 & rs2 != 0
+  event  translation  op=invalidate  scope=system  when rs1 == 0 & rs2 == 0
+  event  fence  before=t  after=p
 
   form
     operand   r  gpr:xlen  rs1
     operand   r  gpr:xlen  rs2
+    context   r  privilege
     encoding  0000010 rs2 rs1 000 00000 0001011
 
 

@@ -23,37 +23,95 @@ function keylocker_refused(handle, kind, restricted) result(refused)
   refused = handle[127:28] != 0 | handle[23:3] != 0 | (handle[0] & (CPL != 0)) | restricted | handle[27:24] != kind
 end function
 
-subroutine keylocker_flags(failed)
-  bits(1), intent(in) :: failed
-  ZF = failed
-  CF = 0
-  PF = 0
-  AF = 0
-  SF = 0
-  OF = 0
+function keylocker_decrypts() result(d)
+  use decode, only: opcode, reg
+  bits(1) :: d
+  d = opcode % 2 == 1
+  if (opcode == 0xD8) d = reg % 2 == 1
+end function
+
+subroutine polyval_powers(h, powers)
+  bits(128), intent(in) :: h
+  bits(128), intent(out) :: powers(128)
+  bits(128) :: v
+  integer :: i
+  v = h
+  do i = 0, 127
+    v = (v >> 1) ^ (sext(v[0:0], 128) & (bits(0xE1, 128) << 120))
+    powers(127 - i) = v
+  end do
 end subroutine
 
-subroutine keylocker_open_128(handle, restricted, failed, keys)
-  bits(384), intent(in) :: handle
-  bits(1), intent(in) :: restricted
+function polyval_step(powers, x) result(r)
+  bits(*), intent(in) :: powers
+  bits(128), intent(in) :: x
+  bits(128) :: r
+  integer :: i
+  r = 0
+  do i = 0, 127
+    r = r ^ (powers(i) & sext(x[i:i], 128))
+  end do
+end function
+
+function keylocker_tag(metadata, key, secret) result(tag)
+  bits(128), intent(in) :: metadata
+  bits(*), intent(in) :: key, secret
+  bits(128) :: tag, powers(128)
+  integer :: k
+  call polyval_powers(IWKEY[383:256], powers)
+  tag = polyval_step(powers, metadata)
+  do k = 0, (width(key) >> 7) - 1
+    tag = polyval_step(powers, tag ^ key[128 * k + 127:128 * k])
+  end do
+  tag = polyval_step(powers, tag ^ cat(bits(width(key), 64), bits(128, 64)))
+  tag[127:127] = 0
+  tag = aes_cipher(tag, secret)
+end function
+
+function keylocker_stream(x, tag, secret) result(r)
+  bits(*), intent(in) :: x, secret
+  bits(128), intent(in) :: tag
+  bits(width(x)) :: r
+  bits(128) :: counter
+  integer :: k
+  do k = 0, (width(x) >> 7) - 1
+    counter = tag
+    counter[127:127] = 1
+    counter[31:0] = tag[31:0] + k
+    r[128 * k + 127:128 * k] = x[128 * k + 127:128 * k] ^ aes_cipher(counter, secret)
+  end do
+end function
+
+subroutine keylocker_open(handle, failed, keys)
+  bits(*), intent(in) :: handle
   bits(1), intent(out) :: failed
-  bits(128), intent(out) :: keys(11)
-  bits(1) :: bad
-  bad = keylocker_refused(handle, 0, restricted) | ~KL.AUTHENTIC
-  failed = bad
-  if (~bad) call aes_expand_128(KL.KEY[127:0], keys)
+  bits(*), intent(out) :: keys
+  bits(1) :: restricted
+  bits(128) :: secret(15)
+  bits(width(handle) - 256) :: key
+  restricted = handle[1]
+  if (keylocker_decrypts()) restricted = handle[2]
+  call aes_expand_256(IWKEY[255:0], secret)
+  key = keylocker_stream(handle[width(handle) - 1:256], handle[255:128], secret)
+  failed = (keylocker_refused(handle, (lanes(keys) - 11) >> 2, restricted)
+    | keylocker_tag(handle[127:0], key, secret) != handle[255:128])
+  if (lanes(keys) == 11) then
+    call aes_expand_128(key, keys)
+  else
+    call aes_expand_256(key, keys)
+  end if
 end subroutine
 
-subroutine keylocker_open_256(handle, restricted, failed, keys)
-  bits(512), intent(in) :: handle
-  bits(1), intent(in) :: restricted
-  bits(1), intent(out) :: failed
-  bits(128), intent(out) :: keys(15)
-  bits(1) :: bad
-  bad = keylocker_refused(handle, 1, restricted) | ~KL.AUTHENTIC
-  failed = bad
-  if (~bad) call aes_expand_256(KL.KEY, keys)
-end subroutine
+function keylocker_cipher(state, keys) result(r)
+  bits(128), intent(in) :: state
+  bits(*), intent(in) :: keys
+  bits(128) :: r
+  if (keylocker_decrypts()) then
+    r = aes_inverse_cipher(state, keys)
+  else
+    r = aes_cipher(state, keys)
+  end if
+end function
 
 function mldsa_montgomery(a, b) result(c)
   bits(26), intent(in) :: a

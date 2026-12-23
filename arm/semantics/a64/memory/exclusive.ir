@@ -50,17 +50,9 @@ function atom64_ordered_address(base, nbytes, writing, writeback) result(address
   bits(64), intent(in) :: base
   integer, intent(in) :: nbytes
   bits(1), intent(in) :: writing, writeback
-  bits(1) :: relaxed, aligned, checked
+  bits(1) :: aligned, checked
   bits(64) :: address
-  select case (regime_of(PSTATE.EL))
-  case (1)
-    relaxed = SCTLR_EL1.nAA
-  case (2)
-    relaxed = SCTLR_EL2.nAA
-  case (3)
-    relaxed = SCTLR_EL3.nAA
-  end select
-  aligned = ~feature(lse2) | (~relaxed & (uint(base[3:0]) + nbytes > 16))
+  aligned = ~feature(lse2) | (~ordered_unaligned() & (uint(base[3:0]) + nbytes > 16))
   checked = writeback | (operand.Rn%number != 31)
   address = ld64_address(base, nbytes, writing, checked, 0, aligned)
 end function

@@ -389,20 +389,22 @@ instruction BRKCS  category=system  requires=nec_v25  flags=nec_bank_entry  tags
   form GPR16
     operand   r   gpr:u16  rm
     operand   rw  ip       hidden
+    state     r     NEC.IBRK
+    state     r?    NEC.F0 NEC.F1
     state     rw    NEC.RB NEC.REGISTER_FILE ax cx dx bx sp bp si di es cs ss ds
     state     w     ES.BASE CS.BASE SS.BASE DS.BASE
     state     r?w?  ds2 ds3
     encoding  NEC0F 2D /0
 
 
-instruction TSKSW  category=system  requires=nec_v25  flags=nec_bank_restore  tags=notsx
+instruction TSKSW  category=system  requires=nec_v25  flags=nec_bank_switch  tags=notsx
 
   form GPR16
     operand   r   gpr:u16  rm
     operand   rw  ip       hidden
-    state     rw    NEC.RB NEC.REGISTER_FILE ax cx dx bx sp bp si di es cs ss ds
+    state     rw    NEC.IBRK NEC.RB NEC.REGISTER_FILE ax cx dx bx sp bp si di es cs ss ds
     state     w     ES.BASE CS.BASE SS.BASE DS.BASE
-    state     r?w?  ds2 ds3
+    state     r?w?  NEC.F0 NEC.F1 ds2 ds3
     encoding  NEC0F 94 /7
 
 
@@ -429,7 +431,8 @@ instruction RETRBI  category=system  requires=nec_v25  flags=nec_bank_restore  t
   form
     operand   w  ip  hidden
     state     rw    NEC.RB NEC.REGISTER_FILE ax cx dx bx sp bp si di es cs ss ds
-    state     w     ES.BASE CS.BASE SS.BASE DS.BASE
+    state     w     ES.BASE CS.BASE SS.BASE DS.BASE NEC.IBRK
+    state     w?    NEC.F0 NEC.F1
     state     r?w?  ds2 ds3
     encoding  NEC0F 91
 

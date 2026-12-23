@@ -100,6 +100,8 @@ instruction CPY_Z_O_I  category=move  requires=sve_or_sme
   syntax arm=cpy
 
   form
+    syntax assembly=zeroed_value  when sh == 0
+    syntax assembly=zeroed_value_lsl
     operand   w     z:[vl]esize  Zd
     operand   mask  p            Pg
     operand   r     imm:i8       imm8
@@ -112,6 +114,8 @@ instruction CPY_Z_P_I  category=move  requires=sve_or_sme
   syntax arm=cpy
 
   form
+    syntax assembly=merged_value  when sh == 0
+    syntax assembly=merged_value_lsl
     operand   rw    z:[vl]esize  Zd
     operand   mask  p            Pg
     operand   r     imm:i8       imm8
@@ -148,7 +152,7 @@ instruction EXT_Z_ZI  category=permute  requires=sve_or_sme  extension=sve
     encoding  a64 000 0010 10 1 1 imm8h 000 imm8l Zn Zd  name=ext_z_zi_con
 
 
-instruction ZIP1_Z_ZZ  category=permute  requires=f64mm_or_sve_perm256  group=fp,sve,nonstreaming
+instruction ZIP1_Z_ZZ  category=permute  requires=f64mm_or_sve_perm256
   syntax arm=zip1
 
   form
@@ -178,7 +182,7 @@ instruction ZIP1_Z_ZZ  category=permute  requires=f64mm_or_sve_perm256  group=fp
     encoding  a64 000 0010 1 size 1 Zm 011 00 1 Zn Zd  name=zip2_z_zz_
 
 
-instruction UZP1_Z_ZZ  category=permute  requires=f64mm_or_sve_perm256  group=fp,sve,nonstreaming
+instruction UZP1_Z_ZZ  category=permute  requires=f64mm_or_sve_perm256
   syntax arm=uzp1
 
   form
@@ -208,7 +212,7 @@ instruction UZP1_Z_ZZ  category=permute  requires=f64mm_or_sve_perm256  group=fp
     encoding  a64 000 0010 1 size 1 Zm 011 01 1 Zn Zd  name=uzp2_z_zz_
 
 
-instruction TRN1_Z_ZZ  category=permute  requires=f64mm_or_sve_perm256  group=fp,sve,nonstreaming
+instruction TRN1_Z_ZZ  category=permute  requires=f64mm_or_sve_perm256
   syntax arm=trn1
 
   form
@@ -424,7 +428,7 @@ instruction CPY_Z_P_V  category=permute  requires=sve_or_sme
     alias mov
 
 
-instruction COMPACT_Z_P_Z  category=permute  requires=sve2p2_or_sme2p2  group=fp,sve,nonstreaming
+instruction COMPACT_Z_P_Z  category=permute  requires=sve2p2_or_sme2p2  group=fp,sve,nonstreaming.sme2p2
   syntax arm=compact
 
   form
@@ -638,6 +642,8 @@ instruction ADD_Z_ZI  category=arithmetic  requires=sve_or_sme
   syntax arm=add
 
   form
+    syntax assembly=destructive_value  when sh == 0
+    syntax assembly=destructive_value_lsl
     operand   rw  z:[vl]esize  Zdn
     operand   r   imm:u8       imm8
     operand   r   imm:u1       sh.x8
@@ -648,6 +654,8 @@ instruction SUB_Z_ZI  category=arithmetic  requires=sve_or_sme
   syntax arm=sub
 
   form
+    syntax assembly=destructive_value  when sh == 0
+    syntax assembly=destructive_value_lsl
     operand   rw  z:[vl]esize  Zdn
     operand   r   imm:u8       imm8
     operand   r   imm:u1       sh.x8
@@ -658,6 +666,8 @@ instruction SUBR_Z_ZI  category=arithmetic  requires=sve_or_sme
   syntax arm=subr
 
   form
+    syntax assembly=destructive_value  when sh == 0
+    syntax assembly=destructive_value_lsl
     operand   rw  z:[vl]esize  Zdn
     operand   r   imm:u8       imm8
     operand   r   imm:u1       sh.x8
@@ -668,6 +678,8 @@ instruction SQADD_Z_ZI  category=fixed_point  requires=sve_or_sme
   syntax arm=sqadd
 
   form
+    syntax assembly=destructive_value  when sh == 0
+    syntax assembly=destructive_value_lsl
     operand   rw  z:[vl]esize  Zdn
     operand   r   imm:u8       imm8
     operand   r   imm:u1       sh.x8
@@ -678,6 +690,8 @@ instruction SQSUB_Z_ZI  category=fixed_point  requires=sve_or_sme
   syntax arm=sqsub
 
   form
+    syntax assembly=destructive_value  when sh == 0
+    syntax assembly=destructive_value_lsl
     operand   rw  z:[vl]esize  Zdn
     operand   r   imm:u8       imm8
     operand   r   imm:u1       sh.x8
@@ -688,6 +702,8 @@ instruction UQADD_Z_ZI  category=fixed_point  requires=sve_or_sme
   syntax arm=uqadd
 
   form
+    syntax assembly=destructive_value  when sh == 0
+    syntax assembly=destructive_value_lsl
     operand   rw  z:[vl]uesize  Zdn
     operand   r   imm:u8        imm8
     operand   r   imm:u1        sh.x8
@@ -698,6 +714,8 @@ instruction UQSUB_Z_ZI  category=fixed_point  requires=sve_or_sme
   syntax arm=uqsub
 
   form
+    syntax assembly=destructive_value  when sh == 0
+    syntax assembly=destructive_value_lsl
     operand   rw  z:[vl]uesize  Zdn
     operand   r   imm:u8        imm8
     operand   r   imm:u1        sh.x8
@@ -753,6 +771,8 @@ instruction DUP_Z_I  category=move  requires=sve_or_sme
   syntax arm=dup
 
   form
+    syntax assembly=signed_value  when sh == 0
+    syntax assembly=signed_value_lsl
     operand   w  z:[vl]esize  Zd
     operand   r  imm:i8       imm8
     operand   r  imm:u1       sh.x8
@@ -881,7 +901,7 @@ instruction REVD_Z_P_Z  category=permute  requires=sme_or_sve2p1  extension=sve2
     encoding  a64 000 0010 1 00 1 0 111 0 10 1 Pg Zn Zd  name=revd_z_p_z_z
 
 
-instruction EXPAND_Z_P_Z  category=permute  requires=sve2p2_or_sme2p2  extension=sve2  group=fp,sve,nonstreaming
+instruction EXPAND_Z_P_Z  category=permute  requires=sve2p2_or_sme2p2  extension=sve2  group=fp,sve,nonstreaming.sme2p2
   syntax arm=expand
 
   form

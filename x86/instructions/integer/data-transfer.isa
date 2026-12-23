@@ -200,20 +200,42 @@ instruction MOV  category=move  requires=i86
     syntax intel=movabs att=movabs{size}  when address_size == 64
     syntax att=mov{size}
 
-  form SEG_GPR16  group=descriptor_read,enclave_illegal  tags=notsx,scalable
+  form SEG_GPR16  flags=test_virtual8086  group=descriptor_read,enclave_illegal  tags=notsx,scalable
     operand   w  seg    reg
     operand   r  gpr:v  rm
-    state     -  SHADOW.MOV_SS SHADOW.STI
+    state     -   SHADOW.MOV_SS SHADOW.STI
       when reg == 2 -> w
+    state     -   ES.BASE ES.LIMIT ES.ATTR
+      when reg == 0 -> w?
+    state     -   SS.BASE SS.LIMIT SS.ATTR
+      when reg == 2 -> w?
+    state     -   DS.BASE DS.LIMIT DS.ATTR
+      when reg == 3 -> w?
+    state     -   FS.BASE FS.LIMIT FS.ATTR
+      when reg == 4 -> w?
+    state     -   GS.BASE GS.LIMIT GS.ATTR
+      when reg == 5 -> w?
+    state     r?  CS.ATTR EFER cr0
     context   r?  CPL
     encoding  8E /r  rules=cs_destination,undefined_segment,absent_fs_gs
     syntax att=mov{size}
 
-  form SEG_MEMw  group=descriptor_read,enclave_illegal  tags=notsx
+  form SEG_MEMw  flags=test_virtual8086  group=descriptor_read,enclave_illegal  tags=notsx
     operand   w  seg      reg
     operand   r  mem:i16  rm
-    state     -  SHADOW.MOV_SS SHADOW.STI
+    state     -   SHADOW.MOV_SS SHADOW.STI
       when reg == 2 -> w
+    state     -   ES.BASE ES.LIMIT ES.ATTR
+      when reg == 0 -> w?
+    state     -   SS.BASE SS.LIMIT SS.ATTR
+      when reg == 2 -> w?
+    state     -   DS.BASE DS.LIMIT DS.ATTR
+      when reg == 3 -> w?
+    state     -   FS.BASE FS.LIMIT FS.ATTR
+      when reg == 4 -> w?
+    state     -   GS.BASE GS.LIMIT GS.ATTR
+      when reg == 5 -> w?
+    state     r?  CS.ATTR EFER
     encoding  8E /r  rules=cs_destination,undefined_segment,absent_fs_gs
     syntax att=movw
 
@@ -236,7 +258,7 @@ instruction MOVBE  category=move  requires=movbe  flags=unchanged  tags=scalable
   form GPRv_MEMv
     operand   w  gpr:v  reg
     operand   r  mem:v  rm
-    encoding  NFx 0F38 F0 /r
+    encoding  NFx 0F38 F0 /r  when osz == 0 | w == 0 | feature.movbe_rejects_66_w == 0
 
   form GPRv_MEMv_APX  requires=apx_f_movbe
     operand   w  gpr:v  reg
@@ -247,7 +269,7 @@ instruction MOVBE  category=move  requires=movbe  flags=unchanged  tags=scalable
   form MEMv_GPRv
     operand   w  mem:v  rm
     operand   r  gpr:v  reg
-    encoding  NFx 0F38 F1 /r
+    encoding  NFx 0F38 F1 /r  when osz == 0 | w == 0 | feature.movbe_rejects_66_w == 0
 
   form MEMv_GPRv_APX  requires=apx_f_movbe
     operand   w  mem:v  rm
@@ -290,16 +312,16 @@ instruction MOVDIRI  category=store  requires=movdiri
     encoding  EVEX.L0.NP.MAP4.WIG.ND0.NF0 F9 /r  default_size=o32
 
 
-instruction MOVNTI  category=store  requires=sse2  tags=ignores_osfxsr,notsx
+instruction MOVNTI  category=store  requires=sse2  group=-  tags=ignores_osfxsr,notsx
   syntax att=movnti{size}
 
-  form MEMd_GPR32  group=-
+  form MEMd_GPR32
     operand   w  mem:i32  rm  nontemporal
     operand   r  gpr:i32  reg
     encoding  NP 0F C3 /r     when not64
     encoding  NP W0 0F C3 /r  when mode64
 
-  form MEMq_GPR64  group=-
+  form MEMq_GPR64
     operand   w  mem:i64  rm  nontemporal
     operand   r  gpr:i64  reg
     encoding  NP REX.W 0F C3 /r

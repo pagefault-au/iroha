@@ -4,3 +4,28 @@ procedure aarch32_stage() result(run)
   if (space != a32) PSTATE.IT = it_advanced(PSTATE.IT)
   run = executes(bits(transfer.condition, 4))
 end procedure
+
+subroutine land(compatible)
+  bits(1), intent(in) :: compatible
+  if (InGuardedPage & ~Halted & (PSTATE.BTYPE != 0) & ~compatible) fault (branch_target, code = zext(PSTATE.BTYPE, 32))
+  PSTATE.BTYPE = 0
+end subroutine
+
+procedure landing_stage()
+  call land(0)
+end procedure
+
+procedure unsigned_landing_stage()
+  if (second_control(SCTLR2_EL3.BTD, SCTLR2_EL2.BTD, SCTLR2_EL2.BTD0, SCTLR2_EL1.BTD, SCTLR2_EL1.BTD0)) call land(0)
+end procedure
+
+procedure signed_landing_stage()
+  bits(1) :: compatible
+  bits(64) :: control
+  compatible = 1
+  if (PSTATE.BTYPE == 3) then
+    control = current_control()
+    compatible = ~merge(control[35], control[36], PSTATE.EL == 0)
+  end if
+  call land(compatible)
+end procedure

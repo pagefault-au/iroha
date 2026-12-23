@@ -4,8 +4,10 @@ instruction EMMS
 end instruction
 
 instruction LDMXCSR, VLDMXCSR
-  if ((src(0) & ~MXCSR_MASK) != 0) fault (general_protection, code = 0)
-  dst(0) = src(0)
+  bits(32) :: image
+  image = src(0)
+  if ((image & ~MXCSR_MASK) != 0) fault (general_protection, code = 0)
+  dst(0) = image
 end instruction
 
 instruction STMXCSR, VSTMXCSR
@@ -35,6 +37,7 @@ instruction XGETBV
     value = src(1)
   else if (src(0) == 1 & feature(xgetbv1)) then
     value = xgetbv_in_use(src(1), XINUSE)
+    if (src(1)[1] & mxcsr != 0x1F80) value[1:1] = 1
   else
     fault (general_protection, code = 0)
   end if
@@ -53,6 +56,7 @@ end instruction
 instruction FXSAVE, FXSAVE64
   use decode, only: bitness
   integer :: i
+  touch write mem(mem0%segment, mem0%address + 511, 1)
   call xsave_x87()
   dst(0)[223:192] = mxcsr
   dst(0)[255:224] = MXCSR_MASK
@@ -66,12 +70,13 @@ end instruction
 instruction FXRSTOR, FXRSTOR64
   use decode, only: bitness
   integer :: i
-  if ((src(0)[223:192] & ~MXCSR_MASK) != 0) fault (general_protection, code = 0)
+  touch read mem(mem0%segment, second_address(mem0%address, 511), 1)
+  touch read mem(mem0%segment, mem0%address, 1)
+  call xrstor_mxcsr(0)
   call xrstor_x87()
-  mxcsr = src(0)[223:192]
   if (~fast_fxsave()) then
     do i = 0, 15
-      if (i < 8 | bitness == 64) ZMM(i)[127:0] = src(0)[1280 + 128 * i + 127:1280 + 128 * i]
+      if (i < 8 | bitness == 64) zmm(i)[127:0] = mem(mem0%segment, xsave_at(mem0%address, 160, 16 * i), 16)
     end do
   end if
 end instruction
@@ -89,7 +94,7 @@ instruction XSAVE, XSAVE64, XSAVEOPT, XSAVEOPT64, XSAVEC, XSAVEC64, XSAVES, XSAV
     requested = cat(reg0, reg1) & reg2 & ~xsave_supervisor_components
   end if
   armed = requested & reg2 & MSR.XFD
-  inuse = XINUSE & ~armed
+  inuse = xinuse_reported(XINUSE) & ~armed
   if (compacted & requested[1] & mxcsr != 0x1F80) inuse[1:1] = 1
   saved = requested
   if (~(opcode == 0xAE & reg == 4)) saved = requested & inuse
@@ -99,6 +104,8 @@ instruction XSAVE, XSAVE64, XSAVEOPT, XSAVEOPT64, XSAVEC, XSAVEC64, XSAVES, XSAV
   if (supervisor) then
     if (XSAVES.TRACKED) saved = saved & XMODIFIED
   end if
+  touch write mem(mem0%segment, xsave_at(mem0%address, xsave_last_byte(compacted, requested, requested), 0), 1)
+  touch write mem(mem0%segment, xsave_at(mem0%address, xsave_first_byte(compacted, requested), 0), 1)
   header = 0
   if (~compacted) header = mem0[4159:4096]
   if (saved[0]) call xsave_x87()
@@ -123,26 +130,35 @@ end instruction
 
 instruction XRSTOR, XRSTOR64, XRSTORS, XRSTORS64
   use decode, only: opcode, bitness
-  bits(64) :: enabled, requested, present, layout, armed
-  bits(32) :: control
-  bits(1) :: supervisor, compacted, loading
+  bits(64) :: enabled, requested, present, layout, components, armed
+  bits(512) :: header
+  bits(1) :: supervisor, compacted
   integer :: i, j
   supervisor = opcode == 0xC7
   enabled = reg2
   if (supervisor) enabled = reg2 | MSR.XSS
   requested = cat(reg0, reg1) & enabled
   if (~supervisor) requested = requested & ~xsave_supervisor_components
-  present = mem0[4159:4096]
-  layout = mem0[4223:4160]
-  compacted = layout[63] & (supervisor | feature(xsavec))
-  if (supervisor & ~layout[63]) fault (general_protection, code = 0)
+  layout = 0
+  if (supervisor | feature(xsavec)) layout = mem(mem0%segment, xsave_at(mem0%address, 520, 0), 8)
+  compacted = layout[63]
+  layout[63:63] = 0
+  if (supervisor & ~compacted) fault (general_protection, code = 0)
+  components = requested
   if (compacted) then
-    if ((layout & ~enabled & 0x7FFF_FFFF_FFFF_FFFF) != 0) fault (general_protection, code = 0)
+    if ((layout & ~enabled) != 0) fault (general_protection, code = 0)
+    components = requested & layout
+  end if
+  touch read mem(mem0%segment, xsave_at(mem0%address, xsave_last_byte(compacted, layout, components), 0), 1)
+  touch read mem(mem0%segment, xsave_at(mem0%address, xsave_first_byte(compacted, components), 0), 1)
+  header = mem(mem0%segment, xsave_at(mem0%address, 512, 0), 64)
+  present = header[63:0]
+  if (compacted) then
     if ((present & ~layout) != 0) fault (general_protection, code = 0)
-    if (mem0[4607:4224] != 0) fault (general_protection, code = 0)
+    if (header[511:128] != 0) fault (general_protection, code = 0)
   else
     if ((present & ~reg2) != 0) fault (general_protection, code = 0)
-    if (mem0[4287:4160] != 0) fault (general_protection, code = 0)
+    if (header[191:64] != 0) fault (general_protection, code = 0)
   end if
   armed = requested & present & reg2 & MSR.XFD
   if (armed != 0) then
@@ -150,9 +166,6 @@ instruction XRSTOR, XRSTOR64, XRSTORS, XRSTORS64
     commit
     fault (device_not_available)
   end if
-  loading = requested[1] | requested[2]
-  if (compacted) loading = requested[1] & present[1]
-  if (loading | requested[0] | requested[1]) control = mem0[223:192]
   if (requested[0]) then
     if (present[0]) then
       call xrstor_x87()
@@ -163,25 +176,22 @@ instruction XRSTOR, XRSTOR64, XRSTORS, XRSTORS64
       end do
     end if
   end if
-  if (loading) then
-    if ((control & ~MXCSR_MASK) != 0) then
-      if (~supervisor & requested[0] & x87_goldmont()) then
-        commit
-      end if
-      fault (general_protection, code = 0)
-    end if
-    mxcsr = control
-  else if (compacted & requested[1]) then
-    mxcsr = 0x1F80
-  end if
+  if (~compacted & (requested[1] | requested[2])) call xrstor_mxcsr(requested[0])
   if (requested[1]) then
     do i = 0, 15
-      if (i < 8 | bitness == 64) zmm(i)[127:0] = merge(mem0[1280 + 128 * i + 127:1280 + 128 * i], bits(0, 128),
+      if (i < 8 | bitness == 64) zmm(i)[127:0] = xrstor_part(mem0%segment, xsave_at(mem0%address, 160, 16 * i), 128,
         present[1])
     end do
   end if
   call xrstor_user(mem0%segment, mem0%address, compacted, layout, requested, present)
+  if (compacted & requested[1]) then
+    if (present[1]) then
+      call xrstor_mxcsr(~supervisor)
+    else
+      mxcsr = 0x1F80
+    end if
+  end if
   if (supervisor) call xrstor_supervisor(mem0%segment, mem0%address, layout, requested, present)
-  XINUSE = (XINUSE & ~requested) | (requested & present) | (requested & ~present & xsave_tracking())
-  XMODIFIED = ~requested | xsave_tracking()
+  XINUSE = (XINUSE & ~requested) | (requested & present)
+  XMODIFIED = ~requested
 end instruction

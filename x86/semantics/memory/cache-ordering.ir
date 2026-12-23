@@ -43,18 +43,24 @@ instruction CLDEMOTE
 end instruction
 
 instruction CLFLUSH, CLFLUSHOPT
+  touch read mem(mem0%segment, mem0%address, 1)
   cache(clean_invalidate, mem0)
 end instruction
 
 instruction CLWB
+  touch read mem(mem0%segment, mem0%address, 1)
   cache(clean, mem0, to = persistence)
 end instruction
 
 instruction CLZERO
+  touch write mem(mem0%segment, mem0%address, 1)
   cache(zero, mem0)
 end instruction
 
 instruction INVD
+  if (CPUID.7.1.EAX[30]) then
+    if (msr(0x151)[0]) fault (general_protection, code = 0)
+  end if
   cache(invalidate, all)
   call serialize()
 end instruction
@@ -80,6 +86,7 @@ end instruction
 
 instruction MFENCE
   fence({r, w}, {r, w})
+  if (mfence_waits()) fence(speculation)
   if (mfence_serializing()) call serialize()
 end instruction
 
@@ -89,10 +96,5 @@ end instruction
 
 instruction MCOMMIT
   fence({w}, {w}, complete)
-  CF = ~MCOMMIT.ERROR
-  PF = 0
-  AF = 0
-  ZF = 0
-  SF = 0
-  OF = 0
+  call flags_carry_zero(~MCOMMIT.ERROR, 0)
 end instruction

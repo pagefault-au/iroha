@@ -18,7 +18,7 @@ end function
 
 instruction CV.STARTI forms CV.STARTI
   use decode, only: length
-  call cv_loop_write(src(0), cv_loop_address(src(2), length, src(1)), cv.lpstart0, cv.lpstart1)
+  call cv_loop_write(src(0), cv_loop_address(src(2), length, src(1)) & 0xfffffffc, cv.lpstart0, cv.lpstart1)
 end instruction
 
 instruction CV.STARTI forms *_V1
@@ -32,7 +32,7 @@ end instruction
 
 instruction CV.ENDI forms CV.ENDI
   use decode, only: length
-  call cv_loop_write(src(0), cv_loop_address(src(2), length, src(1)), cv.lpend0, cv.lpend1)
+  call cv_loop_write(src(0), cv_loop_address(src(2), length, src(1)) & 0xfffffffc, cv.lpend0, cv.lpend1)
 end instruction
 
 instruction CV.ENDI forms *_V1
@@ -54,8 +54,8 @@ end instruction
 
 instruction CV.SETUP, CV.SETUPI forms CV.SETUP, CV.SETUPI
   use decode, only: length
-  call cv_loop_write(src(0), src(3), cv.lpstart0, cv.lpstart1)
-  call cv_loop_write(src(0), cv_loop_address(src(3), length, src(2)), cv.lpend0, cv.lpend1)
+  call cv_loop_write(src(0), src(3)[31:0] & 0xfffffffc, cv.lpstart0, cv.lpstart1)
+  call cv_loop_write(src(0), cv_loop_address(src(3), length, src(2)) & 0xfffffffc, cv.lpend0, cv.lpend1)
   call cv_loop_write(src(0), src(1), cv.lpcount0, cv.lpcount1)
 end instruction
 

@@ -294,8 +294,8 @@ processor ivybridge  extends sandybridge  cores=ivy_bridge  signature=6.3a,6.3e
   features energy_perf_bias erms nx rdwrfsgs selfsnoop smep xcr0_sse xcr0_x87 ?cpuid_faulting ?f16c ?rdrand -acnt2 -sdbg
 
 processor haswell  extends ivybridge  cores=haswell  signature=6.3c,6.3f,6.45,6.46  pa_bits=39,46  xsave_size=832
-  features avx avx2 bmi1 bmi2 f16c fma invpcid lzcnt movebe page1gb rdrand tsc_adjust vex vmfunc xcr0_avx zero_fcs_fds ?energy_perf_bias ~hle
-           ?l3c_qm_occupancy ?llc_qos_mon ?pqm ~rtm ?sdbg
+  features avx avx2 bmi1 bmi2 f16c fma invpcid lzcnt movbe_rejects_66_w movebe page1gb rdrand tsc_adjust vcvt_to_gpr_rejects_l vex vmfunc xcr0_avx
+           zero_fcs_fds ?energy_perf_bias ~hle ?l3c_qm_occupancy ?llc_qos_mon ?pqm ~rtm ?sdbg
 
 processor broadwell  extends haswell  cores=broadwell  signature=6.3d,6.47,6.4f,6.56
   features adoxadcx aes cr3_filtering intelpt prefetchw rdseed smap topa_output x2apic xsaveopt ?cat_cdp_supported ?cat_l3 ?l3c_qm_mbm_local
@@ -305,17 +305,17 @@ processor skylake  extends broadwell  cores=skylake  signature=6.4e,6.5e  pa_bit
   features clflushopt hwp_activity_window hwp_base_regs hwp_energy_perf_pr hwp_notify ip_filtering mtc_timing psb_cyc single_range_output
            topa_multiple_entries xgetbv1 xsavec xsaves xss_pt ?adoxadcx ?avx ?avx2 ?bmi1 ?bmi2 ?f16c ?fma ?hdc_base_regs ?mpx ~sgx ~sgx1 ?smep
            ?tsx_force_abort ?vex ?xcr0_avx ?xcr0_mpx_bndcsr ?xcr0_mpx_bndregs -cat_cdp_supported -cat_l3 -dca -dca_enabled_in_bios -l3c_qm_mbm_local
-           -l3c_qm_mbm_total -l3c_qm_occupancy -llc_qos_mon -pqm -rdt_a
+           -l3c_qm_mbm_total -l3c_qm_occupancy -llc_qos_mon -pqm -rdt_a -vcvt_to_gpr_rejects_l
 
 processor kaby_lake  extends skylake  cores=kaby_lake  signature=6.8e/9-a,6.9e/9  xsave_size=1088
   features hdc_base_regs mpx sdbg smep xcr0_mpx_bndcsr xcr0_mpx_bndregs ?secs_attr_debug ?secs_attr_einittoken_key ?secs_attr_mode64bit
            ?secs_attr_provisionkey ?srbds_ctrl ?xfrm_mpx_bndcsr ?xfrm_mpx_bndregs ?xfrm_sse ?xfrm_x87
 
 processor coffee_lake  extends kaby_lake  cores=coffee_lake  signature=6.9e/a-d
-  features ?arch_capabilities ~sgx_lc -secs_attr_debug -secs_attr_einittoken_key -secs_attr_mode64bit -secs_attr_provisionkey -xfrm_mpx_bndcsr
-           -xfrm_mpx_bndregs -xfrm_sse -xfrm_x87
+  features ?arch_capabilities ?rtm_decodes ~sgx_lc -secs_attr_debug -secs_attr_einittoken_key -secs_attr_mode64bit -secs_attr_provisionkey
+           -xfrm_mpx_bndcsr -xfrm_mpx_bndregs -xfrm_sse -xfrm_x87
   release signature=6.9e/d
-    features -tsx_force_abort
+    features rtm_decodes -tsx_force_abort
 
 processor whiskey_lake  extends coffee_lake  cores=whiskey_lake  signature=6.8e/b-d
   features arch_capabilities energy_perf_bias flush_l1d intel_stibp sgx sgx1 spec_ctrl spec_ctrl_ssbd ?secs_attr_debug ?secs_attr_einittoken_key
@@ -456,8 +456,8 @@ processor skylake_server  extends skylake  cores=skylake_server  signature=6.55/
            -hdc_base_regs -hwp_notify
 
 processor cascade_lake  extends skylake_server  cores=cascade_lake  signature=6.55/5-7
-  features arch_capabilities avx512_vnni flush_l1d intel_stibp md_clear monitor mwait_ext mwait_irq_break spec_ctrl spec_ctrl_ssbd ~hle ~rtm -cdp_l2
-           -tsx_force_abort
+  features arch_capabilities avx512_vnni flush_l1d intel_stibp md_clear monitor mwait_ext mwait_irq_break rtm_decodes spec_ctrl spec_ctrl_ssbd ~hle
+           ~rtm -cdp_l2 -tsx_force_abort
 
 processor cooper_lake  extends cascade_lake  cores=cooper_lake  signature=6.55/a-b  xsave_size=2696
   features bf16 hle hwp_activity_window hwp_base_regs hwp_energy_perf_pr hwp_package_req ospku pku rtm smx turbo_boost xcr0_pkru
@@ -616,8 +616,8 @@ chip intel_core_i3_1220p  vendor=intel  brand="^12th Gen Intel\(R\) Core\(TM\) i
   core alder_lake  type=gracemont    count=8
 
 chip intel_pentium_gold_8505  vendor=intel  brand="^Intel\(R\) Pentium\(R\) Gold 8505$"
-  core alder_lake  type=golden_cove  count=1
-  core alder_lake  type=gracemont    count=4
+  core alder_lake  type=golden_cove
+  core alder_lake  type=gracemont  count=4
 
 chip intel_core_i9_13900k  vendor=intel  brand="^13th Gen Intel\(R\) Core\(TM\) i9-13900KF?$"
   core raptor_lake  type=raptor_cove  count=8
@@ -721,8 +721,8 @@ chip intel_core_5_320  vendor=intel  brand="^Intel\(R\) Core\(TM\) 5 320$"
   core wildcat_lake  type=darkmont     count=4
 
 chip intel_core_i5_l16g7  vendor=intel  brand="^Intel\(R\) Core\(TM\) i5-L16G7 CPU @ 1\.40GHz$"
-  core lakefield  type=sunny_cove  count=1
-  core lakefield  type=tremont     count=4
+  core lakefield  type=sunny_cove
+  core lakefield  type=tremont  count=4
 
 vendor amd  string="AuthenticAMD"
 
@@ -945,7 +945,7 @@ chip amd_ryzen_ai_7_pro_350  vendor=amd  brand="^AMD Ryzen AI 7 PRO 350 w/ Radeo
   core amd_zen5  type=zen5c  count=4
 
 chip amd_ryzen_ai_5_430  vendor=amd  brand="^AMD Ryzen AI 5 430 w/ Radeon 840M$"
-  core amd_zen5  type=zen5   count=1
+  core amd_zen5  type=zen5
   core amd_zen5  type=zen5c  count=3
 
 vendor hygon  string="HygonGenuine"

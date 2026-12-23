@@ -60,14 +60,6 @@ instruction VCMLA_S forms *S
   dst(0) = flat(vfp_cmla(split(src(0), 32), split(src(1), 32), split(src(2), 32), src(3), 0))
 end instruction
 
-function vfp_widen_half(x) result(r)
-  bits(16), intent(in) :: x
-  bits(32) :: r
-  bits(8) :: exc
-  call fp_convert(binary16, binary32, arm_fp_input(binary16, x), ieee_nearest, r, exc)
-  call arm_fp_flags(exc)
-end function
-
 function vfp_mlal(acc, x, y, subtract, index) result(result_bits)
   bits(*), intent(in) :: acc, x, y
   bits(1), intent(in) :: subtract
@@ -79,11 +71,11 @@ function vfp_mlal(acc, x, y, subtract, index) result(result_bits)
   left = split(x, 16)
   right = split(y, 16)
   r = split(acc, 32)
-  if (index >= 0) b = vfp_widen_half(right(index))
+  if (index >= 0) b = arm_half_operand(right(index))
   do i = 0, lanes(r) - 1
-    a = vfp_widen_half(left(i))
+    a = arm_half_operand(left(i))
     if (subtract) a = ieee_negated(a)
-    if (index < 0) b = vfp_widen_half(right(i))
+    if (index < 0) b = arm_half_operand(right(i))
     r(i) = arm_fma(a, b, r(i))
   end do
   result_bits = flat(r)
@@ -347,20 +339,20 @@ end instruction
 
 instruction VCVTA_VFP
   use decode, only: op
-  dst(0) = vfp_integer(src(0), 32, op, ieee_away, 0)
+  dst(0) = arm_to_integer(src(0), 32, op, ieee_away, 0)
 end instruction
 
 instruction VCVTN_VFP
   use decode, only: op
-  dst(0) = vfp_integer(src(0), 32, op, ieee_nearest, 0)
+  dst(0) = arm_to_integer(src(0), 32, op, ieee_nearest, 0)
 end instruction
 
 instruction VCVTP_VFP
   use decode, only: op
-  dst(0) = vfp_integer(src(0), 32, op, ieee_up, 0)
+  dst(0) = arm_to_integer(src(0), 32, op, ieee_up, 0)
 end instruction
 
 instruction VCVTM_VFP
   use decode, only: op
-  dst(0) = vfp_integer(src(0), 32, op, ieee_down, 0)
+  dst(0) = arm_to_integer(src(0), 32, op, ieee_down, 0)
 end instruction

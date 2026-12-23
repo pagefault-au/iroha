@@ -39,7 +39,6 @@ instruction SYSENTER  category=system  requires=sep  gp=real  tags=notsx  group=
     operand   r?w?  cs   hidden
     operand   r?w?  ss   hidden
     state     r?  EFER MSR.SYSENTER_CS MSR.SYSENTER_EIP MSR.SYSENTER_ESP
-    state     r   cr0
     encoding  0F 34
 
 
@@ -60,59 +59,53 @@ instruction SYSEXIT  category=system  requires=sep  gp=real  tags=notsx  group=r
     state     r?  MSR.PL3_SSP
     state     r   MSR.SYSENTER_CS MSR.U_CET
     state     w?  ssp
-    context   r  cr0
     encoding  0F 35
 
 
 instruction SYSRET  category=system  requires=syscall64  tags=notsx
   syntax att=sysretl
 
-  form
-    operand   w  eip    hidden
-    operand   r  ecx    hidden
-    operand   w  flags  hidden
-    operand   w  cs     hidden
-    operand   w  ss     hidden
-    operand   r  r11    hidden
-    state     rw  CPL
-    state     w   CS.ATTR CS.BASE CS.LIMIT SS.ATTR SS.BASE SS.LIMIT UMONITOR.ARMED
+  form  flags=syscall_return
+    operand   w  eip  hidden
+    operand   r  ecx  hidden
+    operand   w  cs   hidden
+    operand   w  ss   hidden
+    operand   r  r11  hidden
+    state     w   CPL CS.ATTR CS.BASE CS.LIMIT UMONITOR.ARMED
     state     r?  MSR.PL3_SSP
     state     r   MSR.STAR MSR.U_CET
-    state     w?  ssp
+    state     w?  SS.ATTR SS.BASE SS.LIMIT ssp
     encoding  W0 0F 07  when mode64
 
 
 instruction SYSRET64  category=system  requires=syscall64  tags=notsx
   syntax intel=sysretq
 
-  form
-    operand   w  ip     hidden
-    operand   r  rcx    hidden
-    operand   r  r11    hidden
-    operand   w  flags  hidden
-    operand   w  cs     hidden
-    operand   w  ss     hidden
-    state     rw  CPL
-    state     w   CS.ATTR CS.BASE CS.LIMIT SS.ATTR SS.BASE SS.LIMIT UMONITOR.ARMED
+  form  flags=syscall_return
+    operand   w  ip   hidden
+    operand   r  rcx  hidden
+    operand   r  r11  hidden
+    operand   w  cs   hidden
+    operand   w  ss   hidden
+    state     w   CPL CS.ATTR CS.BASE CS.LIMIT UMONITOR.ARMED
     state     r?  MSR.PL3_SSP
     state     r   MSR.STAR MSR.U_CET
-    state     w?  ssp
+    state     w?  SS.ATTR SS.BASE SS.LIMIT ssp
     encoding  REX.W 0F 07
 
 
 instruction SYSRET_AMD  category=system  requires=amd_syscall  gp=real  group=ring0,sce
   syntax intel=sysret att=sysretl
 
-  form
-    operand   w  eip    hidden
-    operand   w  flags  hidden
-    operand   w  cs     hidden
-    operand   w  ss     hidden
-    operand   r  ecx    hidden
+  form  flags=syscall_return_legacy
+    operand   w  eip  hidden
+    operand   w  cs   hidden
+    operand   w  ss   hidden
+    operand   r  ecx  hidden
     state     rw  CPL
     state     w   CS.ATTR CS.BASE CS.LIMIT UMONITOR.ARMED
     state     r?  MSR.PL3_SSP
     state     r   MSR.STAR MSR.U_CET
     state     w?  ssp
-    context   r  CPU.SYSCALL_SUPPORTED VM cr0
+    context   r  CPU.SYSCALL_SUPPORTED VM
     encoding  0F 07  when feature.ibm_slc == 0

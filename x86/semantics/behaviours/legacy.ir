@@ -1,9 +1,7 @@
 behaviour divide_error_resumes_after() result(after)
   bits(1) :: after
   select chip
-  case (!i186)
-    after = 1
-  case (nec)
+  case (!i186 | nec)
     after = 1
   case default
     after = 0
@@ -13,12 +11,27 @@ end behaviour
 behaviour signed_divide_refuses_lowest() result(refused)
   bits(1) :: refused
   select chip
-  case (!i186)
-    refused = 1
-  case (nec)
+  case (!i186 | nec)
     refused = 1
   case default
     refused = 0
+  end select
+end behaviour
+
+behaviour signed_dividend(dividend, divisor) result(seen)
+  bits(*), intent(in) :: dividend, divisor
+  bits(width(dividend)) :: seen, magnitude, step, lost
+  seen = dividend
+  select chip
+  case (i286real & !i386 | i80386dx | amd_am386)
+    if (dividend[width(dividend) - 1] != divisor[width(divisor) - 1]) then
+      magnitude = merge(-dividend, dividend, dividend[width(dividend) - 1])
+      step = zext(merge(-divisor, divisor, divisor[width(divisor) - 1]), width(dividend))
+      lost = bits(1, width(dividend)) << (width(dividend) - 2)
+      if (magnitude - (step << (width(divisor) - 1)) - lost ult step) then
+        seen = merge(dividend + lost, dividend - lost, dividend[width(dividend) - 1])
+      end if
+    end if
   end select
 end behaviour
 
@@ -32,60 +45,6 @@ behaviour repeat_negates_quotient() result(negated)
   end select
 end behaviour
 
-behaviour bit_test_one_pf(chosen) result(pf)
-  bits(*), intent(in) :: chosen
-  bits(1) :: pf
-  select chip
-  case (nec)
-    pf = ~poppar(chosen[7:0])
-  case default
-    pf = undefined
-  end select
-end behaviour
-
-behaviour bit_test_one_af() result(af)
-  bits(1) :: af
-  select chip
-  case (nec)
-    af = 0
-  case default
-    af = undefined
-  end select
-end behaviour
-
-behaviour bit_test_one_sf(chosen) result(sf)
-  bits(*), intent(in) :: chosen
-  bits(1) :: sf
-  select chip
-  case (nec)
-    sf = chosen[width(chosen) - 1]
-  case default
-    sf = undefined
-  end select
-end behaviour
-
-behaviour nibble_left_high(acc, a) result(high)
-  bits(8), intent(in) :: acc, a
-  bits(4) :: high
-  select chip
-  case (nec)
-    high = acc[3:0]
-  case default
-    high = undefined
-  end select
-end behaviour
-
-behaviour nibble_right_high(acc, a) result(high)
-  bits(8), intent(in) :: acc, a
-  bits(4) :: high
-  select chip
-  case (nec)
-    high = a[7:4]
-  case default
-    high = undefined
-  end select
-end behaviour
-
 behaviour packed_decimal_limit(half) result(limit)
   bits(1), intent(in) :: half
   bits(8) :: limit
@@ -94,118 +53,5 @@ behaviour packed_decimal_limit(half) result(limit)
     limit = merge(bits(0x9F, 8), bits(0x99, 8), half)
   case default
     limit = 0x99
-  end select
-end behaviour
-
-behaviour decimal_string_low_flag() result(flag)
-  bits(1) :: flag
-  select chip
-  case (nec)
-    flag = 0
-  case default
-    flag = undefined
-  end select
-end behaviour
-
-behaviour decimal_string_open_flag(carry) result(flag)
-  bits(1), intent(in) :: carry
-  bits(1) :: flag
-  select chip
-  case (nec)
-    flag = carry
-  case default
-    flag = undefined
-  end select
-end behaviour
-
-behaviour field_clear_flag() result(flag)
-  bits(1) :: flag
-  select chip
-  case (nec)
-    flag = 0
-  case default
-    flag = undefined
-  end select
-end behaviour
-
-behaviour field_insert_carry(total) result(flag)
-  bits(8), intent(in) :: total
-  bits(1) :: flag
-  select chip
-  case (nec)
-    flag = total uge 16
-  case default
-    flag = undefined
-  end select
-end behaviour
-
-behaviour field_insert_pf(total) result(pf)
-  bits(8), intent(in) :: total
-  bits(1) :: pf
-  select chip
-  case (nec)
-    pf = ~poppar(total & 15)
-  case default
-    pf = undefined
-  end select
-end behaviour
-
-behaviour field_extract_carry(total) result(flag)
-  bits(8), intent(in) :: total
-  bits(1) :: flag
-  select chip
-  case (nec)
-    flag = total ugt 16
-  case default
-    flag = undefined
-  end select
-end behaviour
-
-behaviour field_extract_zf(total) result(zf)
-  bits(8), intent(in) :: total
-  bits(1) :: zf
-  select chip
-  case (nec)
-    zf = total == 16
-  case default
-    zf = undefined
-  end select
-end behaviour
-
-behaviour field_extract_pf(total) result(pf)
-  bits(8), intent(in) :: total
-  bits(1) :: pf
-  select chip
-  case (nec)
-    pf = ~poppar((total - 1) & 15)
-  case default
-    pf = undefined
-  end select
-end behaviour
-
-behaviour field_insert_zf(total) result(zf)
-  bits(8), intent(in) :: total
-  bits(1) :: zf
-  select chip
-  case (nec)
-    zf = total == 15
-  case default
-    zf = undefined
-  end select
-end behaviour
-
-behaviour bit_search_flag() result(flag)
-  bits(1) :: flag
-  select chip
-  case default
-    flag = undefined
-  end select
-end behaviour
-
-behaviour v55_unspecified_flag() result(flag)
-  bits(1) :: flag
-  select chip
-  case default
-    flag = undefined
   end select
 end behaviour

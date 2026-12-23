@@ -1,26 +1,27 @@
-instruction MOVAPS, MOVAPD, MOVUPS, MOVUPD, MOVDQA, MOVDQU, MOVNTDQ, MOVNTDQA, MOVNTPD, MOVNTPS, MOVNTQ
+instruction MOVAPS, MOVAPD, MOVUPS, MOVUPD, MOVDQA, MOVDQU, MOVNTDQ, MOVNTDQA, MOVNTPD, MOVNTPS, MOVSS, MOVSD_XMM,
+  VMOVAPS, VMOVAPD, VMOVUPS, VMOVUPD, VMOVDQA, VMOVDQU, VMOVDQA32, VMOVDQA64, VMOVDQU8, VMOVDQU16, VMOVDQU32,
+  VMOVDQU64, VMOVNTDQ, VMOVNTDQA, VMOVNTPD, VMOVNTPS, VMOVRSB, VMOVRSW, VMOVRSD, VMOVRSQ forms *[!C]
   dst(0) = src(0)
 end instruction
 
-instruction VMOVUPS, VMOVUPD, VMOVDQA, VMOVDQU, VMOVDQU8, VMOVDQU16, VMOVDQU32, VMOVDQU64, VMOVNTDQ, VMOVNTDQA,
-  VMOVNTPD, VMOVNTPS, VMOVRSB, VMOVRSW, VMOVRSD, VMOVRSQ
+instruction MOVNTQ
+  TOP = 0
+  commit
   dst(0) = src(0)
 end instruction
 
-instruction VMOVAPS, VMOVAPD, VMOVDQA32, VMOVDQA64 forms *_AVX512*, *_XMM*, *_YMM*
-  dst(0) = src(0)
-end instruction
-
-instruction LDDQU, VLDDQU
-  call recast(src(0), dst(0))
-end instruction
-
-instruction MOVD, MOVQ, VMOVD, VMOVQ, VMOVW, MOVDQ2Q, MOVQ2DQ
+instruction VMOVD, VMOVQ, VMOVW, MOVDQ2Q, MOVQ2DQ
   call fit_bits(src(0), dst(0))
 end instruction
 
-instruction MOVSS, MOVSD_XMM
-  dst(0) = src(0)
+instruction MOVD, MOVQ forms *_GPR*, *_XMMdq_*, MOV?_MMXq_*, *_MEM*_XMM*
+  call fit_bits(src(0), dst(0))
+end instruction
+
+instruction MOVD, MOVQ forms *_MEM*_MMX*
+  TOP = 0
+  commit
+  call fit_bits(src(0), dst(0))
 end instruction
 
 instruction VMOVSS, VMOVSD, VMOVSH forms *_MEM*
@@ -31,15 +32,19 @@ instruction VMOVSS, VMOVSD, VMOVSH forms *_XMM*_XMM*_XMM*
   dst(0) = src(1)
 end instruction
 
-instruction MOVHPS, MOVHPD, MOVLPS, MOVLPD, MOVHLPS, MOVLHPS
-  call recast(src(0), dst(0))
+instruction LDDQU, VLDDQU, MOVHPS, MOVHPD, MOVLPS, MOVLPD, MOVHLPS, MOVLHPS
+  bits(width(dst(0))) :: t(lanes(dst(0)))
+  call recast(src(0), t)
+  dst(0) = t
 end instruction
 
 instruction VMOVHPS, VMOVHPD, VMOVLPS, VMOVLPD forms *_MEM*_XMM*
-  call recast(src(0), dst(0))
+  bits(width(dst(0))) :: t(lanes(dst(0)))
+  call recast(src(0), t)
+  dst(0) = t
 end instruction
 
-instruction VMOVHPS, VMOVHPD forms *_XMM*_XMM*_MEM*
+instruction VMOVHPS, VMOVHPD, VMOVLHPS forms *_XMM*_XMM*_MEM*, *_XMM*_XMM*_XMM*
   call join_halves(src(0), src(1), dst(0))
 end instruction
 
@@ -53,35 +58,18 @@ instruction VMOVHLPS
   call join_halves(src(1), src(0), dst(0))
 end instruction
 
-instruction VMOVLHPS
-  call join_halves(src(0), src(1), dst(0))
-end instruction
-
-instruction MOVDDUP, VMOVDDUP, MOVSLDUP, VMOVSLDUP
+instruction MOVDDUP, VMOVDDUP, MOVSLDUP, VMOVSLDUP, MOVSHDUP, VMOVSHDUP
+  use decode, only: opcode
   bits(width(dst(0))) :: s(lanes(src(0))), t(lanes(dst(0)))
   integer :: i
   s = src(0)
   do i = 0, lanes(dst(0)) - 1
-    t(i) = s(i - i % 2)
+    t(i) = s(i - i % 2 + (opcode >> 2) % 2)
   end do
   dst(0) = t
 end instruction
 
-instruction MOVSHDUP, VMOVSHDUP
-  bits(32) :: s(lanes(src(0))), t(lanes(dst(0)))
-  integer :: i
-  s = src(0)
-  do i = 0, lanes(dst(0)) - 1
-    t(i) = s(i - i % 2 + 1)
-  end do
-  dst(0) = t
-end instruction
-
-instruction MOVMSKPS, MOVMSKPD, PMOVMSKB, VMOVMSKPS, VMOVMSKPD, VPMOVMSKB
-  call fit_bits(sign_bits(src(0)), dst(0))
-end instruction
-
-instruction VPMOVB2M, VPMOVW2M, VPMOVD2M, VPMOVQ2M
+instruction MOVMSKPS, MOVMSKPD, PMOVMSKB, VMOVMSKPS, VMOVMSKPD, VPMOVMSKB, VPMOVB2M, VPMOVW2M, VPMOVD2M, VPMOVQ2M
   call fit_bits(sign_bits(src(0)), dst(0))
 end instruction
 
@@ -129,8 +117,10 @@ end instruction
 instruction VEXTRACTF128, VEXTRACTI128, VEXTRACTF32X4, VEXTRACTF64X2, VEXTRACTI32X4, VEXTRACTI64X2, VEXTRACTF32X8,
   VEXTRACTF64X4, VEXTRACTI32X8, VEXTRACTI64X4
   use decode, only: aaa
+  bits(width(dst(0))) :: t(lanes(dst(0)))
   if (aaa != 0) touch write dst(0)
-  call take_part(src(0), uint(src(1)) % part_count(lanes(src(0)), lanes(dst(0))), dst(0))
+  call take_part(src(0), uint(src(1)) % part_count(lanes(src(0)), lanes(dst(0))), t)
+  dst(0) = t
 end instruction
 
 instruction VINSERTF128, VINSERTI128, VINSERTF32X4, VINSERTF64X2, VINSERTI32X4, VINSERTI64X2, VINSERTF32X8,
@@ -139,20 +129,28 @@ instruction VINSERTF128, VINSERTI128, VINSERTF32X4, VINSERTF64X2, VINSERTI32X4, 
 end instruction
 
 instruction MASKMOVDQU, VMASKMOVDQU
-  integer :: i
-  if (sign_bits(src(1)) == 0) then
-    if (masked_store_checks()) touch write dst(0)
+  bits(width(mem0%address)) :: first
+  bits(64) :: half
+  integer :: i, j
+  first = 8
+  if (masked_store_low_first()) first = 0
+  if (masked_store_checks()) then
+    touch write mem(mem0%segment, mem0%address + first, 8)
+    touch write mem(mem0%segment, mem0%address + (8 - first), 8)
   end if
-  do i = 0, lanes(src(0)) - 1
-    if (src(1)(i)[7]) dst(0)(i) = src(0)(i)
+  do i = 0, 1
+    half = zext(mem0%address + bits(8 * i, width(mem0%address)), 64)
+    do j = 0, 7
+      if (src(1)(8 * i + j)[7]) mem(mem0%segment, half + j, 1) = src(0)(8 * i + j)
+    end do
   end do
 end instruction
 
 instruction MASKMOVQ
   integer :: i
-  if (sign_bits(src(1)) == 0) then
-    if (masked_store_checks()) touch write dst(0)
-  end if
+  call mmx_environment()
+  commit
+  if (masked_store_checks()) touch write dst(0)
   do i = 0, 7
     if (src(1)(i)[7]) dst(0)[8 * i + 7:8 * i] = src(0)(i)
   end do

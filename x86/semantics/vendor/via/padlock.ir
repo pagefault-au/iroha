@@ -1,5 +1,5 @@
-instruction REP_XSHA1
-  bits(32) :: h(5)
+instruction REP_XSHA1, REP_XSHA256
+  bits(32) :: h(lanes(mem1))
   bits(width(reg1)) :: left
   integer :: remaining
   if (cr4.OSFXSR == 0) fault (invalid_opcode)
@@ -8,7 +8,7 @@ instruction REP_XSHA1
   if ((~reg0 == 0) & padlock_hash_blocks()) then
     if (reg1 != 0) then
       left = reg1 - 1
-      mem1 = padlock_sha1_block(h, mem(mem0%segment, reg2, 64))
+      mem1 = padlock_hash_block(h, mem(mem0%segment, reg2, 64))
       reg2 = reg2 + 64
       reg1 = left
       if (left != 0) repeat
@@ -16,59 +16,25 @@ instruction REP_XSHA1
     end if
   else if (~((reg0 == 0) & (reg1 == 0) & padlock_hash_empty_nop())) then
     if ((reg0 ult reg1) & (reg1 - reg0 ugt 64)) then
-      mem1 = padlock_sha1_block(h, mem(mem0%segment, reg2, 64))
+      mem1 = padlock_hash_block(h, mem(mem0%segment, reg2, 64))
       reg2 = reg2 + 64
       reg0 = reg0 + 64
       repeat
     end if
     remaining = 0
     if (reg0 ult reg1) remaining = uint(reg1 - reg0)
-    h = padlock_sha1_block(h, padlock_tail(reg2, mem0%segment, remaining, reg1, 0))
-    if (remaining >= 56) h = padlock_sha1_block(h, padlock_tail(reg2, mem0%segment, remaining, reg1, 1))
+    h = padlock_hash_block(h, padlock_tail(reg2, mem0%segment, remaining, reg1, 0))
+    if (remaining >= 56) h = padlock_hash_block(h, padlock_tail(reg2, mem0%segment, remaining, reg1, 1))
     mem1 = h
     reg2 = reg2 + bits(remaining, width(reg2))
     reg0 = reg1
   end if
 end instruction
 
-instruction REP_XSHA256
-  bits(32) :: h(8)
-  bits(width(reg1)) :: left
-  integer :: remaining
-  if (cr4.OSFXSR == 0) fault (invalid_opcode)
-  PADLOCK.LOADED = 0
-  h = mem1
-  if ((~reg0 == 0) & padlock_hash_blocks()) then
-    if (reg1 != 0) then
-      left = reg1 - 1
-      mem1 = padlock_sha256_block(h, mem(mem0%segment, reg2, 64))
-      reg2 = reg2 + 64
-      reg1 = left
-      if (left != 0) repeat
-      reg0 = 0
-    end if
-  else if (~((reg0 == 0) & (reg1 == 0) & padlock_hash_empty_nop())) then
-    if ((reg0 ult reg1) & (reg1 - reg0 ugt 64)) then
-      mem1 = padlock_sha256_block(h, mem(mem0%segment, reg2, 64))
-      reg2 = reg2 + 64
-      reg0 = reg0 + 64
-      repeat
-    end if
-    remaining = 0
-    if (reg0 ult reg1) remaining = uint(reg1 - reg0)
-    h = padlock_sha256_block(h, padlock_tail(reg2, mem0%segment, remaining, reg1, 0))
-    if (remaining >= 56) h = padlock_sha256_block(h, padlock_tail(reg2, mem0%segment, remaining, reg1, 1))
-    mem1 = h
-    reg2 = reg2 + bits(remaining, width(reg2))
-    reg0 = reg1
-  end if
-end instruction
-
-instruction REP_XCRYPTECB
-  bits(128) :: control, keys(17)
-  bits(5) :: n
-  bits(width(reg0)) :: left
-  bits(128) :: first, second
+subroutine padlock_begin(inverse, control, keys, n)
+  bits(1), intent(in) :: inverse
+  bits(128), intent(out) :: control, keys(17)
+  bits(5), intent(out) :: n
   if (cr4.OSFXSR == 0) fault (invalid_opcode)
   if (padlock_misaligned(reg1)) fault (general_protection, code = 0)
   if (PADLOCK.LOADED == 0) then
@@ -77,7 +43,7 @@ instruction REP_XCRYPTECB
     if (padlock_loaded_schedule(control) == 1) then
       keys = padlock_loaded_keys(flat(mem2), mem(mem2%segment, reg2 + 16, 240))
     else
-      keys = padlock_expanded_keys(flat(mem2), padlock_decrypting(control),
+      keys = padlock_expanded_keys(flat(mem2), inverse & padlock_decrypting(control),
         padlock_rounds(padlock_round_field(control)))
     end if
     PADLOCK.CONTROL = control
@@ -88,6 +54,31 @@ instruction REP_XCRYPTECB
   end if
   PADLOCK.LOADED = 1
   n = padlock_rounds(padlock_round_field(control))
+end subroutine
+
+subroutine padlock_check_blocks(control)
+  bits(128), intent(in) :: control
+  if (padlock_misaligned(reg3)
+    | ((padlock_unaligned(control) == 0)
+    & (padlock_misaligned(reg4) | padlock_misaligned(reg5)))) fault (general_protection, code = 0)
+end subroutine
+
+subroutine padlock_advance(digest)
+  bits(1), intent(in) :: digest
+  bits(width(reg0)) :: left
+  reg5 = reg5 + 16
+  if (digest == 0) reg4 = reg4 + 16
+  left = reg0 - 1
+  reg0 = left
+  if (left != 0) repeat
+end subroutine
+
+instruction REP_XCRYPTECB
+  bits(128) :: control, keys(17)
+  bits(5) :: n
+  bits(width(reg0)) :: left
+  bits(128) :: first, second
+  call padlock_begin(1, control, keys, n)
   if ((reg0 != 0) & (n != 0)) then
     if (padlock_misaligned(reg3) | padlock_misaligned(reg4)) fault (general_protection, code = 0)
     first = padlock_aes(flat(mem3), keys, n, padlock_decrypting(control))
@@ -111,31 +102,10 @@ end instruction
 instruction REP_XCRYPTCBC
   bits(128) :: control, keys(17)
   bits(5) :: n
-  bits(width(reg0)) :: left
   bits(128) :: iv, input, output
-  if (cr4.OSFXSR == 0) fault (invalid_opcode)
-  if (padlock_misaligned(reg1)) fault (general_protection, code = 0)
-  if (PADLOCK.LOADED == 0) then
-    if (padlock_misaligned(reg2)) fault (general_protection, code = 0)
-    control = flat(mem1)
-    if (padlock_loaded_schedule(control) == 1) then
-      keys = padlock_loaded_keys(flat(mem2), mem(mem2%segment, reg2 + 16, 240))
-    else
-      keys = padlock_expanded_keys(flat(mem2), padlock_decrypting(control),
-        padlock_rounds(padlock_round_field(control)))
-    end if
-    PADLOCK.CONTROL = control
-    PADLOCK.KEYS = flat(keys)
-  else
-    control = PADLOCK.CONTROL
-    keys = split(PADLOCK.KEYS, 128)
-  end if
-  PADLOCK.LOADED = 1
-  n = padlock_rounds(padlock_round_field(control))
+  call padlock_begin(1, control, keys, n)
   if ((reg0 != 0) & (n != 0)) then
-    if (padlock_misaligned(reg3)
-      | ((padlock_unaligned(control) == 0)
-      & (padlock_misaligned(reg4) | padlock_misaligned(reg5)))) fault (general_protection, code = 0)
+    call padlock_check_blocks(control)
     iv = flat(mem3)
     input = flat(mem4)
     if (padlock_decrypting(control) == 1) then
@@ -150,41 +120,17 @@ instruction REP_XCRYPTCBC
       end if
     end if
     mem0 = split(output, 8)
-    reg5 = reg5 + 16
-    if (padlock_digest(control) == 0) reg4 = reg4 + 16
-    left = reg0 - 1
-    reg0 = left
-    if (left != 0) repeat
+    call padlock_advance(padlock_digest(control))
   end if
 end instruction
 
 instruction REP_XCRYPTCFB
   bits(128) :: control, keys(17)
   bits(5) :: n
-  bits(width(reg0)) :: left
   bits(128) :: input, output
-  if (cr4.OSFXSR == 0) fault (invalid_opcode)
-  if (padlock_misaligned(reg1)) fault (general_protection, code = 0)
-  if (PADLOCK.LOADED == 0) then
-    if (padlock_misaligned(reg2)) fault (general_protection, code = 0)
-    control = flat(mem1)
-    if (padlock_loaded_schedule(control) == 1) then
-      keys = padlock_loaded_keys(flat(mem2), mem(mem2%segment, reg2 + 16, 240))
-    else
-      keys = padlock_expanded_keys(flat(mem2), bits(0, 1), padlock_rounds(padlock_round_field(control)))
-    end if
-    PADLOCK.CONTROL = control
-    PADLOCK.KEYS = flat(keys)
-  else
-    control = PADLOCK.CONTROL
-    keys = split(PADLOCK.KEYS, 128)
-  end if
-  PADLOCK.LOADED = 1
-  n = padlock_rounds(padlock_round_field(control))
+  call padlock_begin(0, control, keys, n)
   if ((reg0 != 0) & (n != 0)) then
-    if (padlock_misaligned(reg3)
-      | ((padlock_unaligned(control) == 0)
-      & (padlock_misaligned(reg4) | padlock_misaligned(reg5)))) fault (general_protection, code = 0)
+    call padlock_check_blocks(control)
     input = flat(mem4)
     output = input ^ padlock_aes(flat(mem3), keys, n, 0)
     if (padlock_decrypting(control) == 1) then
@@ -195,89 +141,37 @@ instruction REP_XCRYPTCFB
       mem3 = split(output, 8)
     end if
     mem0 = split(output, 8)
-    reg5 = reg5 + 16
-    if (padlock_digest(control) == 0) reg4 = reg4 + 16
-    left = reg0 - 1
-    reg0 = left
-    if (left != 0) repeat
+    call padlock_advance(padlock_digest(control))
   end if
 end instruction
 
 instruction REP_XCRYPTOFB
   bits(128) :: control, keys(17)
   bits(5) :: n
-  bits(width(reg0)) :: left
   bits(128) :: stream, output
-  if (cr4.OSFXSR == 0) fault (invalid_opcode)
-  if (padlock_misaligned(reg1)) fault (general_protection, code = 0)
-  if (PADLOCK.LOADED == 0) then
-    if (padlock_misaligned(reg2)) fault (general_protection, code = 0)
-    control = flat(mem1)
-    if (padlock_loaded_schedule(control) == 1) then
-      keys = padlock_loaded_keys(flat(mem2), mem(mem2%segment, reg2 + 16, 240))
-    else
-      keys = padlock_expanded_keys(flat(mem2), bits(0, 1), padlock_rounds(padlock_round_field(control)))
-    end if
-    PADLOCK.CONTROL = control
-    PADLOCK.KEYS = flat(keys)
-  else
-    control = PADLOCK.CONTROL
-    keys = split(PADLOCK.KEYS, 128)
-  end if
-  PADLOCK.LOADED = 1
-  n = padlock_rounds(padlock_round_field(control))
+  call padlock_begin(0, control, keys, n)
   if ((reg0 != 0) & (n != 0)) then
-    if (padlock_misaligned(reg3)
-      | ((padlock_unaligned(control) == 0)
-      & (padlock_misaligned(reg4) | padlock_misaligned(reg5)))) fault (general_protection, code = 0)
+    call padlock_check_blocks(control)
     stream = padlock_aes(flat(mem3), keys, n, 0)
     output = flat(mem4) ^ stream
     mem3 = split(stream, 8)
     mem0 = split(output, 8)
-    reg5 = reg5 + 16
-    reg4 = reg4 + 16
-    left = reg0 - 1
-    reg0 = left
-    if (left != 0) repeat
+    call padlock_advance(0)
   end if
 end instruction
 
 instruction REP_XCRYPTCTR
   bits(128) :: control, keys(17)
   bits(5) :: n
-  bits(width(reg0)) :: left
   bits(128) :: counter, output
-  if (cr4.OSFXSR == 0) fault (invalid_opcode)
-  if (padlock_misaligned(reg1)) fault (general_protection, code = 0)
-  if (PADLOCK.LOADED == 0) then
-    if (padlock_misaligned(reg2)) fault (general_protection, code = 0)
-    control = flat(mem1)
-    if (padlock_loaded_schedule(control) == 1) then
-      keys = padlock_loaded_keys(flat(mem2), mem(mem2%segment, reg2 + 16, 240))
-    else
-      keys = padlock_expanded_keys(flat(mem2), bits(0, 1), padlock_rounds(padlock_round_field(control)))
-    end if
-    PADLOCK.CONTROL = control
-    PADLOCK.KEYS = flat(keys)
-  else
-    control = PADLOCK.CONTROL
-    keys = split(PADLOCK.KEYS, 128)
-  end if
-  PADLOCK.LOADED = 1
-  n = padlock_rounds(padlock_round_field(control))
+  call padlock_begin(0, control, keys, n)
   if ((reg0 != 0) & (n != 0)) then
-    if (padlock_misaligned(reg3)
-      | ((padlock_unaligned(control) == 0)
-      & (padlock_misaligned(reg4) | padlock_misaligned(reg5)))) fault (general_protection, code = 0)
+    call padlock_check_blocks(control)
     counter = flat(mem3)
     output = flat(mem4) ^ padlock_aes(counter, keys, n, 0)
     mem3 = split(padlock_counter_next(counter), 8)
     mem0 = split(output, 8)
-    reg5 = reg5 + 16
-    reg4 = reg4 + 16
-    left = reg0 - 1
-    reg0 = left
-    if (left != 0) repeat
+    call padlock_advance(0)
   end if
 end instruction
 

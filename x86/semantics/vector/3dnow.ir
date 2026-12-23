@@ -30,15 +30,18 @@ end instruction
 instruction PF2ID
   bits(32) :: r(2)
   bits(8) :: e(2)
-  call fp_to_int(binary32, amd3d_input(operand.rm), 32, 1, ieee_to_zero, r, e)
+  call saturated_integer(binary32, single_flushed(operand.rm), 32, 1, ieee_to_zero, r, e)
   dst(0) = merge(amd3d_undefined(r), r, amd3d_unsupported(operand.rm))
 end instruction
 
 instruction PF2IW
   bits(16) :: r(2)
+  bits(32) :: v(2)
   bits(8) :: e(2)
-  call fp_to_int(binary32, amd3d_input(operand.rm), 16, 1, ieee_to_zero, r, e)
-  dst(0) = merge(amd3d_undefined(sext(r, 32)), sext(r, 32), amd3d_unsupported(operand.rm))
+  call saturated_integer(binary32, single_flushed(operand.rm), 16, 1, ieee_to_zero, r, e)
+  v = sext(r, 32)
+  if (feature(k6_3dnow_undocumented)) v = zext(r, 32)
+  dst(0) = merge(amd3d_undefined(v), v, amd3d_unsupported(operand.rm))
 end instruction
 
 instruction PI2FD
@@ -49,11 +52,12 @@ instruction PI2FD
 end instruction
 
 instruction PI2FW
-  bits(16) :: w(2)
+  bits(16) :: s(4), w(2)
   bits(32) :: r(2)
   bits(8) :: e(2)
-  w(0) = operand.rm(0)
-  w(1) = operand.rm(2)
+  s = operand.rm
+  w(0) = s(0)
+  w(1) = s(2)
   call fp_from_int(binary32, w, 1, ieee_to_zero, r, e)
   dst(0) = r
 end instruction
@@ -95,65 +99,55 @@ instruction PFMUL
   dst(0) = amd3d_product(operand.reg, operand.rm)
 end instruction
 
-instruction PFCMPEQ
-  bits(1) :: less(2), equal(2), greater(2), unordered(2), hit(2)
+subroutine amd3d_compare(a, b, less, equal, greater)
+  bits(*), intent(in) :: a, b
+  bits(*), intent(out) :: less, equal, greater
+  bits(1) :: unordered(2)
   bits(8) :: e(2)
-  call fp_compare(binary32, amd3d_input(operand.reg), amd3d_input(operand.rm), less, equal, greater, unordered, e)
-  hit = equal & ~amd3d_unsupported(operand.reg) & ~amd3d_unsupported(operand.rm)
-  dst(0) = merge(amd3d_undefined(sext(hit, 32)), sext(hit, 32),
-    amd3d_unsupported(operand.reg) & amd3d_unsupported(operand.rm))
-end instruction
+  call fp_compare(binary32, single_flushed(a), single_flushed(b), less, equal, greater, unordered, e)
+end subroutine
 
-instruction PFCMPGE
-  bits(1) :: less(2), equal(2), greater(2), unordered(2)
-  bits(8) :: e(2)
-  call fp_compare(binary32, amd3d_input(operand.reg), amd3d_input(operand.rm), less, equal, greater, unordered, e)
-  dst(0) = merge(amd3d_undefined(sext(greater | equal, 32)), sext(greater | equal, 32),
-    amd3d_unsupported(operand.reg) | amd3d_unsupported(operand.rm))
-end instruction
+function amd3d_known(r, undefined) result(v)
+  bits(*), intent(in) :: r, undefined
+  bits(32) :: v(2)
+  v = merge(amd3d_undefined(r), r, undefined)
+end function
 
-instruction PFCMPGT
-  bits(1) :: less(2), equal(2), greater(2), unordered(2)
-  bits(8) :: e(2)
-  call fp_compare(binary32, amd3d_input(operand.reg), amd3d_input(operand.rm), less, equal, greater, unordered, e)
-  dst(0) = merge(amd3d_undefined(sext(greater, 32)), sext(greater, 32),
-    amd3d_unsupported(operand.reg) | amd3d_unsupported(operand.rm))
-end instruction
-
-instruction PFMAX
+instruction PFCMPEQ, PFCMPGE, PFCMPGT, PFMAX, PFMIN
+  use decode, only: opcode
   bits(32) :: a(2), b(2), r(2)
-  bits(1) :: less(2), equal(2), greater(2), unordered(2)
-  bits(8) :: e(2)
-  a = amd3d_input(operand.reg)
-  b = amd3d_input(operand.rm)
-  call fp_compare(binary32, a, b, less, equal, greater, unordered, e)
-  r = merge(a, b, greater)
-  r = merge(r & 0, r, ieee_is_zero(binary32, r))
-  dst(0) = merge(amd3d_undefined(r), r, amd3d_unsupported(operand.reg) | amd3d_unsupported(operand.rm))
-end instruction
-
-instruction PFMIN
-  bits(32) :: a(2), b(2), r(2)
-  bits(1) :: less(2), equal(2), greater(2), unordered(2)
-  bits(8) :: e(2)
-  a = amd3d_input(operand.reg)
-  b = amd3d_input(operand.rm)
-  call fp_compare(binary32, a, b, less, equal, greater, unordered, e)
-  r = merge(a, b, less)
-  r = merge(r & 0, r, ieee_is_zero(binary32, r))
-  dst(0) = merge(amd3d_undefined(r), r, amd3d_unsupported(operand.reg) | amd3d_unsupported(operand.rm))
+  bits(1) :: less(2), equal(2), greater(2), any(2), both(2)
+  a = operand.reg
+  b = operand.rm
+  call amd3d_compare(a, b, less, equal, greater)
+  any = amd3d_unsupported(a) | amd3d_unsupported(b)
+  both = amd3d_unsupported(a) & amd3d_unsupported(b)
+  select case (opcode)
+  case (0xB0)
+    dst(0) = amd3d_known(sext(equal & ~any, 32), both)
+  case (0x90)
+    dst(0) = amd3d_known(sext(greater | equal, 32), any)
+  case (0xA0)
+    dst(0) = amd3d_known(sext(greater, 32), any)
+  case default
+    if (opcode == 0x94) greater = less
+    r = merge(single_flushed(a), single_flushed(b), greater)
+    dst(0) = amd3d_known(merge(r & 0, r, ieee_is_zero(binary32, r)), any)
+  end select
 end instruction
 
 instruction PFRCP
-  bits(32) :: r(2)
-  r(0) = amd3d_reciprocal_of(operand.rm(0))
+  bits(32) :: s(2), r(2)
+  s = operand.rm
+  r(0) = amd3d_reciprocal_of(s(0))
   r(1) = r(0)
   dst(0) = r
 end instruction
 
 instruction PFRSQRT
-  bits(32) :: r(2)
-  r(0) = amd3d_root_of(operand.rm(0))
+  bits(32) :: s(2), r(2)
+  s = operand.rm
+  r(0) = amd3d_root_of(s(0))
   r(1) = r(0)
   dst(0) = r
 end instruction
@@ -167,17 +161,17 @@ instruction PFRSQRTV
 end instruction
 
 instruction PFRCPIT1
-  dst(0) = amd3d_stepped(operand.reg, operand.rm,
-    ieee_magnitude(amd3d_reciprocal_step(amd3d_input(operand.reg), amd3d_input(operand.rm))))
+  dst(0) = amd3d_refined(operand.rm, amd3d_stepped(operand.reg, operand.rm,
+    ieee_magnitude(amd3d_reciprocal_step(single_flushed(operand.reg), single_flushed(operand.rm)))))
 end instruction
 
 instruction PFRSQIT1
-  dst(0) = amd3d_stepped(operand.reg, operand.rm,
-    ieee_magnitude(amd3d_root_step(amd3d_input(operand.reg), amd3d_input(operand.rm))))
+  dst(0) = amd3d_refined(operand.rm, amd3d_stepped(operand.reg, operand.rm,
+    ieee_magnitude(amd3d_root_step(single_flushed(operand.reg), single_flushed(operand.rm)))))
 end instruction
 
 instruction PFRCPIT2
-  dst(0) = amd3d_stepped(operand.reg, operand.rm,
-    amd3d_ranged(amd3d_final_step(amd3d_input(operand.reg), amd3d_input(operand.rm)),
-    ieee_sign(operand.reg) ^ ieee_sign(operand.rm)))
+  dst(0) = amd3d_refined(operand.rm, amd3d_stepped(operand.reg, operand.rm,
+    amd3d_ranged(amd3d_final_step(single_flushed(operand.reg), single_flushed(operand.rm)),
+    ieee_sign(operand.reg) ^ ieee_sign(operand.rm))))
 end instruction

@@ -18,9 +18,9 @@ subroutine struct_ld_elements32(groups, fields, stride, first, count, nbytes, al
         d = operand.Dd%number + g + j * stride
         low = (d % 2) * 64 + i * 8 * nbytes
         if (category == store) then
-          mem(zext(address, 64), nbytes) = v(d / 2)[low + 8 * nbytes - 1:low]
+          call unaligned_store_at(address, nbytes, v(d / 2)[low + 8 * nbytes - 1:low])
         else
-          v(d / 2)[low + 8 * nbytes - 1:low] = mem(zext(address, 64), nbytes)
+          call insert_vector(d / 2, low, unaligned_data_at(address, nbytes))
         end if
         address = address + bits(nbytes, 32)
       end do
@@ -31,7 +31,7 @@ end subroutine
 subroutine struct_ld_multi32(groups, fields, stride)
   use decode, only: size
   integer, intent(in) :: groups, fields, stride
-  call struct_ld_elements32(groups, fields, stride, 0, 8 >> size, 1 << size, uint(imm0))
+  call struct_ld_elements32(groups, fields, stride, 0, 8 >> uint(size), 1 << uint(size), uint(imm0))
 end subroutine
 
 subroutine struct_ld_lane32(fields, alignment)
@@ -40,32 +40,31 @@ subroutine struct_ld_lane32(fields, alignment)
   integer :: stride, nbytes
   nbytes = 8 >> width(imm0)
   stride = 1
-  if ((fields > 1) & (nbytes == 2)) stride = 1 + ((index_align >> 1) & 1)
-  if ((fields > 1) & (nbytes == 4)) stride = 1 + ((index_align >> 2) & 1)
+  if ((fields > 1) & (nbytes == 2)) stride = 1 + ((uint(index_align) >> 1) & 1)
+  if ((fields > 1) & (nbytes == 4)) stride = 1 + ((uint(index_align) >> 2) & 1)
   call struct_ld_elements32(1, fields, stride, uint(imm0), 1, nbytes, alignment)
 end subroutine
 
 function struct_ld_all_bytes() result(nbytes)
   use decode, only: size
   integer :: nbytes
-  nbytes = merge(4, 1 << size, size == 3)
+  nbytes = merge(4, 1 << uint(size), size == 3)
 end function
 
 subroutine struct_ld_all32(fields, alignment)
   use decode, only: T
   integer, intent(in) :: fields, alignment
-  integer :: d, low, j, k, nbytes
+  integer :: d, j, k, nbytes
   bits(32) :: address
   bits(64) :: data
   nbytes = struct_ld_all_bytes()
   call struct_ld_check32(nbytes, alignment)
   address = operand.Rn
   do j = 0, fields - 1
-    data = struct_ld_repeat(mem(zext(address, 64), nbytes), 64)
-    do k = 0, merge(T, 0, fields == 1)
-      d = operand.Dd%number + j * (1 + T) + k
-      low = (d % 2) * 64
-      v(d / 2)[low + 63:low] = data
+    data = struct_ld_repeat(unaligned_data_at(address, nbytes), 64)
+    do k = 0, merge(uint(T), 0, fields == 1)
+      d = operand.Dd%number + j * (1 + uint(T)) + k
+      call insert_vector(d / 2, 64 * (d % 2), data)
     end do
     address = address + bits(nbytes, 32)
   end do
@@ -129,52 +128,52 @@ end instruction
 
 instruction VLD2_M, VST2_M forms *_[AT]1_nowb
   use decode, only: itype
-  call struct_ld_multi32(1, 2, 1 + (itype & 1))
+  call struct_ld_multi32(1, 2, 1 + (uint(itype) & 1))
 end instruction
 
 instruction VLD2_M, VST2_M forms *_[AT]1_posti
   use decode, only: itype
-  call struct_ld_multi32(1, 2, 1 + (itype & 1))
+  call struct_ld_multi32(1, 2, 1 + (uint(itype) & 1))
   operand.Rn = operand.Rn + 16
 end instruction
 
 instruction VLD2_M, VST2_M forms *_[AT]1_postr
   use decode, only: itype
-  call struct_ld_multi32(1, 2, 1 + (itype & 1))
+  call struct_ld_multi32(1, 2, 1 + (uint(itype) & 1))
   operand.Rn = operand.Rn + operand.Rm
 end instruction
 
 instruction VLD3_M, VST3_M forms *_[AT]1_nowb
   use decode, only: itype
-  call struct_ld_multi32(1, 3, 1 + (itype & 1))
+  call struct_ld_multi32(1, 3, 1 + (uint(itype) & 1))
 end instruction
 
 instruction VLD3_M, VST3_M forms *_[AT]1_posti
   use decode, only: itype
-  call struct_ld_multi32(1, 3, 1 + (itype & 1))
+  call struct_ld_multi32(1, 3, 1 + (uint(itype) & 1))
   operand.Rn = operand.Rn + 24
 end instruction
 
 instruction VLD3_M, VST3_M forms *_[AT]1_postr
   use decode, only: itype
-  call struct_ld_multi32(1, 3, 1 + (itype & 1))
+  call struct_ld_multi32(1, 3, 1 + (uint(itype) & 1))
   operand.Rn = operand.Rn + operand.Rm
 end instruction
 
 instruction VLD4_M, VST4_M forms *_[AT]1_nowb
   use decode, only: itype
-  call struct_ld_multi32(1, 4, 1 + (itype & 1))
+  call struct_ld_multi32(1, 4, 1 + (uint(itype) & 1))
 end instruction
 
 instruction VLD4_M, VST4_M forms *_[AT]1_posti
   use decode, only: itype
-  call struct_ld_multi32(1, 4, 1 + (itype & 1))
+  call struct_ld_multi32(1, 4, 1 + (uint(itype) & 1))
   operand.Rn = operand.Rn + 32
 end instruction
 
 instruction VLD4_M, VST4_M forms *_[AT]1_postr
   use decode, only: itype
-  call struct_ld_multi32(1, 4, 1 + (itype & 1))
+  call struct_ld_multi32(1, 4, 1 + (uint(itype) & 1))
   operand.Rn = operand.Rn + operand.Rm
 end instruction
 

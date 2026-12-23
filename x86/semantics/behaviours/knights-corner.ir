@@ -3,7 +3,7 @@ behaviour knc_reserved_compare(hit) result(r)
   bits(1) :: r(lanes(hit))
   select chip
   case default
-    r = undefined
+    r = (hit & 0) | operand.imm[2:2]
   end select
 end behaviour
 
@@ -12,7 +12,7 @@ behaviour knc_narrow_overflow(r) result(v)
   bits(width(r)) :: v(lanes(r))
   select chip
   case default
-    v = undefined
+    v = r
   end select
 end behaviour
 
@@ -21,7 +21,7 @@ behaviour knc_exp2_estimate(x) result(r)
   bits(width(x)) :: r(lanes(x))
   select chip
   case default
-    r = undefined
+    r = fixed_exp2(x)
   end select
 end behaviour
 
@@ -30,7 +30,7 @@ behaviour knc_log2_estimate(x) result(r)
   bits(width(x)) :: r(lanes(x))
   select chip
   case default
-    r = undefined
+    r = single_log2(x)
   end select
 end behaviour
 
@@ -39,7 +39,7 @@ behaviour knc_reciprocal_estimate(x) result(r)
   bits(width(x)) :: r(lanes(x))
   select chip
   case default
-    r = undefined
+    r = er28_estimate(0, x)
   end select
 end behaviour
 
@@ -48,15 +48,6 @@ behaviour knc_root_estimate(x) result(r)
   bits(width(x)) :: r(lanes(x))
   select chip
   case default
-    r = undefined
-  end select
-end behaviour
-
-behaviour amx_nan(r) result(v)
-  bits(*), intent(in) :: r
-  bits(width(r)) :: v(lanes(r))
-  select chip
-  case default
-    v = undefined
+    r = er28_estimate(1, x)
   end select
 end behaviour

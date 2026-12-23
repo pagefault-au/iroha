@@ -33,17 +33,21 @@ function endbranch_enabled() result(on)
   on = cet_active() & tracking_at(CPL)
 end function
 
+subroutine set_tracker(level, waiting)
+  bits(2), intent(in) :: level
+  bits(1), intent(in) :: waiting
+  if (level == 3) then
+    MSR.U_CET.TRACKER = waiting
+    MSR.U_CET.SUPPRESS = 0
+  else
+    MSR.S_CET.TRACKER = waiting
+    MSR.S_CET.SUPPRESS = 0
+  end if
+end subroutine
+
 subroutine wait_for_endbranch(level)
   bits(2), intent(in) :: level
-  if (tracking_at(level)) then
-    if (level == 3) then
-      MSR.U_CET.TRACKER = 1
-      MSR.U_CET.SUPPRESS = 0
-    else
-      MSR.S_CET.TRACKER = 1
-      MSR.S_CET.SUPPRESS = 0
-    end if
-  end if
+  if (tracking_at(level)) call set_tracker(level, 1)
 end subroutine
 
 function linear_address(segment, offset) result(address)

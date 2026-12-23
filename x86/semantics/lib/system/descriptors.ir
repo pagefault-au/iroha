@@ -45,6 +45,30 @@ subroutine descriptor_fetch_wide(selector, found, address, d, high)
   address = place
 end subroutine
 
+subroutine system_descriptor_fetch(selector, found, address, d, high)
+  bits(16), intent(in) :: selector
+  bits(1), intent(out) :: found
+  bits(64), intent(out) :: address, d, high
+  if (code64()) then
+    call descriptor_fetch_wide(selector, found, address, d, high)
+  else
+    call descriptor_fetch(selector, found, address, d)
+    high = 0
+  end if
+end subroutine
+
+subroutine system_descriptor_base(selector, d, high, base)
+  bits(16), intent(in) :: selector
+  bits(64), intent(in) :: d, high
+  bits(64), intent(out) :: base
+  bits(64) :: whole
+  whole = cat(high[31:0], descriptor_base(d)[31:0])
+  if ((high[44:40] != 0) | (code64() & ~canonical(whole))) then
+    fault (general_protection, code = selector_error_code(selector))
+  end if
+  base = whole
+end subroutine
+
 function descriptor_base(d) result(base)
   bits(64), intent(in) :: d
   bits(64) :: base
@@ -62,12 +86,6 @@ function descriptor_attributes(d) result(attributes)
   bits(64), intent(in) :: d
   bits(32) :: attributes
   attributes = cat(bits(0, 16), d[55:52], bits(0, 4), d[47:40])
-end function
-
-function descriptor_data(d) result(holds)
-  bits(64), intent(in) :: d
-  bits(1) :: holds
-  holds = d[44] & ~d[43]
 end function
 
 function descriptor_code(d) result(holds)

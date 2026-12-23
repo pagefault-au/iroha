@@ -23,15 +23,16 @@ end behaviour
 behaviour pause_duration() result(cycles)
   bits(64) :: cycles
   select chip
+  case (sifive_u74)
+    cycles = 40
+  case (microchip_mpfs_u54 | sifive_u54)
+    cycles = 6
+  case (xiangshan_kunminghu)
+    cycles = 2
+  case (sifive_s76 | sifive_p450 | sifive_p470 | sifive_p650 | sifive_p670 | sifive_p870 | sifive_x160 | sifive_x180
+    | sifive_x390)
+    cycles = 40
   case default
-    cycles = undefined
-  end select
-end behaviour
-
-behaviour short_timeout() result(cycles)
-  bits(64) :: cycles
-  select chip
-  case default
-    cycles = undefined
+    cycles = 32
   end select
 end behaviour

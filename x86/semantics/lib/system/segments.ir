@@ -1,4 +1,5 @@
-subroutine data_segment_values(selector, base, limit, attributes, whole, null)
+subroutine segment_values(stack, selector, base, limit, attributes, whole, null)
+  bits(1), intent(in) :: stack
   bits(16), intent(in) :: selector
   bits(64), intent(out) :: base
   bits(32), intent(out) :: limit, attributes
@@ -18,13 +19,22 @@ subroutine data_segment_values(selector, base, limit, attributes, whole, null)
     attributes = 0xF3
     whole = 1
   else if (selector_null(selector)) then
+    if (stack) then
+      if (~(code64() & (CPL != 3) & (selector[1:0] == CPL))) fault (general_protection, code = 0)
+    end if
     null = 1
   else
     call descriptor_fetch(selector, found, address, d)
-    if (~found | ~descriptor_readable(d)) fault (general_protection, code = selector_error_code(selector))
-    if (~descriptor_conforming(d) & ~descriptor_visible(d, selector)) fault (general_protection,
-      code = selector_error_code(selector))
-    if (d[47] == 0) fault (segment_not_present, code = selector_error_code(selector))
+    if (stack) then
+      if (~found | (selector[1:0] != CPL) | ~descriptor_writable(d) | (d[46:45] != CPL)) fault (general_protection,
+        code = selector_error_code(selector))
+      if (d[47] == 0) fault (stack_fault, code = selector_error_code(selector))
+    else
+      if (~found | ~descriptor_readable(d)) fault (general_protection, code = selector_error_code(selector))
+      if (~descriptor_conforming(d) & ~descriptor_visible(d, selector)) fault (general_protection,
+        code = selector_error_code(selector))
+      if (d[47] == 0) fault (segment_not_present, code = selector_error_code(selector))
+    end if
     call descriptor_accessed(address, d)
     base = descriptor_base(d)
     limit = descriptor_limit(d)
@@ -33,57 +43,18 @@ subroutine data_segment_values(selector, base, limit, attributes, whole, null)
   end if
 end subroutine
 
-subroutine stack_segment_values(selector, base, limit, attributes, whole, null)
-  bits(16), intent(in) :: selector
-  bits(64), intent(out) :: base
-  bits(32), intent(out) :: limit, attributes
-  bits(1), intent(out) :: whole, null
-  bits(1) :: found
-  bits(64) :: address, d
-  base = 0
-  limit = 0
-  attributes = 0
-  whole = 0
-  null = 0
-  if (real_address()) then
-    base = zext(selector, 64) << 4
-  else if (virtual_8086()) then
-    base = zext(selector, 64) << 4
-    limit = 0xFFFF
-    attributes = 0xF3
-    whole = 1
-  else if (selector_null(selector)) then
-    if (~(code64() & (CPL != 3) & (selector[1:0] == CPL))) fault (general_protection, code = 0)
-    null = 1
-  else
-    call descriptor_fetch(selector, found, address, d)
-    if (~found | (selector[1:0] != CPL) | ~descriptor_writable(d) | (d[46:45] != CPL)) fault (general_protection,
-      code = selector_error_code(selector))
-    if (d[47] == 0) fault (stack_fault, code = selector_error_code(selector))
-    call descriptor_accessed(address, d)
-    base = descriptor_base(d)
-    limit = descriptor_limit(d)
-    attributes = descriptor_attributes(d) | 1
-    whole = 1
-  end if
-end subroutine
-
-subroutine store_segment(old_base, old_limit, base, limit, attributes, whole, null, fs_gs, to_base, to_limit,
-  to_attributes)
+subroutine store_segment(old_base, old_limit, base, limit, attributes, whole, null, to_base, to_limit, to_attributes)
   bits(64), intent(in) :: old_base, base
   bits(32), intent(in) :: old_limit, limit, attributes
-  bits(1), intent(in) :: whole, null, fs_gs
+  bits(1), intent(in) :: whole, null
   bits(64), intent(out) :: to_base
   bits(32), intent(out) :: to_limit, to_attributes
+  bits(96) :: cleared
   if (null) then
+    cleared = null_segment(cat(old_limit, old_base))
     to_attributes = 0x10000
-    if (fs_gs) then
-      to_base = null_fs_gs_base(old_base)
-      to_limit = null_fs_gs_limit(old_limit)
-    else
-      to_base = null_segment_base()
-      to_limit = null_segment_limit()
-    end if
+    to_base = cleared[63:0]
+    to_limit = cleared[95:64]
   else
     to_base = base
     if (whole) then
@@ -100,15 +71,15 @@ subroutine write_segment(number, base, limit, attributes, whole, null)
   bits(1), intent(in) :: whole, null
   select case (number)
   case (0)
-    call store_segment(ES.BASE, ES.LIMIT, base, limit, attributes, whole, null, 0, ES.BASE, ES.LIMIT, ES.ATTR)
+    call store_segment(ES.BASE, ES.LIMIT, base, limit, attributes, whole, null, ES.BASE, ES.LIMIT, ES.ATTR)
   case (2)
-    call store_segment(SS.BASE, SS.LIMIT, base, limit, attributes, whole, null, 0, SS.BASE, SS.LIMIT, SS.ATTR)
+    call store_segment(SS.BASE, SS.LIMIT, base, limit, attributes, whole, null, SS.BASE, SS.LIMIT, SS.ATTR)
   case (3)
-    call store_segment(DS.BASE, DS.LIMIT, base, limit, attributes, whole, null, 0, DS.BASE, DS.LIMIT, DS.ATTR)
+    call store_segment(DS.BASE, DS.LIMIT, base, limit, attributes, whole, null, DS.BASE, DS.LIMIT, DS.ATTR)
   case (4)
-    call store_segment(FS.BASE, FS.LIMIT, base, limit, attributes, whole, null, 1, FS.BASE, FS.LIMIT, FS.ATTR)
+    call store_segment(FS.BASE, FS.LIMIT, base, limit, attributes, whole, null, FS.BASE, FS.LIMIT, FS.ATTR)
   case (5)
-    call store_segment(GS.BASE, GS.LIMIT, base, limit, attributes, whole, null, 1, GS.BASE, GS.LIMIT, GS.ATTR)
+    call store_segment(GS.BASE, GS.LIMIT, base, limit, attributes, whole, null, GS.BASE, GS.LIMIT, GS.ATTR)
   end select
 end subroutine
 
@@ -118,10 +89,23 @@ subroutine load_segment(number, selector)
   bits(64) :: base
   bits(32) :: limit, attributes
   bits(1) :: whole, null
-  if (number == 2) then
-    call stack_segment_values(selector, base, limit, attributes, whole, null)
-  else
-    call data_segment_values(selector, base, limit, attributes, whole, null)
-  end if
+  call segment_values(number == 2, selector, base, limit, attributes, whole, null)
   call write_segment(number, base, limit, attributes, whole, null)
 end subroutine
+
+subroutine write_segment_virtual(number, selector)
+  integer, intent(in) :: number
+  bits(16), intent(in) :: selector
+  call write_segment(number, zext(selector, 64) << 4, 0xFFFF, 0xF3, 1, 0)
+end subroutine
+
+function second_address(address, n) result(place)
+  bits(*), intent(in) :: address
+  integer, intent(in) :: n
+  bits(64) :: place
+  if (split_access_wraps()) then
+    place = zext(address + bits(n, width(address)), 64)
+  else
+    place = zext(address, 64) + bits(n, 64)
+  end if
+end function

@@ -23,8 +23,8 @@ end instruction
 
 instruction PUSH forms PUSH_CS, PUSH_DS, PUSH_ES, PUSH_SS, PUSH_FS, PUSH_GS
   if (width(dst(0)) == 32) then
-    if (segment_push_narrow()) then
-      dst(0)[15:0] = src(0)
+    if (segment_stack_narrow()) then
+      mem(mem0%segment, mem0%address, 2) = src(0)
     else
       dst(0) = zext(src(0), 32)
     end if
@@ -60,10 +60,18 @@ instruction POPP
 end instruction
 
 instruction POP forms POP_MEMv
+  use decode, only: rm, sib.base, b, b4
   bits(width(src(0))) :: value
+  integer :: n
+  n = width(src(0)) >> 3
   value = src(0)
-  dst(1) = src(1) + (width(src(0)) >> 3)
-  dst(0) = value
+  dst(1) = src(1) + n
+  if (pop_fault_advances()) commit
+  if (width(mem0%address) != 16 & rm == 4 & sib.base == 4 & b == 0 & b4 == 0) then
+    mem(mem0%segment, mem0%address + n, n) = value
+  else
+    dst(0) = value
+  end if
 end instruction
 
 instruction POP forms POP_CS
@@ -73,44 +81,18 @@ instruction POP forms POP_CS
   dst(0) = value
 end instruction
 
-instruction POP forms POP_ES
+instruction POP forms POP_ES, POP_DS, POP_FS, POP_GS, POP_SS
   bits(16) :: selector
-  selector = trunc(src(0), 16)
-  call load_segment(0, selector)
-  dst(1) = src(1) + (width(src(0)) >> 3)
-  dst(0) = selector
-end instruction
-
-instruction POP forms POP_DS
-  bits(16) :: selector
-  selector = trunc(src(0), 16)
-  call load_segment(3, selector)
-  dst(1) = src(1) + (width(src(0)) >> 3)
-  dst(0) = selector
-end instruction
-
-instruction POP forms POP_FS
-  bits(16) :: selector
-  selector = trunc(src(0), 16)
-  call load_segment(4, selector)
-  dst(1) = src(1) + (width(src(0)) >> 3)
-  dst(0) = selector
-end instruction
-
-instruction POP forms POP_GS
-  bits(16) :: selector
-  selector = trunc(src(0), 16)
-  call load_segment(5, selector)
-  dst(1) = src(1) + (width(src(0)) >> 3)
-  dst(0) = selector
-end instruction
-
-instruction POP forms POP_SS
-  bits(16) :: selector
-  selector = trunc(src(0), 16)
-  call load_segment(2, selector)
-  SHADOW.MOV_SS = 1
-  SHADOW.STI = 0
+  if (segment_stack_narrow()) then
+    selector = mem(mem0%segment, mem0%address, 2)
+  else
+    selector = trunc(src(0), 16)
+  end if
+  call load_segment(dst(0)%number, selector)
+  if (dst(0)%number == 2) then
+    SHADOW.MOV_SS = 1
+    SHADOW.STI = 0
+  end if
   dst(1) = src(1) + (width(src(0)) >> 3)
   dst(0) = selector
 end instruction
@@ -125,29 +107,73 @@ instruction POP2, POP2P
 end instruction
 
 instruction PUSHA, PUSHAD
-  dst(0) = cat(src(0), src(1), src(2), src(3), src(4), src(5), src(6), src(7))
-  dst(1) = src(8) - (width(dst(0)) >> 3)
+  bits(width(dst(0))) :: block
+  bits(width(dst(1))) :: top
+  integer :: i, n
+  n = width(src(0))
+  block = cat(src(7), src(6), src(5), src(4), src(3), src(2), src(1), src(0))
+  top = src(8)
+  if (stack_block_ascends()) then
+    top = top - n
+    do i = 0, 7
+      mem(mem0%segment, stack_address(top + bits(i * (n >> 3), width(top))),
+        n >> 3) = block[n * (7 - i) + n - 1:n * (7 - i)]
+      commit
+    end do
+  else
+    do i = 0, 7
+      top = top - (n >> 3)
+      mem(mem0%segment, stack_address(top), n >> 3) = block[n * i + n - 1:n * i]
+      commit
+    end do
+  end if
+  dst(1) = top
 end instruction
 
+function popped_register(segment, top, i, n) result(value)
+  bits(*), intent(in) :: segment, top
+  integer, intent(in) :: i, n
+  bits(n) :: value
+  value = mem(segment, stack_address(top + bits(i * (n >> 3), width(top))), n >> 3)
+end function
+
 instruction POPA, POPAD
-  bits(width(src(0))) :: block
-  block = src(0)
-  dst(7) = src(1) + (width(src(0)) >> 3)
-  dst(0) = block[8 * width(dst(0)) - 1:7 * width(dst(0))]
-  dst(1) = block[7 * width(dst(0)) - 1:6 * width(dst(0))]
-  dst(2) = block[6 * width(dst(0)) - 1:5 * width(dst(0))]
-  dst(3) = block[5 * width(dst(0)) - 1:4 * width(dst(0))]
-  dst(4) = block[3 * width(dst(0)) - 1:2 * width(dst(0))]
-  dst(5) = block[2 * width(dst(0)) - 1:width(dst(0))]
-  dst(6) = block[width(dst(0)) - 1:0]
+  bits(width(src(1))) :: top
+  bits(width(dst(0))) :: skipped, held
+  top = src(1)
+  if (popped_block_high_first()) held = popped_register(mem0%segment, top, 7, width(dst(0)))
+  dst(6) = popped_register(mem0%segment, top, 0, width(dst(0)))
+  commit
+  dst(5) = popped_register(mem0%segment, top, 1, width(dst(0)))
+  commit
+  dst(4) = popped_register(mem0%segment, top, 2, width(dst(0)))
+  commit
+  skipped = 0
+  if (~popped_block_skips_pointer()) then
+    touch read mem(mem0%segment, stack_address(top + bits(3 * (width(dst(0)) >> 3), width(top))), width(dst(0)) >> 3)
+    skipped = popped_register(mem0%segment, top, 3, width(dst(0)))
+  end if
+  dst(3) = popped_register(mem0%segment, top, 4, width(dst(0)))
+  commit
+  dst(2) = popped_register(mem0%segment, top, 5, width(dst(0)))
+  commit
+  dst(1) = popped_register(mem0%segment, top, 6, width(dst(0)))
+  commit
+  if (popped_block_high_first()) then
+    dst(0) = held
+  else
+    dst(0) = popped_register(mem0%segment, top, 7, width(dst(0)))
+  end if
+  dst(7) = top + (width(src(0)) >> 3)
   if (width(dst(0)) == 32 & width(src(1)) == 16) then
-    if (popped_pointer_upper()) esp[31:16] = block[127:112]
+    if (popped_pointer_upper()) esp[31:16] = skipped[31:16]
   end if
 end instruction
 
 instruction PUSHF, PUSHFD
   bits(width(src(0))) :: image
   image = src(0)
+  if (width(image) == 16) image[15:0] = saved_flags(image[15:0])
   if (VM == 1 & IOPL != 3) then
     if (width(src(0)) == 16) then
       if (cr4.VME == 0) fault (general_protection, code = 0)
@@ -193,6 +219,7 @@ instruction POPF, POPFD
   end if
   dst(0) = src(1) + (width(image) >> 3)
   call load_stack_flags(image, interrupts, privileged & ~kept, ~kept)
+  if (width(image) == 16) call load_saved_flags(image[7:0])
   if (virtual) VIF = image[9]
 end instruction
 
@@ -208,23 +235,24 @@ instruction ENTER
   bits(width(reg2)) :: top, last
   bits(width(reg1)) :: frame
   bits(64) :: slot, entry
-  integer :: i
+  integer :: i, level
+  level = uint(nesting_level)
   top = reg2 - (width(mem0) >> 3)
-  frame = stack_pointer_view(top, width(reg1))
+  frame = trunc(rsp - (width(mem0) >> 3), width(reg1))
   mem0 = reg1
   commit
-  if (nesting_level > 0) then
-    do i = 1, nesting_level - 1
+  if (level > 0) then
+    do i = 1, level - 1
       slot = stack_address(top - bits(i * (width(mem0) >> 3), width(top)))
       entry = stack_address(reg3 - bits(i * (width(mem0) >> 3), width(reg3)))
       mem(mem0%segment, slot, width(mem0) >> 3) = mem(mem1%segment, entry, width(mem0) >> 3)
       commit
     end do
-    slot = stack_address(top - bits(nesting_level * (width(mem0) >> 3), width(top)))
+    slot = stack_address(top - bits(level * (width(mem0) >> 3), width(top)))
     mem(mem0%segment, slot, width(mem0) >> 3) = frame
     commit
   end if
-  last = top - bits(nesting_level * (width(mem0) >> 3), width(top)) - zext(imm0, width(top))
+  last = top - bits(level * (width(mem0) >> 3), width(top)) - zext(imm0, width(top))
   touch write mem(mem0%segment, stack_address(last), width(mem0) >> 3)
   reg1 = frame
   reg2 = last

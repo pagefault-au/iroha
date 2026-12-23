@@ -104,6 +104,7 @@ instruction MOV_DR  category=system_register  requires=mov_special_registers  fl
   syntax intel=mov att=mov{size}
   state     r?w?  dr6
   state     rw?   dr7
+  state     r     CPL
   context   r   SVM.GUEST_MODE
   context   r?  VMCB.INTERCEPT_VECTOR_1
 
@@ -183,7 +184,8 @@ instruction RSM  category=system  requires=smm  group=rsm_intercepts
     state     r?    SMM.SAVED.LDTR.SEL SMM.SAVED.NMI_BLOCKED SMM.SAVED.NMI_VIRTUAL_BLOCKED SMM.SAVED.SS.ATTR SMM.SAVED.SS.BASE
     state     r?    SMM.SAVED.SS.LIMIT SMM.SAVED.SS_DPL SMM.SAVED.TR.ATTR SMM.SAVED.TR.BASE SMM.SAVED.TR.LIMIT SMM.SAVED.TXT_UNLOCKED
     state     r?    SMM.SAVED.UNRESTRICTED_GUEST SMM.SAVED.VMXE SMM.SAVED.VMX_NONROOT SMM.SAVED.VMX_OPERATION SMX.SENTERFLAG
-    state     r?    VMX.VIRTUAL_NMIS msrs CR4.SUPPORTED
+    state     r?    VMX.VIRTUAL_NMIS msrs CR4.SUPPORTED MSR.U_CET
+    state     r?    MSR.VMX_CR0_FIXED0 MSR.VMX_CR0_FIXED1 MSR.VMX_CR4_FIXED0 MSR.VMX_CR4_FIXED1
     state     rw?   SMM VMX.NONROOT
     encoding  0F AA  when feature.cyrix_smm == 0
 
@@ -192,7 +194,7 @@ instruction RSM  category=system  requires=smm  group=rsm_intercepts
     state     w    CPL CS.ATTR CS.BASE CS.LIMIT SMM cr0 cs dr7
     state     rw?  CYRIX.CCR6
     state     w?   NMI.BLOCKED edi esi
-    context   r  CYRIX.SMHR CYRIX.SMM_HEADER
+    context   r  CYRIX.SMM_HEADER
     encoding  NP 0F AA
 
 
@@ -236,26 +238,26 @@ instruction URDMSR  category=system_register  requires=user_msr  tags=notsx  gro
     encoding  EVEX.L0.F2.MAP7.W0.ND0.NF0 F8 /0
 
 
-instruction UWRMSR  category=system_register  requires=user_msr  tags=notsx
+instruction UWRMSR  category=system_register  requires=user_msr  tags=notsx  group=user_msr,msr_access,uwrmsr_exits
   state     w  msrs
   context   r  MSR.USER_MSR_CTL
 
-  form GPR64u64_GPR64u64  group=user_msr,msr_access,uwrmsr_exits
+  form GPR64u64_GPR64u64
     operand   r  gpr:u64  reg
     operand   r  gpr:u64  rm
     encoding  F3 0F38 F8 /r  default_size=d64
 
-  form GPR64u64_GPR64u64_APX  requires=apx_f_user_msr  group=user_msr,msr_access,uwrmsr_exits
+  form GPR64u64_GPR64u64_APX  requires=apx_f_user_msr
     operand   r  gpr:u64  reg
     operand   r  gpr:u64  rm
     encoding  EVEX.L0.F3.MAP4.W0.ND0.NF0 F8 /r
 
-  form IMM32_GPR64u64  group=user_msr,msr_access,uwrmsr_exits
+  form IMM32_GPR64u64
     operand   r  imm:u32  imm
     operand   r  gpr:u64  rm
     encoding  VEX.L0.F3.MAP7.W0 F8 /0
 
-  form IMM32_GPR64u64_APX  requires=apx_f_user_msr  group=user_msr,msr_access,uwrmsr_exits
+  form IMM32_GPR64u64_APX  requires=apx_f_user_msr
     operand   r  imm:u32  imm
     operand   r  gpr:u64  rm
     encoding  EVEX.L0.F3.MAP7.W0.ND0.NF0 F8 /0

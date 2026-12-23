@@ -63,9 +63,8 @@ instruction LOADALL286
   reg0 = zext(image[223:208], width(reg0))
 end instruction
 
-instruction LOADALL
-  bits(1632) :: image
-  image = mem0
+subroutine loadall_386(image)
+  bits(1632), intent(in) :: image
   cr0 = zext(image[31:0], 64)
   CF = image[32]
   PF = image[34]
@@ -124,6 +123,12 @@ instruction LOADALL
   ES.BASE = zext(image[1599:1568], 64)
   ES.LIMIT = image[1631:1600]
   CPL = image[1358:1357]
+end subroutine
+
+instruction LOADALL
+  bits(1632) :: image
+  image = mem0
+  call loadall_386(image)
   reg0 = image[127:96]
   reg1 = zext(image[95:64], width(reg1))
 end instruction

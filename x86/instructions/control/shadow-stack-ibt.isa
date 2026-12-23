@@ -9,18 +9,18 @@ instruction CLRSSBSY  category=cfi  requires=cet  group=supervisor_shadow_stack,
 
 instruction ENDBR32  category=cfi  requires=ibt
 
-  form
+  form  flags=test_virtual8086
     noop when mode64
-    state     r     CPL cr4
+    state     r     CPL cr0 cr4
     state     r?w?  MSR.S_CET MSR.U_CET
     encoding  F3 0F 1E FB
 
 
 instruction ENDBR64  category=cfi  requires=ibt
 
-  form
+  form  flags=test_virtual8086
     noop when !mode64
-    state     r     CPL cr4
+    state     r     CPL cr0 cr4
     state     r?w?  MSR.S_CET MSR.U_CET
     encoding  F3 0F 1E FA
 
@@ -43,20 +43,20 @@ instruction INCSSPQ  category=cfi  requires=cet
 
 instruction RDSSPD  category=cfi  requires=cet  ud=-
 
-  form GPR32u32  group=-
+  form GPR32u32  flags=test_virtual8086  group=-
     operand   w?  gpr:u32  rm
     operand   r?  ssp:u64  hidden
-    state     r   CPL
+    state     r   CPL cr0
     state     r?  MSR.S_CET MSR.U_CET
     encoding  F3 W0 0F 1E /1  when feature.cet == 1
 
 
 instruction RDSSPQ  category=cfi  requires=cet  ud=-
 
-  form GPR64u64  group=-
+  form GPR64u64  flags=test_virtual8086  group=-
     operand   w?  gpr:u64  rm
     operand   r?  ssp:u64  hidden
-    state     r   CPL
+    state     r   CPL cr0
     state     r?  MSR.S_CET MSR.U_CET
     encoding  F3 REX.W 0F 1E /1  when feature.cet == 1
 
@@ -67,6 +67,7 @@ instruction RSTORSSP  category=cfi  requires=cet  flags=carry_only
   form MEMu64
     operand   rw   mem:u64  rm
     operand   r?w  ssp:u64  hidden
+    state     r  CS.ATTR EFER
     encoding  F3 0F 01 /5
 
 
@@ -74,6 +75,7 @@ instruction SAVEPREVSSP  category=cfi  requires=cet  flags=test.B
 
   form
     operand   rw  ssp:u64  hidden
+    state     r  CS.ATTR EFER
     encoding  F3 0F 01 EA
 
 

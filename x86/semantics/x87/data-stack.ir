@@ -11,7 +11,8 @@ instruction FLD forms FLD_ST0_MEMm64real, FLD_ST0_MEMmem32real
 end instruction
 
 instruction FLD forms FLD_ST0_MEMmem80real
-  call x87_load(mem0, 0, 0)
+  call x87_load(x87_memory80(0), 0, 0)
+  call x87_set_operand_pointer80(1)
 end instruction
 
 instruction FLD forms FLD_ST0_X87
@@ -26,10 +27,9 @@ end instruction
 
 instruction FBLD
   bits(80) :: x, v
-  x = mem0
+  x = x87_memory80(0)
   call x87_from_integer(x87_packed_value(x), v)
   v = cat(x[79], v[78:0])
-  if (~x87_packed_valid(x)) v = x87_packed_invalid(x, v)
   call x87_load(v, 0, 0)
 end instruction
 
@@ -85,13 +85,13 @@ instruction FSTP forms FSTP_MEMmem80real_ST0
   r = x87_indefinite()
   if (~empty) r = reg0
   call x87_store_pop80(r, zext(empty, 6), 0, empty)
+  call x87_set_operand_pointer80(~empty)
 end instruction
 
 instruction FST forms FST_X87_ST0
   bits(1) :: empty
   empty = x87_empty(0)
   call x87_raise(zext(empty, 6), 0, empty)
-  call x87_codes_open()
   if (empty) then
     if (FCW[0]) then
       reg0 = x87_indefinite()
@@ -107,7 +107,6 @@ instruction FSTP forms FSTP_X87_ST0*
   bits(1) :: empty
   empty = x87_empty(0)
   call x87_raise(zext(empty, 6), 0, empty)
-  call x87_codes_open()
   if (empty) then
     if (FCW[0]) then
       reg0 = x87_indefinite()
@@ -120,8 +119,13 @@ instruction FSTP forms FSTP_X87_ST0*
 end instruction
 
 instruction FSTPNCE
-  reg0 = reg1
-  call x87_pop_after_store(bits(reg0%number, 3))
+  FSW.C1 = 0
+  if (x87_empty(0)) then
+    call x87_pop()
+  else
+    reg0 = reg1
+    call x87_pop_after_store(bits(reg0%number, 3))
+  end if
 end instruction
 
 instruction FIST
@@ -190,7 +194,6 @@ instruction FXCH
   if (ea) a = x87_indefinite()
   if (eb) b = x87_indefinite()
   call x87_raise(zext(ea | eb, 6), 0, ea | eb)
-  call x87_codes_open()
   if (FCW[0] | ~(ea | eb)) then
     reg0 = b
     reg1 = a
@@ -214,7 +217,6 @@ instruction FCMOVB, FCMOVE, FCMOVBE, FCMOVU, FCMOVNB, FCMOVNE, FCMOVNBE, FCMOVNU
   if (opcode == 0xDB) holds = ~holds
   empty = x87_empty(0) | x87_empty(bits(reg1%number, 3))
   call x87_raise(zext(empty, 6), merge(0, FSW.C1, empty), empty)
-  call x87_codes_open()
   if (empty) then
     if (FCW[0]) call x87_result(x87_indefinite())
   else if (holds) then
@@ -224,21 +226,21 @@ end instruction
 
 instruction FINCSTP
   FSW.C1 = 0
-  call x87_codes_open()
   TOP = TOP + 1
 end instruction
 
 instruction FDECSTP
   FSW.C1 = 0
-  call x87_codes_open()
   TOP = TOP - 1
 end instruction
 
 instruction FFREE
   call x87_retag(0, x87_slot(bits(reg0%number, 3)))
+  FSW.C1 = 0
 end instruction
 
 instruction FFREEP
   call x87_retag(0, x87_slot(bits(reg0%number, 3)) | x87_slot(0))
+  FSW.C1 = 0
   TOP = TOP + 1
 end instruction

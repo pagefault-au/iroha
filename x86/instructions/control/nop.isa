@@ -61,15 +61,27 @@ instruction NOP  category=hint  requires=fat_nop  tags=nop,scalable
     operand   -  gpr:v  rm
     operand   -  gpr:v  reg
     encoding  0F 1A /r     when feature.mpx == 0
-    encoding  NP 0F 1A /r  when feature.mpx == 1
+    encoding  NP 0F 1A /r  when feature.mpx == 1 & easz != 16
+    hint standard
+
+  form GPRv_GPRv_0F1A_A16  requires=mpx
+    operand   -  gpr:v  rm
+    operand   -  gpr:v  reg
+    encoding  0F 1A /r  when easz == 16
     hint standard
 
   form GPRv_GPRv_0F1B  requires=ppro
     operand   -  gpr:v  rm
     operand   -  gpr:v  reg
     encoding  0F 1B /r     when feature.mpx == 0
-    encoding  NP 0F 1B /r  when feature.mpx == 1
-    encoding  F3 0F 1B /r  when feature.mpx == 1
+    encoding  NP 0F 1B /r  when feature.mpx == 1 & easz != 16
+    encoding  F3 0F 1B /r  when feature.mpx == 1 & easz != 16
+    hint standard
+
+  form GPRv_GPRv_0F1B_A16  requires=mpx
+    operand   -  gpr:v  rm
+    operand   -  gpr:v  reg
+    encoding  0F 1B /r  when easz == 16
     hint standard
 
   form GPRv_GPRv_0F1C  requires=ppro
@@ -95,10 +107,20 @@ instruction NOP  category=hint  requires=fat_nop  tags=nop,scalable
     operand   -  gpr:v  reg
     encoding  0F 1B /r  when feature.mpx == 0
 
+  form GPRv_MEMv_0F1B_A16  requires=mpx
+    operand   -  mem:v  rm
+    operand   -  gpr:v  reg
+    encoding  0F 1B /r  when easz == 16
+
   form GPRv_MEMv_0F1A  requires=ppro
     operand   -  mem:v  rm
     operand   -  gpr:v  reg
     encoding  0F 1A /r  when feature.mpx == 0
+
+  form GPRv_MEMv_0F1A_A16  requires=mpx
+    operand   -  mem:v  rm
+    operand   -  gpr:v  reg
+    encoding  0F 1A /r  when easz == 16
 
   form MEMv_0F18r4
     operand   -  mem:v  rm

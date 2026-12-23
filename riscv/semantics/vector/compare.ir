@@ -54,21 +54,12 @@ instruction VMSGT.VX, VMSGT.VI
   call store_mask(dst(0), zext(flat(src(0) sgt element_of(src(1), width(src(0)))), width(dst(0))), operand.implicit)
 end instruction
 
-instruction VMADC.VV
+instruction VMADC.VV, VMADC.VX, VMADC.VI
   bits(width(dst(0))) :: r
   integer :: i
   do i = 0, lanes(src(0)) - 1
-    r[i] = (zext(src(0)(i), width(src(0)) + 1) + zext(src(1)(i), width(src(0)) + 1))[width(src(0))]
-  end do
-  call store_all_mask(dst(0), r)
-end instruction
-
-instruction VMADC.VX, VMADC.VI
-  bits(width(dst(0))) :: r
-  integer :: i
-  do i = 0, lanes(src(0)) - 1
-    r[i] = (zext(src(0)(i), width(src(0)) + 1)
-      + zext(element_of(src(1), width(src(0))), width(src(0)) + 1))[width(src(0))]
+    r[i] = (zext(src(0)(i), width(src(0)) + 1) + zext(element_of(element_at(src(1), i), width(src(0))),
+      width(src(0)) + 1))[width(src(0))]
   end do
   call store_all_mask(dst(0), r)
 end instruction
@@ -93,21 +84,12 @@ instruction VMADC.VXM, VMADC.VIM
   call store_all_mask(dst(0), r)
 end instruction
 
-instruction VMSBC.VV
+instruction VMSBC.VV, VMSBC.VX
   bits(width(dst(0))) :: r
   integer :: i
   do i = 0, lanes(src(0)) - 1
-    r[i] = (zext(src(0)(i), width(src(0)) + 1) - zext(src(1)(i), width(src(0)) + 1))[width(src(0))]
-  end do
-  call store_all_mask(dst(0), r)
-end instruction
-
-instruction VMSBC.VX
-  bits(width(dst(0))) :: r
-  integer :: i
-  do i = 0, lanes(src(0)) - 1
-    r[i] = (zext(src(0)(i), width(src(0)) + 1)
-      - zext(element_of(src(1), width(src(0))), width(src(0)) + 1))[width(src(0))]
+    r[i] = (zext(src(0)(i), width(src(0)) + 1) - zext(element_of(element_at(src(1), i), width(src(0))),
+      width(src(0)) + 1))[width(src(0))]
   end do
   call store_all_mask(dst(0), r)
 end instruction

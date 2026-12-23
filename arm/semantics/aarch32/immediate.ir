@@ -297,7 +297,27 @@ instruction SUB_SP_I forms SUB_SP_i_T1
   reg0 = reg0 - zext(imm0, 32)
 end instruction
 
-instruction NOP_A32, YIELD_A32, ESB_A32, TSB_A32, CSDB_A32, CLRBHB_A32
+instruction NOP_A32
+end instruction
+
+instruction YIELD_A32
+  wait({yield})
+end instruction
+
+instruction ESB_A32
+  call error_barrier()
+end instruction
+
+instruction TSB_A32
+  fence(trace)
+end instruction
+
+instruction CSDB_A32
+  fence(speculation, consumption)
+end instruction
+
+instruction CLRBHB_A32
+  cache(invalidate, branch_history)
 end instruction
 
 instruction DBG
@@ -305,12 +325,20 @@ instruction DBG
 end instruction
 
 instruction WFE_A32
-  EventRegister = 0
+  use decode, only: space, transfer.condition
+  call wait_for_wakeup(1, 0, 0, 0, bits(transfer.condition, 4), space == t16)
 end instruction
 
 instruction WFI_A32
+  use decode, only: space, transfer.condition
+  call wait_for_wakeup(0, 0, 0, 0, bits(transfer.condition, 4), space == t16)
 end instruction
 
-instruction SEV_A32, SEVL_A32
+instruction SEV_A32
+  EventRegister = 1
+  call broadcast_event()
+end instruction
+
+instruction SEVL_A32
   EventRegister = 1
 end instruction

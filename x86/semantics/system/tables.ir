@@ -1,41 +1,45 @@
-instruction LGDT
+procedure load_table(table)
   use decode, only: operand_size
-  if (width(src(0)) == 80) then
-    gdtr = src(0)
+  bits(80), intent(out) :: table
+  bits(width(mem0)) :: image
+  bits(64) :: base
+  image[15:0] = mem(mem0%segment, mem0%address, 2)
+  image[width(mem0) - 1:16] = mem(mem0%segment, second_address(mem0%address, 2), (width(mem0) >> 3) - 2)
+  if (width(mem0) == 80) then
+    base = zext(image[width(mem0) - 1:16], 64)
+    if (~canonical(base)) fault (general_protection, code = 0)
   else if (operand_size == 16) then
-    gdtr = cat(zext(src(0)[39:16], 64), src(0)[15:0])
+    base = zext(image[39:16], 64)
   else
-    gdtr = cat(zext(src(0)[47:16], 64), src(0)[15:0])
+    base = zext(image[47:16], 64)
   end if
+  table = cat(base, image[15:0])
   call serialize()
+end procedure
+
+instruction LGDT
+  call load_table(gdtr)
 end instruction
 
 instruction LIDT
-  use decode, only: operand_size
-  if (width(src(0)) == 80) then
-    idtr = src(0)
-  else if (operand_size == 16) then
-    idtr = cat(zext(src(0)[39:16], 64), src(0)[15:0])
-  else
-    idtr = cat(zext(src(0)[47:16], 64), src(0)[15:0])
-  end if
-  call serialize()
+  call load_table(idtr)
 end instruction
 
+subroutine store_table(segment, address, n, table)
+  bits(*), intent(in) :: segment, address
+  integer, intent(in) :: n
+  bits(80), intent(in) :: table
+  mem(segment, address, 2) = table[15:0]
+  commit
+  mem(segment, second_address(address, 2), n - 2) = table[8 * n - 1:16]
+end subroutine
+
 instruction SGDT
-  if (width(dst(0)) == 80) then
-    dst(0) = gdtr
-  else
-    dst(0) = gdtr[47:0]
-  end if
+  call store_table(mem0%segment, mem0%address, width(dst(0)) >> 3, gdtr)
 end instruction
 
 instruction SIDT
-  if (width(dst(0)) == 80) then
-    dst(0) = idtr
-  else
-    dst(0) = idtr[47:0]
-  end if
+  call store_table(mem0%segment, mem0%address, width(dst(0)) >> 3, idtr)
 end instruction
 
 instruction SLDT

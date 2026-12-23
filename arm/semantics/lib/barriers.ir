@@ -1,0 +1,73 @@
+service broadcast_event()
+end service
+
+service physical_serror(pending, masked, syndrome)
+  bits(1), intent(out) :: pending, masked
+  bits(25), intent(out) :: syndrome
+  reads PSTATE.EL, PSTATE.A, PSTATE.nRW, Halted, SCR_EL3, HCR_EL2, ISR_EL1
+  writes ISR_EL1.A
+end service
+
+subroutine memory_barrier(option, complete, nxs)
+  bits(4), intent(in) :: option
+  bits(1), intent(in) :: complete, nxs
+  bits(2) :: domain
+  domain = option[3:2]
+  if (option[1:0] == 0) domain = 3
+  select case (option[1:0])
+  case (1)
+    fence({r}, {r, w}, domain = domain, complete = complete, nxs = nxs)
+  case (2)
+    fence({w}, {w}, domain = domain, complete = complete, nxs = nxs)
+  case default
+    fence({r, w}, {r, w}, domain = domain, complete = complete, nxs = nxs)
+  end select
+end subroutine
+
+subroutine synchronization_barrier(option)
+  bits(4), intent(in) :: option
+  call memory_barrier(option, 1, feature(xs) & (PSTATE.EL ult 2) & hcrx_enabled() & HCRX_EL2.FnXS)
+end subroutine
+
+subroutine store_bypass_barrier(physical)
+  bits(1), intent(in) :: physical
+  fence(speculation, store_bypass, physical = physical)
+end subroutine
+
+function deferred_virtual_error() result(status)
+  bits(32) :: status
+  status = 0x80000000 | (aarch32.VDFSR & 0xD000) | merge(bits(0x211, 32), bits(0x406, 32), aarch32.TTBCR.EAE)
+end function
+
+subroutine error_barrier()
+  bits(1) :: pending, masked, virtual, delegated, amo, tge, tmea
+  bits(25) :: syndrome
+  fence(errors)
+  call physical_serror(pending, masked, syndrome)
+  if (pending & masked) then
+    if (level_in_aarch32(regime_of(PSTATE.EL))) then
+      aarch32.DISR = 0x80000000 | zext(syndrome[15:0], 32)
+    else
+      DISR_EL1 = 0x80000000 | zext(syndrome, 64)
+    end if
+  end if
+  tge = el2_enabled() & HCR_EL2.TGE
+  amo = errors_to_el2()
+  tmea = masked_errors_to_el2()
+  virtual = (PSTATE.EL ult 2) & el2_enabled() & ~tge & (amo | tmea) & HCR_EL2.VSE
+  if (virtual & (PSTATE.A | Halted)) then
+    if (EL1.aarch32) then
+      aarch32.VDISR = deferred_virtual_error()
+    else
+      VDISR_EL2 = 0x80000000 | zext(VSESR_EL2[24:0], 64)
+    end if
+    HCR_EL2.VSE = 0
+  else if (feature(e3dse) & ~EL3.aarch32 & (PSTATE.EL != 3) & SCR_EL3.EnDSE & SCR_EL3.DSE) then
+    delegated = merge((~tge & ~amo) | PSTATE.A, ~amo & PSTATE.A & ~tmea, PSTATE.EL == 2)
+    if (delegated | Halted) then
+      VDISR_EL3 = 0x80000000 | zext(VSESR_EL3[24:0], 64)
+      SCR_EL3.DSE = 0
+    end if
+  end if
+  fence(errors, interrupt)
+end subroutine

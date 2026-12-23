@@ -1,0 +1,30 @@
+behaviour mfence_waits() result(waits)
+  bits(1) :: waits
+  select chip
+  case (goldmont)
+    waits = 1
+  case default
+    waits = 0
+  end select
+end behaviour
+
+behaviour mfence_serializing() result(s)
+  bits(1) :: s
+  select chip
+  case (amd)
+    s = 1
+  case default
+    s = 0
+  end select
+end behaviour
+
+behaviour wrmsr_serializing(index) result(s)
+  bits(32), intent(in) :: index
+  bits(1) :: s
+  select chip
+  case (amd)
+    s = ~(index in {0x48, 0x49} | (index uge 0x800 & index ule 0x8FF))
+  case default
+    s = ~(index in {0x48, 0x49, 0x122, 0x6E0, 0x6E1, 0x774} | (index uge 0x802 & index ule 0x83F))
+  end select
+end behaviour

@@ -9,7 +9,7 @@ instruction LDTILECFG
   else
     TILECFG = config
   end if
-  if (feature(ace)) bsr0 = amx_scale_init()
+  if (feature(ace) & (xcr0[20:20] == 1)) bsr0 = amx_scale_init()
   tmm0 = 0
   tmm1 = 0
   tmm2 = 0
@@ -26,7 +26,7 @@ end instruction
 
 instruction TILERELEASE
   TILECFG = 0
-  if (feature(ace)) bsr0 = amx_scale_init()
+  if (feature(ace) & (xcr0[20:20] == 1)) bsr0 = amx_scale_init()
   tmm0 = 0
   tmm1 = 0
   tmm2 = 0
@@ -38,6 +38,7 @@ instruction TILERELEASE
 end instruction
 
 instruction TILEZERO
+  if (amx_rows(operand.reg%number) == 0) fault (invalid_opcode)
   dst(0) = 0
   TILECFG[15:8] = 0
 end instruction
@@ -46,6 +47,7 @@ instruction TILELOADD, TILELOADDT1, TILELOADDRS, TILELOADDRST1
   bits(width(mem0%base)) :: base, stride
   bits(512) :: row
   integer :: start, rows, words, r, j
+  call amx_check_tile(operand.reg%number, amx_start())
   start = amx_start()
   rows = amx_rows(operand.reg%number)
   words = amx_colsb(operand.reg%number) >> 2
@@ -72,6 +74,7 @@ end instruction
 instruction TILESTORED
   bits(width(mem0%base)) :: base, stride
   integer :: start, rows, words, r, j
+  call amx_check_tile(operand.reg%number, amx_start())
   start = amx_start()
   rows = amx_rows(operand.reg%number)
   words = amx_colsb(operand.reg%number) >> 2
@@ -95,6 +98,7 @@ instruction TDPBSSD, TDPBSUD, TDPBUSD, TDPBUUD
   bits(32) :: acc(16)
   bits(512) :: fresh(16)
   integer :: m, k, rows, columns, depth
+  call amx_check_product(operand.reg%number, operand.rm%number, operand.vvvv%number, 0)
   rows = amx_rows(operand.reg%number)
   columns = amx_colsb(operand.reg%number)
   depth = amx_colsb(operand.rm%number) >> 2
@@ -114,6 +118,7 @@ instruction TDPBF16PS, TDPFP16PS
   bits(32) :: even(16), odd(16), pair(16), a0(16), a1(16), total(16)
   bits(512) :: fresh(16)
   integer :: m, k, rows, columns, depth
+  call amx_check_product(operand.reg%number, operand.rm%number, operand.vvvv%number, 0)
   rows = amx_rows(operand.reg%number)
   columns = amx_colsb(operand.reg%number)
   depth = amx_colsb(operand.rm%number) >> 2
@@ -159,6 +164,7 @@ instruction TDPBF8PS, TDPBHF8PS, TDPHBF8PS, TDPHF8PS
   factor = 25
   if ((first == 1) & (second == 1)) factor = 32
   if ((first == 0) & (second == 0)) factor = 18
+  call amx_check_product(operand.reg%number, operand.rm%number, operand.vvvv%number, 0)
   rows = amx_rows(operand.reg%number)
   columns = amx_colsb(operand.reg%number)
   depth = amx_colsb(operand.rm%number) >> 2
@@ -189,7 +195,7 @@ instruction TDPBF8PS, TDPBHF8PS, TDPHBF8PS, TDPHF8PS
       call fp_scale(binary32, part(i), 0 - factor, ieee_nearest, scaled(i), unused(i))
     end do
     call fp_add(binary32, acc, scaled, ieee_nearest, r, e)
-    total = merge(ieee_signed_zero(r), r, ieee_is_subnormal(binary32, r))
+    total = single_flushed(r)
     total = merge((total & 0) | 0x7F800000, total, plus)
     total = merge((total & 0) | 0xFF800000, total, minus)
     bad = nan | (plus & minus) | ieee_is_nan(binary32,
@@ -207,6 +213,7 @@ instruction TCMMIMFP16PS, TCMMRLFP16PS
   bits(512) :: fresh(16)
   bits(16) :: low, high
   integer :: m, k, rows, columns, depth
+  call amx_check_product(operand.reg%number, operand.rm%number, operand.vvvv%number, 0)
   rows = amx_rows(operand.reg%number)
   columns = amx_colsb(operand.reg%number)
   depth = amx_colsb(operand.rm%number) >> 2
@@ -241,6 +248,7 @@ instruction TCVTROWD2PS
   bits(32) :: v(16)
   bits(8) :: unused(16)
   integer :: index
+  call amx_check_row(operand.rm%number)
   index = uint(src(1)[3:0])
   row = amx_picked(operand.rm, index)
   call fp_from_int(binary32, split(row, 32), 1, ieee_nearest, v, unused)
@@ -257,6 +265,7 @@ instruction TCVTROWPS2BF16H, TCVTROWPS2BF16L
   bits(16) :: v(16)
   bits(1) :: kept(16)
   integer :: index, i, columns
+  call amx_check_row(operand.rm%number)
   index = uint(src(1)[3:0])
   columns = amx_colsb(operand.rm%number) >> 2
   row = amx_picked(operand.rm, index)
@@ -274,10 +283,11 @@ instruction TCVTROWPS2PHH, TCVTROWPS2PHL
   bits(8) :: unused(16)
   bits(1) :: kept(16)
   integer :: index, i, columns
+  call amx_check_row(operand.rm%number)
   index = uint(src(1)[3:0])
   columns = amx_colsb(operand.rm%number) >> 2
   row = amx_picked(operand.rm, index)
-  call fp_convert(binary32, binary16, amx_daz(split(row, 32)), ieee_nearest, v, unused)
+  call fp_convert(binary32, binary16, single_flushed(split(row, 32)), ieee_nearest, v, unused)
   v = merge(convert_nan(binary32, binary16, split(row, 32), 16), v, ieee_is_nan(binary32, split(row, 32)))
   do i = 0, 15
     kept(i) = feature(ace) | ((i < columns) & (index < amx_rows(operand.rm%number)))
@@ -299,6 +309,7 @@ end instruction
 
 instruction TILEMOVROW forms *_ZMMu8_TMMu8_*
   integer :: index
+  call amx_check_row(operand.rm%number)
   index = uint(src(1)[3:0])
   if (feature(ace)) then
     dst(0) = split(amx_picked(operand.rm, index), 8)

@@ -1,36 +1,45 @@
-instruction KANDB, KANDW, KANDD, KANDQ
+function opmask_bits() result(n)
   use decode, only: w, pp
-  call opmask_result(src(0) & src(1), 8 << (2 * w + 1 - pp), dst(0))
+  integer :: n
+  n = 8 << (2 * w + 1 - pp)
+  if (pp == 3) n = 32 << w
+end function
+
+subroutine opmask_store(x)
+  bits(*), intent(in) :: x
+  call opmask_result(x, opmask_bits(), dst(0))
+end subroutine
+
+instruction KANDB, KANDW, KANDD, KANDQ
+  call opmask_store(src(0) & src(1))
 end instruction
 
 instruction KANDNB, KANDNW, KANDND, KANDNQ
-  use decode, only: w, pp
-  call opmask_result(~src(0) & src(1), 8 << (2 * w + 1 - pp), dst(0))
+  call opmask_store(~src(0) & src(1))
 end instruction
 
 instruction KORB, KORW, KORD, KORQ
-  use decode, only: w, pp
-  call opmask_result(src(0) | src(1), 8 << (2 * w + 1 - pp), dst(0))
+  call opmask_store(src(0) | src(1))
 end instruction
 
 instruction KXORB, KXORW, KXORD, KXORQ
-  use decode, only: w, pp
-  call opmask_result(src(0) ^ src(1), 8 << (2 * w + 1 - pp), dst(0))
+  call opmask_store(src(0) ^ src(1))
 end instruction
 
 instruction KXNORB, KXNORW, KXNORD, KXNORQ
-  use decode, only: w, pp
-  call opmask_result(~(src(0) ^ src(1)), 8 << (2 * w + 1 - pp), dst(0))
+  call opmask_store(~(src(0) ^ src(1)))
 end instruction
 
 instruction KNOTB, KNOTW, KNOTD, KNOTQ
-  use decode, only: w, pp
-  call opmask_result(~src(0), 8 << (2 * w + 1 - pp), dst(0))
+  call opmask_store(~src(0))
 end instruction
 
 instruction KADDB, KADDW, KADDD, KADDQ
-  use decode, only: w, pp
-  call opmask_result(src(0) + src(1), 8 << (2 * w + 1 - pp), dst(0))
+  call opmask_store(src(0) + src(1))
+end instruction
+
+instruction KMOVB, KMOVW, KMOVD, KMOVQ
+  call opmask_store(src(0))
 end instruction
 
 instruction KSHIFTLB, KSHIFTLW, KSHIFTLD, KSHIFTLQ
@@ -45,59 +54,17 @@ instruction KSHIFTRB, KSHIFTRW, KSHIFTRD, KSHIFTRQ
   call opmask_result(narrow >> src(1), 8 << (2 * (opcode % 2) + w), dst(0))
 end instruction
 
-instruction KUNPCKBW
-  call fit_bits(cat(src(0)[7:0], src(1)[7:0]), dst(0))
-end instruction
-
-instruction KUNPCKWD
-  call fit_bits(cat(src(0)[15:0], src(1)[15:0]), dst(0))
-end instruction
-
-instruction KUNPCKDQ
-  call fit_bits(cat(src(0)[31:0], src(1)[31:0]), dst(0))
+instruction KUNPCKBW, KUNPCKWD, KUNPCKDQ
+  use decode, only: w, pp
+  call fit_bits(cat(trunc(src(0), 8 << (w + 1 - pp)), trunc(src(1), 8 << (w + 1 - pp))), dst(0))
 end instruction
 
 instruction KORTESTB, KORTESTW, KORTESTD, KORTESTQ
-  use decode, only: w, pp
-  bits(8 << (2 * w + 1 - pp)) :: both
-  both = trunc(src(0) | src(1), 8 << (2 * w + 1 - pp))
-  ZF = both == 0
-  CF = ~both == 0
-  PF = 0
-  AF = 0
-  SF = 0
-  OF = 0
+  bits(64) :: either
+  either = src(0) | src(1)
+  call flags_carry_zero(trunc(~either, opmask_bits()) == 0, trunc(either, opmask_bits()) == 0)
 end instruction
 
 instruction KTESTB, KTESTW, KTESTD, KTESTQ
-  use decode, only: w, pp
-  ZF = trunc(src(0) & src(1), 8 << (2 * w + 1 - pp)) == 0
-  CF = trunc(~src(0) & src(1), 8 << (2 * w + 1 - pp)) == 0
-  PF = 0
-  AF = 0
-  SF = 0
-  OF = 0
-end instruction
-
-instruction KMOVB, KMOVW, KMOVD, KMOVQ forms *_MASKmskw_MASKu*, *_MEMu*
-  use decode, only: w, pp
-  call opmask_result(src(0), 8 << (2 * w + 1 - pp), dst(0))
-end instruction
-
-instruction KMOVB, KMOVW, KMOVD, KMOVQ forms *_GPR*_MASKmskw_*
-  use decode, only: pp
-  if (pp == 3) then
-    call opmask_result(src(0), width(dst(0)), dst(0))
-  else
-    call opmask_result(src(0), 8 << (1 - pp), dst(0))
-  end if
-end instruction
-
-instruction KMOVB, KMOVW, KMOVD, KMOVQ forms *_MASKmskw_GPR*
-  use decode, only: pp
-  if (pp == 3) then
-    call opmask_result(src(0), width(src(0)), dst(0))
-  else
-    call opmask_result(src(0), 8 << (1 - pp), dst(0))
-  end if
+  call flags_carry_zero(trunc(~src(0) & src(1), opmask_bits()) == 0, trunc(src(0) & src(1), opmask_bits()) == 0)
 end instruction

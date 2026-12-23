@@ -8,3 +8,49 @@ function string_next(index, size) result(next)
     next = index - (size >> 3)
   end if
 end function
+
+procedure string_fault_state(destination, source)
+  bits(1), intent(in) :: destination, source
+  if (string_fault_advances()) then
+    if (destination) reg0 = string_next(reg0, width(mem0))
+    if (source) reg1 = string_next(reg1, width(mem0))
+    commit
+  end if
+end procedure
+
+procedure repeat_fault_state(destination, source, elements)
+  bits(1), intent(in) :: destination, source
+  integer, intent(in) :: elements
+  if (string_fault_advances()) reg2 = reg2 - bits(elements, width(reg2))
+  call string_fault_state(destination, source)
+end procedure
+
+procedure repeat_start(load, destination, source)
+  bits(1), intent(in) :: load, destination, source
+  if (repeat_clears_count(load)) reg2 = reg2
+  if (repeat_clears_pointers()) then
+    if (destination) reg0 = reg0
+    if (source) reg1 = reg1
+  end if
+  commit
+end procedure
+
+procedure repeat_next(again)
+  bits(1), intent(in) :: again
+  bits(width(reg2)) :: left
+  left = reg2 - 1
+  reg2 = left
+  if (left != 0 & again) repeat
+end procedure
+
+procedure repeat_compare(minuend, subtrahend)
+  use decode, only: rep
+  bits(*), intent(in) :: minuend, subtrahend
+  if (repeat_updates_flags()) call flags_subtract(minuend, subtrahend, 0)
+  if (rep == 2) then
+    call repeat_next(minuend == subtrahend)
+  else
+    call repeat_next(minuend != subtrahend)
+  end if
+  call flags_subtract(minuend, subtrahend, 0)
+end procedure

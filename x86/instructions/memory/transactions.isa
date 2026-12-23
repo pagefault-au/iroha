@@ -4,8 +4,9 @@ instruction XABORT  category=system  requires=rtm  group=rtm_abort
     operand   w?  eax        hidden
     operand   r   imm:u8     imm
     operand   w?  ip.32or64  hidden
-    state     rw?  RTM.ACTIVE
-    state     w?   RTM.SUSLDTRK
+    state     rw?   RTM.ACTIVE
+    state     r?w?  RTM.NEST_COUNT
+    state     w?    RTM.SUSLDTRK
     encoding  C6 F8  when modrm_reg_partial == 0
 
 
@@ -44,7 +45,7 @@ instruction XRESLDTRK  category=system  requires=tsx_ldtrk
   form
     state     rw?   RTM.ACTIVE
     state     r?w?  RTM.SUSLDTRK
-    state     w?    ip
+    state     w?    RTM.NEST_COUNT ip
     encoding  F2 0F 01 E9
 
 
@@ -53,7 +54,7 @@ instruction XSUSLDTRK  category=system  requires=tsx_ldtrk
   form
     state     rw?   RTM.ACTIVE
     state     r?w?  RTM.SUSLDTRK
-    state     w?    ip
+    state     w?    RTM.NEST_COUNT ip
     encoding  F2 0F 01 E8
 
 

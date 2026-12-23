@@ -4,9 +4,9 @@ instruction TEST1
   CF = 0
   OF = 0
   ZF = chosen == 0
-  PF = bit_test_one_pf(chosen)
-  AF = bit_test_one_af()
-  SF = bit_test_one_sf(chosen)
+  PF = ~poppar(chosen[7:0])
+  AF = 0
+  SF = chosen[width(chosen) - 1]
 end instruction
 
 instruction CLR1
@@ -26,7 +26,7 @@ instruction ROL4
   a = src(0)
   acc = src(1)
   dst(0) = cat(a[3:0], acc[3:0])
-  dst(1) = cat(nibble_left_high(acc, a), a[7:4])
+  dst(1) = cat(acc[3:0], a[7:4])
 end instruction
 
 instruction ROR4
@@ -34,120 +34,112 @@ instruction ROR4
   a = src(0)
   acc = src(1)
   dst(0) = cat(acc[3:0], a[7:4])
-  dst(1) = cat(nibble_right_high(acc, a), a[3:0])
+  dst(1) = cat(a[7:4], a[3:0])
 end instruction
 
-instruction ADD4S
+subroutine decimal_string(subtract, compare)
+  integer, intent(in) :: subtract, compare
   integer :: i
-  bits(8) :: r
+  bits(8) :: r, d, s
   bits(1) :: carry, next, zero
   carry = 0
   zero = 1
   do i = 0, ((uint(reg2) + 1) >> 1) - 1
-    call decimal_add_byte(mem(mem0%segment, string_byte(reg0, i), 1), mem(mem1%segment, string_byte(reg1, i), 1), carry,
-      r, next)
-    mem(mem0%segment, string_byte(reg0, i), 1) = r
+    s = mem(mem1%segment, string_byte(reg1, i), 1)
+    d = mem(mem0%segment, string_byte(reg0, i), 1)
+    if (subtract == 1) then
+      call decimal_subtract_byte(d, s, carry, r, next)
+    else
+      call decimal_add_byte(d, s, carry, r, next)
+    end if
+    if (compare == 0) mem(mem0%segment, string_byte(reg0, i), 1) = r
     carry = next
     zero = zero & (r == 0)
-    commit
+    if (compare == 0) commit
   end do
   CF = carry
   ZF = zero
-  PF = decimal_string_low_flag()
-  OF = decimal_string_low_flag()
-  AF = decimal_string_open_flag(carry)
-  SF = decimal_string_open_flag(carry)
+  PF = 0
+  OF = 0
+  AF = carry
+  SF = carry
+end subroutine
+
+instruction ADD4S
+  call decimal_string(0, 0)
 end instruction
 
 instruction SUB4S
-  integer :: i
-  bits(8) :: r
-  bits(1) :: borrow, next, zero
-  borrow = 0
-  zero = 1
-  do i = 0, ((uint(reg2) + 1) >> 1) - 1
-    call decimal_subtract_byte(mem(mem0%segment, string_byte(reg0, i), 1), mem(mem1%segment, string_byte(reg1, i), 1),
-      borrow, r, next)
-    mem(mem0%segment, string_byte(reg0, i), 1) = r
-    borrow = next
-    zero = zero & (r == 0)
-    commit
-  end do
-  CF = borrow
-  ZF = zero
-  PF = decimal_string_low_flag()
-  OF = decimal_string_low_flag()
-  AF = decimal_string_open_flag(borrow)
-  SF = decimal_string_open_flag(borrow)
+  call decimal_string(1, 0)
 end instruction
 
 instruction CMP4S
-  integer :: i
-  bits(8) :: r
-  bits(1) :: borrow, next, zero
-  borrow = 0
-  zero = 1
-  do i = 0, ((uint(reg2) + 1) >> 1) - 1
-    call decimal_subtract_byte(mem(mem0%segment, string_byte(reg0, i), 1), mem(mem1%segment, string_byte(reg1, i), 1),
-      borrow, r, next)
-    borrow = next
-    zero = zero & (r == 0)
-  end do
-  CF = borrow
-  ZF = zero
-  PF = decimal_string_low_flag()
-  OF = decimal_string_low_flag()
-  AF = decimal_string_open_flag(borrow)
-  SF = decimal_string_open_flag(borrow)
+  call decimal_string(1, 1)
 end instruction
 
 instruction INS
   bits(8) :: offset, total
-  bits(16) :: data
-  bits(32) :: mask
+  bits(16) :: data, low, high, below
+  bits(32) :: mask, placed
   bits(1) :: wraps
   offset = src(0) & 15
   total = offset + (src(1) & 15) + 1
   wraps = total uge 16
   mask = ((bits(1, 32) << (total - offset)) - 1) << offset
-  CF = field_insert_carry(total)
-  SF = field_insert_carry(total)
-  PF = field_insert_pf(total)
-  AF = field_clear_flag()
-  OF = field_clear_flag()
-  ZF = field_insert_zf(total)
+  CF = wraps
+  SF = wraps
+  PF = ~poppar(total & 15)
+  AF = 0
+  OF = 0
+  ZF = total == 15
   data = src(2)
   if (src(0)%number == 0) data[7:0] = total & 15
   if (src(0)%number == 4) data[15:8] = total & 15
-  dst(1) = split((flat(src(3)) & ~mask) | ((zext(data, 32) << offset) & mask), 16)
+  low = 0
+  high = 0
+  if (offset != 0) low = mem(mem0%segment, mem0%address, 2)
+  if (total ult 16) high = mem(mem0%segment, mem0%address, 2)
+  placed = zext(data, 32) << offset
+  below = (bits(1, 16) << offset) - 1
+  mem(mem0%segment, mem0%address, 2) = (low & below) | (placed[15:0] & mask[15:0]) | (high & ~below & ~mask[15:0])
+  if (total ugt 16) then
+    high = mem(mem0%segment, mem0%address + 2, 2)
+    mem(mem0%segment, mem0%address + 2, 2) = (high & ~mask[31:16]) | (placed[31:16] & mask[31:16])
+  end if
   dst(0) = total & 15
   dst(2) = src(4) + zext(cat(wraps, bits(0, 1)), width(src(4)))
 end instruction
 
 instruction EXT
   bits(8) :: offset, total
+  bits(16) :: low, high
   bits(32) :: mask
   bits(1) :: wraps
   offset = src(0) & 15
   total = offset + (src(1) & 15) + 1
   wraps = total uge 16
   mask = ((bits(1, 32) << (total - offset)) - 1) << offset
-  CF = field_extract_carry(total)
-  SF = field_extract_carry(total)
-  ZF = field_extract_zf(total)
-  AF = field_clear_flag()
-  OF = field_clear_flag()
-  PF = field_extract_pf(total)
-  dst(1) = trunc((flat(src(2)) & mask) >> offset, 16)
+  CF = total ugt 16
+  SF = total ugt 16
+  ZF = total == 16
+  AF = 0
+  OF = 0
+  PF = ~poppar((total - 1) & 15)
+  low = mem(mem0%segment, mem0%address, 2)
+  high = 0
+  if (total ugt 16) high = mem(mem0%segment, mem0%address + 2, 2)
+  dst(1) = trunc((cat(high, low) & mask) >> offset, 16)
   dst(0) = total & 15
   dst(2) = src(3) + zext(cat(wraps, bits(0, 1)), width(src(3)))
 end instruction
 
 instruction FPO2 forms FPO2_MEMw_*
+  call trap_escape()
   touch read mem0
 end instruction
 
 instruction FPO2 forms FPO2_GPR16_*
+  call trap_escape()
 end instruction
 
 instruction NOP63 forms NOP63_MEMw
@@ -159,47 +151,57 @@ end instruction
 
 instruction REPC_CMPSB, REPC_CMPSW
   bits(width(reg2)) :: left
+  bits(width(mem0)) :: minuend, subtrahend
   if (reg2 != 0) then
     left = reg2 - 1
-    call flags_subtract(mem0, mem1, 0)
+    subtrahend = mem1
+    minuend = mem0
+    call flags_subtract(minuend, subtrahend, 0)
     reg0 = string_next(reg0, width(mem0))
     reg1 = string_next(reg1, width(mem0))
     reg2 = left
-    if (left != 0 & (mem0 ult mem1)) repeat
+    if (left != 0 & (minuend ult subtrahend)) repeat
   end if
 end instruction
 
 instruction REPNC_CMPSB, REPNC_CMPSW
   bits(width(reg2)) :: left
+  bits(width(mem0)) :: minuend, subtrahend
   if (reg2 != 0) then
     left = reg2 - 1
-    call flags_subtract(mem0, mem1, 0)
+    subtrahend = mem1
+    minuend = mem0
+    call flags_subtract(minuend, subtrahend, 0)
     reg0 = string_next(reg0, width(mem0))
     reg1 = string_next(reg1, width(mem0))
     reg2 = left
-    if (left != 0 & (mem0 uge mem1)) repeat
+    if (left != 0 & (minuend uge subtrahend)) repeat
   end if
 end instruction
 
 instruction REPC_SCASB, REPC_SCASW
   bits(width(reg2)) :: left
+  bits(width(mem0)) :: subtrahend
   if (reg2 != 0) then
     left = reg2 - 1
-    call flags_subtract(reg0, mem0, 0)
+    subtrahend = mem0
+    call flags_subtract(reg0, subtrahend, 0)
     reg1 = string_next(reg1, width(mem0))
     reg2 = left
-    if (left != 0 & (reg0 ult mem0)) repeat
+    if (left != 0 & (reg0 ult subtrahend)) repeat
   end if
 end instruction
 
 instruction REPNC_SCASB, REPNC_SCASW
   bits(width(reg2)) :: left
+  bits(width(mem0)) :: subtrahend
   if (reg2 != 0) then
     left = reg2 - 1
-    call flags_subtract(reg0, mem0, 0)
+    subtrahend = mem0
+    call flags_subtract(reg0, subtrahend, 0)
     reg1 = string_next(reg1, width(mem0))
     reg2 = left
-    if (left != 0 & (reg0 uge mem0)) repeat
+    if (left != 0 & (reg0 uge subtrahend)) repeat
   end if
 end instruction
 
@@ -276,7 +278,7 @@ instruction STOP
   CPU.HALTED = 1
 end instruction
 
-instruction BTCLR
+instruction BTCLR, BTCLRL
   bits(2048) :: one
   bits(64) :: landing
   bits(1) :: found
@@ -325,9 +327,9 @@ function nec_psw_bank(psw) result(n)
   n = merge(psw[15:12], cat(bits(0, 1), psw[14:12]), feature(nec_v55))
 end function
 
-function nec_psw() result(psw)
-  bits(16) :: psw
-  psw = merge(cat(NEC.RB, flags[11:0]), cat(flags[15], NEC.RB[2:0], flags[11:0]), feature(nec_v55))
+function nec_bank() result(n)
+  bits(4) :: n
+  n = nec_bank_number(zext(NEC.RB, 16))
 end function
 
 function nec_bank_saved(file, bank) result(r)
@@ -388,6 +390,7 @@ subroutine nec_psw_restore(psw)
   IF = psw[9]
   DF = psw[10]
   OF = psw[11]
+  call load_saved_flags(psw[7:0])
 end subroutine
 
 instruction BRKCS
@@ -395,8 +398,8 @@ instruction BRKCS
   bits(4) :: bank
   bits(16) :: psw
   bank = nec_bank_number(reg0)
-  psw = nec_psw()
-  file = nec_bank_saved(NEC.REGISTER_FILE, NEC.RB)
+  psw = saved_flags(flags[15:0])
+  file = nec_bank_saved(NEC.REGISTER_FILE, nec_bank())
   file = nec_bank_put(file, bank, 0x04, psw)
   file = nec_bank_put(file, bank, 0x06, reg1[15:0])
   NEC.REGISTER_FILE = file
@@ -412,9 +415,9 @@ instruction TSKSW
   bits(4) :: bank, old
   bits(16) :: psw
   bank = nec_bank_number(reg0)
-  old = NEC.RB
+  old = nec_bank()
   file = nec_bank_saved(NEC.REGISTER_FILE, old)
-  file = nec_bank_put(file, old, 0x04, nec_psw())
+  file = nec_bank_put(file, old, 0x04, saved_flags(flags[15:0]))
   file = nec_bank_put(file, old, 0x06, reg1[15:0])
   psw = nec_bank_word(file, bank, 0x04)
   NEC.REGISTER_FILE = file
@@ -428,7 +431,7 @@ instruction RETRBI
   bits(4096) :: file
   bits(4) :: bank, old
   bits(16) :: psw
-  old = NEC.RB
+  old = nec_bank()
   file = nec_bank_saved(NEC.REGISTER_FILE, old)
   psw = nec_bank_word(file, old, 0x04)
   bank = nec_psw_bank(psw)
@@ -442,9 +445,9 @@ end instruction
 instruction MOVSPA
   bits(4) :: old
   bits(16) :: selector, pointer
-  old = nec_psw_bank(nec_bank_word(NEC.REGISTER_FILE, NEC.RB, 0x04))
-  selector = merge(ss, nec_bank_word(NEC.REGISTER_FILE, old, 0x0A), old == NEC.RB)
-  pointer = merge(sp, nec_bank_word(NEC.REGISTER_FILE, old, 0x16), old == NEC.RB)
+  old = nec_psw_bank(nec_bank_word(NEC.REGISTER_FILE, nec_bank(), 0x04))
+  selector = merge(ss, nec_bank_word(NEC.REGISTER_FILE, old, 0x0A), old == nec_bank())
+  pointer = merge(sp, nec_bank_word(NEC.REGISTER_FILE, old, 0x16), old == nec_bank())
   ss = selector
   SS.BASE = zext(cat(selector, bits(0, 4)), width(SS.BASE))
   sp = pointer

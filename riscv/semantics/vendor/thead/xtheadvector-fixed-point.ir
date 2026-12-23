@@ -110,6 +110,7 @@ subroutine thv_scaled_mac(d, acc, a, b, sx, sy, m)
       left = merge(sext(x, width(d)), zext(x, width(d)), sx)
       right = merge(sext(b(i), width(d)), zext(b(i), width(d)), sy)
       scaled = thv_round_shift(left * right, bits(width(b) >> 1, width(d)), sx | sy)
+      if (sx != sy) scaled = -scaled
       if ((sx | sy) == 1) then
         sum = sext(acc(i), width(sum)) + sext(scaled, width(sum))
         call clip_signed(sum, width(d), r(i), clipped)

@@ -44,11 +44,11 @@ instruction JECXZ  category=branch  requires=i386  flags=unchanged
 instruction JMP  category=jump  requires=i86
   syntax att=jmp{size}
 
-  form GPRv  tags=indirect_branch,mpx_prefix_able,scalable
+  form GPRv  tags=indirect_branch,mpx_prefix_able,scalable  flags=test_virtual8086
     operand   r  gpr:v      rm
     operand   w  ip.branch  hidden
     state     r?w?  MSR.S_CET MSR.U_CET
-    context   r  CPL
+    context   r  CPL cr0
     encoding  FF /4  default_size=near_branch  hint_prefix=notrack
 
   form MEMb_FEr4  tags=byteop,undocumented
@@ -61,7 +61,7 @@ instruction JMP  category=jump  requires=i86
     operand   w  ip            hidden
     encoding  FE /4  when i86_aliases == 1
 
-  form MEMv  tags=indirect_branch,mpx_prefix_able,scalable
+  form MEMv  tags=indirect_branch,mpx_prefix_able,scalable  flags=test_virtual8086
     operand   r  mem:v      rm
     operand   w  ip.branch  hidden
     state     r?w?  MSR.S_CET MSR.U_CET

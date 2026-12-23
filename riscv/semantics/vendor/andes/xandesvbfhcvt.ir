@@ -1,0 +1,24 @@
+subroutine nds_convert(mode, class)
+  integer, intent(in) :: mode, class
+  integer, parameter :: fmt = format(dst(0))
+  bits(width(dst(0))) :: t, r(lanes(dst(0)))
+  bits(8) :: e
+  bits(5) :: flags
+  integer :: i
+  flags = 0
+  do i = 0, lanes(dst(0)) - 1
+    call fp_convert(format(src(0)), fmt, src(0)(i), mode, t, e)
+    r(i) = merge(canonical_nan(fmt, width(t)), t, ieee_is_nan(fmt, t))
+    flags = flags | (raised_flags(e) & sext(in_body(i), 5))
+  end do
+  call report(flags, 0, class)
+  call store_all_elements(dst(0), r)
+end subroutine
+
+instruction NDS.VFWCVT.S.BF16
+  call nds_convert(ieee_nearest, invalid_flags)
+end instruction
+
+instruction NDS.VFNCVT.BF16.S
+  call nds_convert(vector_rounding(), arithmetic_flags)
+end instruction

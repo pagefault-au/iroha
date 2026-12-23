@@ -177,6 +177,7 @@ effect test_c_write_c        modified=C        tested=C
 effect test_c_write_nv       modified=N,V      tested=C
 effect test_c_write_nzc      modified=N,Z,C    tested=C
 effect test_c_write_nzcv     modified=N,Z,C,V  tested=C
+effect test_nc                                 tested=N,C
 effect test_nzcv                               tested=N,Z,C,V
 effect test_nzcv_write_ge    modified=GE       tested=N,Z,C,V
 effect test_nzcv_write_nz    modified=N,Z      tested=N,Z,C,V
@@ -236,14 +237,14 @@ cause pc_alignment      number=0x22
 cause data_abort_lower  number=0x24
 cause data_abort        number=0x25
 cause sp_alignment      number=0x26
-cause mops              number=0x27
+cause mops_mismatch     number=0x27
 cause fp_exception32    number=0x28
 cause fp_exception64    number=0x2c
 cause gcs_fail          number=0x2d
 cause illegal_tindex    number=0x2e
 cause bkpt32            number=0x38
 cause brk64             number=0x3c
-cause monitor_trap
+cause monitor_trap      number=0x40
 
 group memory  causes=data_abort,data_abort_lower
   context r SCTLR_EL1 TCR_EL1 TTBR0_EL1 TTBR1_EL1 HCR_EL2 SCR_EL3
@@ -267,19 +268,25 @@ group fp.exceptions  includes=fp  causes=fp_exception64
   state w?  FPSR
 
 group sve
-  raise sve_access  to=EL1  mode=EL0          when PSTATE.SM == 0 & CPACR_EL1.ZEN != 3 & !in_host
-  raise sve_access  to=EL1  mode=EL1          when PSTATE.SM == 0 & CPACR_EL1.ZEN[0] == 0
-  raise sme_access  to=EL1  mode=EL0          when PSTATE.SM == 1 & CPACR_EL1.SMEN != 3 & !in_host
-  raise sme_access  to=EL1  mode=EL1          when PSTATE.SM == 1 & CPACR_EL1.SMEN[0] == 0
-  raise sve_access  to=EL2  mode=EL0          when PSTATE.SM == 0 & in_host & CPTR_EL2.ZEN != 3
-  raise sve_access  to=EL2  mode=EL0,EL1,EL2  when PSTATE.SM == 0 & HCR_EL2.E2H == 1 & CPTR_EL2.ZEN[0] == 0
-  raise sve_access  to=EL2  mode=EL0,EL1,EL2  when PSTATE.SM == 0 & HCR_EL2.E2H == 0 & CPTR_EL2.TZ == 1
-  raise sme_access  to=EL2  mode=EL0          when PSTATE.SM == 1 & in_host & CPTR_EL2.SMEN != 3
-  raise sme_access  to=EL2  mode=EL0,EL1,EL2  when PSTATE.SM == 1 & HCR_EL2.E2H == 1 & CPTR_EL2.SMEN[0] == 0
-  raise sme_access  to=EL2  mode=EL0,EL1,EL2  when PSTATE.SM == 1 & HCR_EL2.E2H == 0 & CPTR_EL2.TSM == 1
-  raise sve_access  to=EL3                    when PSTATE.SM == 0 & CPTR_EL3.EZ == 0
-  raise sme_access  to=EL3                    when PSTATE.SM == 1 & CPTR_EL3.ESM == 0
-  raise sme_access  => sve == 0               when PSTATE.SM == 0
+  raise sve_access  to=EL1  mode=EL0          => sve       when PSTATE.SM == 0 & CPACR_EL1.ZEN != 3 & !in_host
+  raise sve_access  to=EL1  mode=EL1          => sve       when PSTATE.SM == 0 & CPACR_EL1.ZEN[0] == 0
+  raise sme_access  to=EL1  mode=EL0                       when PSTATE.SM == 1 & CPACR_EL1.SMEN != 3 & !in_host
+  raise sme_access  to=EL1  mode=EL1                       when PSTATE.SM == 1 & CPACR_EL1.SMEN[0] == 0
+  raise sve_access  to=EL2  mode=EL0          => sve       when PSTATE.SM == 0 & in_host & CPTR_EL2.ZEN != 3
+  raise sve_access  to=EL2  mode=EL0,EL1,EL2  => sve       when PSTATE.SM == 0 & HCR_EL2.E2H == 1 & CPTR_EL2.ZEN[0] == 0
+  raise sve_access  to=EL2  mode=EL0,EL1,EL2  => sve       when PSTATE.SM == 0 & HCR_EL2.E2H == 0 & CPTR_EL2.TZ == 1
+  raise sme_access  to=EL2  mode=EL0                       when PSTATE.SM == 1 & in_host & CPTR_EL2.SMEN != 3
+  raise sme_access  to=EL2  mode=EL0,EL1,EL2               when PSTATE.SM == 1 & HCR_EL2.E2H == 1 & CPTR_EL2.SMEN[0] == 0
+  raise sme_access  to=EL2  mode=EL0,EL1,EL2               when PSTATE.SM == 1 & HCR_EL2.E2H == 0 & CPTR_EL2.TSM == 1
+  raise sve_access  to=EL3                    => sve       when PSTATE.SM == 0 & CPTR_EL3.EZ == 0
+  raise sme_access  to=EL3                                 when PSTATE.SM == 1 & CPTR_EL3.ESM == 0
+  raise sme_access  to=EL1  mode=EL0          => sve == 0  when PSTATE.SM == 0 & CPACR_EL1.SMEN != 3 & !in_host
+  raise sme_access  to=EL1  mode=EL1          => sve == 0  when PSTATE.SM == 0 & CPACR_EL1.SMEN[0] == 0
+  raise sme_access  to=EL2  mode=EL0          => sve == 0  when PSTATE.SM == 0 & in_host & CPTR_EL2.SMEN != 3
+  raise sme_access  to=EL2  mode=EL0,EL1,EL2  => sve == 0  when PSTATE.SM == 0 & HCR_EL2.E2H == 1 & CPTR_EL2.SMEN[0] == 0
+  raise sme_access  to=EL2  mode=EL0,EL1,EL2  => sve == 0  when PSTATE.SM == 0 & HCR_EL2.E2H == 0 & CPTR_EL2.TSM == 1
+  raise sme_access  to=EL3                    => sve == 0  when PSTATE.SM == 0 & CPTR_EL3.ESM == 0
+  raise sme_access                            => sve == 0  when PSTATE.SM == 0
 
 group sme
   raise sme_access  to=EL1  mode=EL0          when CPACR_EL1.SMEN != 3 & !in_host
@@ -292,11 +299,50 @@ group sme
 group streaming
   raise sme_access  when PSTATE.SM == 0
 
+group streaming.sve2p1
+  raise sme_access  => sve2p1 == 0  when PSTATE.SM == 0
+
 group nonstreaming
-  raise sme_access  mode=EL0          when PSTATE.SM == 1 & SMCR_EL1.FA64 == 0 & !in_host
-  raise sme_access  mode=EL1          when PSTATE.SM == 1 & SMCR_EL1.FA64 == 0
-  raise sme_access  mode=EL0,EL1,EL2  when PSTATE.SM == 1 & SMCR_EL2.FA64 == 0
-  raise sme_access                    when PSTATE.SM == 1 & SMCR_EL3.FA64 == 0
+  raise sme_access  when full_a64_off
+
+group nonstreaming.sme2
+  raise sme_access  => sme2 == 0  when full_a64_off
+
+group nonstreaming.sme2p1
+  raise sme_access  => sme2p1 == 0  when full_a64_off
+
+group nonstreaming.sme2p2
+  raise sme_access  => sme2p2 == 0  when full_a64_off
+
+group nonstreaming.ssve_aes
+  raise sme_access  => ssve_aes == 0  when full_a64_off
+
+group nonstreaming.ssve_bitperm
+  raise sme_access  => ssve_bitperm == 0  when full_a64_off
+
+group nonstreaming.ssve_fexpa
+  raise sme_access  => ssve_fexpa == 0  when full_a64_off
+
+group nonstreaming.perm256
+  raise sme_access  => sve_perm256 == 0  when full_a64_off
+
+group nonstreaming.fprcvt
+  raise sme_access  => fprcvt == 0  when full_a64_off
+
+group nonstreaming.element
+  raise sme_access  when full_a64_off & imm5 not in {1,2,4,8,16}
+
+group nonstreaming.fp8dot2
+  raise sme_access  => ssve_fp8dot2 == 0  when full_a64_off
+  raise sme_access  => fp8dot2 == 0       when PSTATE.SM == 0
+
+group nonstreaming.fp8dot4
+  raise sme_access  => ssve_fp8dot4 == 0  when full_a64_off
+  raise sme_access  => fp8dot4 == 0       when PSTATE.SM == 0
+
+group nonstreaming.fp8fma
+  raise sme_access  => ssve_fp8fma == 0  when full_a64_off
+  raise sme_access  => fp8fma == 0       when PSTATE.SM == 0
 
 group za
   raise sme_access  when PSTATE.ZA == 0
@@ -312,33 +358,35 @@ group fpmr
   state r FPMR
   raise unknown_reason  mode=EL0          when SCTLR_EL1.EnFPM == 0 & !in_host
   raise unknown_reason  mode=EL0          when in_host & SCTLR_EL2.EnFPM == 0
-  raise unknown_reason  mode=EL0          when HCRX_EL2.EnFPM == 0 & !in_host
-  raise unknown_reason  mode=EL1          when HCRX_EL2.EnFPM == 0
+  raise unknown_reason  mode=EL0          when el2_enabled & hcrx_clear(HCRX_EL2.EnFPM) & !in_host
+  raise unknown_reason  mode=EL1          when el2_enabled & hcrx_clear(HCRX_EL2.EnFPM)
   raise unknown_reason  mode=EL0,EL1,EL2  when SCR_EL3.EnFPM == 0
 
-group mops  causes=mops
-  raise unknown_reason  mode=EL0  when HCRX_EL2.MSCEn == 0 & !in_host
-  raise unknown_reason  mode=EL1  when HCRX_EL2.MSCEn == 0
+group mops.prologue
+  raise unknown_reason  mode=EL0  when el2_enabled & hcrx_clear(HCRX_EL2.MSCEn) & !in_host
+  raise unknown_reason  mode=EL1  when el2_enabled & hcrx_clear(HCRX_EL2.MSCEn)
   raise unknown_reason  mode=EL0  when SCTLR_EL1.MSCEn == 0 & !in_host
   raise unknown_reason  mode=EL0  when in_host & SCTLR_EL2.MSCEn == 0
+
+group mops  includes=mops.prologue  causes=mops_mismatch
 
 group ls64
   raise ls64_trap  to=EL1  mode=EL0  when SCTLR_EL1.EnALS == 0 & !in_host
   raise ls64_trap  to=EL2  mode=EL0  when in_host & SCTLR_EL2.EnALS == 0
-  raise ls64_trap  to=EL2  mode=EL0  when HCRX_EL2.EnALS == 0 & !in_host
-  raise ls64_trap  to=EL2  mode=EL1  when HCRX_EL2.EnALS == 0
+  raise ls64_trap  to=EL2  mode=EL0  when hcrx_clear(HCRX_EL2.EnALS) & !in_host
+  raise ls64_trap  to=EL2  mode=EL1  when hcrx_clear(HCRX_EL2.EnALS)
 
 group ls64.v
   raise ls64_trap  to=EL1  mode=EL0  when SCTLR_EL1.EnASR == 0 & !in_host
   raise ls64_trap  to=EL2  mode=EL0  when in_host & SCTLR_EL2.EnASR == 0
-  raise ls64_trap  to=EL2  mode=EL0  when HCRX_EL2.EnASR == 0 & !in_host
-  raise ls64_trap  to=EL2  mode=EL1  when HCRX_EL2.EnASR == 0
+  raise ls64_trap  to=EL2  mode=EL0  when hcrx_clear(HCRX_EL2.EnASR) & !in_host
+  raise ls64_trap  to=EL2  mode=EL1  when hcrx_clear(HCRX_EL2.EnASR)
 
 group ls64.v0
   raise ls64_trap  to=EL1  mode=EL0          when SCTLR_EL1.EnAS0 == 0 & !in_host
   raise ls64_trap  to=EL2  mode=EL0          when in_host & SCTLR_EL2.EnAS0 == 0
-  raise ls64_trap  to=EL2  mode=EL0          when HCRX_EL2.EnAS0 == 0 & !in_host
-  raise ls64_trap  to=EL2  mode=EL1          when HCRX_EL2.EnAS0 == 0
+  raise ls64_trap  to=EL2  mode=EL0          when hcrx_clear(HCRX_EL2.EnAS0) & !in_host
+  raise ls64_trap  to=EL2  mode=EL1          when hcrx_clear(HCRX_EL2.EnAS0)
   raise ls64_trap  to=EL3  mode=EL0,EL1,EL2  when SCR_EL3.EnAS0 == 0
 
 group cflt
@@ -352,33 +400,48 @@ group gcsstr  causes=gcs_fail
   raise gcs_fail  to=EL2  mode=EL2  when GCSCR_EL2.STREn == 0
   raise gcs_fail  to=EL3  mode=EL3  when GCSCR_EL3.STREn == 0
 
-group pac.ia  causes=pac_fail
+group gcssttr  causes=gcs_fail
+  raise gcs_fail  to=EL1  mode=EL0  when GCSCRE0_EL1.STREn == 0
+  raise gcs_fail  to=EL1  mode=EL1  when unprivileged_as_el1 & GCSCR_EL1.STREn == 0
+  raise gcs_fail  to=EL2  mode=EL1  when unprivileged_as_el1 & SCR_EL3.FGTEn == 1 & HFGITR_EL2.nGCSSTR_EL1 == 0
+  raise gcs_fail  to=EL2  mode=EL2  when GCSCR_EL2.STREn == 0 & (PSTATE.UAO == 1 | !in_host)
+  raise gcs_fail  to=EL3  mode=EL3  when GCSCR_EL3.STREn == 0
+
+group sign.ia
   raise pauth_trap  to=EL2  mode=EL0  when SCTLR_EL1.EnIA == 1 & HCR_EL2.API == 0 & !in_host
   raise pauth_trap  to=EL2  mode=EL1  when SCTLR_EL1.EnIA == 1 & HCR_EL2.API == 0
   raise pauth_trap  to=EL3  mode=EL0  when SCR_EL3.API == 0 & (SCTLR_EL1.EnIA == 1 & !in_host | SCTLR_EL2.EnIA == 1 & in_host)
   raise pauth_trap  to=EL3  mode=EL1  when SCTLR_EL1.EnIA == 1 & SCR_EL3.API == 0
   raise pauth_trap  to=EL3  mode=EL2  when SCTLR_EL2.EnIA == 1 & SCR_EL3.API == 0
 
-group pac.ib  causes=pac_fail
+group pac.ia  includes=sign.ia  causes=pac_fail
+
+group sign.ib
   raise pauth_trap  to=EL2  mode=EL0  when SCTLR_EL1.EnIB == 1 & HCR_EL2.API == 0 & !in_host
   raise pauth_trap  to=EL2  mode=EL1  when SCTLR_EL1.EnIB == 1 & HCR_EL2.API == 0
   raise pauth_trap  to=EL3  mode=EL0  when SCR_EL3.API == 0 & (SCTLR_EL1.EnIB == 1 & !in_host | SCTLR_EL2.EnIB == 1 & in_host)
   raise pauth_trap  to=EL3  mode=EL1  when SCTLR_EL1.EnIB == 1 & SCR_EL3.API == 0
   raise pauth_trap  to=EL3  mode=EL2  when SCTLR_EL2.EnIB == 1 & SCR_EL3.API == 0
 
-group pac.da  causes=pac_fail
+group pac.ib  includes=sign.ib  causes=pac_fail
+
+group sign.da
   raise pauth_trap  to=EL2  mode=EL0  when SCTLR_EL1.EnDA == 1 & HCR_EL2.API == 0 & !in_host
   raise pauth_trap  to=EL2  mode=EL1  when SCTLR_EL1.EnDA == 1 & HCR_EL2.API == 0
   raise pauth_trap  to=EL3  mode=EL0  when SCR_EL3.API == 0 & (SCTLR_EL1.EnDA == 1 & !in_host | SCTLR_EL2.EnDA == 1 & in_host)
   raise pauth_trap  to=EL3  mode=EL1  when SCTLR_EL1.EnDA == 1 & SCR_EL3.API == 0
   raise pauth_trap  to=EL3  mode=EL2  when SCTLR_EL2.EnDA == 1 & SCR_EL3.API == 0
 
-group pac.db  causes=pac_fail
+group pac.da  includes=sign.da  causes=pac_fail
+
+group sign.db
   raise pauth_trap  to=EL2  mode=EL0  when SCTLR_EL1.EnDB == 1 & HCR_EL2.API == 0 & !in_host
   raise pauth_trap  to=EL2  mode=EL1  when SCTLR_EL1.EnDB == 1 & HCR_EL2.API == 0
   raise pauth_trap  to=EL3  mode=EL0  when SCR_EL3.API == 0 & (SCTLR_EL1.EnDB == 1 & !in_host | SCTLR_EL2.EnDB == 1 & in_host)
   raise pauth_trap  to=EL3  mode=EL1  when SCTLR_EL1.EnDB == 1 & SCR_EL3.API == 0
   raise pauth_trap  to=EL3  mode=EL2  when SCTLR_EL2.EnDB == 1 & SCR_EL3.API == 0
+
+group pac.db  includes=sign.db  causes=pac_fail
 
 group pac.ga
   raise pauth_trap  to=EL2  mode=EL0          when HCR_EL2.API == 0 & !in_host
@@ -393,11 +456,11 @@ group wfi
   raise wf_trap  to=EL3  mode=EL0,EL1,EL2  when SCR_EL3.TWI == 1
 
 group wfe
-  raise wf_trap  to=EL1  mode=EL0          when SCTLR_EL1.nTWE == 0 & !in_host
-  raise wf_trap  to=EL2  mode=EL0          when in_host & SCTLR_EL2.nTWE == 0
-  raise wf_trap  to=EL2  mode=EL0          when HCR_EL2.TWE == 1 & !in_host
-  raise wf_trap  to=EL2  mode=EL1          when HCR_EL2.TWE == 1
-  raise wf_trap  to=EL3  mode=EL0,EL1,EL2  when SCR_EL3.TWE == 1
+  raise wf_trap  to=EL1  mode=EL0          when EventRegister == 0 & SCTLR_EL1.nTWE == 0 & !in_host
+  raise wf_trap  to=EL2  mode=EL0          when EventRegister == 0 & in_host & SCTLR_EL2.nTWE == 0
+  raise wf_trap  to=EL2  mode=EL0          when EventRegister == 0 & HCR_EL2.TWE == 1 & !in_host
+  raise wf_trap  to=EL2  mode=EL1          when EventRegister == 0 & HCR_EL2.TWE == 1
+  raise wf_trap  to=EL3  mode=EL0,EL1,EL2  when EventRegister == 0 & SCR_EL3.TWE == 1
 
 group svc  causes=svc64
   raise svc64  to=EL2  mode=EL0  when SCR_EL3.FGTEn == 1 & HFGITR_EL2.SVC_EL0 == 1 & !in_host
@@ -423,6 +486,12 @@ group brk  causes=brk64
 group halt
   raise unknown_reason  when EDSCR.HDE == 0 | HaltingAllowed == 0
 
+group landing
+
+group landing.signed  includes=landing
+
+group landing.sp  includes=landing.signed
+
 group debug
   raise unknown_reason  when Halted == 0
 
@@ -436,12 +505,13 @@ group tsb
 
 group poe2
   raise unknown_reason  mode=EL0  when !in_host &
-                                       (SCTLR_EL1.M == 0 | HCR_EL2.DC == 1 | HCR_EL2.TGE == 1 | SCR_EL3.TCR2En == 0 | HCRX_EL2.TCR2En == 0 |
-                                        SCR_EL3.POE2En == 0 | HCRX_EL2.POE2En == 0 | TCR2_EL1.POE2F == 0 | IRTBRU_EL1.POE2 == 0)
+                                       (SCTLR_EL1.M == 0 | SCR_EL3.TCR2En == 0 | SCR_EL3.POE2En == 0 | TCR2_EL1.POE2F == 0 | IRTBRU_EL1.POE2 == 0 |
+                                        el2_enabled &
+                                          (HCR_EL2.DC == 1 | HCR_EL2.TGE == 1 | hcrx_clear(HCRX_EL2.TCR2En) | hcrx_clear(HCRX_EL2.POE2En)))
   raise unknown_reason  mode=EL0  when in_host &
                                        (SCTLR_EL2.M == 0 | SCR_EL3.TCR2En == 0 | SCR_EL3.POE2En == 0 | TCR2_EL2.POE2F == 0 | IRTBRU_EL2.POE2 == 0)
-  raise unknown_reason  mode=EL1  when SCTLR_EL1.M == 0 | HCR_EL2.DC == 1 | HCR_EL2.TGE == 1 | SCR_EL3.TCR2En == 0 | HCRX_EL2.TCR2En == 0 |
-                                       SCR_EL3.POE2En == 0 | HCRX_EL2.POE2En == 0 | TCR2_EL1.POE2F == 0 | IRTBRP_EL1.POE2 == 0
+  raise unknown_reason  mode=EL1  when SCTLR_EL1.M == 0 | SCR_EL3.TCR2En == 0 | SCR_EL3.POE2En == 0 | TCR2_EL1.POE2F == 0 | IRTBRP_EL1.POE2 == 0 |
+                                       el2_enabled & (HCR_EL2.DC == 1 | HCR_EL2.TGE == 1 | hcrx_clear(HCRX_EL2.TCR2En) | hcrx_clear(HCRX_EL2.POE2En))
   raise unknown_reason  mode=EL2  when HCR_EL2.E2H == 0 | SCTLR_EL2.M == 0 | SCR_EL3.TCR2En == 0 | SCR_EL3.POE2En == 0 | TCR2_EL2.POE2F == 0 |
                                        IRTBRP_EL2.POE2 == 0
   raise unknown_reason  mode=EL3  when SCTLR_EL3.M == 0 | TCR_EL3.POE2F == 0 | IRTBRP_EL3.POE2 == 0
@@ -467,72 +537,114 @@ group pstate
   raise sme_access      to=EL3                    when op1 == 3 & op2 == 3 & CPTR_EL3.ESM == 0
 
 group fp32
-  raise unknown_reason  mode=EL0,EL1,EL3  when aarch32.CPACR.cp10 == 0
-  raise unknown_reason  mode=EL0          when aarch32.CPACR.cp10 == 1
-  raise unknown_reason  mode=EL0,EL1      when aarch32.SCR.NS == 1 & aarch32.NSACR.cp10 == 0
-  raise unknown_reason                    when aarch32.FPEXC.EN == 0
-  raise fp_access       mode=EL0,EL1
-                        to=hyp            when aarch32.SCR.NS == 1 & (aarch32.HCPTR.TCP10 == 1 | aarch32.NSACR.cp10 == 0)
-  raise unknown_reason  mode=EL2          when aarch32.HCPTR.TCP10 == 1 | aarch32.NSACR.cp10 == 0
-  raise fp_access       to=EL3            when CPTR_EL3.TFP == 1
+  raise unknown_reason          mode=EL0,EL1,EL3  when EL1.aarch32 == 1 & aarch32.CPACR.cp10[0] == 0
+  raise unknown_reason          mode=EL0          when EL1.aarch32 == 1 & aarch32.CPACR.cp10 == 1
+  raise unknown_reason          mode=EL0,EL1      when EL1.aarch32 == 1 & nsacr_applies & aarch32.NSACR.cp10 == 0
+  raise unknown_reason          mode=EL0          when EL1.aarch32 == 1 & aarch32.FPEXC.EN == 0
+  raise unknown_reason          mode=EL1,EL2,EL3  when aarch32.FPEXC.EN == 0
+  raise fp_access       to=EL1  mode=EL0          when EL1.aarch32 == 0 & CPACR_EL1.FPEN != 3 & !in_host
+  raise fp_access       to=EL2  mode=EL0          when EL2.aarch32 == 0 & in_host & CPTR_EL2.FPEN != 3
+  raise fp_access       to=EL2  mode=EL0,EL1      when EL2.aarch32 == 0 & HCR_EL2.E2H == 1 & CPTR_EL2.FPEN[0] == 0
+  raise fp_access       to=EL2  mode=EL0,EL1      when EL2.aarch32 == 0 & HCR_EL2.E2H == 0 & CPTR_EL2.TFP == 1
+  raise fp_access       to=hyp  mode=EL0,EL1      when EL2.aarch32 == 1 & nonsecure32 &
+                                                       (aarch32.HCPTR.TCP10 == 1 | nsacr_applies & aarch32.NSACR.cp10 == 0)
+  raise fp_access       to=hyp  mode=EL2          when aarch32.HCPTR.TCP10 == 1 | nsacr_applies & aarch32.NSACR.cp10 == 0
+  raise fp_access       to=EL3                    when EL3.aarch32 == 0 & CPTR_EL3.TFP == 1
 
 group simd32
-  raise unknown_reason  mode=EL0,EL1,EL3  when aarch32.CPACR.ASEDIS == 1 | aarch32.CPACR.cp10 == 0
-  raise unknown_reason  mode=EL0          when aarch32.CPACR.cp10 == 1
-  raise unknown_reason  mode=EL0,EL1      when aarch32.SCR.NS == 1 & (aarch32.NSACR.NSASEDIS == 1 | aarch32.NSACR.cp10 == 0)
-  raise unknown_reason                    when aarch32.FPEXC.EN == 0
-  raise fp_access       mode=EL0,EL1
-                        to=hyp            when aarch32.SCR.NS == 1 &
-                                               (aarch32.HCPTR.TASE == 1 | aarch32.HCPTR.TCP10 == 1 | aarch32.NSACR.NSASEDIS == 1 |
-                                                aarch32.NSACR.cp10 == 0)
-  raise unknown_reason  mode=EL2          when aarch32.HCPTR.TASE == 1 | aarch32.HCPTR.TCP10 == 1 | aarch32.NSACR.NSASEDIS == 1 |
-                                               aarch32.NSACR.cp10 == 0
-  raise fp_access       to=EL3            when CPTR_EL3.TFP == 1
+  raise unknown_reason          mode=EL0,EL1,EL3  when EL1.aarch32 == 1 & (aarch32.CPACR.ASEDIS == 1 | aarch32.CPACR.cp10[0] == 0)
+  raise unknown_reason          mode=EL0          when EL1.aarch32 == 1 & aarch32.CPACR.cp10 == 1
+  raise unknown_reason          mode=EL0,EL1      when EL1.aarch32 == 1 & nsacr_applies & (aarch32.NSACR.NSASEDIS == 1 | aarch32.NSACR.cp10 == 0)
+  raise unknown_reason          mode=EL0          when EL1.aarch32 == 1 & aarch32.FPEXC.EN == 0
+  raise unknown_reason          mode=EL1,EL2,EL3  when aarch32.FPEXC.EN == 0
+  raise fp_access       to=EL1  mode=EL0          when EL1.aarch32 == 0 & CPACR_EL1.FPEN != 3 & !in_host
+  raise fp_access       to=EL2  mode=EL0          when EL2.aarch32 == 0 & in_host & CPTR_EL2.FPEN != 3
+  raise fp_access       to=EL2  mode=EL0,EL1      when EL2.aarch32 == 0 & HCR_EL2.E2H == 1 & CPTR_EL2.FPEN[0] == 0
+  raise fp_access       to=EL2  mode=EL0,EL1      when EL2.aarch32 == 0 & HCR_EL2.E2H == 0 & CPTR_EL2.TFP == 1
+  raise fp_access       to=hyp  mode=EL0,EL1      when EL2.aarch32 == 1 & nonsecure32 &
+                                                       (aarch32.HCPTR.TASE == 1 | aarch32.HCPTR.TCP10 == 1 |
+                                                        nsacr_applies & (aarch32.NSACR.NSASEDIS == 1 | aarch32.NSACR.cp10 == 0))
+  raise fp_access       to=hyp  mode=EL2          when aarch32.HCPTR.TASE == 1 | aarch32.HCPTR.TCP10 == 1 |
+                                                       nsacr_applies & (aarch32.NSACR.NSASEDIS == 1 | aarch32.NSACR.cp10 == 0)
+  raise fp_access       to=EL3                    when EL3.aarch32 == 0 & CPTR_EL3.TFP == 1
 
 group fp32.exceptions  includes=fp32  causes=fp_exception32
-  state rw? aarch32.FPSCR
+  state r    FPCR
+  state rw?  FPSR
+
+group fp32.scalar  includes=fp32
+  raise unknown_reason  when aarch32.FPSCR.Len != 0 | aarch32.FPSCR.Stride != 0
+
+group fp32.scalar.exceptions  includes=fp32.scalar  causes=fp_exception32
+  state r    FPCR
+  state rw?  FPSR
 
 group simd32.exceptions  includes=simd32
-  state rw? aarch32.FPSCR
+  state r    FPCR
+  state rw?  FPSR
 
 group wfi32
-  raise unknown_reason          mode=EL0      when aarch32.SCTLR.nTWI == 0
-  raise wf_trap         to=hyp  mode=EL0,EL1  when aarch32.HCR.TWI == 1 & aarch32.HCR.TGE == 0
-  raise monitor_trap    to=mon                when aarch32.SCR.TWI == 1 & PSTATE.M != 22
+  raise unknown_reason          mode=EL0          when EL1.aarch32 == 1 & sctlr32_clear(nTWI)
+  raise wf_trap         to=EL1  mode=EL0          when EL1.aarch32 == 0 & SCTLR_EL1.nTWI == 0 & !in_host
+  raise wf_trap         to=EL2  mode=EL0          when EL2.aarch32 == 0 & EL1.aarch32 == 0 & in_host & SCTLR_EL2.nTWI == 0
+  raise wf_trap         to=hyp  mode=EL0,EL1      when EL2.aarch32 == 1 & nonsecure32 & aarch32.HCR.TWI == 1
+  raise wf_trap         to=EL2  mode=EL0,EL1      when EL2.aarch32 == 0 & HCR_EL2.TWI == 1 & !in_host
+  raise monitor_trap    to=mon                    when EL3.aarch32 == 1 & aarch32.SCR.TWI == 1 & PSTATE.M != 0b10110
+  raise wf_trap         to=EL3  mode=EL0,EL1,EL2  when EL3.aarch32 == 0 & SCR_EL3.TWI == 1
 
 group wfe32
-  raise unknown_reason          mode=EL0      when aarch32.SCTLR.nTWE == 0
-  raise wf_trap         to=hyp  mode=EL0,EL1  when aarch32.HCR.TWE == 1 & aarch32.HCR.TGE == 0
-  raise monitor_trap    to=mon                when aarch32.SCR.TWE == 1 & PSTATE.M != 22
+  raise unknown_reason          mode=EL0          when EventRegister == 0 & EL1.aarch32 == 1 & sctlr32_clear(nTWE)
+  raise wf_trap         to=EL1  mode=EL0          when EventRegister == 0 & EL1.aarch32 == 0 & SCTLR_EL1.nTWE == 0 & !in_host
+  raise wf_trap         to=EL2  mode=EL0          when EL2.aarch32 == 0 & EventRegister == 0 & EL1.aarch32 == 0 & in_host & SCTLR_EL2.nTWE == 0
+  raise wf_trap         to=hyp  mode=EL0,EL1      when EventRegister == 0 & EL2.aarch32 == 1 & nonsecure32 & aarch32.HCR.TWE == 1
+  raise wf_trap         to=EL2  mode=EL0,EL1      when EventRegister == 0 & EL2.aarch32 == 0 & HCR_EL2.TWE == 1 & !in_host
+  raise monitor_trap    to=mon                    when EventRegister == 0 & EL3.aarch32 == 1 & aarch32.SCR.TWE == 1 & PSTATE.M != 0b10110
+  raise wf_trap         to=EL3  mode=EL0,EL1,EL2  when EventRegister == 0 & EL3.aarch32 == 0 & SCR_EL3.TWE == 1
 
 group svc32  causes=svc32
+  raise svc32  to=EL2  mode=EL0  when EL1.aarch32 == 0 & SCR_EL3.FGTEn == 1 & HFGITR_EL2.SVC_EL0 == 1 & !in_host
 
 group hvc32  causes=hvc32
-  raise unknown_reason  mode=EL1     when aarch32.SCR.NS == 0
-  raise unknown_reason  => el3 == 0  when aarch32.HCR.HCD == 1
-  raise unknown_reason  => el3       when aarch32.SCR.HCE == 0
+  raise unknown_reason  mode=EL1     when !nonsecure32 & (EL3.aarch32 == 1 | SCR_EL3.EEL2 == 0)
+  raise unknown_reason  => el3 == 0  when EL2.aarch32 == 1 & aarch32.HCR.HCD == 1 | EL2.aarch32 == 0 & HCR_EL2.HCD == 1
+  raise unknown_reason  => el3       when EL3.aarch32 == 1 & aarch32.SCR.HCE == 0 | EL3.aarch32 == 0 & SCR_EL3.HCE == 0
 
 group smc32  causes=smc32
-  raise smc32           to=hyp  mode=EL1  when aarch32.HCR.TSC == 1
-  raise unknown_reason                    when aarch32.SCR.SCD == 1
+  raise smc32           to=hyp  mode=EL1  when EL2.aarch32 == 1 & nonsecure32 & aarch32.HCR.TSC == 1
+  raise smc32           to=EL2  mode=EL1  when EL2.aarch32 == 0 & HCR_EL2.TSC == 1
+  raise unknown_reason                    when EL3.aarch32 == 1 & aarch32.SCR.SCD == 1 | EL3.aarch32 == 0 & SCR_EL3.SMD == 1
   raise unknown_reason  => el3 == 0
 
 group bkpt  causes=bkpt32
-  raise bkpt32  to=hyp  mode=EL0,EL1  when aarch32.HCR.TGE == 1 | aarch32.HDCR.TDE == 1
-
-group it
-  raise unknown_reason  mode=EL0,EL1,EL3  when aarch32.SCTLR.ITD == 1 & mask != 8
-  raise unknown_reason  mode=EL2          when aarch32.HSCTLR.ITD == 1 & mask != 8
+  raise bkpt32  to=hyp  mode=EL0,EL1  when EL2.aarch32 == 1 & nonsecure32 & (aarch32.HCR.TGE == 1 | aarch32.HDCR.TDE == 1)
+  raise bkpt32  to=EL2  mode=EL0,EL1  when EL2.aarch32 == 0 & (HCR_EL2.TGE == 1 | MDCR_EL2.TDE == 1)
 
 group setend
-  raise unknown_reason  mode=EL0,EL1,EL3  when aarch32.SCTLR.SED == 1
+  raise unknown_reason  mode=EL0,EL1,EL3  when EL1.aarch32 == 1 & sctlr32_set(SED)
+  raise unknown_reason  mode=EL0          when EL1.aarch32 == 0 & SCTLR_EL1.SED == 1 & !in_host
+  raise unknown_reason  mode=EL0          when EL2.aarch32 == 0 & EL1.aarch32 == 0 & in_host & SCTLR_EL2.SED == 1
   raise unknown_reason  mode=EL2          when aarch32.HSCTLR.SED == 1
 
 group system32
 
 group fpsys
-  raise unknown_reason          mode=EL0  when reg != 1
-  raise fp_id_trap      to=hyp  mode=EL1  when reg == 0 & aarch32.HCR.TID0 == 1 | reg in {5,6,7} & aarch32.HCR.TID3 == 1
+  raise unknown_reason          mode=EL0          when reg != 1
+  raise unknown_reason          mode=EL0,EL1,EL3  when EL1.aarch32 == 1 & aarch32.CPACR.cp10[0] == 0
+  raise unknown_reason          mode=EL0          when EL1.aarch32 == 1 & aarch32.CPACR.cp10 == 1
+  raise unknown_reason          mode=EL0,EL1      when EL1.aarch32 == 1 & nsacr_applies & aarch32.NSACR.cp10 == 0
+  raise unknown_reason          mode=EL0          when reg == 1 & EL1.aarch32 == 1 & aarch32.FPEXC.EN == 0
+  raise unknown_reason          mode=EL1,EL2,EL3  when reg == 1 & aarch32.FPEXC.EN == 0
+  raise fp_access       to=EL1  mode=EL0          when EL1.aarch32 == 0 & CPACR_EL1.FPEN != 3 & !in_host
+  raise fp_access       to=EL2  mode=EL0          when EL2.aarch32 == 0 & in_host & CPTR_EL2.FPEN != 3
+  raise fp_access       to=EL2  mode=EL0,EL1      when EL2.aarch32 == 0 & HCR_EL2.E2H == 1 & CPTR_EL2.FPEN[0] == 0
+  raise fp_access       to=EL2  mode=EL0,EL1      when EL2.aarch32 == 0 & HCR_EL2.E2H == 0 & CPTR_EL2.TFP == 1
+  raise fp_access       to=hyp  mode=EL0,EL1      when EL2.aarch32 == 1 & nonsecure32 &
+                                                       (aarch32.HCPTR.TCP10 == 1 | nsacr_applies & aarch32.NSACR.cp10 == 0)
+  raise fp_access       to=hyp  mode=EL2          when aarch32.HCPTR.TCP10 == 1 | nsacr_applies & aarch32.NSACR.cp10 == 0
+  raise fp_access       to=EL3                    when EL3.aarch32 == 0 & CPTR_EL3.TFP == 1
+  raise fp_id_trap      to=hyp  mode=EL1          when EL2.aarch32 == 1 & nonsecure32 &
+                                                       (reg == 0 & aarch32.HCR.TID0 == 1 | reg in {5,6,7} & aarch32.HCR.TID3 == 1)
+  raise fp_id_trap      to=EL2  mode=EL1          when EL2.aarch32 == 0 & (reg == 0 & HCR_EL2.TID0 == 1 | reg in {5,6,7} & HCR_EL2.TID3 == 1)
 
 group gm
   raise unknown_reason  mode=EL0  when SCTLR2_EL1.GM0 == 0 & !in_host
@@ -552,5 +664,74 @@ group d128.on
   raise unknown_reason  mode=EL2  when HCR_EL2.E2H == 0 | TCR2_EL2.D128 == 0
   raise unknown_reason  mode=EL3  when TCR_EL3.D128 == 0
 
-group fgdt_access  files=sysreg,sysreg.2,sysreg.3,sysreg.4,sysreg.w,sysop,sysop.pair
+group fgdt.nested
+  raise system_trap  to=EL1  mode=EL1  access=w  => s1poe2  when nested & HCR_EL2.NV1 == 1 & FGDTState.nH == 1
+
+group fgdt.alias
+  raise system_trap  to=EL2  mode=EL2  access=w  => s1poe2  when HCR_EL2.E2H == 1 & FGDTState.nH == 1
+  raise system_trap  to=EL1  mode=EL1  access=w  => s1poe2  when nested & HCR_EL2.NV1 == 0 & FGDTState.nH == 1
+
+group fgdt.el2
+  raise system_trap  to=EL2  mode=EL2  access=w  => s1poe2  when FGDTState.nH == 1
+  raise system_trap  to=EL1  mode=EL1  access=w  => s1poe2  when nested & FGDTState.nH == 1
+
+group fgdt.table.el1
+  raise system_trap  to=EL1  mode=EL1  access=w  => s1poe2  when FGDTState.nTT == 1
+  raise system_trap  to=EL2  mode=EL2  access=w  => s1poe2  when HCR_EL2.E2H == 1 & FGDTState.nTT == 1
+
+group fgdt.table.el2
+  raise system_trap  to=EL2  mode=EL2  access=w  => s1poe2  when FGDTState.nTT == 1
+
+group fgdt.table.el3
+  raise system_trap  to=EL3  mode=EL3  access=w  => s1poe2  when FGDTState.nTT == 1
+
+group fgdt.stage2
+  raise system_trap  to=EL2  mode=EL2  access=w  => s1poe2  when FGDTState.nVTT == 1
+  raise system_trap  to=EL1  mode=EL1  access=w  => s1poe2  when nested & FGDTState.nVTT == 1
+
+group cache.user
+  raise system_trap  to=EL1  mode=EL0  when SCTLR_EL1.UCI == 0 & !in_host
+  raise system_trap  to=EL2  mode=EL0  when in_host & SCTLR_EL2.UCI == 0
+
+group cache.coherency  includes=cache.user
+  raise system_trap  to=EL2  mode=EL0  when HCR_EL2.TPCP == 1 & !in_host
+  raise system_trap  to=EL2  mode=EL1  when HCR_EL2.TPCP == 1
+
+group cache.cvac  includes=cache.coherency
+  raise system_trap  to=EL2  mode=EL0  when fgt_set(HFGITR_EL2.DCCVAC) & !in_host
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCCVAC)
+
+group cache.cvap  includes=cache.coherency
+  raise system_trap  to=EL2  mode=EL0  when fgt_set(HFGITR_EL2.DCCVAP) & !in_host
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCCVAP)
+
+group cache.cvadp  includes=cache.coherency
+  raise system_trap  to=EL2  mode=EL0  when fgt_set(HFGITR_EL2.DCCVADP) & !in_host
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCCVADP)
+
+group cache.civac  includes=cache.coherency
+  raise system_trap  to=EL2  mode=EL0  when fgt_set(HFGITR_EL2.DCCIVAC) & !in_host
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCCIVAC)
+
+group cache.ivac
+  raise system_trap  to=EL2  mode=EL1  when HCR_EL2.TPCP == 1
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCIVAC)
+
+group cache.unification  includes=cache.user
+  raise system_trap  to=EL2  mode=EL0  when (HCR_EL2.TPU == 1 | HCR_EL2.TOCU == 1) & !in_host
+  raise system_trap  to=EL2  mode=EL1  when HCR_EL2.TPU == 1 | HCR_EL2.TOCU == 1
+
+group cache.cvau  includes=cache.unification
+  raise system_trap  to=EL2  mode=EL0  when fgt_set(HFGITR_EL2.DCCVAU) & !in_host
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.DCCVAU)
+
+group cache.ic.ivau  includes=cache.unification
+  raise system_trap  to=EL2  mode=EL0  when fgt_set(HFGITR_EL2.ICIVAU) & !in_host
+  raise system_trap  to=EL2  mode=EL1  when fgt_set(HFGITR_EL2.ICIVAU)
+
+group system128
+  raise system128_trap  to=EL2  mode=EL1      when hcrx_clear(HCRX_EL2.D128En)
+  raise system128_trap  to=EL3  mode=EL1,EL2  when SCR_EL3.D128En == 0
+
+group fgdt_access  files=sysreg,sysreg.w,sysop,sysop.pair
   raise system_trap  to=EL3  mode=EL3  => s1poe2  when FGDTState.E0 == 1
